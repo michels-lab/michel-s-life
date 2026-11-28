@@ -329,14 +329,17 @@ def failure_reason(error):
 
 
 def touch_stage(port, expected, output, serial=SERIAL):
-    pid = adb(serial, "shell", "pidof", PKG).strip()
-    if not re.fullmatch(r"[1-9][0-9]*", pid):
-        raise RuntimeError("native_app_process_missing")
-    adb(serial, "forward", f"tcp:{port}", f"localabstract:webview_devtools_remote_{pid}")
     attempts = []
     report = {"native": True, "completed": False, "before": expected,
               "after": expected, "attempts": attempts}
+    pid = None
+    forward_created = False
     try:
+        pid = adb(serial, "shell", "pidof", PKG).strip()
+        if not re.fullmatch(r"[1-9][0-9]*", pid):
+            raise RuntimeError("native_app_process_missing")
+        adb(serial, "forward", f"tcp:{port}", f"localabstract:webview_devtools_remote_{pid}")
+        forward_created = True
         goal = expected + 1 if expected < 3 else "done"
         for index in range(3):
             # Read the actual system window each time. Never scale CSS against
@@ -386,8 +389,8 @@ def touch_stage(port, expected, output, serial=SERIAL):
                     raise RuntimeError("native_onboarding_changed_unexpectedly")
         raise RuntimeError(f"native_onboarding_step_{expected}_did_not_advance")
     except Exception as error:
-        # A zero-attempt report must still explain WHY no real touch was sent,
-        # without persisting raw window, serial, DOM or command output.
+        # A failure before or during a real touch must not be replaced by a
+        # later transport/cleanup failure, and must not be reported as success.
         if not attempts:
             report["failureReason"] = failure_reason(error)
         raise
@@ -395,10 +398,11 @@ def touch_stage(port, expected, output, serial=SERIAL):
         target = Path(output)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(json.dumps(report, indent=2)+"\n", encoding="utf-8")
-        try:
-            adb(serial, "forward", "--remove", f"tcp:{port}", timeout=12)
-        except (RuntimeError, subprocess.TimeoutExpired):
-            print("Native CDP cleanup unavailable; original result retained")
+        if forward_created:
+            try:
+                adb(serial, "forward", "--remove", f"tcp:{port}", timeout=12)
+            except Exception:
+                print("Native CDP cleanup unavailable; original result retained")
 
 
 def self_test():

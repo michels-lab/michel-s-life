@@ -295,5 +295,64 @@ class NativeOnboardingTouchTests(unittest.TestCase):
                      "native_adb_command_failed"):
             self.assertEqual(mod.failure_reason(RuntimeError(code)), code)
 
+    def test_transport_failure_before_cdp_setup_still_writes_failure_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            output = Path(d) / "report.json"
+            with patch.object(mod, "adb", side_effect=RuntimeError("native_adb_command_failed")):
+                with self.assertRaisesRegex(RuntimeError, "native_adb_command_failed"):
+                    mod.touch_stage(9222, 1, output)
+            report = json.loads(output.read_text())
+            self.assertEqual(report["failureReason"], "native_adb_command_failed")
+            self.assertEqual(report["attempts"], [])
+            self.assertFalse(report["completed"])
+
+    def test_adb_forward_removal_failure_preserves_original_failure(self):
+        actual = {"step": 1, "enabled": True, "action": "next",
+                  "viewport": {"width": 360, "height": 800},
+                  "points": [{"x": 288, "y": 640, "topmost": True}]}
+        def fake(serial, *arguments, timeout=35):
+            if arguments[:2] == ("forward", "--remove"):
+                raise OSError("transport gone")
+            return "1234"
+        with tempfile.TemporaryDirectory() as d:
+            output = Path(d) / "report.json"
+            with patch.object(mod, "dismiss_launcher"), \
+                    patch.object(mod, "require_focused_app",
+                                 side_effect=RuntimeError("native_app_window_not_focused")), \
+                    patch.object(mod, "adb", side_effect=fake), \
+                    patch.object(mod, "physical_display", return_value=(1080, 2400)), \
+                    patch.object(mod, "accessibility_xml", return_value="<hierarchy/>"), \
+                    patch.object(mod, "verified_webview_bounds", return_value=(0, 78, 1080, 2335)), \
+                    patch.object(mod, "read_native_webview", return_value=actual):
+                with self.assertRaisesRegex(RuntimeError, "native_app_window_not_focused"):
+                    mod.touch_stage(9222, 1, output)
+            report = json.loads(output.read_text())
+            self.assertEqual(report["failureReason"], "native_app_window_not_focused")
+            self.assertEqual(report["attempts"], [])
+            self.assertFalse(report["completed"])
+
+    def test_adb_forward_removal_failure_does_not_discard_successful_tap(self):
+        actual = {"step": 1, "enabled": True, "action": "next",
+                  "viewport": {"width": 360, "height": 800},
+                  "points": [{"x": 288, "y": 640, "topmost": True}]}
+        def fake(serial, *arguments, timeout=35):
+            if arguments[:2] == ("forward", "--remove"):
+                raise OSError("transport gone")
+            return "1234"
+        with tempfile.TemporaryDirectory() as d:
+            output = Path(d) / "report.json"
+            with patch.object(mod, "dismiss_launcher"), \
+                    patch.object(mod, "require_focused_app"), \
+                    patch.object(mod, "adb", side_effect=fake), \
+                    patch.object(mod, "physical_display", return_value=(1080, 2400)), \
+                    patch.object(mod, "accessibility_xml", return_value="<hierarchy/>"), \
+                    patch.object(mod, "verified_webview_bounds", return_value=(0, 78, 1080, 2335)), \
+                    patch.object(mod, "read_native_webview", side_effect=[actual, {"step": 2}]), \
+                    patch.object(mod.time, "sleep"):
+                mod.touch_stage(9222, 1, output)
+            report = json.loads(output.read_text())
+            self.assertTrue(report["completed"])
+            self.assertEqual(report["touch"], {"x": 864, "y": 1884})
+
 if __name__ == "__main__":
     unittest.main()
