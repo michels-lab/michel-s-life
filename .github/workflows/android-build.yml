@@ -112,6 +112,7 @@ jobs:
 
       - name: Validate Android mobile UX layer
         run: |
+          python tools/test_android_candidate_emulator_profiles.py
           node --check android/android-bridge.js
           node --check android/mobile-experience.js
           node --check android/mobile-sections.js
@@ -343,11 +344,11 @@ jobs:
           arch: x86_64
           profile: pixel_6
           avd-name: michels-life-candidate-android16
-          # API 36 + gfxstream Vulkan/legacy swiftshader_indirect crashed after the
-          # installed WebView rendered on two clean hosted Linux runners. Use
-          # current supported SwiftShader GLES and disable Vulkan explicitly;
-          # never weaken native screenshot assertions to mask black frames.
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu swiftshader -feature -Vulkan
+          # The exact candidate emulator previously disappeared after its first
+          # rendered frame (ADB offline/device-not-found). Use the same software
+          # renderer that completed the Android 15 native probe; keep all real
+          # screenshot, touch, state and relaunch assertions unchanged.
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu software -feature -Vulkan
           disable-animations: true
           emulator-boot-timeout: 600
           script: bash android/tools/smoke_candidate_apk_install.sh
@@ -451,7 +452,10 @@ jobs:
           arch: x86_64
           profile: pixel_6
           avd-name: michels-life-candidate-android14
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu swiftshader_indirect -feature -Vulkan
+          # The exact candidate emulator exited during native captures (ADB
+          # offline/device-not-found). Reuse the software renderer that passed
+          # the Android 15 probe; preserve the same fail-closed app assertions.
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu software -feature -Vulkan
           disable-animations: true
           emulator-boot-timeout: 600
           script: bash android/tools/smoke_candidate_apk_install.sh
