@@ -1271,14 +1271,17 @@ try{
     const rc=e=>{const x=e?.getBoundingClientRect();return x?{left:x.left,right:x.right,top:x.top,bottom:x.bottom,width:x.width,height:x.height}:null};
     const buttonRect=next?.getBoundingClientRect();
     const hit=buttonRect?document.elementFromPoint(buttonRect.left+buttonRect.width/2,buttonRect.top+buttonRect.height/2):null;
+    const buttonStyle=next?getComputedStyle(next):null;
     return {viewport:{width:innerWidth,height:innerHeight},root:rc(root),card:rc(card),scroll:rc(scroll),actions:rc(actions),next:rc(next),
       hitAction:!!hit?.closest('[data-mlv200-onboard="next"]'),hiddenByNativeChrome:header?getComputedStyle(header).visibility==='hidden':true,
+      nextSelectable:buttonStyle?.userSelect!=='none'||buttonStyle?.webkitUserSelect!=='none',
       nextDisabled:!!next?.disabled,overflow:document.documentElement.scrollWidth-innerWidth};
   });
   ok(onboardingActionGeometry.scroll?.height>100,'Android onboarding lacks a bounded content scroller: '+JSON.stringify(onboardingActionGeometry));
   ok(onboardingActionGeometry.hiddenByNativeChrome,'Android app navigation obscures the onboarding wizard: '+JSON.stringify(onboardingActionGeometry));
   ok(onboardingActionGeometry.next&&!onboardingActionGeometry.nextDisabled,'Continue missing or disabled despite checked goals: '+JSON.stringify(onboardingActionGeometry));
   ok(onboardingActionGeometry.hitAction,'Continue is not the topmost touch target: '+JSON.stringify(onboardingActionGeometry));
+  ok(!onboardingActionGeometry.nextSelectable,'Android Continue text can open the native selection toolbar and intercept a real tap: '+JSON.stringify(onboardingActionGeometry));
   ok(onboardingActionGeometry.next.bottom<=onboardingActionGeometry.viewport.height-35,'Continue is beneath Android navigation gesture area: '+JSON.stringify(onboardingActionGeometry));
   ok(onboardingActionGeometry.overflow<=2,'Onboarding introduced horizontal overflow: '+JSON.stringify(onboardingActionGeometry));
 
