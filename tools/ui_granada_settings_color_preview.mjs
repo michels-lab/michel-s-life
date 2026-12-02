@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 
 const url=process.env.MLV_UI_URL||'http://127.0.0.1:4173';
 const browser=await chromium.launch({headless:true});
-const testWindows=[{width:1450,height:920},{width:360,height:740}];
+const testWindows=[{width:1450,height:920},{width:412,height:915},{width:360,height:740}];
 const assert=(ok,reason)=>{if(!ok)throw new Error(reason)};
 
 async function run(viewport){
@@ -28,11 +28,20 @@ async function run(viewport){
       color.value=chosen;
       color.dispatchEvent(new Event('input',{bubbles:true}));
       const preview=document.querySelector('#ml-granada-color-floating-preview');
+      const sidebar=preview?.querySelector('[data-ml-sidebar]');
+      const rect=preview?.getBoundingClientRect();
       return {
         missing:false,value:color.value,
         preview:!!preview&&preview.style.display==='block',
         focusCard:!!preview?.querySelector('[data-ml-focus-title]'),
         alarmCard:!!preview?.querySelector('[data-ml-alarm-title]'),
+        sidebar:!!sidebar&&['[data-ml-sidebar-active]','[data-ml-sidebar-muted]','[data-ml-sidebar-settings]'].every(s=>!!sidebar.querySelector(s)),
+        sidebarColors:sidebar?{
+          active:getComputedStyle(sidebar.querySelector('[data-ml-sidebar-active]')).backgroundColor,
+          secondary:getComputedStyle(sidebar.querySelector('[data-ml-sidebar-muted]')).color,
+          surface:getComputedStyle(sidebar).backgroundColor
+        }:null,
+        bounds:rect?{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height}:null,
         applied:document.documentElement.style.getPropertyValue('--text').trim(),
         persisted:JSON.parse(localStorage.getItem('michelsLife.granadaColorPreview.v1')||'{}').text
       };
@@ -41,6 +50,12 @@ async function run(viewport){
     assert(selected.value==='#d0ecf8','Picker value was not applied: '+JSON.stringify(selected));
     assert(selected.preview&&selected.focusCard&&selected.alarmCard,
       'Contextual preview missing chapter/focus/alarm: '+JSON.stringify(selected));
+    assert(selected.sidebar,'Contextual preview is missing the sidebar/navigation sample: '+JSON.stringify(selected));
+    assert(selected.sidebarColors.active&&selected.sidebarColors.secondary&&selected.sidebarColors.surface,
+      'Sidebar sample is not painted from the selected palette: '+JSON.stringify(selected));
+    assert(selected.bounds&&selected.bounds.left>=0&&selected.bounds.top>=0&&
+      selected.bounds.right<=viewport.width&&selected.bounds.bottom<=viewport.height,
+      'Floating preview is clipped outside the viewport: '+JSON.stringify(selected.bounds));
     assert(selected.applied==='#d0ecf8'&&selected.persisted==='#d0ecf8',
       'Color not live/persisted: '+JSON.stringify(selected));
     await page.evaluate(()=>window.LeftNavV30171.route('dashboard'));
