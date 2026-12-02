@@ -26561,6 +26561,21 @@ body.v30137-drag-active #v30137DragTargets{opacity:1;transform:translate(-50%,0)
 if(window.DragDropV30137)return;
 const VERSION='3.0.137',STAGES=['morning','afternoon','night'];
 let drag=null,decorating=false;
+const SEASONAL_ES=[
+ {season:'Invierno profundo',note:'Luz fría · comienzo limpio'},
+ {season:'Febrero sereno',note:'Calidez · cuidado · impulso'},
+ {season:'Inicio de primavera',note:'Brotes nuevos · movimiento renovado'},
+ {season:'Lluvia primaveral',note:'Lluvia · renovación · crecimiento'},
+ {season:'Primavera plena',note:'Florecer · construir · expandirse'},
+ {season:'Inicio del verano',note:'Días luminosos · energía abierta'},
+ {season:'Verano pleno',note:'Luz larga · impulso total'},
+ {season:'Final del verano',note:'Luz cálida · cerrar la estación con fuerza'},
+ {season:'Inicio del otoño',note:'Cambio dorado · afinar la rutina'},
+ {season:'Halloween',note:'Energía nocturna · detalles más marcados'},
+ {season:'Final del otoño',note:'Luz ámbar · cerrar bien el año'},
+ {season:'Temporada festiva',note:'Luces de invierno · brillo de fin de año'}
+];
+function isSpanish(){return window.MichelsLifeI18n?.language==='es'}
 function S(){state.settings=state.settings||{};return state.settings}
 function esc(v){return String(v==null?'':v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 function today(){try{return typeof dateKey==='function'?dateKey():new Date().toISOString().slice(0,10)}catch(e){return new Date().toISOString().slice(0,10)}}
@@ -26692,6 +26707,7 @@ console.info("Michel's Life build "+VERSION+' unified drag & drop planning loade
 if(window.SeasonalMonthV30146)return;
 const VERSION='3.0.147';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_ES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const META=[
  {icon:'❄',season:'Deep winter',note:'Cold light · clean start',motifs:['❄','✦','❄']},
  {icon:'♡',season:'Soft February',note:'Warmth · care · momentum',motifs:['♡','✦','♡']},
@@ -26726,7 +26742,7 @@ function ensure(){
  return !!ctx;
 }
 function resize(){if(!canvas||!hero)return;const r=hero.getBoundingClientRect();const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));const w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';ctx&&ctx.setTransform(dpr,0,0,dpr,0,0);particles=[]}}
-function updateMonth(){if(!ensure())return;const i=new Date().getMonth(),m=META[i],panel=document.getElementById('v176StatusPanel');panel.dataset.v30146Month=String(i+1);monthEl.querySelector('.v30146-month-icon').textContent=m.icon;monthEl.querySelector('.v30146-month-name').textContent=MONTHS[i];monthEl.querySelector('.v30146-season').textContent=m.season;monthEl.querySelector('.v30146-note').textContent=m.note;monthEl.querySelector('.v30146-motifs').innerHTML=m.motifs.map(x=>'<span class="v30146-motif">'+x+'</span>').join('');monthEl.style.display='';canvas.style.display=enabled()?'':'none';if(sceneMonth!==i+1){sceneMonth=i+1;particles=[]}}
+function updateMonth(){if(!ensure())return;const i=new Date().getMonth(),m=META[i],es=isSpanish(),localized=SEASONAL_ES[i],panel=document.getElementById('v176StatusPanel');panel.dataset.v30146Month=String(i+1);monthEl.querySelector('.v30146-month-icon').textContent=m.icon;monthEl.querySelector('.v30146-month-name').textContent=es?MONTHS_ES[i]:MONTHS[i];monthEl.querySelector('.v30146-season').textContent=es?localized.season:m.season;monthEl.querySelector('.v30146-note').textContent=es?localized.note:m.note;monthEl.querySelector('.v30146-motifs').innerHTML=m.motifs.map(x=>'<span class="v30146-motif">'+x+'</span>').join('');monthEl.style.display='';canvas.style.display=enabled()?'':'none';if(sceneMonth!==i+1){sceneMonth=i+1;particles=[]}}
 function rnd(a,b){return a+Math.random()*(b-a)}
 function cloudObj(w,h,index){return {type:'cloud',x:rnd(-w,w*.85),y:rnd(12,h*.58),s:rnd(56,105),vx:rnd(22,38),a:rnd(.46,.72),phase:index}}
 function initScene(w,h,m){particles=[];
@@ -26764,11 +26780,12 @@ function tick(ts){
 }
 function start(){if(!ensure())return;updateMonth();if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}}
 function decorate(){updateMonth();start()}
-function settingsCard(){const on=enabled(),i=new Date().getMonth();return `<section class="card v30146-season-settings"><div class="section-title"><div><h2>Seasonal panel</h2><p>Canvas-driven animated month scene.</p></div></div><div class="v30146-row"><div><b>${MONTHS[i]} · ${META[i].season}</b><div class="muted" style="margin-top:3px">Real frame-by-frame motion for clouds, rain, leaves, petals, Halloween, snow and lights.</div></div><select id="v30146SeasonalEnabled"><option value="true" ${on?'selected':''}>Animated decoration on</option><option value="false" ${!on?'selected':''}>Animated decoration off</option></select></div></section>`}
+function settingsCard(){const on=enabled(),i=new Date().getMonth(),es=isSpanish(),m=META[i],localized=SEASONAL_ES[i];return `<section class="card v30146-season-settings"><div class="section-title"><div><h2>${es?'Panel estacional':'Seasonal panel'}</h2><p>${es?'Escena mensual animada en lienzo.':'Canvas-driven animated month scene.'}</p></div></div><div class="v30146-row"><div><b>${es?MONTHS_ES[i]:MONTHS[i]} · ${es?localized.season:m.season}</b><div class="muted" style="margin-top:3px">${es?'Movimiento cuadro a cuadro para nubes, lluvia, hojas, pétalos, Halloween, nieve y luces.':'Real frame-by-frame motion for clouds, rain, leaves, petals, Halloween, snow and lights.'}</div></div><select id="v30146SeasonalEnabled"><option value="true" ${on?'selected':''}>${es?'Decoración animada activada':'Animated decoration on'}</option><option value="false" ${!on?'selected':''}>${es?'Decoración animada desactivada':'Animated decoration off'}</option></select></div></section>`}
 const baseSettings=window.renderSettings;if(typeof baseSettings==='function'&&!baseSettings.__v30146){const w=function(){return String(baseSettings.apply(this,arguments)||'')+settingsCard()};w.__v30146=true;window.renderSettings=w;try{renderSettings=w}catch(e){}}
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='v30146SeasonalEnabled'){S().seasonalPanelEnabled=e.target.value!=='false';saveNow();particles=[];decorate()}},true);
 const oldRender=window.renderAll;if(typeof oldRender==='function'&&!oldRender.__v30146){const w=function(){const r=oldRender.apply(this,arguments);setTimeout(decorate,0);setTimeout(decorate,180);return r};w.__v30146=true;window.renderAll=w;try{renderAll=w}catch(e){}}
 window.addEventListener('resize',()=>{resize();particles=[]});
+window.addEventListener('michelslife:languagechange',updateMonth);
 setInterval(updateMonth,3000);setTimeout(start,0);setTimeout(start,220);
 window.SeasonalMonthV30146={decorate,start,frameCount:()=>frameCount,month:()=>MONTHS[new Date().getMonth()],enabled};window.__MICHELS_LIFE_BUILD__=VERSION;
 console.info("Michel's Life build "+VERSION+' — canvas seasonal motion loaded');
