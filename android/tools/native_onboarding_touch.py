@@ -10,9 +10,11 @@ Signed Direct APKs never enable WebView DevTools; use the legacy native path.
 import argparse
 import json
 import re
+import struct
 import subprocess
 import time
 from pathlib import Path
+import zlib
 from native_webview_state_probe import read_webview
 
 PKG = "com.michelslab.michelslife"
@@ -64,6 +66,85 @@ def screen_size():
     return int(m.group(1)),int(m.group(2))
 
 
+def map_native_point(point, size, viewport):
+    """Map a read-only WebView point to native display pixels; reject invalid geometry."""
+    vw,vh=viewport.get("width"),viewport.get("height")
+    if not all(isinstance(v,(int,float)) and 200<=v<=2600 for v in (vw,vh)):
+        return None
+    if not all(isinstance(v,(int,float)) for v in (point.get("x"),point.get("y"))):
+        return None
+    x=round(float(point["x"])*size[0]/vw)
+    y=round(float(point["y"])*size[1]/vh)
+    return (x,y) if 0<x<size[0] and 0<y<size[1] else None
+
+
+def valid_png(data):
+    """Validate screenshot container chunks and CRCs without external packages."""
+    if not data.startswith(bytes.fromhex("89504e470d0a1a0a")):
+        return False
+    offset=8
+    has_header=has_pixels=has_end=False
+    while offset+12<=len(data):
+        length=struct.unpack(">I",data[offset:offset+4])[0]
+        end=offset+12+length
+        if end>len(data):
+            return False
+        kind=data[offset+4:offset+8]
+        payload=data[offset+8:offset+8+length]
+        expected=struct.unpack(">I",data[offset+8+length:end])[0]
+        if zlib.crc32(kind+payload)&0xffffffff!=expected:
+            return False
+        if kind==b"IHDR":
+            if length!=13 or min(struct.unpack(">II",payload[:8]))<=0:
+                return False
+            has_header=True
+        elif kind==b"IDAT":
+            has_pixels=True
+        elif kind==b"IEND":
+            has_end=length==0 and end==len(data)
+            break
+        offset=end
+    return has_header and has_pixels and has_end
+
+
+def capture_failure_evidence(output, actual, size, attempts):
+    """Persist only native geometry, tap outcomes and a real screenshot on failure."""
+    output=Path(output)
+    screenshot=output.with_name(output.stem+"-native-failure.png")
+    screenshot_saved=False
+    try:
+        result=subprocess.run(["adb","exec-out","screencap","-p"],check=False,
+                              stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=20)
+        if result.returncode==0 and len(result.stdout)>30000 and valid_png(result.stdout):
+            screenshot.write_bytes(result.stdout)
+            screenshot_saved=True
+    except (OSError,subprocess.TimeoutExpired):
+        pass
+    try:
+        last_anr=adb("shell","dumpsys","activity","lastanr",timeout=15)
+    except (OSError,subprocess.SubprocessError):
+        last_anr=""
+    lowered=last_anr.lower()
+    points=[]
+    for point in actual.get("points",[]):
+        mapped=map_native_point(point,size,actual.get("viewport",{}))
+        if mapped:
+            points.append({"cssX":point.get("x"),"cssY":point.get("y"),
+                           "nativeX":mapped[0],"nativeY":mapped[1],
+                           "webViewHitTarget":bool(point.get("topmost"))})
+    output.write_text(json.dumps({
+        "native":True,"completed":False,"before":actual.get("step"),
+        "after":actual.get("step"),"action":actual.get("action"),
+        "devicePixels":{"width":size[0],"height":size[1]},
+        "webViewViewport":actual.get("viewport"),"button":actual.get("button"),
+        "points":points,"attempts":attempts,
+        "failureEvidence":{"nativeScreenshotSaved":screenshot_saved,
+          "pixelLauncherAnrInLastAnr":"com.google.android.apps.nexuslauncher" in lowered or "pixel launcher" in lowered,
+          "lastAnrAvailable":bool(last_anr)}
+    },indent=2)+"\n",encoding="utf-8")
+    return screenshot_saved
+
+
 def safe_stage(port):
     result=read_webview(port,STEP_JS)
     if not isinstance(result,dict):
@@ -83,18 +164,17 @@ def touch_stage(port, expected, output):
     if not actual.get("enabled"):
         raise RuntimeError(f"Native onboarding step {expected} has a disabled action")
     viewport=actual.get("viewport",{})
-    vw,vh=viewport.get("width"),viewport.get("height")
-    if not all(isinstance(x,(int,float)) and 200<=x<=2600 for x in (vw,vh)):
+    if not map_native_point({"x":1,"y":1},size,viewport):
         raise RuntimeError("Invalid real WebView viewport; cannot derive native tap coordinates")
     goal=expected+1 if expected<3 else "done"
     attempts=[]
     for point in actual.get("points",[]):
         if not point.get("topmost"):
             continue
-        x=round(float(point["x"])*size[0]/vw)
-        y=round(float(point["y"])*size[1]/vh)
-        if not (0<x<size[0] and 0<y<size[1]):
+        mapped=map_native_point(point,size,viewport)
+        if not mapped:
             continue
+        x,y=mapped
         adb("shell","input","tap",x,y)
         time.sleep(0.7)
         current=None
@@ -113,10 +193,7 @@ def touch_stage(port, expected, output):
                 raise RuntimeError(f"Native onboarding changed unexpectedly to {current['step']}")
             time.sleep(0.55)
         attempts.append({"x":x,"y":y,"after":current["step"] if current else "unavailable"})
-    Path(output).write_text(json.dumps({
-        "native":True,"completed":False,"before":expected,
-        "after":actual["step"],"attempts":attempts
-    },indent=2)+"\n",encoding="utf-8")
+    capture_failure_evidence(output,actual,size,attempts)
     raise RuntimeError(f"Native onboarding step {expected} did not advance after {len(attempts)} verified real taps")
 
 
@@ -126,6 +203,9 @@ def self_test():
     for css_w,css_h,device_w,device_h in ((360,800,1080,2400),(393,873,1179,2619)):
         x,y=round(300*device_w/css_w),round(670*device_h/css_h)
         assert 0<x<device_w and 0<y<device_h
+    assert map_native_point({"x":100,"y":700},(1080,2400),{"width":393,"height":873})==(275,1924)
+    assert map_native_point({"x":-1,"y":700},(1080,2400),{"width":393,"height":873}) is None
+    assert map_native_point({"x":100,"y":700},(1080,2400),{"width":0,"height":873}) is None
     assert "data-mlv200-onboard" in STEP_JS
     assert "elementFromPoint" in STEP_JS
     assert "michelsLife.onboarding.v30200" in STEP_JS
