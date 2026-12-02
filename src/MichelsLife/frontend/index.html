@@ -26561,21 +26561,6 @@ body.v30137-drag-active #v30137DragTargets{opacity:1;transform:translate(-50%,0)
 if(window.DragDropV30137)return;
 const VERSION='3.0.137',STAGES=['morning','afternoon','night'];
 let drag=null,decorating=false;
-const SEASONAL_ES=[
- {season:'Invierno profundo',note:'Luz fría · comienzo limpio'},
- {season:'Febrero sereno',note:'Calidez · cuidado · impulso'},
- {season:'Inicio de primavera',note:'Brotes nuevos · movimiento renovado'},
- {season:'Lluvia primaveral',note:'Lluvia · renovación · crecimiento'},
- {season:'Primavera plena',note:'Florecer · construir · expandirse'},
- {season:'Inicio del verano',note:'Días luminosos · energía abierta'},
- {season:'Verano pleno',note:'Luz larga · impulso total'},
- {season:'Final del verano',note:'Luz cálida · cerrar la estación con fuerza'},
- {season:'Inicio del otoño',note:'Cambio dorado · afinar la rutina'},
- {season:'Halloween',note:'Energía nocturna · detalles más marcados'},
- {season:'Final del otoño',note:'Luz ámbar · cerrar bien el año'},
- {season:'Temporada festiva',note:'Luces de invierno · brillo de fin de año'}
-];
-function isSpanish(){return window.MichelsLifeI18n?.language==='es'}
 function S(){state.settings=state.settings||{};return state.settings}
 function esc(v){return String(v==null?'':v).replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]))}
 function today(){try{return typeof dateKey==='function'?dateKey():new Date().toISOString().slice(0,10)}catch(e){return new Date().toISOString().slice(0,10)}}
@@ -26742,6 +26727,21 @@ function ensure(){
  return !!ctx;
 }
 function resize(){if(!canvas||!hero)return;const r=hero.getBoundingClientRect();const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));const w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';ctx&&ctx.setTransform(dpr,0,0,dpr,0,0);particles=[]}}
+const SEASONAL_ES=[
+ {season:'Invierno profundo',note:'Luz fría · comienzo limpio'},
+ {season:'Febrero sereno',note:'Calidez · cuidado · impulso'},
+ {season:'Inicio de primavera',note:'Brotes nuevos · movimiento renovado'},
+ {season:'Lluvia primaveral',note:'Lluvia · renovación · crecimiento'},
+ {season:'Primavera plena',note:'Florecer · construir · expandirse'},
+ {season:'Inicio del verano',note:'Días luminosos · energía abierta'},
+ {season:'Verano pleno',note:'Luz larga · impulso total'},
+ {season:'Final del verano',note:'Luz cálida · cerrar la estación con fuerza'},
+ {season:'Inicio del otoño',note:'Cambio dorado · afinar la rutina'},
+ {season:'Halloween',note:'Energía nocturna · detalles más marcados'},
+ {season:'Final del otoño',note:'Luz ámbar · cerrar bien el año'},
+ {season:'Temporada festiva',note:'Luces de invierno · brillo de fin de año'}
+];
+function isSpanish(){return window.MichelsLifeI18n?.language==='es'}
 function updateMonth(){if(!ensure())return;const i=new Date().getMonth(),m=META[i],es=isSpanish(),localized=SEASONAL_ES[i],panel=document.getElementById('v176StatusPanel');panel.dataset.v30146Month=String(i+1);monthEl.querySelector('.v30146-month-icon').textContent=m.icon;monthEl.querySelector('.v30146-month-name').textContent=es?MONTHS_ES[i]:MONTHS[i];monthEl.querySelector('.v30146-season').textContent=es?localized.season:m.season;monthEl.querySelector('.v30146-note').textContent=es?localized.note:m.note;monthEl.querySelector('.v30146-motifs').innerHTML=m.motifs.map(x=>'<span class="v30146-motif">'+x+'</span>').join('');monthEl.style.display='';canvas.style.display=enabled()?'':'none';if(sceneMonth!==i+1){sceneMonth=i+1;particles=[]}}
 function rnd(a,b){return a+Math.random()*(b-a)}
 function cloudObj(w,h,index){return {type:'cloud',x:rnd(-w,w*.85),y:rnd(12,h*.58),s:rnd(56,105),vx:rnd(22,38),a:rnd(.46,.72),phase:index}}
