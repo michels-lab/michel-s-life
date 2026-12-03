@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 from pathlib import Path
+import argparse
 import hashlib
 
 ROOT=Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument('--index', type=Path, default=ROOT/'src/MichelsLife/frontend/index.html')
+args = parser.parse_args()
 
 def text(path):
     return path.read_text(encoding='utf-8',errors='replace')
@@ -39,7 +43,7 @@ for path,expected in expected_git_blobs.items():
     actual=git_blob_sha(path)
     assert actual==expected, f"canonical brand asset drift: {path} {actual} != {expected}"
 
-frontend=text(ROOT/'src/MichelsLife/frontend/index.html')
+frontend=text(args.index)
 for marker in (
     'assets/michels_life_app_icon.svg',
     'assets/michels_life_mark.svg',

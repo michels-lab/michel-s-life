@@ -1,18 +1,18 @@
 # Michel's Life
 
-## Última estable verificada — 23 de noviembre de 2026
+## Última estable verificada — 27 de noviembre de 2026
 
-**Windows 3.0.231 + Android Direct 0.2.20 (versionCode22)** es la [última release pública oficial](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.231-android-v0.2.20). Publicada **2026-11-23 20:13:17 UTC (14:13 Saltillo)**, `draft=false`, `prerelease=false`, **13 assets** con manifiesto, checksums y certificado Android de producción.
+**Windows 3.0.235 + Android Direct 0.2.24 (versionCode 26)** se publicó el **2026-11-27 a las 09:33:26 UTC**, con 13 archivos, incluidos el instalador Windows, el APK Direct, los checksums y la procedencia vinculada al commit fuente `f215871229b262abe79b86efa87131692f25e0eb`. [Descargas oficiales](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.235-android-v0.2.24).
 
-**Evidencia verificable:** commit fuente exacto `9ce4881b93e16f378f7f78c1808c897d385d67fc`; [source CI #45245978185](https://github.com/michels-lab/michel-s-life/actions/runs/45245978185) **SUCCESS** con nueve suites del mismo SHA y los cuatro jobs `exact-source`, `windows / build`, `android / android`, `signed-native-android15` **SUCCESS**; [destino publisher #45256957584](https://github.com/michels-lab/michel-s-life-releases/actions/runs/45256957584) **SUCCESS**, mismo SHA, 13 archivos inspeccionados y descarga de control.
+[Auditoría de desarrollo y validaciones](GIT_AUDIT_LOG.md).
 
-**Cambio de interfaz ya instalado en las builds públicas:** [PR #230](https://github.com/michels-lab/michel-s-life/pull/230) — Mozart Sonata K.545 y Chaikovski Oración matinal Op.39/1 ahora aparecen en una sección **Música clásica** con botones visibles y reproducibles sin desplegar Audio, tanto en Windows como Android. Las ocho ambientaciones anteriores y los tonos de fin de Pomodoro se conservan. **Son fragmentos breves sintetizados, no obras completas ni grabaciones comerciales.** [PR #229](https://github.com/michels-lab/michel-s-life/pull/229) añadió una comprobación real Android15 de actualización in-place de las APK firmadas anteriores, UID invariable; no lee ni garantiza el contenido privado WebView en el Galaxy.
+## Historial — estable del 23 de noviembre de 2026
 
-**Pendientes de aceptación del propietario:** escuchar/ver en equipos físicos, Samsung Doze/bloqueo/MP3, preservación de los datos personales al actualizar, Supabase/Google reales, issue #168 y QA de apariencia. Progreso integral **7/15 = 47%**, sin aumentar artificialmente. La versión anterior **3.0.230/0.2.19** permanece disponible y no fue sobrescrita.
+**Windows 3.0.231 + Android Direct 0.2.20 (versionCode 22)** incorporó los fragmentos sintetizados de Mozart y Chaikovski en Música clásica y una comprobación en emulador Android 15 de actualización entre APK firmadas con UID invariable. [Release histórica](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.231-android-v0.2.20), [PR #230](https://github.com/michels-lab/michel-s-life/pull/230), [PR #229](https://github.com/michels-lab/michel-s-life/pull/229).
 
 ---
 
-## Desarrollo activo — Granada 24-nov-2026 (NO publicado)
+## Historial de desarrollo — Granada 24-nov-2026
 
 **24-nov: causa raíz reproducida y corregida en candidato.** El limpiador histórico `v153-no-coins-english-cleanup-script` reescribía todas las hojas DOM, incluso scripts, eliminando espacios/monedas. Reproduce exactamente 4 tamaños de código alterado del CI de #168. Se limita a UI de badges, excluye fuente, estilos y contenido editable y conserva XP; se agrega regresión de ejecución. También se incorpora [PR #234](https://github.com/michels-lab/michel-s-life/pull/234) (diez nuevos tonos de alarma), se corrige preflight `versionCode 23` y se mantienen gates exactos. Ningún nuevo release hasta CI y firma/publicación verificadas.
 

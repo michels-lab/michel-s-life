@@ -143,8 +143,7 @@ test('Windows notifications consume the one canonical Focus timer',()=>{
   assert.match(android,/if\(api\.applyPreset\('custom',work,rest\)===true\)clearDurationDraft\(\)/);
 });
 
-test('Windows and Android package the same immersion module once',()=>{
-  assert.match(loader,/FOCUS_LOADER_MARKER/);
-  assert.match(loader,/text = text\.replace\(FOCUS_LOADER_MARKER, ''\)/);
+test('Windows and Android bundle the same immersion source',()=>{
+  assert.match(loader,/FOCUS_LOADER_MARKER = '<script src="focus-immersive\.js"/);
   assert.match(bundler,/dst\.writestr\("focus-immersive\.js", immersion\.read_bytes\(\)\)/);
 });
