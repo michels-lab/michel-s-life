@@ -11,8 +11,17 @@ if($Version -notmatch '^3\.0\.[0-9]+$' -or [version]$Version -le [version]'3.0.2
 if((git rev-parse HEAD).Trim() -cne $SourceSha){throw 'Upgrade source mismatch.'}
 $pkg=(Resolve-Path $PackageDir).Path
 if((Get-Content (Join-Path $pkg 'windows-source-sha.txt') -Raw).Trim() -cne $SourceSha){throw 'Upgrade package source mismatch.'}
-$base='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.234-android-v0.2.23/'
-$oldName='MichelsLife-Setup-v3.0.234.exe'
+# Pin the exact public predecessor for the current candidate and the next
+# releasable Windows version. Future versions must add an independently verified
+# predecessor; never silently test an older upgrade path.
+$priorPins=@{
+    '3.0.235'=@{version='3.0.234';tag='v3.0.234-android-v0.2.23';setup='9f60ed00e60c786fb49b61adcd552ac2b7bdfc0b7b45ba413f128ecf7d990984';sidecar='d9ef21a54c6238eb9ff902426273e7414633c2291494e9f423eb7baad18fc1be'}
+    '3.0.236'=@{version='3.0.235';tag='v3.0.235-android-v0.2.24';setup='2c60bfaeed2a857cf3e9352c992d11945e3cb7b473dcc3b52a508c6f5fafab51';sidecar='11be518b7b4cf482755e8ff195bd5db126e995cde8a1ec493335b9e080bf1df5'}
+}
+if(-not $priorPins.ContainsKey($Version)){throw 'No independently pinned immediately preceding stable Windows release for this candidate.'}
+$prior=$priorPins[$Version]
+$base="https://github.com/michels-lab/michel-s-life-releases/releases/download/$($prior.tag)/"
+$oldName="MichelsLife-Setup-v$($prior.version).exe"
 $newName="MichelsLife-Setup-v$Version.exe"
 $newSetup=Join-Path $pkg $newName
 $root=Join-Path $env:RUNNER_TEMP ('mlv-upgrade-'+[guid]::NewGuid().ToString('N'))
@@ -23,7 +32,7 @@ $profileRoot=Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'Michel
 if(Test-Path $profileRoot){throw 'Upgrade smoke must start with a fresh hosted user profile.'}
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 $out=(Resolve-Path $OutputDir).Path
-$report=[ordered]@{schema='michelslab-windows-upgrade-v1';source_commit=$SourceSha;from_version='3.0.234';to_version=$Version;status='FAIL';checks=@();prior_setup_sha256='';candidate_setup_sha256='';profile_files_verified=0;synthetic_backup_sha256=''}
+$report=[ordered]@{schema='michelslab-windows-upgrade-v1';source_commit=$SourceSha;from_version=$prior.version;prior_release_tag=$prior.tag;to_version=$Version;status='FAIL';checks=@();prior_setup_sha256='';candidate_setup_sha256='';profile_files_verified=0;synthetic_backup_sha256=''}
 function Verify-File([string]$File,[string]$Checksum){
     $fields=((Get-Content $Checksum -Raw).Trim() -split '\s+')
     if($fields.Count -ne 2 -or $fields[0] -notmatch '^[0-9a-fA-F]{64}$' -or $fields[1].TrimStart('*') -cne [IO.Path]::GetFileName($File)){throw 'Checksum sidecar identity invalid.'}
@@ -58,9 +67,11 @@ try {
         curl.exe --fail --location --retry 3 --retry-delay 2 --max-time 180 --output $dest ($base+$name)
         if($LASTEXITCODE -ne 0){throw 'Pinned previous installer download failed.'}
     }
+    if((Get-FileHash "$oldSetup.sha256" -Algorithm SHA256).Hash.ToLowerInvariant() -cne $prior.sidecar){throw 'Pinned prior checksum sidecar digest mismatch.'}
     $report.prior_setup_sha256=Verify-File $oldSetup "$oldSetup.sha256"
+    if($report.prior_setup_sha256 -cne $prior.setup){throw 'Pinned prior public Setup digest mismatch.'}
     $report.candidate_setup_sha256=Verify-File $newSetup "$newSetup.sha256"
-    $exe=Install-Setup $oldSetup '3.0.234'
+    $exe=Install-Setup $oldSetup $prior.version
     pwsh -NoProfile -File tools/windows_launch_smoke.ps1 -ExePath $exe -MinimumAliveSeconds 18 -WindowTimeoutSeconds 40 -EvidencePath (Join-Path $out 'prior-launch.txt')
     if($LASTEXITCODE -ne 0){throw 'Previous stable executable failed to launch.'}
     $report.checks+=@('prior-stable-installed-and-launched')
