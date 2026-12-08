@@ -5,6 +5,10 @@ function ok(v,m){if(!v)throw new Error(m)}
 
 const MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const MONTHS_ES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const SEASONS_EN=['Deep winter','Soft February','Early spring','Spring rain','Full spring','Early summer','High summer','Late summer','Early autumn','Halloween','Late autumn','Holiday season'];
+const SEASONS_ES=['Invierno profundo','Febrero sereno','Inicio de primavera','Lluvia primaveral','Primavera plena','Inicio del verano','Verano pleno','Final del verano','Inicio del otoño','Halloween','Final del otoño','Temporada festiva'];
+const NOTES_EN=['Cold light · clean start','Warmth · care · momentum','New growth · fresh movement','Rain · reset · grow','Bloom · build · expand','Bright days · open energy','Long light · full momentum','Warm light · finish the season strong','Golden shift · sharpen the routine','Night energy · sharper edges','Amber light · close the year well','Winter lights · year-end glow'];
+const NOTES_ES=['Luz fría · comienzo limpio','Calidez · cuidado · impulso','Brotes nuevos · movimiento renovado','Lluvia · renovación · crecimiento','Florecer · construir · expandirse','Días luminosos · energía abierta','Luz larga · impulso total','Luz cálida · cerrar la estación con fuerza','Cambio dorado · afinar la rutina','Energía nocturna · detalles más marcados','Luz ámbar · cerrar bien el año','Luces de invierno · brillo de fin de año'];
 
 async function snapshot(page){
   return page.evaluate(()=>{
@@ -79,10 +83,13 @@ async function switchTabAndMeasure(page,tabId){
 function assertCopy(samples,language){
   const monthIndex=new Date().getMonth();
   const expected=language==='es'?MONTHS_ES[monthIndex]:MONTHS_EN[monthIndex];
+  const expectedSeason=language==='es'?SEASONS_ES[monthIndex]:SEASONS_EN[monthIndex];
+  const expectedNote=language==='es'?NOTES_ES[monthIndex]:NOTES_EN[monthIndex];
   for(const x of samples){
     ok(x.language===language,'Unexpected language during animation sampling: '+JSON.stringify(x));
     ok(x.month===expected,'Seasonal month copy changed language or was rewritten unexpectedly: '+JSON.stringify({expected,x}));
-    ok(x.season&&x.note,'Seasonal season/note copy disappeared: '+JSON.stringify(x));
+    ok(x.season===expectedSeason,'Seasonal title is not localized: '+JSON.stringify({expectedSeason,x}));
+    ok(x.note===expectedNote,'Seasonal note is not localized: '+JSON.stringify({expectedNote,x}));
   }
 }
 

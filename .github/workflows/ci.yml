@@ -46,7 +46,12 @@ jobs:
         run: python tools/materialize_host_source.py
 
       - name: Release-readiness smoke tests
-        run: python tools/release_smoke_test.py
+        run: |
+          python tools/release_smoke_test.py --validate-generated-index
+          git diff --exit-code -- src/MichelsLife/frontend/index.html
+
+      - name: Verify retry-safe frontend loader generation
+        run: python -B tools/test_enable_i18n.py
 
       - name: Shared release asset resolver tests
         run: python tools/test_download_release_asset.py
@@ -55,9 +60,12 @@ jobs:
         run: node --test tools/test_unified_release_gate_3223.mjs tools/test_unified_release_gate_3235.mjs
 
       - name: Canonical frontend validation
+        run: node --check src/MichelsLife/frontend/i18n.js
+
+      - name: Verify onboarding blocks background navigation
         run: |
-          python tools/validate_generated_index.py --index src/MichelsLife/frontend/index.html
-          node --check src/MichelsLife/frontend/i18n.js
+          node --check tools/test_onboarding_navigation_boundary.mjs
+          node --test tools/test_onboarding_navigation_boundary.mjs
 
       - name: Verify Chapter artwork recovery, Pomodoro and Windows/Android alarm contracts
         run: |

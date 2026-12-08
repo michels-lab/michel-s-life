@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 import uuid
 import xml.etree.ElementTree as ET
@@ -307,6 +308,63 @@ def require_focused_app(serial):
         raise RuntimeError("native_app_window_not_focused")
 
 
+def capture_failure_evidence(output, serial, actual, display, rect, report):
+    """Collect diagnostics on isolated CI only; never weaken touch acceptance."""
+    output = Path(output)
+    screenshot = output.with_name(output.stem + "-native-failure.png")
+    part = screenshot.with_suffix(".png.partial")
+    screenshot_saved = False
+    launcher_anr = False
+    anr_available = False
+    if os.environ.get("GITHUB_ACTIONS") == "true" and serial == SERIAL:
+        try:
+            inventory = adb(serial, "devices", "-l", timeout=12)
+            rows = [line.split() for line in inventory.splitlines()
+                    if line.strip() and not line.startswith("List of devices attached")]
+            if len(rows) == 1 and rows[0][:2] == [serial, "device"]:
+                output.parent.mkdir(parents=True, exist_ok=True)
+                screenshot.unlink(missing_ok=True)
+                result = subprocess.run(["adb", "-s", serial, "exec-out", "screencap", "-p"],
+                                        capture_output=True, timeout=20, check=False)
+                if result.returncode == 0 and len(result.stdout) > 30000:
+                    part.write_bytes(result.stdout)
+                    tools_dir = str(Path(__file__).resolve().parents[2] / "tools")
+                    if tools_dir not in sys.path:
+                        sys.path.insert(0, tools_dir)
+                    from android_emulator_evidence_manifest import png_shape
+                    if png_shape(part) == tuple(display):
+                        os.replace(part, screenshot)
+                        screenshot_saved = True
+                raw = adb(serial, "shell", "dumpsys", "activity", "lastanr", timeout=15).lower()
+                anr_available = bool(raw.strip())
+                launcher_anr = ("com.google.android.apps.nexuslauncher" in raw or "pixel launcher" in raw)
+        except (RuntimeError, OSError, ValueError, subprocess.SubprocessError, ImportError):
+            pass
+        finally:
+            try:
+                part.unlink(missing_ok=True)
+            except OSError:
+                pass
+    viewport = actual.get("viewport", {})
+    vw, vh = viewport.get("width"), viewport.get("height")
+    points = []
+    if all(type(n) in (int, float) and 200 <= n <= 2600 for n in (vw, vh)):
+        for point in actual.get("points", []):
+            try:
+                x, y = native_point(rect, point["x"]/vw, point["y"]/vh)
+            except (RuntimeError, KeyError, TypeError, ValueError):
+                continue
+            points.append({"cssX": point["x"], "cssY": point["y"],
+                           "nativeX": x, "nativeY": y, "webViewHitTarget": point.get("topmost") is True})
+    report.update(action=actual.get("action"),
+                  devicePixels={"width": display[0], "height": display[1]},
+                  webViewViewport={"width": vw, "height": vh},
+                  webViewBounds=list(rect), button=actual.get("button"), points=points,
+                  failureEvidence={"nativeScreenshotSaved": screenshot_saved,
+                                   "pixelLauncherAnrInLastAnr": launcher_anr,
+                                   "lastAnrAvailable": anr_available})
+
+
 def touch_stage(port, expected, output, serial=SERIAL):
     pid = adb(serial, "shell", "pidof", PKG).strip()
     if not re.fullmatch(r"[1-9][0-9]*", pid):
@@ -363,6 +421,7 @@ def touch_stage(port, expected, output, serial=SERIAL):
                     return
                 if after != expected:
                     raise RuntimeError("native_onboarding_changed_unexpectedly")
+        capture_failure_evidence(output, serial, actual, display, rect, report)
         raise RuntimeError(f"native_onboarding_step_{expected}_did_not_advance")
     finally:
         target = Path(output)

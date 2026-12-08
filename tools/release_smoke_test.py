@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 from pathlib import Path
-import json, subprocess, sys
+import json, shutil, subprocess, sys, tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 def read(path): return path.read_text(encoding='utf-8',errors='replace')
@@ -67,9 +67,21 @@ for key,value in {
 }.items():
     assert profile.get(key)==value, f'bad developer profile: {key}'
 
-subprocess.run([sys.executable,str(ROOT/'tools/bump_frontend_version.py'),'--index',str(FRONTEND)],check=True)
-subprocess.run([sys.executable,str(ROOT/'tools/enable_i18n.py'),'--index',str(FRONTEND)],check=True)
-frontend=read(FRONTEND)
+with tempfile.TemporaryDirectory() as directory:
+    generated_index = Path(directory) / FRONTEND.name
+    shutil.copyfile(FRONTEND, generated_index)
+    for script in ('bump_frontend_version.py', 'enable_i18n.py'):
+        subprocess.run([sys.executable, str(ROOT/'tools'/script), '--index', str(generated_index)], check=True)
+    if '--validate-generated-index' in sys.argv:
+        subprocess.run(
+            [sys.executable, str(ROOT/'tools/validate_generated_index.py'), '--index', str(generated_index)],
+            check=True,
+        )
+    subprocess.run(
+        [sys.executable, str(ROOT/'tools/validate_brand_identity.py'), '--index', str(generated_index)],
+        check=True,
+    )
+    frontend = read(generated_index)
 for marker in (
     "const VERSION='3.0.235'",
     "assets/michels_life_mark.svg",
@@ -144,10 +156,9 @@ launch_smoke=read(WINDOWS_LAUNCH_SMOKE)
 for required in ('MainWindowHandle','Get-WinEvent','MinimumAliveSeconds','WindowTimeoutSeconds'):
     assert required in launch_smoke, f'Windows launch smoke helper missing: {required}'
 
-security='\n'.join(read(p) for p in (PROGRAM,GOOGLE,SECRETS,FRONTEND,PROFILE,LICENSE))
+security='\n'.join([frontend, *(read(p) for p in (PROGRAM,GOOGLE,SECRETS,PROFILE,LICENSE))])
 for forbidden in ('GOCSPX-','github_pat_','ghp_','client_secret_794181','sb_secret_','service_role'):
     assert forbidden.lower() not in security.lower(), f'committed secret-like value: {forbidden}'
 
-subprocess.run([sys.executable,str(ROOT/'tools/validate_brand_identity.py')],check=True)
 
 print('OK: v3.0.235 host + desktop shell + Quick Capture + automatic updates + bilingual canonical frontend + canonical identity + clean build pipeline')

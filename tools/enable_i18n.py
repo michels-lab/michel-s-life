@@ -58,8 +58,8 @@ def main():
     args = ap.parse_args()
 
     path = Path(args.index)
-    text = path.read_text(encoding='utf-8')
-    changed = False
+    original = path.read_bytes()
+    text = original.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
 
     if GUARD_ATTR not in text:
         match = re.search(r'<head\b[^>]*>', text, flags=re.I)
@@ -75,29 +75,25 @@ def main():
             raise SystemExit('UTF-8 declaration must precede scripts and styles')
         pos = charset.end()
         text = text[:pos] + '\n' + GUARD_SCRIPT + text[pos:]
-        changed = True
 
-    # Shared immersion is present in Windows and Android AppBundles.
-    # Its Android entrypoint exports wallpaper selection, while mobile-experience.js
-    # owns Android interactions. Keep one loader even across repeated packaging.
-    text = text.replace(FOCUS_LOADER_MARKER, '')
-    text = text.replace(ALARM_LOADER_MARKER, '')
-    text = text.replace(MOTIVATION_LOADER_MARKER, '')
+    # Publish one ordered loader block in the head. Remove standalone loader
+    # lines completely so retries do not accumulate blank lines.
+    loaders = (LOADER_MARKER, MOTIVATION_LOADER_MARKER, FOCUS_LOADER_MARKER, ALARM_LOADER_MARKER)
+    for loader in loaders:
+        text = re.sub(r'(?m)^[ \t]*' + re.escape(loader) + r'[ \t]*\n', '', text)
+        text = text.replace(loader, '')
 
-    # i18n must be available before inline UI renderers execute. Keep a
-    # single synchronous loader in <head>; a body-end loader causes first-paint
-    # language churn and forces the MutationObserver to repair already-rendered UI.
-    if LOADER_MARKER in text:
-        text = text.replace(LOADER_MARKER, '')
-        changed = True
     head_close = re.search(r'</head\s*>', text, flags=re.I)
     if not head_close:
         raise SystemExit('index.html has no </head> marker for i18n loader')
-    text = text[:head_close.start()] + LOADER_MARKER + '\n' + MOTIVATION_LOADER_MARKER + '\n' + FOCUS_LOADER_MARKER + '\n' + ALARM_LOADER_MARKER + '\n' + text[head_close.start():]
-    changed = True
+    before_head_close = text[:head_close.start()]
+    if not before_head_close.endswith('\n'):
+        before_head_close += '\n'
+    text = before_head_close + '\n'.join(loaders) + '\n' + text[head_close.start():]
 
-    if changed:
-        path.write_text(text, encoding='utf-8', newline='\n')
+    generated = text.encode('utf-8')
+    if generated != original:
+        path.write_bytes(generated)
         print('ensured early language guard + i18n loader')
     else:
         print('early language guard + i18n loader already present')
