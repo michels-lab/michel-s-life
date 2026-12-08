@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Native dimension root cause isolated from actual installed captures; compact Dashboard corrected, local donor closed, Windows-only publisher integrated; latest exact source gates pending.",
+  "current_phase": "Actual native visual captures exposed same-size windows; adaptive sizing failed twice on hosted display capacity; real display mode preflight implemented, exact gates pending. Windows-only publisher integrated.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -52,12 +52,13 @@
     "total": 15,
     "source_status": "windows_candidate_unmerged_independent_publisher_integrated",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/248",
-    "candidate_sha": "0d0d0696ca374c846feab46462b6caa285179335",
+    "candidate_sha": "6ae4c3bef09228088d653dad3117a93c10aa77cd",
     "commits": [
       "b34b5d30f69ad9321d3f9df43ff684d4b55c0281",
       "42dee5de862f968ffb3de95f926efe4d36833aed",
       "0d0d0696ca374c846feab46462b6caa285179335",
-      "70087a300abc348b6be742f66eac79f532ad7998"
+      "70087a300abc348b6be742f66eac79f532ad7998",
+      "6ae4c3bef09228088d653dad3117a93c10aa77cd"
     ],
     "previous_native_run": 48175244955,
     "previous_native_job": 147863421351,
@@ -71,10 +72,10 @@
     "prior_combined_source": 48175244965,
     "prior_combined_ui": 48175244937,
     "prior_combined_zip": 48175245041,
-    "latest_native_run": 48178341369,
-    "latest_source_run": 48178342215,
-    "latest_ui_run": 48178341178,
-    "latest_zip_run": 48178341492,
+    "latest_native_run": 48179489616,
+    "latest_source_run": 48179489549,
+    "latest_ui_run": 48179489542,
+    "latest_zip_run": 48179489750,
     "publisher_pr": 26,
     "publisher_sha": "70087a300abc348b6be742f66eac79f532ad7998",
     "publisher_merge_sha": "3246eed106301698b80b68bd307d9326f31abe09",
@@ -92,7 +93,21 @@
       "upgrade and visual review",
       "version Windows 3.0.236 and notes, source merge, exact main intent and destination verification",
       "physical Windows/provider/data acceptance; Android parked"
-    ]
+    ],
+    "adaptive_resize_failures": [
+      {
+        "run": 48177158148,
+        "job": 147870125149
+      },
+      {
+        "run": 48177485396,
+        "job": 147871269345
+      }
+    ],
+    "adaptive_resize_result": "Hosted display cannot fit two distinct supported desktop window sizes; no captures; no upgrade",
+    "latest_local_run": 48179489619,
+    "latest_ci_observed": "20 queued at observation; no native Android package",
+    "display_preflight": "Enumerate actual primary Windows display modes, test and apply nonpersistent supported mode only on GitHub-hosted runner; require measured work area 1500x950; record bounded preflight and host capacity; unverified runtime"
   },
   "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
   "latest_public_release_source_sha": "f215871229b262abe79b86efa87131692f25e0eb",
@@ -158,13 +173,13 @@
     "verified_milestones": 8,
     "total_milestones": 15
   },
-  "next_audit": "Check exact source and native viewports, dashboard geometry, upgrade from stable; no new Android package or publication until eligible.",
+  "next_audit": "Verify exact display preflight, two distinct actual native viewport sizes, Dashboard geometry, local/source/UI and upgrade gates. If no supported mode, retain failure and obtain supported native display rather than weaken gate.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
-    "head": "0d0d0696ca374c846feab46462b6caa285179335",
+    "head": "6ae4c3bef09228088d653dad3117a93c10aa77cd",
     "status": "implementation_candidate_unmerged",
     "progress_percent": 53,
-    "build_run": 48178341369,
+    "build_run": 48179489616,
     "remaining": [
       "new exact source/native/dashboard/local tests",
       "upgrade and visual review",

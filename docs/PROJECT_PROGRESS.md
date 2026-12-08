@@ -1,3 +1,8 @@
+
+## 8-dic — cierre adicional: capacidad real del escritorio CI
+
+Los dos intentos adaptativos [48177158148](https://github.com/michels-lab/michel-s-life/actions/runs/48177158148/job/147870125149) y [48177485396](https://github.com/michels-lab/michel-s-life/actions/runs/48177485396/job/147871269345) fallaron con `Hosted display cannot fit two distinct supported desktop window sizes`, sin capturas ni upgrade, después de onboarding/alarma. [6ae4c3be](https://github.com/michels-lab/michel-s-life/commit/6ae4c3bef09228088d653dad3117a93c10aa77cd) prepara un modo real soportado del monitor primario mediante Win32, exclusivamente runner descartable GitHub-hosted, prueba antes de aplicar sin persistir registro y exige área útil 1500x950; guarda evidencia de modos y capacidad del formulario antes de calcular dimensiones. No cambia mínimos de aplicación ni umbrales visuales. [CI exacta nativa](https://github.com/michels-lab/michel-s-life/actions/runs/48179489616), [UI](https://github.com/michels-lab/michel-s-life/actions/runs/48179489542), [fuente](https://github.com/michels-lab/michel-s-life/actions/runs/48179489549), [local](https://github.com/michels-lab/michel-s-life/actions/runs/48179489619) y [ZIP](https://github.com/michels-lab/michel-s-life/actions/runs/48179489750) en cola al observar; no se acredita PASS. Si el monitor no ofrece modo suficiente, mantener bloqueo. 53% (8/15), sin release nueva ni aceptación física.
+
 # Michel's Life — avance funcional y puertas de aceptación
 
 ## 8-dic — GRANADA: root cause native dimensions, dashboard, local convergence and owner-specific Windows feed
