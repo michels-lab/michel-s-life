@@ -14,7 +14,7 @@ def synthetic_pe(machine=0x8664):
     data = bytearray(512)
     data[:2] = b"MZ"
     struct.pack_into("<I", data, 60, 64)
-    data[64:68] = b"PE\\0\\0"
+    data[64:68] = bytes((0x50, 0x45, 0, 0))
     struct.pack_into("<HH", data, 68, machine, 1)
     struct.pack_into("<H", data, 84, 112)
     struct.pack_into("<H", data, 88, 0x20b if machine == 0x8664 else 0x10b)
@@ -148,6 +148,22 @@ class LocalWindowsArtifactsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "PE header offset"):
             self.emit()
         self.assertFalse(self.out.exists())
+
+    def test_real_pe_magic_and_offsets(self):
+        data = synthetic_pe()
+        self.assertEqual(len(data),512)
+        self.assertEqual(data[64:68].hex(),"50450000")
+        self.assertEqual(struct.unpack_from("<H",data,68)[0],0x8664)
+        local.verify_pe(self.portable,"MichelsLife-Portable-v3.0.235.exe")
+        # Reject the original mistakenly escaped signature as well as a
+        # truncated optional header; do not weaken the executable validator.
+        damaged=bytearray(data)
+        damaged[64:68]=bytes((0x50,0x45,0x5c,0x30))
+        self.portable.write_bytes(damaged)
+        with self.assertRaisesRegex(ValueError,"Invalid PE header"):
+            self.emit()
+        self.portable.write_bytes(data[:89])
+        with self.assertRaises(ValueError): self.emit()
 
     def test_wrong_portable_architecture_rejected(self):
         self.portable.write_bytes(synthetic_pe(0x14c))

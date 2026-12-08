@@ -145,7 +145,7 @@ def verify_pe(path, name):
         header = f.read(24)
         machine, sections = struct.unpack_from("<HH", header, 4)
         optional_size = struct.unpack_from("<H", header, 20)[0]
-        if (header[:4] != b"PE\\0\\0" or machine not in (0x14c, 0x8664) or
+        if (header[:4] != bytes.fromhex("50 45 00 00") or machine not in (0x14c, 0x8664) or
                 not sections or optional_size < 2 or
                 offset + 24 + optional_size + sections * 40 > Path(path).stat().st_size):
             raise ValueError("Invalid PE header: " + name)
