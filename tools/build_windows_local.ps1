@@ -1,5 +1,5 @@
 param(
-    [string]$BundleUrl = "https://github.com/realmichelduarte/michel-s-life-releases/releases/latest/download/AppBundle.zip",
+    [string]$BundleUrl = "",
     [string]$GoogleSecretFile = "",
     [switch]$SkipDependencyInstall
 )
@@ -215,7 +215,7 @@ function Get-SourceRevision {
     $git = Get-Command git.exe -ErrorAction SilentlyContinue
     if (-not $git) { return "source-copy" }
     try {
-        $rev = (& $git.Source -C $RepoRoot rev-parse --short HEAD 2>$null)
+        $rev = (& $git.Source -C $RepoRoot rev-parse HEAD 2>$null)
         if ($LASTEXITCODE -eq 0 -and $rev) { return ([string]$rev).Trim() }
     } catch {}
     return "source-copy"
@@ -228,6 +228,13 @@ $Magick = $null
 $ISCC = $null
 $finalOutput = $null
 $version = $null
+$revision = Get-SourceRevision
+$sourceState = "unknown"
+$git = Get-Command git.exe -ErrorAction SilentlyContinue
+if ($git -and $revision -ne "source-copy") {
+    $dirty = & $git.Source -C $RepoRoot status --porcelain --untracked-files=normal
+    if ($LASTEXITCODE -eq 0) { $sourceState = if ($dirty) { "dirty" } else { "clean-before-copy" } }
+}
 
 try {
     Write-Step "1/9  Checking free local build tools"
@@ -279,8 +286,10 @@ try {
 
         Write-Step "4/9  Downloading current visual AppBundle"
         $bundle = Join-Path $WorkRoot "src\MichelsLife\AppBundle.zip"
-        Invoke-WebRequest -UseBasicParsing -Uri $BundleUrl -OutFile $bundle
-        if (-not (Test-Path $bundle)) { throw "AppBundle.zip download failed." }
+        $receipt = Join-Path $WorkRoot "bootstrap-receipt.json"
+        $bootstrapArgs = @("tools/local_windows_artifacts.py", "bootstrap", "--output", $bundle, "--receipt", $receipt)
+        if ($BundleUrl) { $bootstrapArgs += @("--url", $BundleUrl) }
+        Invoke-Native $Python $bootstrapArgs
 
         Write-Step "5/9  Generating Michel's Life Windows icon"
         $assetsDir = Join-Path $WorkRoot "src\MichelsLife\Assets"
@@ -300,6 +309,10 @@ try {
         Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "src/MichelsLife/frontend/i18n.js", "--arcname", "i18n.js")
         Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "branding/michel_duarte_avatar.jpg", "--arcname", "assets/michel_duarte_avatar.jpg")
         Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "branding/michels_life_logo.webp", "--arcname", "assets/michels_life_logo.webp")
+        foreach ($name in @("michels_life_app_icon.svg", "michels_life_mark.svg", "michels_life_lockup.svg", "michels_lab_mark.png", "michels_lab_lockup.png")) {
+            Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "branding/$name", "--arcname", "assets/$name")
+        }
+        Invoke-Native $Python @("tools/local_windows_artifacts.py", "verify-bundle", "--bundle", $bundle, "--root", $WorkRoot)
 
         Write-Step "7/9  Injecting Google OAuth credential only inside temporary workspace"
         $googleRaw = Get-GoogleOAuthSecret
@@ -340,7 +353,7 @@ try {
         Write-Host "Windows icon verified: $($icon.Width)x$($icon.Height)" -ForegroundColor Green
 
         $artifactsDir = Join-Path $WorkRoot "artifacts"
-        $portableName = "MichelsLife-v$version.exe"
+        $portableName = "MichelsLife-Portable-v$version.exe"
         $portablePath = Join-Path $artifactsDir $portableName
         Copy-Item $publishedExe $portablePath -Force
 
@@ -357,26 +370,16 @@ try {
         if (-not (Test-Path $installerPath)) { throw "Inno Setup did not create the installer." }
 
         Write-Step "9/9  Copying finished release to local-release"
-        $finalOutput = Join-Path $OutputBase ("v" + $version)
-        if (Test-Path $finalOutput) { Remove-Item $finalOutput -Recurse -Force }
-        New-Item -ItemType Directory -Force $finalOutput | Out-Null
-
-        Copy-Item $portablePath $finalOutput -Force
-        Copy-Item ($portablePath + ".sha256") $finalOutput -Force
-        Copy-Item $installerPath $finalOutput -Force
-        Copy-Item $bundle (Join-Path $finalOutput "AppBundle.zip") -Force
-        Copy-Item $iconPath (Join-Path $finalOutput "michels_life_icon.ico") -Force
-
-        $revision = Get-SourceRevision
-        @"
-Michel's Life local Windows build
-Version: $version
-Source: $revision
-Built: $(Get-Date -Format "yyyy-MM-dd HH:mm:ss K")
-GitHub Actions used: NO
-GitHub billing required: NO
-Bilingual generated corpus audit: PASSED
-"@ | Set-Content (Join-Path $finalOutput "BUILD_INFO.txt") -Encoding UTF8
+        # Never overwrite a previously successful build. The helper stages all
+        # files on the destination volume, validates them, then renames the directory.
+        $buildId = (Get-Date -Format "yyyyMMdd-HHmmss") + "-" + [Guid]::NewGuid().ToString("N").Substring(0,8)
+        $finalOutput = Join-Path $OutputBase ("v" + $version + "-" + $buildId)
+        Invoke-Native $Python @(
+            "tools/local_windows_artifacts.py", "publish", "--destination", $finalOutput,
+            "--version", $version, "--revision", $revision, "--source-state", $sourceState,
+            "--root", $WorkRoot, "--portable", $portablePath, "--setup", $installerPath,
+            "--bundle", $bundle, "--icon", $iconPath, "--receipt", $receipt
+        )
     }
     finally {
         Pop-Location
@@ -387,7 +390,7 @@ Bilingual generated corpus audit: PASSED
     Write-Host "Installer:" -ForegroundColor Green
     Write-Host "  $(Join-Path $finalOutput ('MichelsLife-Setup-v' + $version + '.exe'))" -ForegroundColor White
     Write-Host ""
-    Start-Process explorer.exe $finalOutput
+    try { Start-Process explorer.exe $finalOutput } catch { Write-Warning "Build complete; open the output folder manually." }
 }
 catch {
     Write-Host ""

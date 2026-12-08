@@ -1,0 +1,122 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+import local_windows_artifacts as local
+
+
+class LocalWindowsArtifactsTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.bundle = self.root / "AppBundle.zip"
+        self.receipt = self.root / "receipt.json"
+        self.receipt.write_text(json.dumps({"tag": "v3.0.235-android-v0.2.24"}))
+        self.files = {}
+        for name in local.MODULES:
+            self.files[name] = self.root / "src/MichelsLife/frontend" / name
+        for name in local.BRAND:
+            self.files["assets/" + name] = self.root / "branding" / name
+        for name, source in self.files.items():
+            source.parent.mkdir(parents=True, exist_ok=True)
+            source.write_bytes(name.encode())
+        with zipfile.ZipFile(self.bundle, "w") as archive:
+            for name, source in self.files.items():
+                archive.write(source, name)
+        self.portable = self.root / "portable.exe"
+        self.setup = self.root / "setup.exe"
+        self.icon = self.root / "icon.ico"
+        self.portable.write_bytes(b"MZportable")
+        self.setup.write_bytes(b"MZsetup")
+        self.icon.write_bytes(b"icon")
+        self.out = self.root / "out"
+
+    def release(self):
+        tag = "v3.0.235-android-v0.2.24"
+        return {"tag_name": tag, "draft": False, "prerelease": False,
+                "assets": [{"name": "AppBundle.zip", "size": 1234,
+                            "browser_download_url": local.BASE + tag + "/AppBundle.zip"}]}
+
+    def emit(self):
+        return local.publish(self.out, "3.0.235", "a"*40, "dirty", self.root,
+                             self.portable, self.setup, self.bundle, self.icon, self.receipt)
+
+    def test_unified_tag(self):
+        self.assertEqual(local.select_asset(self.release())["tag"], "v3.0.235-android-v0.2.24")
+
+    def test_prerelease_and_wrong_origin(self):
+        for field in ("draft", "prerelease"):
+            r = self.release()
+            r[field] = True
+            with self.assertRaises(ValueError):
+                local.select_asset(r)
+        r = self.release()
+        r["assets"][0]["browser_download_url"] = "https://example.com/AppBundle.zip"
+        with self.assertRaises(ValueError):
+            local.select_asset(r)
+
+    def test_duplicate_asset_and_invalid_digest(self):
+        r = self.release()
+        r["assets"] *= 2
+        with self.assertRaises(ValueError):
+            local.select_asset(r)
+        r = self.release()
+        r["assets"][0]["digest"] = "sha256:bad"
+        with self.assertRaises(ValueError):
+            local.select_asset(r)
+
+    def test_explicit_untrusted_url_rejected_before_network(self):
+        with patch.object(local.urllib.request, "urlopen") as open_url:
+            with self.assertRaises(ValueError):
+                local.bootstrap(self.bundle, self.receipt, "https://example.com/file.zip")
+            open_url.assert_not_called()
+
+    def test_stale_bundle_rejected(self):
+        self.files["i18n.js"].write_text("new")
+        with self.assertRaises(ValueError):
+            self.emit()
+        self.assertFalse(self.out.exists())
+
+    def test_duplicate_bundle_entry_rejected(self):
+        with zipfile.ZipFile(self.bundle, "a") as archive:
+            archive.writestr("i18n.js", b"i18n.js")
+        with self.assertRaises(ValueError):
+            self.emit()
+
+    def test_non_exe_rejected(self):
+        self.setup.write_bytes(b"error page")
+        with self.assertRaises(ValueError):
+            self.emit()
+        self.assertFalse(self.out.exists())
+
+    def test_atomic_export_hashes_and_no_overwrite(self):
+        manifest = self.emit()
+        self.assertFalse(manifest["installed_runtime_verified"])
+        self.assertEqual(manifest["source_state_before_copy"], "dirty")
+        for name, proof in manifest["artifacts"].items():
+            self.assertEqual(local.digest(self.out / name), proof["sha256"])
+            self.assertTrue((self.out / (name + ".sha256")).is_file())
+        before = (self.out / "BUILD_INFO.json").read_bytes()
+        with self.assertRaises(FileExistsError):
+            self.emit()
+        self.assertEqual(before, (self.out / "BUILD_INFO.json").read_bytes())
+
+    def test_interrupted_copy_never_publishes(self):
+        real = local.shutil.copyfile
+        def fail(src, dst):
+            if Path(src) == self.setup:
+                raise OSError("simulated disk failure")
+            return real(src, dst)
+        with patch.object(local.shutil, "copyfile", side_effect=fail):
+            with self.assertRaises(OSError):
+                self.emit()
+        self.assertFalse(self.out.exists())
+        self.assertFalse(list(self.root.glob(".ml-build-*")))
+
+
+if __name__ == "__main__":
+    unittest.main()
