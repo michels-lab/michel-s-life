@@ -253,5 +253,29 @@ class NativeOnboardingTouchTests(unittest.TestCase):
         self.assertNotIn(".click(", mod.STEP_JS)
         self.assertNotIn("setItem(", mod.STEP_JS)
 
+    def test_invalid_xml_root_is_not_a_real_hierarchy(self):
+        for xml in ("<html/>", "<node/>", "<error/>"):
+            with self.subTest(xml=xml), self.assertRaisesRegex(RuntimeError, "invalid_native_accessibility_root"):
+                mod.xml_nodes(xml)
+
+    def test_adb_error_categories_are_bounded_and_do_not_leak_raw_output(self):
+        import subprocess
+        for stderr, category in (("device offline private serial", "offline"),
+                                 ("no devices/emulators found", "missing_device"),
+                                 ("device unauthorized", "unauthorized"),
+                                 ("private unexpected error", "other")):
+            with self.subTest(category=category), patch.object(mod.subprocess, "run",
+                    return_value=subprocess.CompletedProcess([], 1, "", stderr)):
+                with self.assertRaisesRegex(RuntimeError, "^native_adb_command_failed:" + category + "$"):
+                    mod.adb(mod.SERIAL, "shell", "true")
+
+    def test_nonobject_cache_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)/"bounds.json"
+            for payload in ("[]", "null", "42"):
+                cache.write_text(payload)
+                with self.subTest(payload=payload), self.assertRaisesRegex(RuntimeError, "stale_or_invalid"):
+                    mod.verified_webview_bounds("<hierarchy/>", (1080,2400), "1234", 1, cache)
+
 if __name__ == "__main__":
     unittest.main()
