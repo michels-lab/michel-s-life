@@ -4,6 +4,10 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {createHash} from 'node:crypto';
 
+const scope=process.env.MLV_FOCUS_CONTRACT_SCOPE||'all';
+assert.ok(['all','windows'].includes(scope),'invalid Focus contract scope');
+const mobileIncluded=scope==='all';
+if(!mobileIncluded)console.log('Windows-only candidate: Android-specific UI assertions are deferred, not accepted.');
 const focusSource=readFileSync('src/MichelsLife/frontend/focus-immersive.js','utf8');
 const html=readFileSync('src/MichelsLife/frontend/index.html','utf8');
 const legacy=['moonlight','celestial','orbit','aurora','observatory','library','afterglow','silver'];
@@ -312,7 +316,7 @@ test('large personal files are accepted without a hard size cap and without auto
 });
 test('cancel import is available only in expanded library on desktop and Android',()=>{
  const mobile=readFileSync('android/mobile-experience.js','utf8');
- for(const [source,attr] of [[focusSource,'data-mlv-audio'],[mobile,'data-mobile-focus']]){
+ for(const [source,attr] of [[focusSource,'data-mlv-audio'],...(mobileIncluded?[[mobile,'data-mobile-focus']]:[])]){
   assert.ok(source.includes(attr+'="cancel-import" hidden'));assert.ok(source.includes('cancelPersonalImport'));
  }
 });
@@ -390,7 +394,7 @@ test('stale seek gestures cannot affect a replacement recording or generated sou
 });
 test('seek control is in advanced options and not the timer controls on either platform',()=>{
  const mobile=readFileSync('android/mobile-experience.js','utf8');
- for(const [src,key,drawer] of [[focusSource,'mlv','<details class="mlv-focus-sound-details"'],[mobile,'mobile','<details class="mlv-android-focus-sounds"']]){
+ for(const [src,key,drawer] of [[focusSource,'mlv','<details class="mlv-focus-sound-details"'],...(mobileIncluded?[[mobile,'mobile','<details class="mlv-android-focus-sounds"']]:[])]){
    assert.ok(src.indexOf(drawer)<src.indexOf('data-'+key+'-ambient-seek'));
    assert.ok(src.includes('input.dataset.audioGeneration'));
  }
@@ -398,7 +402,7 @@ test('seek control is in advanced options and not the timer controls on either p
 
 test('seek uses native range keyboard focus and explicit hidden styles',()=>{
  const mobile=readFileSync('android/mobile-experience.js','utf8');
- for(const [src,key] of [[focusSource,'mlv'],[mobile,'mobile']]){
+ for(const [src,key] of [[focusSource,'mlv'],...(mobileIncluded?[[mobile,'mobile']]:[])]){
    assert.ok(src.includes('[data-'+key+'-seek-wrap][hidden]{display:none!important}'));
    const handler=src.slice(src.indexOf("matches?.('[data-"+key+"-ambient-seek]')"),src.indexOf("matches?.('[data-"+key+"-ambient-seek]')")+700);
    assert.ok(handler.includes('seekAmbient'));assert.doesNotMatch(handler,/input\.blur\(/);

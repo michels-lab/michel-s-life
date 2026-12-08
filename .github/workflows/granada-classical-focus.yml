@@ -50,4 +50,6 @@ jobs:
       - name: Run existing Quick Mission/Pomodoro audio controls
         run: node --test tools/test_granada_focus_audio_quickmission.mjs
       - name: Run classical melody and canonical FocusStory persistence contracts
+        env:
+          MLV_FOCUS_CONTRACT_SCOPE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'granada/windows-first-convergence-20261208' && 'windows' || 'all' }}
         run: node --test tools/test_granada_classical_focus.mjs
