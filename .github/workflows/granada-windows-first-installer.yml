@@ -1,0 +1,18 @@
+name: Windows first — exact candidate installer
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  installed-windows:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'granada/windows-first-convergence-20261208' }}
+    uses: ./.github/workflows/release-windows.yml
+    with:
+      source_sha: ${{ github.event.pull_request.head.sha }}
+      publish: false
+    secrets: inherit
