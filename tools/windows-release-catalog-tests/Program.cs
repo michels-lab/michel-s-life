@@ -59,3 +59,25 @@ try {
     File.WriteAllText(Path.Combine(scratch,"unins000.exe"),"synthetic");
     Require(WindowsReleaseCatalog.IsInstalledCopy(path),"installed directory");
 } finally { Directory.Delete(scratch,true); }
+
+var backupRoot=Path.Combine(Path.GetTempPath(),"mlv-backup-test-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(backupRoot);
+try {
+    var path=Path.Combine(backupRoot,"existing.json");
+    var first="{\"state\":{\"xp\":41}}";
+    var second="{\"state\":{\"xp\":42}}";
+    await VerifiedBackupFile.WriteAsync(path,first);
+    Require(await File.ReadAllTextAsync(path)==first,"backup verified readback");
+    foreach(var invalid in new[]{"{}", "[]", "{\"error\":\"capture failed\",\"state\":{}}","not-json"}){
+        bool refused=false;
+        try{await VerifiedBackupFile.WriteAsync(path,invalid);}catch(Exception){refused=true;}
+        Require(refused && await File.ReadAllTextAsync(path)==first,"invalid capture preserves existing backup");
+    }
+    await VerifiedBackupFile.WriteAsync(path,second);
+    Require(await File.ReadAllTextAsync(path)==second,"verified replacement");
+    var badTarget=Path.Combine(backupRoot,"blocked");
+    Directory.CreateDirectory(badTarget);
+    bool blocked=false;
+    try{await VerifiedBackupFile.WriteAsync(badTarget,first);}catch(IOException){blocked=true;}catch(UnauthorizedAccessException){blocked=true;}
+    Require(blocked && Directory.Exists(badTarget) && !Directory.EnumerateFiles(backupRoot,"*.part").Any(),"failed promotion removes partial only");
+} finally {Directory.Delete(backupRoot,true);}

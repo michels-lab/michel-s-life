@@ -203,6 +203,34 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                      '        if (WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath))\n            throw new InvalidOperationException("This installed copy must be upgraded with the official Windows Setup. Use the online update or download the official installer.");\n        ValidateRestorableBackup(backupJson);\n        string? source = candidatePath;')
         replace_once('        source = Path.GetFullPath(source);',
                      '        source = Path.GetFullPath(source);\n        if (!WindowsReleaseCatalog.IsPortableName(source) || System.Diagnostics.FileVersionInfo.GetVersionInfo(source).ProductName != "Michel\'s Life")\n            throw new InvalidOperationException("Choose an official Michel\'s Life Portable executable, not Setup.");')
+    if name=='Program.cs':
+        # The legacy native Ctrl+I path cleared ALL WebView storage, including
+        # device credentials. Route it through the same reviewed import as Settings.
+        lo=text.index('    private async Task ImportBackupAsync()')
+        hi=text.index('    private static void OpenFolder(',lo)
+        text=text[:lo]+r'''    private async Task ImportBackupAsync()
+    {
+        if (_webView.CoreWebView2 == null) return;
+        var ready = await _webView.ExecuteScriptAsync("typeof window.MLV202ReleaseReadiness?.importPortable==='function'");
+        if (ready != "true")
+        {
+            MessageBox.Show("Backup safety controls are not ready. Try again after Michel's Life finishes loading.", "Import backup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        await _webView.ExecuteScriptAsync("void window.MLV202ReleaseReadiness.importPortable()");
+    }
+
+'''+text[hi:]
+        replace_once("const localStorageData = Object.fromEntries(Object.entries(localStorage).filter(([k]) => !String(k).startsWith('michelsLife.internal.')));",
+                     "const policy = window.MLVCloudSharedStorageV30216; if (!policy || typeof policy.capture !== 'function') throw new Error('Backup safety policy unavailable'); const localStorageData = policy.capture();")
+        replace_once('const localStorageData = Object.fromEntries(Object.entries(localStorage));',
+                     "const policy = window.MLVCloudSharedStorageV30216; if (!policy || typeof policy.capture !== 'function') throw new Error('Backup safety policy unavailable'); const localStorageData = policy.capture();")
+        replace_once('        await File.WriteAllTextAsync(dialog.FileName, backupJson, Encoding.UTF8);',
+                     '        await VerifiedBackupFile.WriteAsync(dialog.FileName, backupJson);')
+        replace_once('        await File.WriteAllTextAsync(path, backupJson);',
+                     '        await VerifiedBackupFile.WriteAsync(path, backupJson);')
+        replace_once('            await File.WriteAllTextAsync(file, backupJson);',
+                     '            await VerifiedBackupFile.WriteAsync(file, backupJson);')
     data=text.encode('utf-8')
     (ROOT/name).write_bytes(data)
     print('materialized',name)
