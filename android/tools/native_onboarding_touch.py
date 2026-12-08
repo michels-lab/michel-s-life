@@ -69,7 +69,10 @@ def bounds(text):
 
 def xml_nodes(xml):
     try:
-        return list(ET.fromstring(xml).iter("node"))
+        root = ET.fromstring(xml)
+        if root.tag != "hierarchy":
+            raise RuntimeError("invalid_native_accessibility_root")
+        return list(root.iter("node"))
     except ET.ParseError as error:
         raise RuntimeError("invalid_native_accessibility_xml") from error
 
@@ -154,6 +157,8 @@ def verified_webview_bounds(xml, display, pid, stage, cache=GEOMETRY_CACHE):
             saved = json.loads(cache.read_text(encoding="utf-8"))
         except (OSError, ValueError) as failure:
             raise RuntimeError("native_prior_verified_webview_geometry_missing") from failure
+        if not isinstance(saved, dict):
+            raise RuntimeError("native_previous_webview_geometry_stale_or_invalid")
         raw_rect = saved.get("rect")
         if (saved.get("source") != "real_android_uiautomator_webview"
                 or saved.get("screen") != list(display)
@@ -178,7 +183,12 @@ def adb(serial, *arguments, timeout=35):
     result = subprocess.run(["adb", "-s", serial, *arguments],
                             capture_output=True, text=True, timeout=timeout)
     if result.returncode:
-        raise RuntimeError("native_adb_command_failed")
+        detail = result.stderr.lower()
+        category = next((label for needle, label in (
+            ("offline", "offline"), ("no devices", "missing_device"),
+            ("not found", "not_found"), ("closed", "closed"),
+            ("unauthorized", "unauthorized")) if needle in detail), "other")
+        raise RuntimeError("native_adb_command_failed:" + category)
     return result.stdout
 
 
@@ -201,7 +211,8 @@ def accessibility_xml(serial):
                 xml_nodes(raw[pos:])  # Require well-formed real Android XML.
                 return raw[pos:]
         except (RuntimeError, subprocess.TimeoutExpired) as error:
-            print(f"Native accessibility attempt {attempt+1}/5 failed: {type(error).__name__}")
+            category = str(error) if isinstance(error, RuntimeError) and re.fullmatch(r"(?:native_adb_command_failed(?::[a-z_]+)?|invalid_native_accessibility_[a-z_]+)", str(error)) else type(error).__name__
+            print(f"Native accessibility attempt {attempt+1}/5 failed: {category}", flush=True)
         finally:
             try:
                 adb(serial, "shell", "rm", "-f", fresh, timeout=8)
