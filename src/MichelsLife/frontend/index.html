@@ -28355,6 +28355,27 @@ window.ChapterScenesV30170={version:'3.0.182',PACKS,TIMES,currentPack,preview,sc
 
 <!-- v3.0.171: permanent left navigation + Settings category sidebar -->
 <style id="v30171-left-nav-settings-style">
+
+/* Desktop fixed application header: existing Settings/About is its single route.
+   Keep the cloud badge's own behavior and reserve a separate right-hand lane. */
+html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) .app{padding-top:64px!important}
+#mlvDesktopAppHeader{display:none}
+html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) #mlvDesktopAppHeader{
+ position:fixed;top:12px;left:calc(var(--v30171-nav-w,226px) + 28px);right:14px;height:40px;
+ z-index:1000;display:flex;align-items:center;justify-content:flex-start;
+ padding:3px 8px;border:1px solid rgba(var(--ui-gold-rgb,255,209,102),.18);
+ border-radius:14px;box-sizing:border-box;background:rgba(var(--ui-panel-rgb,8,16,26),.94);
+ color:var(--text);backdrop-filter:blur(18px);box-shadow:0 8px 24px rgba(0,0,0,.18);
+}
+#mlvDesktopAppHeader [data-mlv-desktop-about]{min-height:30px;padding:4px 12px;display:inline-flex;align-items:center;gap:7px;
+ font:750 12px/1.2 var(--mlv-ui-font,system-ui);color:var(--text);border:1px solid rgba(var(--ui-gold-rgb,255,209,102),.22);
+ border-radius:9px;background:rgba(var(--ui-gold-rgb,255,209,102),.08);cursor:pointer;white-space:nowrap}
+#mlvDesktopAppHeader [data-mlv-desktop-about]:focus-visible{outline:2px solid var(--ui-accent,#75e4ff);outline-offset:2px}
+html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) #mlv197CloudBadge{top:19px!important;right:24px!important}
+@media(max-width:960px){
+ html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) #mlvDesktopAppHeader{left:12px;right:12px}
+}
+
 :root{--v30171-nav-w:226px;--v30171-gap:14px}
 body{--v30171-gold:var(--ui-gold,var(--gold,#ffd166));}
 .app{
@@ -28552,7 +28573,33 @@ function enforceBrandLockup(side){
  imp(sub,{display:'block',margin:'7px 0 0',padding:'0','font-size':'9.5px','line-height':'1.15','letter-spacing':'.14em','text-transform':'uppercase','text-align':'center',color:'var(--muted)','white-space':'nowrap',position:'static',transform:'none'});
  return brand;
 }
+function desktopHeader(){
+ const root=document.documentElement;
+ const android=root.dataset.mlvPlatform==='android'||window.MichelsLifeAndroid||window.__MICHELSLIFE_PLATFORM__==='android';
+ let header=document.getElementById('mlvDesktopAppHeader');
+ if(android){delete root.dataset.mlvDesktopHeader;header?.remove();return}
+ if(!header){
+   header=document.createElement('header');header.id='mlvDesktopAppHeader';
+   header.setAttribute('aria-label','Michel’s Life');
+   header.innerHTML='<button type="button" data-mlv-desktop-about><span aria-hidden="true">ⓘ</span><span data-mlv-desktop-about-label>About</span></button>';
+   // A real header outside the scrollable app; never clone the About pane.
+   document.body.appendChild(header);
+   header.querySelector('button').addEventListener('click',()=>{
+     window.__mlvSettingsSectionLock='about';
+     try{localStorage.setItem('michelsLife.settingsSection.v30171','about')}catch(_){}
+     route('settings');
+     if(String(state?.activeTab||'')==='settings'){buildSettings();activateSetting('about')}
+   });
+ }
+ root.dataset.mlvDesktopHeader='1';
+ const label=header.querySelector('[data-mlv-desktop-about-label]');
+ const es=window.MichelsLifeI18n?.language==='es';
+ const text=es?'Acerca de':'About';
+ if(label.textContent!==text)label.textContent=text;
+}
+window.addEventListener('michelslife:languagechange',desktopHeader);
 function renderNav(){
+ desktopHeader();
  let side=document.getElementById('v30171Sidebar');if(!side){side=document.createElement('aside');side.id='v30171Sidebar';side.className='v30171-sidebar';side.innerHTML='<nav id="v30171PrimaryNav" class="v30171-primary-nav"></nav>';(document.querySelector('.app')||document.body).prepend(side)}
  enforceBrandLockup(side);
  let wrap=side.querySelector('#v30171PrimaryNav');if(!wrap){wrap=document.createElement('nav');wrap.id='v30171PrimaryNav';wrap.className='v30171-primary-nav';side.appendChild(wrap)}

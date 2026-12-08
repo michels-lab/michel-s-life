@@ -9,6 +9,26 @@ const appVersion=fs.readFileSync('src/MichelsLife/MichelsLife.csproj','utf8').ma
 if(!appVersion)throw new Error('Missing project build version');
 
 function ok(value,message){if(!value)throw new Error(message)}
+async function assertFixedAbout(page,label){
+ await page.waitForSelector('#mlvDesktopAppHeader [data-mlv-desktop-about]',{state:'visible',timeout:10000});
+ const probe=()=>page.evaluate(()=>{
+   const header=document.getElementById('mlvDesktopAppHeader'),b=header.querySelector('button'),r=b.getBoundingClientRect();
+   return {outside:header.parentElement===document.body,position:getComputedStyle(header).position,
+      top:r.top,left:r.left,right:r.right,bottom:r.bottom,w:r.width,h:r.height,
+      hit:b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),
+      within:r.top>=0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,
+      label:b.textContent.trim(),count:document.querySelectorAll('#mlvDesktopAppHeader').length};
+ });
+ const before=await probe();
+ ok(before.outside&&before.position==='fixed'&&before.hit&&before.within&&before.w>=60&&before.h>=28&&before.count===1,label+' invalid fixed About '+JSON.stringify(before));
+ await page.evaluate(()=>window.scrollTo(0,Math.min(500,document.documentElement.scrollHeight-innerHeight)));
+ await page.waitForTimeout(150);
+ const after=await probe();
+ ok(after.hit&&after.within&&Math.abs(after.top-before.top)<2,label+' About lost after scroll '+JSON.stringify(after));
+ await page.locator('#mlvDesktopAppHeader [data-mlv-desktop-about]').click();
+ await page.waitForSelector('#tab-settings.active [data-v30171-pane="about"].active .mlvdev-avatar',{timeout:10000});
+ await page.evaluate(()=>window.scrollTo(0,0));
+}
 
 const browser=await chromium.launch({headless:true});
 const page=await browser.newPage({viewport:{width:1600,height:1000},deviceScaleFactor:1});
@@ -154,8 +174,7 @@ try{
   await page.waitForSelector('[data-v30171-pane="themes"].active',{timeout:10000});
   await page.screenshot({path:`${out}/02-themes.png`,fullPage:true});
 
-  await page.click('[data-v30171-setting="about"]');
-  await page.waitForSelector('[data-v30171-pane="about"].active .mlvdev-avatar',{timeout:10000});
+  await assertFixedAbout(page,'wide from Themes');
   const aboutBrand=await page.evaluate((expectedVersion)=>{
     const avatar=document.querySelector('.mlvdev-avatar');
     const product=document.querySelector('[data-mlv-product-brand="canonical"] img');
@@ -225,10 +244,7 @@ try{
   await page.setViewportSize({width:1280,height:800});
   // Exact runtime compact Home candidate, paired with the existing wide dashboard and About captures.
   await page.screenshot({path:`${out}/08-home-1280x800.png`,fullPage:false});
-  await page.evaluate(()=>window.LeftNavV30171.route('settings'));
-  await page.waitForSelector('[data-v30171-setting="about"]',{timeout:10000});
-  await page.click('[data-v30171-setting="about"]');
-  await page.waitForSelector('[data-v30171-pane="about"].active .mlvdev-avatar',{timeout:10000});
+  await assertFixedAbout(page,'compact from Dashboard');
   await page.waitForTimeout(350);
   const compactAbout=await page.evaluate(()=>{
     const pane=document.querySelector('[data-v30171-pane="about"].active');

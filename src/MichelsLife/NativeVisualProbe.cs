@@ -234,11 +234,14 @@ internal static class NativeVisualProbe
                 await ClickVisible(core,"#v30171PrimaryNav [data-tab=dashboard]","Home navigation not clickable");
                 await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&tab&&tab.getClientRects().length);})()""", "Home brand/content missing");
                 await Capture("home",size.Id);
-                stage = size.Id + "-settings";
-                await ClickVisible(core,"#v30171PrimaryNav [data-tab=settings]","Settings navigation not clickable");
-                await Require(core,"!!document.querySelector('#tab-settings.active .v30171-settings-nav [data-v30171-setting=about]')","Settings not ready");
+                stage = size.Id + "-about-header";
+                // The fixed header must remain outside the scrollable workspace
+                // and clickable after scrolling, not merely visible in Settings.
+                await Require(core,"""(() => {const h=document.querySelector('#mlvDesktopAppHeader'),b=h?.querySelector('button');if(!b)return false;const r=b.getBoundingClientRect();return h.parentElement===document.body&&getComputedStyle(h).position==='fixed'&&r.width>=60&&r.height>=28&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})()""","Fixed About header missing or obstructed");
+                await core.ExecuteScriptAsync("window.scrollTo(0,Math.min(500,document.documentElement.scrollHeight-innerHeight))");
+                await Require(core,"""(() => {const b=document.querySelector('#mlvDesktopAppHeader button');if(!b)return false;const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})()""","About header not accessible after scroll");
                 stage = size.Id + "-about-navigation";
-                await ClickVisible(core,"#tab-settings.active .v30171-settings-nav [data-v30171-setting=about]","About navigation not clickable");
+                await ClickVisible(core,"#mlvDesktopAppHeader [data-mlv-desktop-about]","About navigation not clickable");
                 await Require(core,"!!document.querySelector('#tab-settings.active [data-v30171-pane=about].active')","About pane did not activate");
                 stage = size.Id + "-about-identity";
                 // Measure a fixed allowlist of booleans and dimensions only. Never export DOM,
