@@ -48,6 +48,8 @@ jobs:
   build:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -367,3 +369,34 @@ jobs:
             artifacts/michels_life_icon.ico
 
       # Public distribution is owned by the destination repository only.
+
+  upgrade-existing-install:
+    name: upgrade-existing-install
+    if: ${{ inputs.native_visual == true }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MichelsLife-Windows-v${{ needs.build.outputs.version }}
+          path: candidate-package
+      - name: Upgrade previous stable actual Windows installation in place
+        shell: pwsh
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade
+      - name: Upload non-private installed upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installed-upgrade-proof
+          path: artifacts/windows-upgrade/
+          if-no-files-found: error
+          retention-days: 14

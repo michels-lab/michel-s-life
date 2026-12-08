@@ -11,6 +11,7 @@ internal static class NativeVisualProbe
 {
     private static string? _root;
     private static bool _started;
+    private static bool _acceptOnboarding, _onboardingConfirmed, _unexpectedDialog;
     internal static bool Active => _root is not null;
     internal static string? DataDirectory => _root is null ? null : Path.Combine(_root, "synthetic-profile");
 
@@ -47,6 +48,14 @@ internal static class NativeVisualProbe
         if (!Active) throw new InvalidOperationException();
         var core = web.CoreWebView2;
         core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreDefaultScriptDialogsEnabled = false;
+        core.ScriptDialogOpening += (_, e) =>
+        {
+            if (_acceptOnboarding && e.Kind == CoreWebView2ScriptDialogKind.Confirm &&
+                e.Message == "Start with an empty board? You can create missions and contracts later.")
+            { e.Accept(); _onboardingConfirmed = true; }
+            else _unexpectedDialog = true;
+        };
         core.NavigationStarting += (_, e) => { if (!Local(e.Uri)) e.Cancel = true; };
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += (_, e) =>
@@ -91,9 +100,12 @@ internal static class NativeVisualProbe
             if (!navigationSucceeded || !Local(core.Source)) throw new InvalidOperationException("Initial navigation failed");
             await Require(core, "!!(window.LeftNavV30171 && document.querySelector('#v30171Sidebar'))", "Desktop interface unavailable", 60);
             // Complete only the fresh synthetic profile's onboarding through its actual UI.
-            await Task.Delay(1200);
-            await core.ExecuteScriptAsync("document.querySelector('[data-mlv200-onboard=empty]')?.click(); true");
-            await Require(core, "!document.querySelector('#mlv200Onboarding') && !!window.LeftNavV30171", "Onboarding did not finish");
+            await Require(core, "!!document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]')", "Fresh onboarding action unavailable", 60);
+            _acceptOnboarding = true;
+            try { await core.ExecuteScriptAsync("document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]').click(); true"); }
+            finally { _acceptOnboarding = false; }
+            if (!_onboardingConfirmed || _unexpectedDialog) throw new InvalidOperationException("Expected fresh onboarding confirmation was not accepted");
+            await Require(core, "localStorage.getItem('michelsLife.onboarding.v30200')==='done' && !document.querySelector('#mlv200Onboarding')", "Onboarding did not finish");
             await Require(core, "!!window.MichelsLifeAlarms && typeof window.MichelsLifeAlarms.quickAlarm==='function'", "Alarm API unavailable");
             if (!await Eval(core, "window.MichelsLifeAlarms.quickAlarm(60)===true")) throw new InvalidOperationException("Synthetic alarm not saved");
             var idJson = await core.ExecuteScriptAsync("JSON.stringify(window.MichelsLifeAlarms.records().map(a=>a.id))");
@@ -122,7 +134,7 @@ internal static class NativeVisualProbe
                 await Task.Delay(500);
                 await Require(core, "!!window.LeftNavV30171 && !!document.querySelector('#v30171Sidebar')", "Sidebar not ready");
                 await core.ExecuteScriptAsync("window.LeftNavV30171.route('dashboard'); true");
-                await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&tab&&tab.getClientRects().length);})()""", "Home brand/content missing");
+                await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&tab&&tab.getClientRects().length);})()""", "Home brand/content missing");
                 await Capture("home",size.Id);
                 await core.ExecuteScriptAsync("window.LeftNavV30171.route('settings'); true");
                 await Require(core,"!!document.querySelector('[data-v30171-setting=about]')","Settings not ready");
@@ -130,7 +142,7 @@ internal static class NativeVisualProbe
                 await Require(core, """(() => {const p=document.querySelector('[data-v30171-pane=about].active');const a=p?.querySelector('.mlvdev-avatar');const l=p?.querySelector('.mlvdev-studio-lockup img');const b=p?.querySelector('[data-mlv-product-brand=canonical] img');return !!(p&&a?.naturalWidth===1440&&a?.naturalHeight===1920&&a.getBoundingClientRect().width>=170&&l?.naturalWidth>100&&b?.naturalWidth>100&&p.querySelectorAll('.mlvdev-social').length===5&&p.innerText.includes('Michel Duarte'));})()""","About identity/content missing");
                 await Capture("about",size.Id);
             }
-            if (captures.Count != 4) throw new InvalidOperationException("Incomplete capture set");
+            if (captures.Count != 4 || _unexpectedDialog) throw new InvalidOperationException("Incomplete native capture or unexpected dialog");
             status = "PASS";
             Environment.ExitCode = 0;
         }
