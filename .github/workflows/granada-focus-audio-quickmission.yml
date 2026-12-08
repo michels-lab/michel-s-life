@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
       - 'src/MichelsLife/frontend/index.html'
       - 'src/MichelsLife/frontend/focus-immersive.js'
       - 'android/mobile-experience.js'

@@ -14,6 +14,10 @@ on:
       - 'tools/test_granada_account_boundary.mjs'
       - 'tools/ui_granada_account_boundary_crash_browser.mjs'
       - '.github/workflows/granada-account-boundary.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
   workflow_dispatch:
 
 permissions:

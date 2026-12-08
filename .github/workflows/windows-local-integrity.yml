@@ -6,6 +6,10 @@ on:
       - 'tools/local_windows_artifacts.py'
       - 'tools/test_local_windows_artifacts.py'
       - '.github/workflows/windows-local-integrity.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
   workflow_dispatch:
 permissions:
   contents: read

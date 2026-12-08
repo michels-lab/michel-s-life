@@ -15,47 +15,9 @@ on:
         type: boolean
         required: false
         default: false
-  pull_request:
-    paths:
-      - 'android/app/**'
-      - 'android/android-bridge.js'
-      - 'android/mobile-experience.js'
-      - 'android/mobile-sections.js'
-      - 'android/tools/**'
-      - 'android/build.gradle.kts'
-      - 'android/settings.gradle.kts'
-      - 'android/gradle.properties'
-      - 'src/MichelsLife/frontend/**'
-      - 'branding/**'
-      - 'tools/download_latest_michels_life_bundle.py'
-      - 'tools/test_michels_life_bootstrap.py'
-      - 'tools/bump_frontend_version.py'
-      - 'tools/enable_i18n.py'
-      - 'tools/validate_generated_index.py'
-      - 'tools/replace_bundle_index.py'
-      - 'tools/inject_bundle_asset.py'
-      - '.github/workflows/android-build.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'android/app/**'
-      - 'android/android-bridge.js'
-      - 'android/mobile-experience.js'
-      - 'android/mobile-sections.js'
-      - 'android/tools/**'
-      - 'android/build.gradle.kts'
-      - 'android/settings.gradle.kts'
-      - 'android/gradle.properties'
-      - 'src/MichelsLife/frontend/**'
-      - 'branding/**'
-      - 'tools/download_latest_michels_life_bundle.py'
-      - 'tools/test_michels_life_bootstrap.py'
-      - 'tools/bump_frontend_version.py'
-      - 'tools/enable_i18n.py'
-      - 'tools/validate_generated_index.py'
-      - 'tools/replace_bundle_index.py'
-      - 'tools/inject_bundle_asset.py'
-      - '.github/workflows/android-build.yml'
+  # Owner 2026-12-08: Android native packaging is suspended. Preserve the
+  # manual/reusable workflow for explicit future resumption. Windows-only
+  # source/intent changes must never launch a new Android APK package.
 
 permissions:
   contents: read

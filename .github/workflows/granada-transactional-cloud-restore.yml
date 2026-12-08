@@ -7,6 +7,10 @@ on:
       - 'tools/test_granada_cross_provider_restore_review.mjs'
       - 'tools/test_granada_restore_review_gate.mjs'
       - '.github/workflows/granada-transactional-cloud-restore.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
   workflow_dispatch:
 permissions:
   contents: read
