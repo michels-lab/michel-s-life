@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows-first convergence: native onboarding/installer, canonical local build integrity and pinned upgrade/publication contracts; final exact-head QA pending.",
+  "current_phase": "Unified publisher merged and public stable independently verified; local PE regression fixed, native About acceptance on Windows pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -50,39 +50,46 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "windows_candidates_unmerged_exact_head_ci_pending",
+    "source_status": "windows_native_and_local_candidates_unmerged_publisher_integrated",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/248",
-    "candidate_sha": "deb07d4fd6e0c008da78c649f36be2c29bec1174",
+    "candidate_sha": "34cff6941632ea1c96abdfae2171c4c23bda98e2",
     "local_pr": 249,
-    "local_sha": "6da52bc1c36e69eddc8381822876c8789155b8e0",
+    "local_sha": "b3ab8ea87018f14f4c5d3b7f874fb63398fd4586",
     "publisher_pr": 25,
-    "publisher_sha": "ce00841ff6e9d4673da8811e1e7e80b7da198eec",
+    "publisher_sha": "23c7b3bb43bd6585b6cc099ac3b565b812d07d3c",
+    "publisher_merge_sha": "02f5ff01c4bd473c82223cecc4f9ee4092c4ebb9",
     "commits": [
-      "cdfae6ac9fc4b062a97eb313fe8a63d76cd00e77",
-      "deb07d4fd6e0c008da78c649f36be2c29bec1174",
-      "6da52bc1c36e69eddc8381822876c8789155b8e0",
-      "2d5a144371173b78d8ad553f9e77a279a42b93ce",
-      "ce00841ff6e9d4673da8811e1e7e80b7da198eec"
+      "34cff6941632ea1c96abdfae2171c4c23bda98e2",
+      "b3ab8ea87018f14f4c5d3b7f874fb63398fd4586",
+      "f9bbb9c5dd07c6b860e936543c4a5cd5a956fd18",
+      "23c7b3bb43bd6585b6cc099ac3b565b812d07d3c"
     ],
-    "previous_native_run": 48168471688,
-    "previous_native_job": 147839679005,
-    "previous_native_result": "Setup/Portable installed/launch/minimize-relaunch pass; fresh onboarding confirmation fail",
-    "latest_native_run": 48171969046,
-    "local_previous_pass": 48169981639,
-    "local_latest_run": 48171597447,
-    "publisher_previous_pass": 48168632788,
+    "previous_native_run": 48171969046,
+    "previous_native_job": 147851997169,
+    "previous_native_result": "Portable/Setup build, actual installed launch/minimize-relaunch PASS; progressed past onboarding and synthetic alarm reload; About identity FAIL",
+    "latest_native_run": 48174092704,
+    "local_failed_run": 48171597447,
+    "local_latest_run": 48173305936,
+    "local_tests_pass": 16,
+    "publisher_tests_pass": 35,
+    "publisher_ci_runs": [
+      48173696892,
+      48173696922
+    ],
+    "public_verifier_run": 48174187205,
+    "public_verifier_result": "actual three binary hashes, 13 assets, APK signer and provenance PASS",
     "open_prs": 5,
     "consolidated_android_head": "54d273c17629bd40fef3da34610dff3cb5d8b60b",
     "consolidated_android_ci": {
-      "success": 25,
-      "total": 28
+      "success": 26,
+      "total": 29
     },
     "new_release_published": false,
     "remaining": [
-      "exact Windows installed visual and upgrade CI",
-      "exact local and publisher CI",
-      "reconcile #62/#166 after new evidence",
-      "real Windows/Galaxy, OAuth, audio, data and owner acceptance"
+      "exact Windows native About and upgrade CI",
+      "remaining exact local UI CI",
+      "reconcile #62/#166 after evidence",
+      "physical Windows/Galaxy, OAuth, audio, data and owner acceptance"
     ]
   },
   "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
@@ -92,7 +99,7 @@
   "latest_public_release_utc": "2026-11-27T09:33:26Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_first_candidate_unmerged",
+    "status": "windows_first_candidate_unmerged_distribution_integrated",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/248",
       "https://github.com/michels-lab/michel-s-life/pull/249",
@@ -149,18 +156,18 @@
     "verified_milestones": 8,
     "total_milestones": 15
   },
-  "next_audit": "Inspect exact Windows native, local and publisher gates; reconcile historic branches and verify current stable. No merge or publish on incomplete proof.",
+  "next_audit": "Verify exact About/upgrade and local CI; preserve unified release and source gate; no release intent until eligible.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
-    "head": "deb07d4fd6e0c008da78c649f36be2c29bec1174",
+    "head": "34cff6941632ea1c96abdfae2171c4c23bda98e2",
     "status": "implementation_candidate_unmerged",
     "progress_percent": 53,
-    "build_run": 48171969046,
+    "build_run": 48174092704,
     "remaining": [
-      "exact Windows installed visual and upgrade CI",
-      "exact local and publisher CI",
-      "reconcile #62/#166 after new evidence",
-      "real Windows/Galaxy, OAuth, audio, data and owner acceptance"
+      "exact Windows native About and upgrade CI",
+      "remaining exact local UI CI",
+      "reconcile #62/#166 after evidence",
+      "physical Windows/Galaxy, OAuth, audio, data and owner acceptance"
     ]
   },
   "owner_feedback_4b": {
@@ -438,6 +445,47 @@
       "historical #181/#166/#62 unique changes",
       "physical Windows/Galaxy and real OAuth",
       "alarm process-death rollback and remote Drive CAS"
+    ]
+  },
+  "previous_granada_windows_first": {
+    "date": "2026-12-08",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "windows_candidates_unmerged_exact_head_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/248",
+    "candidate_sha": "deb07d4fd6e0c008da78c649f36be2c29bec1174",
+    "local_pr": 249,
+    "local_sha": "6da52bc1c36e69eddc8381822876c8789155b8e0",
+    "publisher_pr": 25,
+    "publisher_sha": "ce00841ff6e9d4673da8811e1e7e80b7da198eec",
+    "commits": [
+      "cdfae6ac9fc4b062a97eb313fe8a63d76cd00e77",
+      "deb07d4fd6e0c008da78c649f36be2c29bec1174",
+      "6da52bc1c36e69eddc8381822876c8789155b8e0",
+      "2d5a144371173b78d8ad553f9e77a279a42b93ce",
+      "ce00841ff6e9d4673da8811e1e7e80b7da198eec"
+    ],
+    "previous_native_run": 48168471688,
+    "previous_native_job": 147839679005,
+    "previous_native_result": "Setup/Portable installed/launch/minimize-relaunch pass; fresh onboarding confirmation fail",
+    "latest_native_run": 48171969046,
+    "local_previous_pass": 48169981639,
+    "local_latest_run": 48171597447,
+    "publisher_previous_pass": 48168632788,
+    "open_prs": 5,
+    "consolidated_android_head": "54d273c17629bd40fef3da34610dff3cb5d8b60b",
+    "consolidated_android_ci": {
+      "success": 25,
+      "total": 28
+    },
+    "new_release_published": false,
+    "remaining": [
+      "exact Windows installed visual and upgrade CI",
+      "exact local and publisher CI",
+      "reconcile #62/#166 after new evidence",
+      "real Windows/Galaxy, OAuth, audio, data and owner acceptance"
     ]
   }
 }
