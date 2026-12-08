@@ -1,0 +1,15 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.236",
+  "source_base_sha": "bc5d896723cc66e0c8acc3da4a600c2c43365731",
+  "integrated_pr": 248,
+  "validated_pr_sha": "574037c761f9aea891b25bfc1d2d7987546028bf",
+  "validated_pr_run": 48185193485,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned, only after exact main gates and applicable holds are satisfied",
+  "native_visual": true,
+  "require_installed_upgrade": true
+}
