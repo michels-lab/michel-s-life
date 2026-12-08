@@ -26636,7 +26636,9 @@ console.info("Michel's Life build "+VERSION+' unified drag & drop planning loade
   position:relative!important;
   overflow:hidden!important;
   min-height:136px!important;
-  padding-right:760px!important;
+  padding-right:20px!important;
+  container-name:seasonal-status;
+  container-type:inline-size;
 }
 #v176StatusPanel>.v176-card:first-of-type>#v176Time,
 #v176StatusPanel>.v176-card:first-of-type>#v176Greeting{
@@ -26648,9 +26650,9 @@ console.info("Michel's Life build "+VERSION+' unified drag & drop planning loade
   z-index:18!important;pointer-events:none!important;border-radius:inherit!important;
 }
 .v30146-month{
-  position:absolute!important;top:17px!important;right:430px!important;width:315px!important;
+  position:relative!important;top:auto!important;right:auto!important;width:min(520px,100%)!important;
   z-index:42!important;pointer-events:none!important;
-  padding-left:18px!important;border-left:1px solid rgba(255,255,255,.14)!important;
+  margin-top:12px!important;padding:10px 0 0!important;border-left:0!important;border-top:1px solid rgba(255,255,255,.14)!important;
   display:flex!important;flex-direction:column!important;gap:8px!important;
 }
 .v30146-month-head{display:flex!important;align-items:flex-start!important;gap:11px!important}
@@ -26676,14 +26678,23 @@ console.info("Michel's Life build "+VERSION+' unified drag & drop planning loade
 .v30146-season-settings{margin-top:16px!important}
 .v30146-season-settings .v30146-row{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:center}
 .v30146-season-settings select{width:100%}
-@media(max-width:1180px){
-  #v176StatusPanel>.v176-card:first-of-type{padding-right:690px!important}
-  .v30146-month{right:390px!important;width:285px!important}
-  .v30146-month-name{font-size:27px!important}
+/* The actual card width (sidebar/zoom/compact), not the window width,
+   owns the seasonal layout. Keep the normal-flow layout on narrow cards.
+   The old fixed 690px/760px right padding squeezed the greeting to ~50px. */
+@container seasonal-status (min-width: 620px){
+  #v176StatusPanel>.v176-card:first-of-type>#v176Time,
+  #v176StatusPanel>.v176-card:first-of-type>#v176Greeting{
+    width:calc(100% - 320px)!important;max-width:455px!important;min-width:0!important;
+  }
+  #v176StatusPanel>.v176-card:first-of-type>#v176Time{white-space:nowrap!important}
+  .v30146-month{position:absolute!important;top:17px!important;right:20px!important;width:285px!important;
+    margin-top:0!important;padding:0 0 0 18px!important;border-top:0!important;border-left:1px solid rgba(255,255,255,.14)!important}
+}
+@container seasonal-status (max-width: 619px){
+  .v30146-month-name{font-size:clamp(18px,5cqw,27px)!important}
 }
 @media(max-width:980px){
   #v176StatusPanel>.v176-card:first-of-type{padding-right:18px!important;min-height:190px!important}
-  .v30146-month{position:relative!important;top:auto!important;right:auto!important;width:min(520px,100%)!important;margin-top:12px!important;padding:10px 0 0!important;border-left:0!important;border-top:1px solid rgba(255,255,255,.14)!important}
 }
 </style>
 <script id="v30146-seasonal-script">

@@ -26,6 +26,27 @@ async function snapshot(page){
   });
 }
 
+async function assertSeasonalGeometry(page,label){
+  await page.waitForFunction(()=>{
+    const card=document.querySelector('#v176StatusPanel > .v176-card:first-of-type');
+    const month=card?.querySelector('.v30146-month');
+    return card?.getBoundingClientRect().width>200&&month?.getBoundingClientRect().width>100;
+  },null,{timeout:15000});
+  const dims=await page.evaluate(()=>{
+    const card=document.querySelector('#v176StatusPanel > .v176-card:first-of-type');
+    const box=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+    const time=card.querySelector('#v176Time'),greet=card.querySelector('#v176Greeting'),month=card.querySelector('.v30146-month');
+    const overlap=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>2&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>2;
+    const c=box(card),g=box(greet),m=box(month),t=box(time);
+    return {card:c,greet:g,time:t,month:m,overlap:overlap(g,m)||overlap(t,m),
+      greetScroll:greet.scrollWidth,greetClient:greet.clientWidth,
+      inside:[g,t,m].every(r=>r.left>=c.left-2&&r.right<=c.right+2&&r.top>=c.top-2&&r.bottom<=c.bottom+2)};
+  });
+  ok(dims.greet.width>=Math.min(220,dims.card.width-50),label+': collapsed greeting '+JSON.stringify(dims));
+  ok(!dims.overlap&&dims.inside&&dims.greetScroll<=dims.greetClient+3,label+': seasonal card clips or overlaps '+JSON.stringify(dims));
+  return dims;
+}
+
 async function sampleFrames(page,label,durationMs=4200,stepMs=350){
   const samples=[];
   const count=Math.ceil(durationMs/stepMs);
@@ -155,6 +176,21 @@ try{
   assertCopy(spanishAfter,'es');
   ok(spanishAfter[0].frame>frameBeforeSpanish,
     'Switching English -> Spanish reset/stalled the seasonal frame counter: '+JSON.stringify({frameBeforeSpanish,spanishAfterFirst:spanishAfter[0]}));
+
+  // Match the real installed runner capture that exposed the collapsed
+  // greeting, then verify compact, ordinary desktop and return to wide.
+  const geometry=[];
+  for(const [width,height] of [[1028,749],[980,700],[1280,800],[1600,1000]]){
+    await page.setViewportSize({width,height});
+    await page.waitForTimeout(700);
+    geometry.push({width,height,layout:await assertSeasonalGeometry(page,`ES ${width}x${height}`)});
+  }
+  await page.evaluate(()=>window.MichelsLifeI18n.setLanguage('en',{userInitiated:true}));
+  await page.setViewportSize({width:1028,height:749});
+  await page.waitForTimeout(500);
+  geometry.push({language:'en',layout:await assertSeasonalGeometry(page,'EN installed viewport')});
+  await page.evaluate(()=>window.MichelsLifeI18n.setLanguage('es',{userInitiated:true}));
+  console.log('PASS: seasonal actual-card responsive geometry',JSON.stringify(geometry));
 
   const finalState=await snapshot(page);
   ok(finalState.canvasSame,'Seasonal canvas object changed during language round trip: '+JSON.stringify(finalState));
