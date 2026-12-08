@@ -30,7 +30,7 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 7,
-  "inventory_fingerprint": "3c4667902466a73c20f2c3e7c5b5d433deb01454793670af36186b4ac94b76e4",
+  "inventory_fingerprint": "e144e8634f70237c8cc336ed46153cb2739fab61824f0c4d6fb68d1a1c7f0dfe",
   "evidence_fingerprint": "4940a7d1f883e932f2bf58465e88bfd003e9f9de3a2352292aea7b9431d80f50",
   "files": [
     {
@@ -857,7 +857,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "e9f531201e5eb5e16015f73504641b8f08c5c981"
+      "blob": "994e245bcdf9169b0d1ee4d8f31dff21761f84fb"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
