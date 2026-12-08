@@ -1,0 +1,35 @@
+using System.Text.Json;
+using MichelsLife;
+
+const string repo = "michels-lab/michel-s-life-releases";
+JsonElement Release(string tag, string version, bool checksum = true, bool draft = false,
+    bool pre = false, bool legacy = false, bool foreign = false)
+{
+    string name = legacy ? $"MichelsLife-v{version}.exe" : $"MichelsLife-Portable-v{version}.exe";
+    string prefix = $"https://github.com/{repo}/releases/download/{tag}/";
+    var assets = new List<object> { new { name, browser_download_url = foreign ? "https://example.invalid/" + name : prefix + name } };
+    if (checksum) assets.Add(new { name = name + ".sha256", browser_download_url = prefix + name + ".sha256" });
+    assets.Add(new { name = $"MichelsLife-Setup-v{version}.exe", browser_download_url = prefix + $"MichelsLife-Setup-v{version}.exe" });
+    return JsonSerializer.SerializeToElement(new { tag_name = tag, draft, prerelease = pre, assets });
+}
+void Require(bool value, string label)
+{
+    if (!value) throw new Exception(label);
+    Console.WriteLine("PASS " + label);
+}
+var paired = Release("v3.0.235-android-v0.2.24","3.0.235");
+var win = Release("v3.0.236","3.0.236");
+Require(WindowsReleaseCatalog.Select(new[]{paired},repo)?.Version == new Version(3,0,235),"paired stable tag");
+Require(WindowsReleaseCatalog.Select(new[]{win,paired},repo)?.Version == new Version(3,0,236),"desktop independent version");
+var rejected = new[]{Release("v3.0.999","3.0.999",draft:true), Release("v3.0.998","3.0.998",pre:true),
+    Release("android-v9.0.0","9.0.0"), Release("v3.0.997","3.0.997",checksum:false),
+    Release("v3.0.996","3.0.996",foreign:true), Release("v3.0.995-rc1","3.0.995")};
+Require(WindowsReleaseCatalog.Select(rejected.Append(paired),repo)?.Version == new Version(3,0,235),"reject wrong platform, preview, bad host and missing digest");
+Require(WindowsReleaseCatalog.Select(rejected,repo) is null,"no unverified fallback");
+var old = Release("v3.0.234","3.0.234",legacy:true);
+var alias = WindowsReleaseCatalog.Select(new[]{old},repo)!;
+Require(alias.DownloadUrl.EndsWith("MichelsLife-v3.0.234.exe") && alias.ChecksumUrl==alias.DownloadUrl+".sha256","legacy alias checksum pairing");
+bool ambiguous=false;
+try { WindowsReleaseCatalog.Select(new[]{paired,Release("v3.0.235","3.0.235")},repo); }
+catch(InvalidDataException) { ambiguous=true; }
+Require(ambiguous,"ambiguous equal-version releases rejected");

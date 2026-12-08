@@ -1,0 +1,83 @@
+using System.Net.Http;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace MichelsLife;
+
+// Stable desktop discovery is independent of GitHub's repository-wide "latest".
+internal static class WindowsReleaseCatalog
+{
+    internal sealed record Candidate(Version Version, string DownloadUrl,
+        string ChecksumUrl, string Notes, string ReleasePage);
+
+    private static readonly Regex Tag = new(@"^v([0-9]+\.[0-9]+\.[0-9]+)(?:-android-v[0-9]+\.[0-9]+\.[0-9]+)?$",
+        RegexOptions.CultureInvariant);
+    private static string StringField(JsonElement obj, string name) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v)
+        && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+    private static bool Flag(JsonElement obj, string name) =>
+        obj.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.False;
+
+    internal static Candidate? Select(IEnumerable<JsonElement> releases, string repo)
+    {
+        if (!Regex.IsMatch(repo, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
+            throw new ArgumentException("Invalid release repository");
+        var candidates = new List<Candidate>();
+        foreach (var release in releases)
+        {
+            if (release.ValueKind != JsonValueKind.Object || Flag(release,"draft") || Flag(release,"prerelease")) continue;
+            var tag = StringField(release,"tag_name");
+            var match = Tag.Match(tag);
+            if (!match.Success || !Version.TryParse(match.Groups[1].Value, out var version)) continue;
+            if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) continue;
+            var prefix = $"https://github.com/{repo}/releases/download/{tag}/";
+            string? Asset(string name)
+            {
+                var found = assets.EnumerateArray().Where(a => StringField(a,"name") == name).ToArray();
+                if (found.Length != 1) return null;
+                var url = StringField(found[0],"browser_download_url");
+                return url == prefix + name ? url : null;
+            }
+            // Prefer the official canonical binary; legacy aliases must match their own checksum.
+            var filename = $"MichelsLife-Portable-v{version.ToString(3)}.exe";
+            var exe = Asset(filename);
+            var checksum = Asset(filename + ".sha256");
+            if (exe is null || checksum is null)
+            {
+                filename = $"MichelsLife-v{version.ToString(3)}.exe";
+                exe = Asset(filename); checksum = Asset(filename + ".sha256");
+            }
+            if (exe is null || checksum is null) continue;
+            candidates.Add(new Candidate(version, exe, checksum, StringField(release,"body"),
+                $"https://github.com/{repo}/releases/tag/{tag}"));
+        }
+        if (candidates.Count == 0) return null;
+        var newest = candidates.Max(c => c.Version)!;
+        var best = candidates.Where(c => c.Version == newest).Distinct().ToArray();
+        if (best.Length != 1) throw new InvalidDataException("Ambiguous stable Windows release");
+        return best[0];
+    }
+
+    internal static async Task<Candidate?> DiscoverAsync(HttpClient client, string repo)
+    {
+        if (!Regex.IsMatch(repo, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
+            throw new ArgumentException("Invalid release repository");
+        var releases = new List<JsonElement>();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        for (int page = 1; page <= 10; page++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get,
+                $"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}");
+            request.Headers.UserAgent.ParseAdd("MichelsLife/Windows");
+            request.Headers.Accept.ParseAdd("application/vnd.github+json");
+            using var response = await client.SendAsync(request, deadline.Token);
+            response.EnsureSuccessStatusCode();
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(deadline.Token));
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+                throw new InvalidDataException("Invalid release catalog");
+            releases.AddRange(document.RootElement.EnumerateArray().Select(r => r.Clone()));
+            if (document.RootElement.GetArrayLength() < 100) return Select(releases, repo);
+        }
+        throw new InvalidDataException("Release history exceeds bounded scan");
+    }
+}

@@ -116,6 +116,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Test stable Windows release discovery
+        run: dotnet run --project tools/windows-release-catalog-tests/WindowsReleaseCatalog.Tests.csproj -c Release
       - name: Materialize Windows host and check alarm tray integration
         shell: pwsh
         run: |

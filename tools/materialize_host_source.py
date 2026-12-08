@@ -75,6 +75,38 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
             raise SystemExit('Program.cs desktop shell injection failed')
     if name=='Program.cs':
         text=text.replace('realmichelduarte/michel-s-life-releases','michels-lab/michel-s-life-releases')
+    if name=='Program.cs':
+        # Keep the original generated host's restore-point/download flow.
+        # Only replace release discovery; compile the selector as ordinary C#.
+        start='    private async Task<OnlineReleaseInfo> TryGetLatestOnlineReleaseAsync()'
+        end='    private async Task<object> DownloadAndPrepareOnlineUpdateAsync('
+        if text.count(start)!=1 or text.count(end)!=1:
+            raise SystemExit('Windows release discovery anchors changed')
+        lo,hi=text.index(start),text.index(end)
+        if lo>=hi:
+            raise SystemExit('Windows release discovery anchors reversed')
+        text=text[:lo]+r'''    private async Task<OnlineReleaseInfo> TryGetLatestOnlineReleaseAsync()
+    {
+        var info = new OnlineReleaseInfo();
+        try
+        {
+            var candidate = await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp, PublicReleaseRepository);
+            if (candidate is null) { info.Status = "release-has-no-exe"; return info; }
+            info.Version = candidate.Version;
+            info.DownloadUrl = candidate.DownloadUrl;
+            info.ChecksumUrl = candidate.ChecksumUrl;
+            info.Notes = candidate.Notes;
+            info.ReleasePage = candidate.ReleasePage;
+            info.Status = "ready";
+        }
+        catch (Exception ex)
+        {
+            info.Status = "offline: " + ex.GetType().Name;
+        }
+        return info;
+    }
+
+'''+text[hi:]
     data=text.encode('utf-8')
     (ROOT/name).write_bytes(data)
     print('materialized',name)
