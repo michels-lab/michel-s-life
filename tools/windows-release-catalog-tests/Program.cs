@@ -104,11 +104,13 @@ Require(!nonConfirm.Observe(false,"Start with an empty board? You can create mis
 var expired=new NativeOnboardingConfirmation(); expired.Arm(); expired.Disarm();
 Require(!expired.Observe(true,"Start with an empty board? You can create missions and contracts later.") && expired.Unexpected,"late dialog rejected");
 
-var about = """{"pane":true,"avatar":true,"portrait":{"width":1440,"height":1920,"renderWidth":210,"renderHeight":280},"lab":true,"labSize":{"width":500,"renderWidth":130},"product":true,"productSize":{"width":500,"renderWidth":200},"author":true,"socialCount":5,"socialIcons":5,"viewportWidth":1200,"viewportHeight":800}""";
+var about = """{"pane":true,"avatar":true,"productInViewport":true,"portraitInViewport":true,"portrait":{"width":1440,"height":1920,"renderWidth":210,"renderHeight":280},"lab":true,"labSize":{"width":500,"renderWidth":130},"product":true,"productSize":{"width":500,"renderWidth":200},"author":true,"socialCount":5,"socialIcons":5,"viewportWidth":1200,"viewportHeight":800}""";
 bool AboutAccept(string raw) { using var doc=JsonDocument.Parse(raw);return NativeAboutEvidence.Accept(doc.RootElement); }
 Require(AboutAccept(about),"native About measured identity accepted");
 foreach(var broken in new[]{
     about.Replace("\"pane\":true","\"pane\":false"),
+    about.Replace("\"productInViewport\":true","\"productInViewport\":false"),
+    about.Replace("\"portraitInViewport\":true","\"portraitInViewport\":false"),
     about.Replace("\"width\":1440","\"width\":0"),
     about.Replace("\"renderWidth\":210","\"renderWidth\":169"),
     about.Replace("\"product\":true","\"product\":false"),

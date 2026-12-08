@@ -28370,6 +28370,7 @@ html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) #mlvDesktop
 #mlvDesktopAppHeader [data-mlv-desktop-about]{min-height:30px;padding:4px 12px;display:inline-flex;align-items:center;gap:7px;
  font:750 12px/1.2 var(--mlv-ui-font,system-ui);color:var(--text);border:1px solid rgba(var(--ui-gold-rgb,255,209,102),.22);
  border-radius:9px;background:rgba(var(--ui-gold-rgb,255,209,102),.08);cursor:pointer;white-space:nowrap}
+html[data-mlv-desktop-header="1"] #tab-settings [data-mlv-about-core]{scroll-margin-top:72px}
 #mlvDesktopAppHeader [data-mlv-desktop-about]:focus-visible{outline:2px solid var(--ui-accent,#75e4ff);outline-offset:2px}
 html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) #mlv197CloudBadge{top:19px!important;right:24px!important}
 @media(max-width:960px){
@@ -28589,6 +28590,23 @@ function desktopHeader(){
      try{localStorage.setItem('michelsLife.settingsSection.v30171','about')}catch(_){}
      route('settings');
      if(String(state?.activeTab||'')==='settings'){buildSettings();activateSetting('about')}
+     // The shared Dashboard masthead precedes Settings in the real document.
+     // Route activation alone does not bring the requested product into view.
+     // One bounded navigation request, cancelled by a different route or user scroll.
+     const controller=new AbortController();
+     const stop=()=>controller.abort();
+     for(const event of ['wheel','touchstart','pointerdown','keydown'])
+       window.addEventListener(event,stop,{once:true,capture:true,signal:controller.signal});
+     const reveal=()=>{
+       if(controller.signal.aborted)return;
+       if(String(state?.activeTab||'')!=='settings'||window.__mlvSettingsSectionLock!=='about'){stop();return}
+       const card=document.querySelector('#tab-settings.active [data-v30171-pane=about].active [data-mlv-about-core]');
+       if(card)card.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+     };
+     requestAnimationFrame(reveal);
+     // Legacy Settings repair can replace the shell after the first render.
+     // Re-align after the last bounded route repair, without trapping user input.
+     setTimeout(()=>{reveal();stop()},1050);
    });
  }
  root.dataset.mlvDesktopHeader='1';

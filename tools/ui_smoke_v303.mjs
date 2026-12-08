@@ -27,7 +27,16 @@ async function assertFixedAbout(page,label){
  ok(after.hit&&after.within&&Math.abs(after.top-before.top)<2,label+' About lost after scroll '+JSON.stringify(after));
  await page.locator('#mlvDesktopAppHeader [data-mlv-desktop-about]').click();
  await page.waitForSelector('#tab-settings.active [data-v30171-pane="about"].active .mlvdev-avatar',{timeout:10000});
- await page.evaluate(()=>window.scrollTo(0,0));
+ // Do not scroll on behalf of the app. Both identity anchors must actually be
+ // in the visible viewport, not merely present in an offscreen DOM.
+ const identityVisible=()=>page.evaluate(()=>{
+   const bottom=document.querySelector('#mlvDesktopAppHeader').getBoundingClientRect().bottom;
+   const pane=document.querySelector('#tab-settings.active [data-v30171-pane=about].active');
+   const visible=el=>{if(!el)return false;const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return r.width>0&&r.height>0&&x>=0&&x<innerWidth&&y>=bottom&&y<innerHeight&&el.contains(document.elementFromPoint(x,y));};
+   return visible(pane?.querySelector('[data-mlv-product-brand=canonical] img'))&&visible(pane?.querySelector('.mlvdev-avatar'));
+ });
+ await page.waitForTimeout(1350);
+ ok(await identityVisible(),label+' About identity is outside the actual viewport');
 }
 
 const browser=await chromium.launch({headless:true});

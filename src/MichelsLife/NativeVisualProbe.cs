@@ -244,10 +244,9 @@ internal static class NativeVisualProbe
                 stage = size.Id + "-about-navigation";
                 await ClickVisible(core,"#mlvDesktopAppHeader [data-mlv-desktop-about]","About navigation not clickable");
                 await Require(core,"!!document.querySelector('#tab-settings.active [data-v30171-pane=about].active')","About pane did not activate");
-                // Verify the fixed route after scroll, then restore the top for
-                // actual identity evidence rather than photographing an arbitrary
-                // inherited scroll offset from the previous workspace.
-                await core.ExecuteScriptAsync("window.scrollTo(0,0)");
+                // Verify the real navigation result. Do not scroll in the probe:
+                // a test-only scroll could hide the actual user-facing route bug.
+                await Task.Delay(1250);
                 stage = size.Id + "-about-identity";
                 // Measure a fixed allowlist of booleans and dimensions only. Never export DOM,
                 // private text, URLs, localStorage, session data or arbitrary JavaScript results.

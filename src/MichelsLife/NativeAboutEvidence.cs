@@ -45,7 +45,15 @@ internal static class NativeAboutEvidence
           const socials=[...(p?.querySelectorAll('.mlvdev-social')||[])];
           const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none'&&Number(getComputedStyle(e).opacity)>0);
           const size=e=>({width:e?.naturalWidth||0,height:e?.naturalHeight||0,renderWidth:Math.round(e?.getBoundingClientRect().width||0),renderHeight:Math.round(e?.getBoundingClientRect().height||0)});
+          const headerBottom=document.querySelector('#mlvDesktopAppHeader')?.getBoundingClientRect().bottom||0;
+          const inViewport=e=>{
+            if(!visible(e))return false;
+            const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+            return r.width>0&&r.height>0&&x>=0&&x<innerWidth&&y>=headerBottom&&y<innerHeight&&
+              e.contains(document.elementFromPoint(x,y));
+          };
           return {pane:visible(p),avatar:visible(a)&&a.getAttribute('src')==='assets/michel_duarte_avatar.jpg',
+            productInViewport:inViewport(b),portraitInViewport:inViewport(a),
             portrait:size(a),lab:visible(l)&&l.getAttribute('src')==='assets/michels_lab_lockup.png',labSize:size(l),
             product:visible(b)&&b.getAttribute('src')==='assets/michels_life_lockup.svg',productSize:size(b),
             author:!!p?.querySelector('[data-mlv-author-brand=canonical]')&&!!p?.innerText.includes('Michel Duarte'),
@@ -62,6 +70,7 @@ internal static class NativeAboutEvidence
         JsonElement Part(string key)=>m.TryGetProperty(key,out var v)?v:default;
         var p=Part("portrait");var l=Part("labSize");var b=Part("productSize");
         return True("pane")&&True("avatar")&&True("lab")&&True("product")&&True("author")
+            &&True("productInViewport")&&True("portraitInViewport")
             &&Number(p,"width")==1440&&Number(p,"height")==1920&&Number(p,"renderWidth")>=170&&Number(p,"renderHeight")>=220
             &&Number(l,"width")>100&&Number(l,"renderWidth")>0
             &&Number(b,"width")>100&&Number(b,"renderWidth")>0
