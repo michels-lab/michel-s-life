@@ -1,3 +1,9 @@
+## 2026-12-08 — Controles estables durante la configuración inicial (PR #247, #224)
+
+- En `1d43fad74e303b54cbf65f8b6a411b34fecfb860`, [la matriz nativa 48091278131](https://github.com/michels-lab/michel-s-life/actions/runs/48091278131) pasó Android 14 con dos reaperturas y Focus. Android 15 y 16 se detuvieron en el paso 2 con el botón «Continuar» visible en ambas capturas verificadas. La causa de estos fallos nativos sigue por confirmar.
+- Se reprodujeron dos defectos del frontend. La firma de render incluía las categorías seleccionadas. Un render del fondo después de tocar una casilla reconstruía todo el formulario y cambiaba la identidad de «Continuar». Además, elegir un mundo reconstruía el campo de nombre y borraba el valor recién escrito. El asistente conserva el formulario durante renders ajenos y actualiza solo la selección del mundo. Avanzar y volver siguen construyendo el paso solicitado con las categorías elegidas.
+- Las dos regresiones fallaron con el código anterior y pasan con el arreglo. Las pruebas ejecutan el controlador real para comprobar la identidad del botón, el nombre escrito y la selección al volver. La matriz del nuevo APK mantiene pendiente la aceptación de Android 15/16 y la revisión física.
+
 ## 2026-12-08 — Navegación durante la configuración inicial (PR #247, #224)
 
 - En el SHA `d3adf25a8d8b1b7a0d81cb11481edac6dde2fcbd`, [el candidato Android 48084243189](https://github.com/michels-lab/michel-s-life/actions/runs/48084243189) compiló y pasó instalación/reapertura en Android 15. Android 14 se detuvo en el paso 1 y Android 16 en el paso 3. Se cotejó el SHA-256 de ambas evidencias descargadas. En la captura final de Android 14 el fondo está oscurecido y falta el panel que reporta el DOM. En Android 16 el botón «Finish setup» aparece bajo los tres puntos ensayados. Ningún informe señaló un ANR de Pixel Launcher. La causa de cada resultado nativo sigue sin confirmar.

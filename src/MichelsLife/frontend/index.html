@@ -30249,7 +30249,6 @@ function sanitizeFreshInstall(){
   saveSafe();
 }
 function asset(path){try{return new URL(path,document.baseURI).href}catch(_){return path}}
-function onboardSig(){return [onboardingStep,selectedTheme,[...selectedCats].sort().join(',')].join('|')}
 function onboardingHTML(){
   const name=esc(state?.settings?.characterName==='Player'?'':state?.settings?.characterName||'');
   const step=onboardingStep;
@@ -30269,10 +30268,9 @@ function mountOnboarding(force=false){
   sanitizeFreshInstall();
   if(!newUser()){document.getElementById('mlv200Onboarding')?.remove();return}
   let o=document.getElementById('mlv200Onboarding');
-  if(!o){o=document.createElement('div');o.id='mlv200Onboarding';document.body.appendChild(o);force=true}
-  const sig=onboardSig();
-  if(!force&&o.dataset.sig===sig)return;
-  o.dataset.sig=sig;
+  // Only an explicit step change may replace controls in the open wizard.
+  if(o&&!force)return;
+  if(!o){o=document.createElement('div');o.id='mlv200Onboarding';document.body.appendChild(o)}
   o.innerHTML=onboardingHTML();
   const name=o.querySelector('#mlv200Name');
   if(name)setTimeout(()=>name.focus(),50);
@@ -30346,7 +30344,14 @@ function completeOnboarding(empty=false){
 }
 document.addEventListener('click',e=>{
   const theme=e.target.closest?.('[data-mlv200-theme]');
-  if(theme){selectedTheme=theme.dataset.mlv200Theme||'original';mountOnboarding(true);return}
+  if(theme){
+    selectedTheme=theme.dataset.mlv200Theme||'original';
+    const root=document.getElementById('mlv200Onboarding');
+    root?.querySelectorAll('[data-mlv200-theme]').forEach(tile=>{
+      tile.classList.toggle('active',tile.dataset.mlv200Theme===selectedTheme);
+    });
+    return;
+  }
   const b=e.target.closest?.('[data-mlv200-onboard]');
   if(!b)return;
   e.preventDefault();e.stopPropagation();
