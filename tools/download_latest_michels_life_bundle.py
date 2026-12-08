@@ -15,10 +15,11 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 import zipfile
 from pathlib import Path
 
-TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-android-v\d+\.\d+\.\d+)?$")
 ASSET_NAME = "AppBundle.zip"
 # Upstream GitHub release assets periodically fail with HTTP 504 for large
 # downloads, including on otherwise healthy PR/main build runners.
@@ -64,37 +65,58 @@ def request(url: str):
         "User-Agent": "michels-life-build",
     }
     token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if token:
+    # Never send the repository token to a public asset host or an explicit URL.
+    target = urlsplit(url)
+    if token and target.scheme == "https" and target.netloc == "api.github.com":
         headers["Authorization"] = f"Bearer {token}"
     return urllib.request.Request(url, headers=headers)
 
 
-def resolve(repo: str) -> tuple[str, str]:
-    api = f"https://api.github.com/repos/{repo}/releases?per_page=100"
-    releases = _with_retries(lambda: _load_releases(api), "Release metadata")
-
+def select_bundle(releases: list, repo: str) -> tuple[str, str]:
+    """Select by Windows semantic version, not Android version or publish date."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("Invalid GitHub repository")
+    if not isinstance(releases, list):
+        raise RuntimeError("Unexpected release metadata")
     candidates = []
     for release in releases:
-        if release.get("draft") or release.get("prerelease"):
+        if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
             continue
-        match = TAG_RE.fullmatch(str(release.get("tag_name") or ""))
+        tag = str(release.get("tag_name") or "")
+        match = TAG_RE.fullmatch(tag)
         if not match:
             continue
-        asset = next(
-            (item for item in release.get("assets", []) if item.get("name") == ASSET_NAME),
-            None,
-        )
-        if asset and asset.get("browser_download_url"):
-            version = tuple(int(part) for part in match.groups())
-            candidates.append((version, release["tag_name"], asset["browser_download_url"]))
-
+        assets = [item for item in (release.get("assets") or [])
+                  if isinstance(item, dict) and item.get("name") == ASSET_NAME]
+        if len(assets) != 1:
+            continue
+        url = assets[0].get("browser_download_url")
+        expected = f"https://github.com/{repo}/releases/download/{tag}/{ASSET_NAME}"
+        if not isinstance(url, str) or url != expected:
+            continue
+        candidates.append((tuple(map(int, match.groups())), tag, url))
     if not candidates:
-        raise RuntimeError(
-            f"No stable Michel's Life vX.Y.Z release with {ASSET_NAME} was found in {repo}."
-        )
+        raise RuntimeError(f"No stable Windows release with {ASSET_NAME} was found in {repo}.")
+    newest = max(item[0] for item in candidates)
+    matches = {(tag, url) for version, tag, url in candidates if version == newest}
+    if len(matches) != 1:
+        raise RuntimeError("Ambiguous newest Windows bootstrap; pin an official bundle URL.")
+    return next(iter(matches))
 
-    _, tag, url = max(candidates, key=lambda item: item[0])
-    return tag, url
+
+def resolve(repo: str) -> tuple[str, str]:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+        raise ValueError("Invalid GitHub repository")
+    releases = []
+    for page in range(1, 11):
+        api = f"https://api.github.com/repos/{repo}/releases?per_page=100&page={page}"
+        batch = _with_retries(lambda: _load_releases(api), "Release metadata")
+        if not isinstance(batch, list):
+            raise RuntimeError("Unexpected release metadata")
+        releases.extend(batch)
+        if len(batch) < 100:
+            return select_bundle(releases, repo)
+    raise RuntimeError("Release history exceeds bounded scan; pin an official bundle URL.")
 
 
 def download(url: str, output: Path) -> None:
@@ -132,7 +154,7 @@ def download(url: str, output: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", default="realmichelduarte/michel-s-life-releases")
+    parser.add_argument("--repo", default="michels-lab/michel-s-life-releases")
     parser.add_argument("--output", required=True)
     parser.add_argument("--url", default="", help="Optional explicit bootstrap URL.")
     args = parser.parse_args()
