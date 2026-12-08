@@ -1,0 +1,28 @@
+name: Windows local build integrity
+on:
+  pull_request:
+    paths:
+      - 'tools/build_windows_local.ps1'
+      - 'tools/local_windows_artifacts.py'
+      - 'tools/test_local_windows_artifacts.py'
+      - '.github/workflows/windows-local-integrity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run artifact failure and recovery regression tests
+        run: python tools/test_local_windows_artifacts.py
+      - name: Parse local Windows builder without running it
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path tools/build_windows_local.ps1).Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count) { $errors | Out-String | Write-Error; exit 1 }
