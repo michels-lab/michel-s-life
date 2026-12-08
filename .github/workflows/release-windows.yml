@@ -3,6 +3,11 @@ name: Build Windows release
 on:
   workflow_call:
     inputs:
+      native_visual:
+        description: Capture actual installed Windows UI using UI Automation and HWND rendering.
+        required: false
+        type: boolean
+        default: false
       source_sha:
         description: Optional exact candidate SHA for read-only Windows packaging.
         required: false
@@ -285,6 +290,11 @@ jobs:
             -WindowTimeoutSeconds 20 `
             -EvidencePath artifacts/MichelsLife-Installed-launch.txt
 
+          if ('${{ inputs.native_visual }}' -eq 'true') {
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/windows_native_visual_smoke.ps1 -ExePath $installedExe -SetupPath $installer -OutputDir artifacts/windows-native-visual -SourceSha (Get-Content artifacts/windows-source-sha.txt -Raw).Trim()
+            if ($LASTEXITCODE -ne 0) { throw 'Installed native Windows visual validation failed.' }
+          }
+
           $uninstaller=Join-Path $installDir 'unins000.exe'
           if (-not (Test-Path $uninstaller)) {
             throw "Michel's Life uninstaller was not created."
@@ -302,6 +312,15 @@ jobs:
           }
           if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
           Write-Host "BUILD PASS + INSTALL PASS + LAUNCH PASS for Michel's Life Windows Setup."
+
+      - name: Keep actual installed Windows visual evidence
+        if: ${{ always() && inputs.native_visual == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installed-native-visual
+          path: artifacts/windows-native-visual/
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Create installer checksum
         shell: pwsh

@@ -14,5 +14,6 @@ jobs:
     uses: ./.github/workflows/release-windows.yml
     with:
       source_sha: ${{ github.event.pull_request.head.sha }}
+      native_visual: true
       publish: false
     secrets: inherit
