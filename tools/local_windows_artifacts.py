@@ -44,17 +44,54 @@ def select_asset(release, requested=""):
     return {"tag": tag, "url": url, "size": size, "published_digest": checksum}
 
 
+def select_newest(releases):
+    candidates = []
+    for release in releases:
+        if not isinstance(release, dict):
+            continue
+        tag = release.get("tag_name", "")
+        if not isinstance(tag, str) or not re.fullmatch(TAG, tag) or release.get("draft") is not False or release.get("prerelease") is not False:
+            continue
+        # Releases without a desktop AppBundle (e.g. Android-only releases) are not candidates.
+        if not any(isinstance(a, dict) and a.get("name") == "AppBundle.zip" for a in release.get("assets", [])):
+            continue
+        proof = select_asset(release)
+        version = tuple(map(int, tag.split("-")[0][1:].split(".")))
+        candidates.append((version, proof))
+    if not candidates:
+        raise ValueError("No official stable Windows bootstrap")
+    newest = max(v for v, _ in candidates)
+    matches = [p for v, p in candidates if v == newest]
+    if len(matches) != 1:
+        raise ValueError("Ambiguous newest Windows bootstrap; pin an official asset")
+    return matches[0]
+
+
+def metadata(suffix):
+    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases" + (suffix if suffix.startswith("?") else "/" + suffix),
+                                 headers={"User-Agent": "michels-life-local-build", "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=30) as response:
+        return json.load(response)
+
+
 def bootstrap(output, receipt, url=""):
-    suffix = "latest"
     if url:
         match = re.fullmatch(re.escape(BASE) + "(" + TAG + r")/AppBundle\.zip", url)
         if not match:
             raise ValueError("Explicit bootstrap must be a pinned official Michel's Life asset")
-        suffix = "tags/" + match.group(1)
-    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/{suffix}",
-                                 headers={"User-Agent": "michels-life-local-build", "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=30) as response:
-        proof = select_asset(json.load(response), url)
+        proof = select_asset(metadata("tags/" + match.group(1)), url)
+    else:
+        releases = []
+        for page in range(1, 11):
+            batch = metadata(f"?per_page=100&page={page}")
+            if not isinstance(batch, list):
+                raise ValueError("Invalid release catalog")
+            releases.extend(batch)
+            if len(batch) < 100:
+                break
+        else:
+            raise ValueError("Release history exceeds bounded scan; pin an official asset")
+        proof = select_newest(releases)
     # The public asset requires no token. Prevent the legacy downloader from
     # sending a caller's GitHub credential to a redirected download endpoint.
     os.environ.pop("GITHUB_TOKEN", None)

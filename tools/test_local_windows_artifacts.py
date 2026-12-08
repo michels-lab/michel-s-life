@@ -75,6 +75,42 @@ class LocalWindowsArtifactsTests(unittest.TestCase):
                 local.bootstrap(self.bundle, self.receipt, "https://example.com/file.zip")
             open_url.assert_not_called()
 
+    def test_semantic_selection_and_ambiguity(self):
+        latest = self.release()
+        older = self.release()
+        older["tag_name"] = "v3.0.99"
+        older["assets"][0]["browser_download_url"] = local.BASE + "v3.0.99/AppBundle.zip"
+        android_only = {"tag_name": "v9.0.0-android-v2.0.0", "draft": False,
+                        "prerelease": False, "assets": []}
+        self.assertEqual(local.select_newest([older, android_only, latest])["tag"], latest["tag_name"])
+        with self.assertRaises(ValueError):
+            local.select_newest([latest, latest])
+
+    def test_bootstrap_size_mismatch_preserves_old_bundle(self):
+        old = self.bundle.read_bytes()
+        release = self.release()
+        def fake_download(url, path):
+            path.write_bytes(b"wrong-size")
+        with patch.object(local, "metadata", return_value=[release]), \
+             patch.object(local, "download", side_effect=fake_download), \
+             patch.dict(local.os.environ):
+            with self.assertRaisesRegex(ValueError, "byte count"):
+                local.bootstrap(self.bundle, self.receipt)
+        self.assertEqual(old, self.bundle.read_bytes())
+
+    def test_bootstrap_digest_mismatch_preserves_old_bundle(self):
+        old = self.bundle.read_bytes()
+        release = self.release()
+        release["assets"][0]["digest"] = "sha256:" + "0"*64
+        def fake_download(url, path):
+            path.write_bytes(b"x"*1234)
+        with patch.object(local, "metadata", return_value=[release]), \
+             patch.object(local, "download", side_effect=fake_download), \
+             patch.dict(local.os.environ):
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                local.bootstrap(self.bundle, self.receipt)
+        self.assertEqual(old, self.bundle.read_bytes())
+
     def test_stale_bundle_rejected(self):
         self.files["i18n.js"].write_text("new")
         with self.assertRaises(ValueError):
