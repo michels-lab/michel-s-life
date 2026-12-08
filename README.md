@@ -11,6 +11,8 @@ Michel explicitly prioritizes a dependable Windows desktop release before furthe
 
 **Actualización de evidencia 8-dic:** [pruebas nativas previas](https://github.com/michels-lab/michel-s-life/actions/runs/48180421921) PASS para candidato 3.0.235; no son la validación definitiva de 3.0.236. [Publicador #28](https://github.com/michels-lab/michel-s-life-releases/pull/28) exige identidad About de ambas ventanas; 47 pruebas CI PASS, integrado en main. La versión pública no cambia.
 
+**Actualización de evidencia 8-dic:** candidato 3.0.236 anterior con CI 21/21 pero revisión visual About rechazada por contenido fuera de pantalla. [Corrección fuente](https://github.com/michels-lab/michel-s-life/commit/574037c761f9aea891b25bfc1d2d7987546028bf) en #248, [publicador #29 integrado](https://github.com/michels-lab/michel-s-life-releases/pull/29), 51 pruebas PASS; validación exacta instalada pendiente. No nueva estable.
+
 ## Historial — estable verificada el 23 de noviembre de 2026
 
 **Windows 3.0.231 + Android Direct 0.2.20 (versionCode22)** fue la [release pública oficial de ese corte](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.231-android-v0.2.20). Publicada **2026-11-23 20:13:17 UTC (14:13 Saltillo)**, `draft=false`, `prerelease=false`, **13 assets** con manifiesto, checksums y certificado Android de producción.
