@@ -11,7 +11,11 @@
 
 This section is a preventive contract; follow product-specific rules below. Distribution repos own binaries and manifests only; source products own behavior and regression tests.
 
-## Temporary owner-directed Windows build pause — 2026-10-19
+## Current owner platform decision — 2026-12-08
+
+The product README and Sources 2.0 supersede the historical pause below: Windows first, Android suspended, no Developer Edition, independent Windows stable while preserving the existing Android latest tag. Shared source/data checks remain mandatory. Do not reactivate Android native packaging or demand new Android-specific acceptance to ship Windows. No release before actual applicable Windows/source/distribution gates pass.
+
+## Temporary owner-directed Windows build pause — 2026-10-19 (historical, superseded)
 
 ## Owner's Granada release authority — 2026-10-21
 
