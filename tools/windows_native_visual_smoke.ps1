@@ -23,13 +23,21 @@ try {
     $resultPath=Join-Path $probe 'probe-result.json'
     if(-not (Test-Path $resultPath)){throw 'No native host probe result.'}
     $result=Get-Content $resultPath -Raw | ConvertFrom-Json
+    # The host report contains only synthetic checkpoint names, booleans and
+    # bounded capture metadata, never the profile, alarm contents or dialog copy.
+    $report.checks=@($result.checks)
+    $report.onboarding_confirmed=$result.onboarding_confirmed
+    $report.unexpected_dialog=$result.unexpected_dialog
     if($p.ExitCode -ne 0 -or $result.status -ne 'PASS'){throw ("Native host probe failed: "+$result.error)}
+    if($result.onboarding_confirmed -ne $true -or $result.unexpected_dialog -ne $false){throw 'Invalid native onboarding evidence.'}
     $checks=@($result.checks)
-    if($checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
+    if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
     Add-Type -AssemblyName System.Drawing
     $captures=@($result.captures)
     if($captures.Count -ne 4){throw 'Incomplete native image set.'}
+    $slots=New-Object 'System.Collections.Generic.HashSet[string]'
     foreach($c in $captures){
+        if($c.path -cne ("windows-"+$c.viewport+"-"+$c.surface+".png") -or -not $slots.Add($c.path)){throw 'Duplicate or inconsistent native capture slot.'}
         if($c.capture_method -ne 'native-webview2-capturepreview' -or $c.pid -ne $p.Id -or $c.hwnd -eq 0 -or $c.path -notmatch '^windows-(wide|compact)-(home|about)\.png$'){throw 'Invalid native image provenance.'}
         $file=Join-Path $probe $c.path
         if((Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() -cne $c.sha256){throw 'Native screenshot hash mismatch.'}

@@ -11,7 +11,7 @@ internal static class NativeVisualProbe
 {
     private static string? _root;
     private static bool _started;
-    private static bool _acceptOnboarding, _onboardingConfirmed, _unexpectedDialog;
+    private static readonly NativeOnboardingConfirmation Onboarding = new();
     internal static bool Active => _root is not null;
     internal static string? DataDirectory => _root is null ? null : Path.Combine(_root, "synthetic-profile");
 
@@ -51,10 +51,8 @@ internal static class NativeVisualProbe
         core.Settings.AreDefaultScriptDialogsEnabled = false;
         core.ScriptDialogOpening += (_, e) =>
         {
-            if (_acceptOnboarding && e.Kind == CoreWebView2ScriptDialogKind.Confirm &&
-                e.Message == "Start with an empty board? You can create missions and contracts later.")
-            { e.Accept(); _onboardingConfirmed = true; }
-            else _unexpectedDialog = true;
+            if (Onboarding.Observe(e.Kind == CoreWebView2ScriptDialogKind.Confirm, e.Message))
+                e.Accept();
         };
         core.NavigationStarting += (_, e) => { if (!Local(e.Uri)) e.Cancel = true; };
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
@@ -101,11 +99,40 @@ internal static class NativeVisualProbe
             await Require(core, "!!(window.LeftNavV30171 && document.querySelector('#v30171Sidebar'))", "Desktop interface unavailable", 60);
             // Complete only the fresh synthetic profile's onboarding through its actual UI.
             await Require(core, "!!document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]')", "Fresh onboarding action unavailable", 60);
-            _acceptOnboarding = true;
-            try { await core.ExecuteScriptAsync("document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]').click(); true"); }
-            finally { _acceptOnboarding = false; }
-            if (!_onboardingConfirmed || _unexpectedDialog) throw new InvalidOperationException("Expected fresh onboarding confirmation was not accepted");
+            // A DOM .click() is not trusted browser input; WebView2 may suppress a confirm.
+            // Resolve a visible, hit-tested target and send only fixed mouse commands to
+            // this isolated local WebView (no debugging port and no external JS input).
+            var pointJson = await core.ExecuteScriptAsync("""
+                (() => {
+                  const b = document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]');
+                  if (!b || b.disabled) return null;
+                  b.scrollIntoView({block:'center',inline:'center'});
+                  const r=b.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+                  return r.width>0 && r.height>0 && x>=0 && y>=0 && x<innerWidth && y<innerHeight &&
+                    b.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+                })()
+                """);
+            using var point = JsonDocument.Parse(pointJson);
+            if (point.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("Fresh onboarding action is obstructed or not visible");
+            var x = point.RootElement.GetProperty("x").GetDouble();
+            var y = point.RootElement.GetProperty("y").GetDouble();
+            Onboarding.Arm();
+            try
+            {
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new {type="mousePressed", x, y, button="left", buttons=1, clickCount=1}));
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new {type="mouseReleased", x, y, button="left", buttons=0, clickCount=1}));
+                var deadline = DateTime.UtcNow.AddSeconds(15);
+                while (!Onboarding.Confirmed && !Onboarding.Unexpected && DateTime.UtcNow < deadline)
+                    await Task.Delay(100);
+                if (!Onboarding.Confirmed || Onboarding.Unexpected)
+                    throw new InvalidOperationException("Expected fresh onboarding confirmation was not accepted");
+            }
+            finally { Onboarding.Disarm(); }
             await Require(core, "localStorage.getItem('michelsLife.onboarding.v30200')==='done' && !document.querySelector('#mlv200Onboarding')", "Onboarding did not finish");
+            checks.Add("fresh-onboarding-confirmed-and-persisted");
             await Require(core, "!!window.MichelsLifeAlarms && typeof window.MichelsLifeAlarms.quickAlarm==='function'", "Alarm API unavailable");
             if (!await Eval(core, "window.MichelsLifeAlarms.quickAlarm(60)===true")) throw new InvalidOperationException("Synthetic alarm not saved");
             var idJson = await core.ExecuteScriptAsync("JSON.stringify(window.MichelsLifeAlarms.records().map(a=>a.id))");
@@ -142,7 +169,7 @@ internal static class NativeVisualProbe
                 await Require(core, """(() => {const p=document.querySelector('[data-v30171-pane=about].active');const a=p?.querySelector('.mlvdev-avatar');const l=p?.querySelector('.mlvdev-studio-lockup img');const b=p?.querySelector('[data-mlv-product-brand=canonical] img');return !!(p&&a?.naturalWidth===1440&&a?.naturalHeight===1920&&a.getBoundingClientRect().width>=170&&l?.naturalWidth>100&&b?.naturalWidth>100&&p.querySelectorAll('.mlvdev-social').length===5&&p.innerText.includes('Michel Duarte'));})()""","About identity/content missing");
                 await Capture("about",size.Id);
             }
-            if (captures.Count != 4 || _unexpectedDialog) throw new InvalidOperationException("Incomplete native capture or unexpected dialog");
+            if (captures.Count != 4 || Onboarding.Unexpected) throw new InvalidOperationException("Incomplete native capture or unexpected dialog");
             status = "PASS";
             Environment.ExitCode = 0;
         }
@@ -150,7 +177,7 @@ internal static class NativeVisualProbe
         finally
         {
             File.WriteAllText(Path.Combine(root,"probe-result.json"),
-                JsonSerializer.Serialize(new {status,error,checks,captures}, new JsonSerializerOptions{WriteIndented=true}));
+                JsonSerializer.Serialize(new {status,error,checks,captures,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
             form.BeginInvoke(new Action(form.Close));
         }
 

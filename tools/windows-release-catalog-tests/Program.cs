@@ -81,3 +81,25 @@ try {
     try{await VerifiedBackupFile.WriteAsync(badTarget,first);}catch(IOException){blocked=true;}catch(UnauthorizedAccessException){blocked=true;}
     Require(blocked && Directory.Exists(badTarget) && !Directory.EnumerateFiles(backupRoot,"*.part").Any(),"failed promotion removes partial only");
 } finally {Directory.Delete(backupRoot,true);}
+
+foreach (var prompt in new[]{"Start with an empty board? You can create missions and contracts later.",
+    "¿Empezar con un tablero vacío? Puedes crear misiones y contratos después."})
+{
+    var confirmation = new NativeOnboardingConfirmation();
+    confirmation.Arm();
+    Require(confirmation.Observe(true,prompt) && confirmation.Confirmed && !confirmation.Unexpected,"exact bilingual onboarding confirmation");
+    Require(!confirmation.Observe(true,prompt) && confirmation.Unexpected,"repeated confirmation rejected");
+    confirmation.Disarm();
+}
+foreach (var rejectedPrompt in new[]{"", "Start with an empty board?", "Delete all personal data?"})
+{
+    var confirmation = new NativeOnboardingConfirmation();
+    confirmation.Arm();
+    Require(!confirmation.Observe(true,rejectedPrompt) && confirmation.Unexpected && !confirmation.Confirmed,"unrelated confirmation rejected");
+}
+var notArmed=new NativeOnboardingConfirmation();
+Require(!notArmed.Observe(true,"Start with an empty board? You can create missions and contracts later.") && notArmed.Unexpected,"unarmed confirmation rejected");
+var nonConfirm=new NativeOnboardingConfirmation(); nonConfirm.Arm();
+Require(!nonConfirm.Observe(false,"Start with an empty board? You can create missions and contracts later.") && nonConfirm.Unexpected,"non-confirm dialog rejected");
+var expired=new NativeOnboardingConfirmation(); expired.Arm(); expired.Disarm();
+Require(!expired.Observe(true,"Start with an empty board? You can create missions and contracts later.") && expired.Unexpected,"late dialog rejected");
