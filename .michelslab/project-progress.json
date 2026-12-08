@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.236 source candidate 54284154: 15/21 exact-head workflows passed at observation; prior 3.0.235 native visual and 3.0.234→3.0.235 upgrade passed; final 3.0.236 native gates and destination #28 pending.",
+  "current_phase": "Windows 3.0.236 intermediate installed native visual and 3.0.235→3.0.236 upgrade PASS; destination #28 merged; final candidate 54284154 18/21 workflows successful at cut, exact remaining gates before integration/publication.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -90,9 +90,9 @@
     "latest_local_run": 48181859445,
     "latest_zip_run": 48181859463,
     "latest_ci_observed": {
-      "success": 15,
+      "success": 18,
       "failed": 0,
-      "pending": 6,
+      "pending": 3,
       "total": 21
     },
     "public_stable": "v3.0.235-android-v0.2.24",
@@ -134,13 +134,35 @@
       "ci": [
         {
           "name": "Windows-only publisher preflight",
-          "status": "queued",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         }
       ],
       "negative_cases": 7,
-      "status": "unmerged",
-      "reason": "Existing verifier accepted manifest without native About metrics; validate both identities and bind to measured viewports."
+      "status": "merged",
+      "reason": "Existing verifier accepted manifest without native About metrics; validate both identities and bind to measured viewports.",
+      "merge_sha": "217e8b3b6a5c13c469d8247f117b15bcf6e14cc2",
+      "offline_test_counts": [
+        31,
+        5,
+        11
+      ],
+      "local_targeted_checks": 8
+    },
+    "versioned_native_proof": {
+      "sha": "1d6ffa860eb2beaaf3cbaf0ee8118a112e8d420a",
+      "run": 48180704791,
+      "visual_job": 147887591784,
+      "visual_artifact": 16228945788,
+      "visual_zip_sha256": "a9084588e1e36d02c8a411cba150bd9cf674751386ded1d4c191fc3afb268f9c",
+      "upgrade_job": 147887591821,
+      "upgrade_artifact": 16227237593,
+      "upgrade_zip_sha256": "c1b0ee244d47939b7d1d717d9e48c51189eede98baa3fbd0e8993fef659b26d4",
+      "result": "success",
+      "upgrade_from": "3.0.235",
+      "upgrade_to": "3.0.236",
+      "profile_files_verified": 3,
+      "review": "Four screenshots reviewed; compact captures start scrolled and omit upper content; later fixed About/scroll reset needs exact final runtime. No physical acceptance."
     }
   },
   "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
@@ -207,7 +229,7 @@
     "verified_milestones": 8,
     "total_milestones": 15
   },
-  "next_audit": "Recheck exact source candidate native jobs, UI and all applicable shared gates; validate and integrate destination #28 only on exact CI; preserve prior Android tag and manual first Windows update; no new public release without exact main acceptance.",
+  "next_audit": "Recheck exact final source candidate native visual/upgrade and all applicable shared gates; compare actual final screenshots; integrate #248 only when accepted, then exact main intent and destination publication gates. No Android rebuild, no personal data or physical acceptance inferred.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
     "head": "54284154b0afe5b7655039f96da1b08ea76ac95f",
@@ -221,13 +243,35 @@
       "physical Windows/provider/data acceptance; Android parked"
     ],
     "latest_ci_observed": {
-      "success": 15,
+      "success": 18,
       "failed": 0,
-      "pending": 6,
+      "pending": 3,
       "total": 21
     },
     "publisher_about_pr": 28,
-    "publisher_about_sha": "37789508df3bdb3459cd328233855808ef3633af"
+    "publisher_about_sha": "37789508df3bdb3459cd328233855808ef3633af",
+    "native_jobs": [
+      {
+        "id": 147886632499,
+        "name": "installed-windows / build",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 147893369148,
+        "name": "installed-windows / upgrade-existing-install",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 147893369316,
+        "name": "installed-windows / native-visual",
+        "status": "queued",
+        "conclusion": null
+      }
+    ],
+    "publisher_about_status": "merged",
+    "publisher_about_merge_sha": "217e8b3b6a5c13c469d8247f117b15bcf6e14cc2"
   },
   "owner_feedback_4b": {
     "release": "v3.0.234-android-v0.2.23",
