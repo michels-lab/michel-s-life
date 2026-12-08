@@ -28198,6 +28198,7 @@ function rectHit(ev){
   return '';
 }
 function intended(ev){
+  if(document.querySelector('#mlv200Onboarding:not([hidden])'))return '';
   const t=ev.target&&ev.target.closest&&ev.target.closest('#tabs [data-tab="story"],#tabs [data-tab="settings"],.v30165-rpg-chapter-hero [data-tab="story"]');
   if(t)return String(t.dataset.tab||'story');
   return rectHit(ev);
@@ -28207,7 +28208,7 @@ function swallow(ev){try{ev.preventDefault();ev.stopPropagation();ev.stopImmedia
 window.addEventListener('pointerdown',function(ev){if(window.ModernNavV30168)return;const id=intended(ev);if(!SPECIAL.has(id))return;swallow(ev);route(id)},true);
 window.addEventListener('mousedown',function(ev){if(window.ModernNavV30168)return;const id=intended(ev);if(!SPECIAL.has(id))return;if(Date.now()-lastAt<300&&lastRoute===id){swallow(ev);return}swallow(ev);route(id)},true);
 window.addEventListener('click',function(ev){if(window.ModernNavV30168)return;const id=intended(ev);if(!SPECIAL.has(id))return;swallow(ev);if(Date.now()-lastAt>450||lastRoute!==id)route(id)},true);
-window.addEventListener('keydown',function(ev){if(window.ModernNavV30168)return;if(ev.key!=='Enter'&&ev.key!==' ')return;const t=ev.target&&ev.target.closest&&ev.target.closest('#tabs [data-tab="story"],#tabs [data-tab="settings"]');if(!t)return;swallow(ev);route(String(t.dataset.tab||''))},true);
+window.addEventListener('keydown',function(ev){if(window.ModernNavV30168||document.querySelector('#mlv200Onboarding:not([hidden])'))return;if(ev.key!=='Enter'&&ev.key!==' ')return;const t=ev.target&&ev.target.closest&&ev.target.closest('#tabs [data-tab="story"],#tabs [data-tab="settings"]');if(!t)return;swallow(ev);route(String(t.dataset.tab||''))},true);
 /* Keep Story and Settings visually on top even when old observers rebuild the nav. */
 let navTimer=0;const navObserver=new MutationObserver(()=>{clearTimeout(navTimer);navTimer=setTimeout(()=>{const wrap=document.getElementById('tabs');if(!wrap)return;const more=wrap.querySelector('#v131More,.v131-more'),story=wrap.querySelector('[data-tab="story"]'),settings=wrap.querySelector('[data-tab="settings"]');if(more){if(story)wrap.insertBefore(story,more);if(settings)wrap.insertBefore(settings,more)}mark(String(state?.activeTab||''))},30)});try{const n=document.getElementById('tabs');if(n)navObserver.observe(n,{childList:true,subtree:false})}catch(_){}
 window.DirectPinnedNavV30167={version:VERSION,route,rectHit,stats:()=>({navCount,lastRoute,lastAt})};
@@ -28278,12 +28279,25 @@ function route(id){
  }
  return true;
 }
-function intended(ev){const t=ev.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"],.v30165-rpg-chapter-hero [data-tab="story"]');if(t)return String(t.dataset.tab||'story');const x=Number(ev.clientX),y=Number(ev.clientY);if(!Number.isFinite(x)||!Number.isFinite(y))return '';for(const id of ['story','settings']){const b=document.querySelector('#tabs [data-tab="'+id+'"]');if(!b)continue;const r=b.getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return id}return ''}
+function intended(ev){
+ if(document.querySelector('#mlv200Onboarding:not([hidden])'))return '';
+ const t=ev.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"],.v30165-rpg-chapter-hero [data-tab="story"]');
+ if(t)return String(t.dataset.tab||'story');
+ const x=Number(ev.clientX),y=Number(ev.clientY);
+ if(!Number.isFinite(x)||!Number.isFinite(y))return '';
+ for(const id of ['story','settings']){
+  const b=document.querySelector('#tabs [data-tab="'+id+'"]');
+  if(!b)continue;
+  const r=b.getBoundingClientRect();
+  if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return id;
+ }
+ return '';
+}
 function swallow(e){try{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}catch(_){}}
 window.addEventListener('pointerdown',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);route(id)},true);
 window.addEventListener('mousedown',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);if(Date.now()-lastAt>250||lastRoute!==id)route(id)},true);
 window.addEventListener('click',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);if(Date.now()-lastAt>420||lastRoute!==id)route(id)},true);
-window.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"]');if(!b)return;swallow(e);route(String(b.dataset.tab||''))},true);
+window.addEventListener('keydown',e=>{if(document.querySelector('#mlv200Onboarding:not([hidden])'))return;if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"]');if(!b)return;swallow(e);route(String(b.dataset.tab||''))},true);
 
 /* Obsolete Chapter dragon renderer retired in v3.0.184. */
 function refreshAdventure(){return false}

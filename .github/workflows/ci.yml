@@ -62,6 +62,11 @@ jobs:
       - name: Canonical frontend validation
         run: node --check src/MichelsLife/frontend/i18n.js
 
+      - name: Verify onboarding blocks background navigation
+        run: |
+          node --check tools/test_onboarding_navigation_boundary.mjs
+          node --test tools/test_onboarding_navigation_boundary.mjs
+
       - name: Verify Chapter artwork recovery, Pomodoro and Windows/Android alarm contracts
         run: |
           node --check src/MichelsLife/frontend/focus-immersive.js
