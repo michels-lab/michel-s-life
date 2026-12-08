@@ -128,6 +128,11 @@ test('contextual preview shows chapter, Pomodoro and alarm colors plus readable 
   assert.equal(f.panel().style.display,'block');
   assert.ok(f.panel().innerHTML.includes('data-ml-focus-title'));
   assert.ok(f.panel().innerHTML.includes('data-ml-alarm-title'));
+  assert.ok(f.panel().innerHTML.includes('data-ml-sidebar-active'));
+  assert.ok(f.panel().innerHTML.includes('data-ml-sidebar-settings'));
+  assert.equal(f.node('[data-ml-sidebar-heading]').textContent,'Navegación lateral');
+  assert.equal(f.node('[data-ml-sidebar-active]').style.background,'#75e4ff');
+  assert.equal(f.node('[data-ml-sidebar-muted]').style.color,'#eaeaea');
   assert.equal(f.node('[data-ml-focus-title]').textContent,'Pomodoro · Concentración');
   assert.equal(f.node('[data-ml-alarm-title]').textContent,'Alarma · Primera luz');
   input.value='#0e0e0e';
@@ -204,4 +209,18 @@ test('weekday repaint uses owning real day engine, not a second partial DOM over
   assert.match(engine,/addEventListener\('mlv:theme-text-changed'/);
   assert.doesNotMatch(source,/\.quest-days \.day-mini|\.mission-days \.day-dot|\.v169-day-btn/,
     'floating UI must not duplicate owner day paint styles');
+});
+
+test('sidebar preview follows selected palette tokens without changing the real navigation',()=>{
+  const f=fixture();
+  const input=f.fields.v133Accent;
+  f.doc.activeElement=input;
+  f.fire('document','focusin',input);
+  input.value='#12abef';
+  f.fire('document','input',input);
+  assert.equal(f.node('[data-ml-sidebar-active]').style.background,'#12abef');
+  assert.equal(f.node('[data-ml-sidebar]').style.borderColor,'#9a8ae2');
+  assert.equal(f.node('[data-ml-sidebar-settings]').style.color,'#eef4ff');
+  assert.doesNotMatch(source,/document\.querySelector\(['"]nav|\.sidebar/,
+    'preview must remain isolated and must not repaint the product navigation');
 });
