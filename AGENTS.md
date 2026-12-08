@@ -1,3 +1,7 @@
+## Owner-approved Windows baseline — 2026-12-08
+
+Michel explicitly approved [Windows 3.0.236](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.236) as the base to retain for now, with positive feedback on the result. Preserve its visual identity, layout, navigation and existing functionality; do not redesign or replace the official release or alter its assets. The owner reports a white box followed by a black box during startup, then normal launch. Track [#251](https://github.com/michels-lab/michel-s-life/issues/251) for later authorized diagnosis; cause unknown. This is direct positive owner feedback, not exhaustive acceptance of every feature, personal data or live provider. Android remains suspended. Exact released source `f700af1d471586e66bdfd8db6e99b90d5b520c10`.
+
 ## Preventive agent contract — recurring-error guard (owner mandate 2026-10-21)
 
 **Mandatory for every maintainer, QA, release, audit and developer-twin agent, regardless of model/provider.** Read the authoritative [Michel's Lab prevention standard](https://github.com/michels-lab/Michel-Software-Standards/blob/main/standards/AGENT_RECURRENCE_PREVENTION_STANDARD.md) before any development, audit, README status edit or release claim. These are instructions and deterministic checks, **not proof a separate live agent executed**.

@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "PUBLIC verified Windows 3.0.236 stable: 15/15 exact main workflows, installed runtime/upgrade PASS, publisher and independent nine-asset redownload PASS. Android 0.2.24 paired tag/latest preserved; owner acceptance pending.",
+  "current_phase": "Windows 3.0.236 published, independently verified and explicitly designated the approved baseline by Michel; startup white/black flash reported (#251), keep current version unchanged. Full acceptance pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -338,7 +338,7 @@
     "physical_owner_acceptance": false,
     "distribution_docs_commit": "bbb078ef733b09ccb7b5b5bdcde792cd86bf7612"
   },
-  "next_audit": "Owner downloads official Windows 3.0.236 Setup/Portable manually from independent tag, backs up before updating, validates daily UI, audio, real profile and providers. Preserve Android latest; record compact About floating control overlap for post-release correction.",
+  "next_audit": "Preserve approved 3.0.236 design and functionality. On later authorized work, reproduce and diagnose #251 startup flash without changing the approved baseline; full real data/provider acceptance remains pending.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
     "head": "f700af1d471586e66bdfd8db6e99b90d5b520c10",
@@ -928,5 +928,18 @@
     "source_run": 45972159767,
     "publisher_run": 45972226615,
     "published_utc": "2026-11-27T09:33:26Z"
-  }
+  },
+  "owner_approved_baseline": {
+    "date": "2026-12-08",
+    "tag": "v3.0.236",
+    "source_sha": "f700af1d471586e66bdfd8db6e99b90d5b520c10",
+    "release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.236",
+    "owner_feedback": "Le encantó la versión y pidió conservarla como base mientras tanto; al arrancar observa cuadro blanco, después negro y luego interfaz normal.",
+    "status": "owner_approved_baseline",
+    "scope": "Positive direct owner feedback on Windows experience/design and normal startup completion; not exhaustive functional, data, provider or device acceptance.",
+    "startup_issue": "https://github.com/michels-lab/michel-s-life/issues/251",
+    "hold_current_baseline": true,
+    "change_release": false
+  },
+  "open_startup_issue": "https://github.com/michels-lab/michel-s-life/issues/251"
 }
