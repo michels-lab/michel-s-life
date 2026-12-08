@@ -100,9 +100,12 @@ def webview_bounds(xml):
     nodes = xml_nodes(xml)
     candidates = [n for n in nodes if n.get("class") == "android.webkit.WebView"
                   and n.get("package") == PKG]
-    if len(candidates) != 1:
+    if not candidates:
         raise RuntimeError("expected_one_real_android_webview_accessibility_bounds")
-    return bounds(candidates[0].get("bounds"))
+    rectangles = {bounds(node.get("bounds")) for node in candidates}
+    if len(rectangles) != 1:
+        raise RuntimeError("ambiguous_native_webview_accessibility_bounds")
+    return next(iter(rectangles))
 
 
 
