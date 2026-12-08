@@ -107,6 +107,63 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
     }
 
 '''+text[hi:]
+    if name=='Program.cs':
+        start='    private async Task<object> DownloadAndPrepareOnlineUpdateAsync('
+        end='    private static void ValidateRestorableBackup('
+        if text.count(start)!=1 or text.count(end)!=1:
+            raise SystemExit('Windows online update download anchors changed')
+        lo,hi=text.index(start),text.index(end)
+        if lo>=hi:
+            raise SystemExit('Windows online update download anchors reversed')
+        text=text[:lo]+r'''    private async Task<object> DownloadAndPrepareOnlineUpdateAsync(string backupJson, string downloadUrl, string checksumUrl, string versionText)
+    {
+        ValidateRestorableBackup(backupJson);
+        if (!Version.TryParse((versionText ?? string.Empty).Trim().TrimStart('v', 'V'), out var expectedVersion) ||
+            expectedVersion <= CurrentAppVersion)
+            throw new InvalidOperationException("The online release version is invalid or is not newer than this build.");
+        var candidate = await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp, PublicReleaseRepository);
+        if (candidate is null || candidate.Version != expectedVersion ||
+            candidate.DownloadUrl != downloadUrl || candidate.ChecksumUrl != checksumUrl)
+            throw new InvalidOperationException("The selected update is no longer the verified stable Windows release. Refresh and retry.");
+        string expectedHash;
+        using (var req = new HttpRequestMessage(HttpMethod.Get, candidate.ChecksumUrl))
+        {
+            req.Headers.UserAgent.ParseAdd("MichelsLife/Windows");
+            using var res = await UpdateHttp.SendAsync(req);
+            res.EnsureSuccessStatusCode();
+            var checksumText = await res.Content.ReadAsStringAsync();
+            expectedHash = WindowsReleaseCatalog.ParseChecksum(checksumText, candidate.DownloadUrl);
+        }
+        Directory.CreateDirectory(_updateDir);
+        var target = Path.Combine(_updateDir, $"MichelsLife_v{expectedVersion.ToString(3)}_downloaded.exe");
+        var partial = Path.Combine(_updateDir, $".ml-update-{Guid.NewGuid():N}.exe");
+        try
+        {
+            using (var req = new HttpRequestMessage(HttpMethod.Get, candidate.DownloadUrl))
+            {
+                req.Headers.UserAgent.ParseAdd("MichelsLife/Windows");
+                using var res = await UpdateHttp.SendAsync(req);
+                res.EnsureSuccessStatusCode();
+                await using var input = await res.Content.ReadAsStreamAsync();
+                await using var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                await input.CopyToAsync(output);
+            }
+            await using (var file = File.OpenRead(partial))
+            {
+                var actual = Convert.ToHexString(await SHA256.HashDataAsync(file));
+                if (!string.Equals(actual, expectedHash, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("The downloaded update failed SHA-256 verification. Update cancelled.");
+            }
+            var actualVersion = TryGetExecutableVersion(partial);
+            if (actualVersion is null || actualVersion != expectedVersion)
+                throw new InvalidDataException("The downloaded executable version does not match the GitHub release tag.");
+            File.Move(partial, target, overwrite: true);
+            return await PrepareUpdateAsync(backupJson, target);
+        }
+        finally { try { File.Delete(partial); } catch { } }
+    }
+
+'''+text[hi:]
     data=text.encode('utf-8')
     (ROOT/name).write_bytes(data)
     print('materialized',name)

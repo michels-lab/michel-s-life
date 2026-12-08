@@ -33,3 +33,15 @@ bool ambiguous=false;
 try { WindowsReleaseCatalog.Select(new[]{paired,Release("v3.0.235","3.0.235")},repo); }
 catch(InvalidDataException) { ambiguous=true; }
 Require(ambiguous,"ambiguous equal-version releases rejected");
+
+string hash = new string('a',64);
+var candidate = WindowsReleaseCatalog.Select(new[]{win},repo)!;
+Require(WindowsReleaseCatalog.ParseChecksum(hash+"  MichelsLife-Portable-v3.0.236.exe\n",candidate.DownloadUrl)==hash,"canonical checksum file");
+Require(WindowsReleaseCatalog.ParseChecksum(hash,candidate.DownloadUrl)==hash,"legacy hash-only checksum");
+foreach(var bad in new[]{"x", hash+"  wrong.exe", hash+"\n"+hash, new string('z',64)})
+{
+    bool rejectedHash=false;
+    try { WindowsReleaseCatalog.ParseChecksum(bad,candidate.DownloadUrl); }
+    catch(InvalidDataException) { rejectedHash=true; }
+    Require(rejectedHash,"invalid or unrelated checksum rejected");
+}

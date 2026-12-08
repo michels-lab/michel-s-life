@@ -58,6 +58,19 @@ internal static class WindowsReleaseCatalog
         return best[0];
     }
 
+    internal static string ParseChecksum(string text, string downloadUrl)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Length > 1024)
+            throw new InvalidDataException("Invalid update checksum");
+        var fields = text.Trim().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (fields.Length < 1 || fields.Length > 2 || fields[0].Length != 64 || !fields[0].All(Uri.IsHexDigit))
+            throw new InvalidDataException("Invalid update checksum");
+        var filename = new Uri(downloadUrl).Segments.Last();
+        if (fields.Length == 2 && fields[1].TrimStart('*') != filename)
+            throw new InvalidDataException("Update checksum filename mismatch");
+        return fields[0].ToLowerInvariant();
+    }
+
     internal static async Task<Candidate?> DiscoverAsync(HttpClient client, string repo)
     {
         if (!Regex.IsMatch(repo, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
