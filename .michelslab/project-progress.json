@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Unified publisher merged and public stable independently verified; local PE regression fixed, native About acceptance on Windows pending.",
+  "current_phase": "Combined Windows candidate includes exact local builder; C# raw-string regression corrected; exact-head build and installed visual/upgrade gates pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -50,46 +50,37 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "windows_native_and_local_candidates_unmerged_publisher_integrated",
+    "source_status": "windows_local_converged_unmerged",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/248",
-    "candidate_sha": "34cff6941632ea1c96abdfae2171c4c23bda98e2",
-    "local_pr": 249,
-    "local_sha": "b3ab8ea87018f14f4c5d3b7f874fb63398fd4586",
-    "publisher_pr": 25,
-    "publisher_sha": "23c7b3bb43bd6585b6cc099ac3b565b812d07d3c",
-    "publisher_merge_sha": "02f5ff01c4bd473c82223cecc4f9ee4092c4ebb9",
+    "candidate_sha": "9bd4f067d46e0ea3b81a65cf9c88bf05aeeac22b",
     "commits": [
-      "34cff6941632ea1c96abdfae2171c4c23bda98e2",
-      "b3ab8ea87018f14f4c5d3b7f874fb63398fd4586",
-      "f9bbb9c5dd07c6b860e936543c4a5cd5a956fd18",
-      "23c7b3bb43bd6585b6cc099ac3b565b812d07d3c"
+      "9670b6be127e8e2f022d43129ec93c819bc57e8f",
+      "9bd4f067d46e0ea3b81a65cf9c88bf05aeeac22b"
     ],
-    "previous_native_run": 48171969046,
-    "previous_native_job": 147851997169,
-    "previous_native_result": "Portable/Setup build, actual installed launch/minimize-relaunch PASS; progressed past onboarding and synthetic alarm reload; About identity FAIL",
-    "latest_native_run": 48174092704,
-    "local_failed_run": 48171597447,
-    "local_latest_run": 48173305936,
-    "local_tests_pass": 16,
-    "publisher_tests_pass": 35,
-    "publisher_ci_runs": [
-      48173696892,
-      48173696922
-    ],
+    "local_pr": 249,
+    "local_donor_sha": "b3ab8ea87018f14f4c5d3b7f874fb63398fd4586",
+    "local_identical_blobs": 5,
+    "local_prior_tests": 16,
+    "local_prior_ui_failure": 48173305888,
+    "native_compile_failure": 48174092632,
+    "latest_native_run": 48175244955,
+    "local_combined_run": 48175244994,
+    "source_run": 48175244965,
+    "ui_run": 48175244937,
+    "zip_run": 48175245041,
+    "publisher_merge_sha": "02f5ff01c4bd473c82223cecc4f9ee4092c4ebb9",
     "public_verifier_run": 48174187205,
-    "public_verifier_result": "actual three binary hashes, 13 assets, APK signer and provenance PASS",
     "open_prs": 5,
-    "consolidated_android_head": "54d273c17629bd40fef3da34610dff3cb5d8b60b",
     "consolidated_android_ci": {
       "success": 26,
       "total": 29
     },
     "new_release_published": false,
     "remaining": [
-      "exact Windows native About and upgrade CI",
-      "remaining exact local UI CI",
-      "reconcile #62/#166 after evidence",
-      "physical Windows/Galaxy, OAuth, audio, data and owner acceptance"
+      "exact combined build/source/UI/local contracts",
+      "native About and upgrade evidence",
+      "close donor #249 only with combined proof",
+      "reconcile #62/#166 and physical/provider/data acceptance"
     ]
   },
   "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
@@ -156,18 +147,18 @@
     "verified_milestones": 8,
     "total_milestones": 15
   },
-  "next_audit": "Verify exact About/upgrade and local CI; preserve unified release and source gate; no release intent until eligible.",
+  "next_audit": "Check exact combined candidate before further changes; do not merge/publish on missing gates.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
-    "head": "34cff6941632ea1c96abdfae2171c4c23bda98e2",
-    "status": "implementation_candidate_unmerged",
+    "head": "9bd4f067d46e0ea3b81a65cf9c88bf05aeeac22b",
+    "status": "combined_windows_candidate_unmerged",
     "progress_percent": 53,
-    "build_run": 48174092704,
+    "build_run": 48175244955,
     "remaining": [
-      "exact Windows native About and upgrade CI",
-      "remaining exact local UI CI",
-      "reconcile #62/#166 after evidence",
-      "physical Windows/Galaxy, OAuth, audio, data and owner acceptance"
+      "exact combined build/source/UI/local contracts",
+      "native About and upgrade evidence",
+      "close donor #249 only with combined proof",
+      "reconcile #62/#166 and physical/provider/data acceptance"
     ]
   },
   "owner_feedback_4b": {
@@ -486,6 +477,54 @@
       "exact local and publisher CI",
       "reconcile #62/#166 after new evidence",
       "real Windows/Galaxy, OAuth, audio, data and owner acceptance"
+    ]
+  },
+  "previous_granada_convergence": {
+    "date": "2026-12-08",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "windows_native_and_local_candidates_unmerged_publisher_integrated",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/248",
+    "candidate_sha": "34cff6941632ea1c96abdfae2171c4c23bda98e2",
+    "local_pr": 249,
+    "local_sha": "b3ab8ea87018f14f4c5d3b7f874fb63398fd4586",
+    "publisher_pr": 25,
+    "publisher_sha": "23c7b3bb43bd6585b6cc099ac3b565b812d07d3c",
+    "publisher_merge_sha": "02f5ff01c4bd473c82223cecc4f9ee4092c4ebb9",
+    "commits": [
+      "34cff6941632ea1c96abdfae2171c4c23bda98e2",
+      "b3ab8ea87018f14f4c5d3b7f874fb63398fd4586",
+      "f9bbb9c5dd07c6b860e936543c4a5cd5a956fd18",
+      "23c7b3bb43bd6585b6cc099ac3b565b812d07d3c"
+    ],
+    "previous_native_run": 48171969046,
+    "previous_native_job": 147851997169,
+    "previous_native_result": "Portable/Setup build, actual installed launch/minimize-relaunch PASS; progressed past onboarding and synthetic alarm reload; About identity FAIL",
+    "latest_native_run": 48174092704,
+    "local_failed_run": 48171597447,
+    "local_latest_run": 48173305936,
+    "local_tests_pass": 16,
+    "publisher_tests_pass": 35,
+    "publisher_ci_runs": [
+      48173696892,
+      48173696922
+    ],
+    "public_verifier_run": 48174187205,
+    "public_verifier_result": "actual three binary hashes, 13 assets, APK signer and provenance PASS",
+    "open_prs": 5,
+    "consolidated_android_head": "54d273c17629bd40fef3da34610dff3cb5d8b60b",
+    "consolidated_android_ci": {
+      "success": 26,
+      "total": 29
+    },
+    "new_release_published": false,
+    "remaining": [
+      "exact Windows native About and upgrade CI",
+      "remaining exact local UI CI",
+      "reconcile #62/#166 after evidence",
+      "physical Windows/Galaxy, OAuth, audio, data and owner acceptance"
     ]
   }
 }
