@@ -11,6 +11,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
       - '.michelslab/release-intents/unified-v3232-a0221.txt'
       - '.michelslab/release-intents/unified-v3233-a0222.txt'
       - '.michelslab/release-intents/unified-v3234-a0223.txt'

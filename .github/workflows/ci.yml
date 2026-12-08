@@ -76,6 +76,7 @@ jobs:
         run: |
           node --test tools/test_granada_transactional_cloud_restore.mjs tools/test_granada_cross_provider_restore_review.mjs
           node tools/test_granada_restore_review_gate.mjs
+          node tools/test_granada_account_boundary.mjs
 
       - name: Verify explicit Android Calendar mission publish/remove cannot mutate private state
         run: |
