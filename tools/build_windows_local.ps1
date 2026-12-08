@@ -297,12 +297,13 @@ try {
         $iconPath = Join-Path $assetsDir "michels_life_icon.ico"
         Invoke-Native $Magick @(
             "-background", "none",
-            "branding/michels_life_logo.webp",
+            "branding/michels_life_app_icon.svg",
             "-define", "icon:auto-resize=256,128,64,48,32,16",
             $iconPath
         )
 
         Write-Step "6/9  Packaging canonical bilingual frontend"
+        Invoke-Native $Python @("tools/bump_frontend_version.py", "--index", "src/MichelsLife/frontend/index.html")
         Invoke-Native $Python @("tools/enable_i18n.py", "--index", "src/MichelsLife/frontend/index.html")
         Invoke-Native $Python @("tools/validate_generated_index.py", "--index", "src/MichelsLife/frontend/index.html")
         Invoke-Native $Python @("tools/replace_bundle_index.py", "--bundle", $bundle, "--index", "src/MichelsLife/frontend/index.html")
@@ -312,7 +313,7 @@ try {
         foreach ($name in @("michels_life_app_icon.svg", "michels_life_mark.svg", "michels_life_lockup.svg", "michels_lab_mark.png", "michels_lab_lockup.png")) {
             Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "branding/$name", "--arcname", "assets/$name")
         }
-        Invoke-Native $Python @("tools/local_windows_artifacts.py", "verify-bundle", "--bundle", $bundle, "--root", $WorkRoot)
+        Invoke-Native $Python @("tools/local_windows_artifacts.py", "verify-bundle", "--bundle", $bundle, "--root", $WorkRoot, "--version", $version)
 
         Write-Step "7/9  Injecting Google OAuth credential only inside temporary workspace"
         $googleRaw = Get-GoogleOAuthSecret

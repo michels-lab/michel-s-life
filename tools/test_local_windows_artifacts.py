@@ -1,4 +1,5 @@
 import json
+import struct
 from pathlib import Path
 import tempfile
 import unittest
@@ -6,6 +7,18 @@ from unittest.mock import patch
 import zipfile
 
 import local_windows_artifacts as local
+
+
+def synthetic_pe(machine=0x8664):
+    # Structural fixture only; never execute or claim this is a real binary.
+    data = bytearray(512)
+    data[:2] = b"MZ"
+    struct.pack_into("<I", data, 60, 64)
+    data[64:68] = b"PE\\0\\0"
+    struct.pack_into("<HH", data, 68, machine, 1)
+    struct.pack_into("<H", data, 84, 112)
+    struct.pack_into("<H", data, 88, 0x20b if machine == 0x8664 else 0x10b)
+    return bytes(data)
 
 
 class LocalWindowsArtifactsTests(unittest.TestCase):
@@ -24,14 +37,15 @@ class LocalWindowsArtifactsTests(unittest.TestCase):
         for name, source in self.files.items():
             source.parent.mkdir(parents=True, exist_ok=True)
             source.write_bytes(name.encode())
+        self.files["index.html"].write_text("const VERSION='3.0.235'\nwindow.__MICHELS_LIFE_BUILD__='3.0.235'\nshell.dataset.v30171Canonical='3.0.235';", encoding="utf-8")
         with zipfile.ZipFile(self.bundle, "w") as archive:
             for name, source in self.files.items():
                 archive.write(source, name)
         self.portable = self.root / "portable.exe"
         self.setup = self.root / "setup.exe"
         self.icon = self.root / "icon.ico"
-        self.portable.write_bytes(b"MZportable")
-        self.setup.write_bytes(b"MZsetup")
+        self.portable.write_bytes(synthetic_pe())
+        self.setup.write_bytes(synthetic_pe(0x14c))
         self.icon.write_bytes(b"icon")
         self.out = self.root / "out"
 
@@ -126,6 +140,27 @@ class LocalWindowsArtifactsTests(unittest.TestCase):
     def test_non_exe_rejected(self):
         self.setup.write_bytes(b"error page")
         with self.assertRaises(ValueError):
+            self.emit()
+        self.assertFalse(self.out.exists())
+
+    def test_mz_only_rejected(self):
+        self.portable.write_bytes(b"MZ" + b"x" * 510)
+        with self.assertRaisesRegex(ValueError, "PE header offset"):
+            self.emit()
+        self.assertFalse(self.out.exists())
+
+    def test_wrong_portable_architecture_rejected(self):
+        self.portable.write_bytes(synthetic_pe(0x14c))
+        with self.assertRaisesRegex(ValueError, "must be x64"):
+            self.emit()
+
+    def test_matching_source_and_bundle_wrong_version_rejected(self):
+        source = self.files["index.html"]
+        source.write_text(source.read_text().replace("3.0.235", "3.0.234"))
+        with zipfile.ZipFile(self.bundle, "w") as archive:
+            for name, source in self.files.items():
+                archive.write(source, name)
+        with self.assertRaisesRegex(ValueError, "Frontend version"):
             self.emit()
         self.assertFalse(self.out.exists())
 
