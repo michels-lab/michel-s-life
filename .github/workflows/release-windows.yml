@@ -67,11 +67,6 @@ jobs:
           New-Item -ItemType Directory -Force artifacts | Out-Null
           $actual | Set-Content artifacts/windows-source-sha.txt -Encoding ascii
 
-      - name: Prepare actual hosted display for distinct native viewports
-        if: ${{ inputs.native_visual == true }}
-        shell: pwsh
-        run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-native-visual/display-preflight.json
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -310,11 +305,6 @@ jobs:
             -WindowTimeoutSeconds 20 `
             -EvidencePath artifacts/MichelsLife-Installed-launch.txt
 
-          if ('${{ inputs.native_visual }}' -eq 'true') {
-            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/windows_native_visual_smoke.ps1 -ExePath $installedExe -SetupPath $installer -OutputDir artifacts/windows-native-visual -SourceSha (Get-Content artifacts/windows-source-sha.txt -Raw).Trim()
-            if ($LASTEXITCODE -ne 0) { throw 'Installed native Windows visual validation failed.' }
-          }
-
           $uninstaller=Join-Path $installDir 'unins000.exe'
           if (-not (Test-Path $uninstaller)) {
             throw "Michel's Life uninstaller was not created."
@@ -332,15 +322,6 @@ jobs:
           }
           if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
           Write-Host "BUILD PASS + INSTALL PASS + LAUNCH PASS for Michel's Life Windows Setup."
-
-      - name: Keep actual installed Windows visual evidence
-        if: ${{ always() && inputs.native_visual == true }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: windows-installed-native-visual
-          path: artifacts/windows-native-visual/
-          if-no-files-found: error
-          retention-days: 14
 
       - name: Create installer checksum
         shell: pwsh
@@ -405,3 +386,121 @@ jobs:
           path: artifacts/windows-upgrade/
           if-no-files-found: error
           retention-days: 14
+
+  native-visual:
+    name: native-visual
+    if: ${{ inputs.native_visual == true }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MichelsLife-Windows-v${{ needs.build.outputs.version }}
+          path: artifacts
+      - name: Verify exact source and both binary checksums before installing
+        shell: pwsh
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if((git rev-parse HEAD).Trim() -cne $env:EXPECTED_SOURCE -or (Get-Content artifacts/windows-source-sha.txt -Raw).Trim() -cne $env:EXPECTED_SOURCE){throw 'Exact candidate mismatch.'}
+          foreach($kind in @('Setup','Portable')){
+            $name="MichelsLife-$kind-v$env:CANDIDATE_VERSION.exe"
+            $file=Join-Path artifacts $name
+            $parts=((Get-Content "$file.sha256" -Raw).Trim() -split '\s+')
+            if($parts.Count -ne 2 -or $parts[1] -cne $name -or $parts[0] -cne (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()){throw 'Candidate checksum mismatch.'}
+          }
+      - name: Prepare actual hosted display for distinct native viewports
+        if: ${{ inputs.native_visual == true }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-native-visual/display-preflight.json
+
+      - name: Install and launch-smoke Michel's Life installer
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v='${{ needs.build.outputs.version }}'
+          $installer=(Resolve-Path "artifacts/MichelsLife-Setup-v$v.exe").Path
+          $installDir=Join-Path $env:RUNNER_TEMP 'MichelsLife-Visual-Smoke'
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+
+          $installArgs=@(
+            '/VERYSILENT',
+            '/SUPPRESSMSGBOXES',
+            '/NORESTART',
+            '/SP-',
+            '/CURRENTUSER',
+            "/DIR=`"$installDir`""
+          )
+          $install=Start-Process -FilePath $installer -ArgumentList $installArgs -PassThru
+          if (-not $install.WaitForExit(60000)) {
+            try { $install.Kill($true) } catch {}
+            throw 'Michel''s Life installer timed out during silent installation.'
+          }
+          if ($install.ExitCode -ne 0) {
+            throw "Michel's Life installer failed with exit code $($install.ExitCode)."
+          }
+
+          $installedExe=Join-Path $installDir 'MichelsLife.exe'
+          if (-not (Test-Path $installedExe)) {
+            throw "MichelsLife.exe was not installed to $installDir."
+          }
+          $portable=(Resolve-Path "artifacts/MichelsLife-Portable-v$v.exe").Path
+          if ((Get-FileHash $installedExe -Algorithm SHA256).Hash -ne (Get-FileHash $portable -Algorithm SHA256).Hash) {
+            throw 'Installed executable is not the exact canonical Portable payload.'
+          }
+          if ($env:HAS_WINDOWS_CERT -eq 'true') {
+            foreach ($file in @($portable,$installer,$installedExe)) {
+              if ((Get-AuthenticodeSignature $file).Status -ne 'Valid') { throw 'Configured Windows signature is not valid.' }
+            }
+          } else { Write-Host 'Windows certificate not configured; Unknown publisher/SmartScreen may appear.' }
+          $installedVersion=(Get-Item $installedExe).VersionInfo.ProductVersion
+          if (-not $installedVersion.StartsWith($v)) {
+            throw "Installed executable version '$installedVersion' does not match v$v."
+          }
+
+          pwsh -File tools/windows_launch_smoke.ps1 `
+            -ExePath $installedExe `
+            -MinimumAliveSeconds 8 `
+            -WindowTimeoutSeconds 20 `
+            -EvidencePath artifacts/MichelsLife-Installed-launch.txt
+
+          if ('${{ inputs.native_visual }}' -eq 'true') {
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/windows_native_visual_smoke.ps1 -ExePath $installedExe -SetupPath $installer -OutputDir artifacts/windows-native-visual -SourceSha (Get-Content artifacts/windows-source-sha.txt -Raw).Trim()
+            if ($LASTEXITCODE -ne 0) { throw 'Installed native Windows visual validation failed.' }
+          }
+
+          $uninstaller=Join-Path $installDir 'unins000.exe'
+          if (-not (Test-Path $uninstaller)) {
+            throw "Michel's Life uninstaller was not created."
+          }
+          $uninstall=Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
+          if (-not $uninstall.WaitForExit(60000)) {
+            try { $uninstall.Kill($true) } catch {}
+            throw 'Michel''s Life uninstall cleanup timed out.'
+          }
+          if ($uninstall.ExitCode -ne 0) {
+            throw "Michel's Life uninstall cleanup failed with exit code $($uninstall.ExitCode)."
+          }
+          if (Test-Path $installedExe) {
+            throw "Michel's Life uninstall left the installed executable behind."
+          }
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          Write-Host "BUILD PASS + INSTALL PASS + LAUNCH PASS for Michel's Life Windows Setup."
+
+      - name: Keep actual installed Windows visual evidence
+        if: ${{ always() && inputs.native_visual == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installed-native-visual
+          path: artifacts/windows-native-visual/
+          if-no-files-found: error
+          retention-days: 14
+
