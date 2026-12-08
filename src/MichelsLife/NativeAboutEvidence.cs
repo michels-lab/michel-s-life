@@ -1,0 +1,40 @@
+using System.Text.Json;
+
+namespace MichelsLife;
+
+// Fixed-purpose synthetic native identity metrics. No user content is retained.
+internal static class NativeAboutEvidence
+{
+    internal const string MetricsScript = """
+        (() => {
+          const p=document.querySelector('#tab-settings.active [data-v30171-pane=about].active');
+          const a=p?.querySelector('.mlvdev-avatar');
+          const l=p?.querySelector('.mlvdev-studio-lockup img');
+          const b=p?.querySelector('[data-mlv-product-brand=canonical] img');
+          const socials=[...(p?.querySelectorAll('.mlvdev-social')||[])];
+          const visible=e=>!!(e&&e.getClientRects().length&&getComputedStyle(e).visibility==='visible'&&getComputedStyle(e).display!=='none'&&Number(getComputedStyle(e).opacity)>0);
+          const size=e=>({width:e?.naturalWidth||0,height:e?.naturalHeight||0,renderWidth:Math.round(e?.getBoundingClientRect().width||0),renderHeight:Math.round(e?.getBoundingClientRect().height||0)});
+          return {pane:visible(p),avatar:visible(a)&&a.getAttribute('src')==='assets/michel_duarte_avatar.jpg',
+            portrait:size(a),lab:visible(l)&&l.getAttribute('src')==='assets/michels_lab_lockup.png',labSize:size(l),
+            product:visible(b)&&b.getAttribute('src')==='assets/michels_life_lockup.svg',productSize:size(b),
+            author:!!p?.querySelector('[data-mlv-author-brand=canonical]')&&!!p?.innerText.includes('Michel Duarte'),
+            socialCount:socials.length,socialIcons:socials.filter(e=>visible(e)&&visible(e.querySelector('svg.mlvdev-social-icon'))&&!!e.querySelector('strong')?.textContent?.trim()).length,
+            viewportWidth:innerWidth,viewportHeight:innerHeight};
+        })()
+        """;
+
+    internal static bool Accept(JsonElement m)
+    {
+        if(m.ValueKind!=JsonValueKind.Object) return false;
+        bool True(string key)=>m.TryGetProperty(key,out var v)&&v.ValueKind==JsonValueKind.True;
+        int Number(JsonElement obj,string key)=>obj.ValueKind==JsonValueKind.Object&&obj.TryGetProperty(key,out var n)&&n.TryGetInt32(out var i)?i:0;
+        JsonElement Part(string key)=>m.TryGetProperty(key,out var v)?v:default;
+        var p=Part("portrait");var l=Part("labSize");var b=Part("productSize");
+        return True("pane")&&True("avatar")&&True("lab")&&True("product")&&True("author")
+            &&Number(p,"width")==1440&&Number(p,"height")==1920&&Number(p,"renderWidth")>=170&&Number(p,"renderHeight")>=220
+            &&Number(l,"width")>100&&Number(l,"renderWidth")>0
+            &&Number(b,"width")>100&&Number(b,"renderWidth")>0
+            &&Number(m,"socialCount")==5&&Number(m,"socialIcons")==5
+            &&Number(m,"viewportWidth")>=640&&Number(m,"viewportHeight")>=480;
+    }
+}

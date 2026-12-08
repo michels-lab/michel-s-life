@@ -28,7 +28,12 @@ try {
     $report.checks=@($result.checks)
     $report.onboarding_confirmed=$result.onboarding_confirmed
     $report.unexpected_dialog=$result.unexpected_dialog
-    if($p.ExitCode -ne 0 -or $result.status -ne 'PASS'){throw ("Native host probe failed: "+$result.error)}
+    $report.stage=$result.stage
+    $report.about_metrics=@($result.about_metrics)
+    if($p.ExitCode -ne 0 -or $result.status -ne 'PASS'){
+        Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
+        throw ("Native host probe failed: "+$result.error)
+    }
     if($result.onboarding_confirmed -ne $true -or $result.unexpected_dialog -ne $false){throw 'Invalid native onboarding evidence.'}
     $checks=@($result.checks)
     if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
@@ -56,7 +61,7 @@ try {
     $report.status='PASS'
     Write-Host 'NATIVE_WINDOWS_WEBVIEW2_PASS: installed executable, four actual native renders and synthetic alarm reload.'
 } finally {
-    $report | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $out 'manifest.json') -Encoding UTF8
+    $report | ConvertTo-Json -Depth 8 | Set-Content (Join-Path $out 'manifest.json') -Encoding UTF8
     if($null -ne $p){try{if(-not $p.HasExited){Stop-Process -Id $p.Id -Force;$p.WaitForExit(5000)|Out-Null}}finally{$p.Dispose()}}
     # Never upload the synthetic WebView profile or any private data.
 }

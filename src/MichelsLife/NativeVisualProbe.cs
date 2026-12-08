@@ -86,13 +86,47 @@ internal static class NativeVisualProbe
         throw new InvalidOperationException(label);
     }
 
+    private static async Task ClickVisible(CoreWebView2 core, string selector, string label)
+    {
+        var selectorJson = JsonSerializer.Serialize(selector);
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (!Local(core.Source)) throw new InvalidOperationException("Probe origin changed");
+            var json = await core.ExecuteScriptAsync($"""
+                (() => {
+                  const b = document.querySelector({{selectorJson}});
+                  if (!b || b.disabled) return null;
+                  b.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+                  const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+                  return r.width>0 && r.height>0 && x>=0 && y>=0 && x<innerWidth && y<innerHeight &&
+                    b.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+                })()
+                """);
+            using var point = JsonDocument.Parse(json);
+            if (point.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                var x=point.RootElement.GetProperty("x").GetDouble();
+                var y=point.RootElement.GetProperty("y").GetDouble();
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new {type="mousePressed", x, y, button="left", buttons=1, clickCount=1}));
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new {type="mouseReleased", x, y, button="left", buttons=0, clickCount=1}));
+                return;
+            }
+            await Task.Delay(300);
+        }
+        throw new InvalidOperationException(label);
+    }
+
     private static async Task RunAsync(Form form, WebView2 web, bool navigationSucceeded)
     {
         var root = _root!;
         var core = web.CoreWebView2;
         var captures = new List<object>();
         var checks = new List<string>();
-        string status = "FAIL", error = "";
+        string status = "FAIL", error = "", stage = "initialization";
+        var aboutMetrics = new List<JsonElement>();
         try
         {
             if (!navigationSucceeded || !Local(core.Source)) throw new InvalidOperationException("Initial navigation failed");
@@ -160,16 +194,36 @@ internal static class NativeVisualProbe
                 form.Size = new System.Drawing.Size(size.Width,size.Height);
                 await Task.Delay(500);
                 await Require(core, "!!window.LeftNavV30171 && !!document.querySelector('#v30171Sidebar')", "Sidebar not ready");
-                await core.ExecuteScriptAsync("window.LeftNavV30171.route('dashboard'); true");
+                stage = size.Id + "-home";
+                await ClickVisible(core,"#v30171PrimaryNav [data-tab=dashboard]","Home navigation not clickable");
                 await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&tab&&tab.getClientRects().length);})()""", "Home brand/content missing");
                 await Capture("home",size.Id);
-                await core.ExecuteScriptAsync("window.LeftNavV30171.route('settings'); true");
-                await Require(core,"!!document.querySelector('[data-v30171-setting=about]')","Settings not ready");
-                await core.ExecuteScriptAsync("document.querySelector('[data-v30171-setting=about]').click(); true");
-                await Require(core, """(() => {const p=document.querySelector('[data-v30171-pane=about].active');const a=p?.querySelector('.mlvdev-avatar');const l=p?.querySelector('.mlvdev-studio-lockup img');const b=p?.querySelector('[data-mlv-product-brand=canonical] img');return !!(p&&a?.naturalWidth===1440&&a?.naturalHeight===1920&&a.getBoundingClientRect().width>=170&&l?.naturalWidth>100&&b?.naturalWidth>100&&p.querySelectorAll('.mlvdev-social').length===5&&p.innerText.includes('Michel Duarte'));})()""","About identity/content missing");
+                stage = size.Id + "-settings";
+                await ClickVisible(core,"#v30171PrimaryNav [data-tab=settings]","Settings navigation not clickable");
+                await Require(core,"!!document.querySelector('#tab-settings.active .v30171-settings-nav [data-v30171-setting=about]')","Settings not ready");
+                stage = size.Id + "-about-navigation";
+                await ClickVisible(core,"#tab-settings.active .v30171-settings-nav [data-v30171-setting=about]","About navigation not clickable");
+                await Require(core,"!!document.querySelector('#tab-settings.active [data-v30171-pane=about].active')","About pane did not activate");
+                stage = size.Id + "-about-identity";
+                // Measure a fixed allowlist of booleans and dimensions only. Never export DOM,
+                // private text, URLs, localStorage, session data or arbitrary JavaScript results.
+                var deadline=DateTime.UtcNow.AddSeconds(30);
+                JsonElement metrics=default;
+                while (DateTime.UtcNow < deadline)
+                {
+                    if (!Local(core.Source)) throw new InvalidOperationException("Probe origin changed");
+                    var raw=await core.ExecuteScriptAsync(NativeAboutEvidence.MetricsScript);
+                    using(var doc=JsonDocument.Parse(raw)) metrics=doc.RootElement.Clone();
+                    if(NativeAboutEvidence.Accept(metrics)) break;
+                    await Task.Delay(300);
+                }
+                if(metrics.ValueKind==JsonValueKind.Object) aboutMetrics.Add(metrics);
+                if(!NativeAboutEvidence.Accept(metrics))
+                    throw new InvalidOperationException("About native identity checks failed; see bounded about_metrics");
                 await Capture("about",size.Id);
             }
             if (captures.Count != 4 || Onboarding.Unexpected) throw new InvalidOperationException("Incomplete native capture or unexpected dialog");
+            stage = "complete";
             status = "PASS";
             Environment.ExitCode = 0;
         }
@@ -177,14 +231,14 @@ internal static class NativeVisualProbe
         finally
         {
             File.WriteAllText(Path.Combine(root,"probe-result.json"),
-                JsonSerializer.Serialize(new {status,error,checks,captures,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
+                JsonSerializer.Serialize(new {status,error,stage,checks,captures,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
             form.BeginInvoke(new Action(form.Close));
         }
 
         async Task Capture(string surface,string viewport)
         {
             // Wait for fonts, layout and native compositing; capture actual WebView2 render.
-            await core.ExecuteScriptAsync("document.fonts?.ready; true");
+            await Require(core, "!document.fonts || document.fonts.status==='loaded'", "Native fonts not ready", 20);
             await Task.Delay(1200);
             var path = $"windows-{viewport}-{surface}.png";
             var full = Path.Combine(root,path);
