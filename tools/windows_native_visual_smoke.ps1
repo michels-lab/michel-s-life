@@ -30,6 +30,10 @@ try {
     $report.unexpected_dialog=$result.unexpected_dialog
     $report.stage=$result.stage
     $report.about_metrics=@($result.about_metrics)
+    $report.resize_metrics=@($result.resize_metrics)
+    # Retain exact bounded metadata even if a later validation fails.
+    $report.captures=@($result.captures)
+    Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
     if($p.ExitCode -ne 0 -or $result.status -ne 'PASS'){
         Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
         throw ("Native host probe failed: "+$result.error)
@@ -55,7 +59,14 @@ try {
         } finally {$bitmap.Dispose()}
         Copy-Item $file (Join-Path $out $c.path)
     }
-    if(@($captures|ForEach-Object {$_.sha256}|Select-Object -Unique).Count -ne 4 -or @($captures|ForEach-Object {"$($_.width)x$($_.height)"}|Select-Object -Unique).Count -lt 2){throw 'Duplicate native images or sizes.'}
+    if(@($captures|ForEach-Object {$_.sha256}|Select-Object -Unique).Count -ne 4){throw 'Duplicate native image hashes.'}
+    $wide=@($captures|Where-Object {$_.viewport -eq 'wide'})
+    $compact=@($captures|Where-Object {$_.viewport -eq 'compact'})
+    if($wide.Count -ne 2 -or $compact.Count -ne 2 -or
+       $wide[0].width -ne $wide[1].width -or $wide[0].height -ne $wide[1].height -or
+       $compact[0].width -ne $compact[1].width -or $compact[0].height -ne $compact[1].height -or
+       ($wide[0].width-$compact[0].width) -lt 24 -or ($wide[0].height-$compact[0].height) -lt 24){throw 'Native captures lack two consistent distinct window sizes.'}
+    if(@($result.resize_metrics).Count -ne 2){throw 'Native resize metrics missing.'}
     $report.captures=$captures
     $report.checks=$checks
     $report.status='PASS'

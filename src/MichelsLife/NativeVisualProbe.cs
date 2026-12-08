@@ -117,6 +117,7 @@ internal static class NativeVisualProbe
         var checks = new List<string>();
         string status = "FAIL", error = "", stage = "initialization";
         var aboutMetrics = new List<JsonElement>();
+        var resizeMetrics = new List<object>();
         try
         {
             if (!navigationSucceeded || !Local(core.Source)) throw new InvalidOperationException("Initial navigation failed");
@@ -179,10 +180,48 @@ internal static class NativeVisualProbe
             await Require(core, $"window.MichelsLifeAlarms.records().some(a=>a.id==={JsonSerializer.Serialize(expected[0])})", "Synthetic alarm missing after reload");
             checks.Add("synthetic-alarm-persisted-after-reload");
             form.WindowState = FormWindowState.Normal;
-            foreach (var size in new[] { (Id:"wide", Width:1500, Height:950), (Id:"compact", Width:1200, Height:800) })
+            await Task.Delay(400);
+            var work=Screen.FromControl(form).WorkingArea;
+            var minimum=form.MinimumSize;
+            var maximum=form.MaximumSize;
+            // Old fixed 1500x950 and 1200x800 requests both exceeded this
+            // runner's 1028x749 CSS viewport; Windows clamped both to the same size.
+            var wide=NativeAboutEvidence.ChooseWindow(work.Width,work.Height,minimum.Width,minimum.Height,maximum.Width,maximum.Height,false);
+            var compact=NativeAboutEvidence.ChooseWindow(work.Width,work.Height,minimum.Width,minimum.Height,maximum.Width,maximum.Height,true);
+            int wideWidth=0,wideHeight=0;
+            foreach (var size in new[] { (Id:"wide", Width:wide.Width, Height:wide.Height), (Id:"compact", Width:compact.Width, Height:compact.Height) })
             {
-                form.Size = new System.Drawing.Size(size.Width,size.Height);
-                await Task.Delay(500);
+                stage=size.Id+"-resize";
+                form.WindowState=FormWindowState.Normal;
+                form.SetBounds(work.Left,work.Top,size.Width,size.Height);
+                form.PerformLayout();
+                web.PerformLayout();
+                // Measure the actual local native WebView's CSS viewport after
+                // layout. Require a stable result, and for compact require a
+                // meaningful decrease before any capture can be called valid.
+                var resizeDeadline=DateTime.UtcNow.AddSeconds(15);
+                int vw=0,vh=0,previousWidth=0,previousHeight=0,stable=0;
+                while(DateTime.UtcNow<resizeDeadline)
+                {
+                    if(!Local(core.Source)) throw new InvalidOperationException("Probe origin changed");
+                    using var doc=JsonDocument.Parse(await core.ExecuteScriptAsync("({width:innerWidth,height:innerHeight})"));
+                    vw=doc.RootElement.GetProperty("width").GetInt32();
+                    vh=doc.RootElement.GetProperty("height").GetInt32();
+                    stable=(vw==previousWidth&&vh==previousHeight)?stable+1:0;
+                    previousWidth=vw;previousHeight=vh;
+                    if(stable>=2&&vw>=640&&vh>=480&&
+                        (size.Id=="wide"||NativeAboutEvidence.DistinctViewports(wideWidth,wideHeight,vw,vh))) break;
+                    await Task.Delay(250);
+                }
+                resizeMetrics.Add(new {viewport=size.Id,requestedWidth=size.Width,requestedHeight=size.Height,
+                    actualWindowWidth=form.Width,actualWindowHeight=form.Height,webWidth=web.ClientSize.Width,webHeight=web.ClientSize.Height,
+                    viewportWidth=vw,viewportHeight=vh,workWidth=work.Width,workHeight=work.Height,
+                    minWidth=minimum.Width,minHeight=minimum.Height,maxWidth=maximum.Width,maxHeight=maximum.Height,
+                    dpi=form.DeviceDpi,windowState=form.WindowState.ToString()});
+                if(stable<2||vw<640||vh<480||form.WindowState!=FormWindowState.Normal||
+                    (size.Id=="compact"&&!NativeAboutEvidence.DistinctViewports(wideWidth,wideHeight,vw,vh)))
+                    throw new InvalidOperationException("Native resize did not produce the requested distinct desktop viewport");
+                if(size.Id=="wide"){wideWidth=vw;wideHeight=vh;}
                 await Require(core, "!!window.LeftNavV30171 && !!document.querySelector('#v30171Sidebar')", "Sidebar not ready");
                 stage = size.Id + "-home";
                 await ClickVisible(core,"#v30171PrimaryNav [data-tab=dashboard]","Home navigation not clickable");
@@ -221,7 +260,7 @@ internal static class NativeVisualProbe
         finally
         {
             File.WriteAllText(Path.Combine(root,"probe-result.json"),
-                JsonSerializer.Serialize(new {status,error,stage,checks,captures,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
+                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
             form.BeginInvoke(new Action(form.Close));
         }
 

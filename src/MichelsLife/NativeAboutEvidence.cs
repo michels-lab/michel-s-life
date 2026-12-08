@@ -18,6 +18,24 @@ internal static class NativeAboutEvidence
         })()
         """.Replace("__SELECTOR__",JsonSerializer.Serialize(selector),StringComparison.Ordinal);
 
+    // Compute real outer window sizes within the current hosted display and
+    // the unmodified production window's constraints. Never use emulated
+    // viewport metrics or force below the minimum size.
+    internal static (int Width,int Height) ChooseWindow(int availableWidth,int availableHeight,
+        int minWidth,int minHeight,int maxWidth,int maxHeight,bool compact)
+    {
+        int w=Math.Min(1500,Math.Min(availableWidth,maxWidth>0?maxWidth:int.MaxValue));
+        int h=Math.Min(950,Math.Min(availableHeight,maxHeight>0?maxHeight:int.MaxValue));
+        int cw=Math.Max(Math.Max(minWidth,980),Math.Min(1200,w-100));
+        int ch=Math.Max(Math.Max(minHeight,580),Math.Min(800,h-100));
+        if(w<minWidth||h<minHeight||w-cw<24||h-ch<24)
+            throw new InvalidOperationException("Hosted display cannot fit two distinct supported desktop window sizes");
+        return compact?(cw,ch):(w,h);
+    }
+
+    internal static bool DistinctViewports(int wideWidth,int wideHeight,int compactWidth,int compactHeight) =>
+        compactWidth>=640&&compactHeight>=480&&wideWidth-compactWidth>=24&&wideHeight-compactHeight>=24;
+
     internal const string MetricsScript = """
         (() => {
           const p=document.querySelector('#tab-settings.active [data-v30171-pane=about].active');

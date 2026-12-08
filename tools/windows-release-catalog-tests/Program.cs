@@ -122,3 +122,13 @@ var hitScript=NativeAboutEvidence.HitTestScript("#tab-settings [data-v30171-sett
 Require(hitScript.Contains("document.querySelector("+JsonSerializer.Serialize("#tab-settings [data-v30171-setting=about]")+")"),"selector is JSON encoded");
 Require(hitScript.Contains("{block:'center',inline:'center',behavior:'instant'}") && hitScript.Contains("? {x,y} : null"),"JavaScript braces preserved");
 Require(!hitScript.Contains("__SELECTOR__"),"selector sentinel fully replaced");
+
+var smallWide=NativeAboutEvidence.ChooseWindow(1044,788,960,640,0,0,false);
+var smallCompact=NativeAboutEvidence.ChooseWindow(1044,788,960,640,0,0,true);
+Require(smallWide.Width==1044&&smallWide.Height==788,"wide window fits hosted display");
+Require(smallCompact.Width>=960&&smallCompact.Height>=640&&smallWide.Width-smallCompact.Width>=24&&smallWide.Height-smallCompact.Height>=24,"compact window fits actual display and production minimum");
+Require(!NativeAboutEvidence.DistinctViewports(1028,749,1028,749),"reproduced native same-size captures rejected");
+Require(NativeAboutEvidence.DistinctViewports(1028,749,964,680),"distinct native captures accepted");
+bool viewportRejected=false;
+try{NativeAboutEvidence.ChooseWindow(1024,768,1020,760,0,0,true);}catch(InvalidOperationException){viewportRejected=true;}
+Require(viewportRejected,"display cannot fit two legal windows fails closed");
