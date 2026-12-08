@@ -36,6 +36,7 @@ public static class MlvNativeVisual {
     [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h,IntPtr dc,uint flags);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int cmd);
 }
 '@
     $p=Start-Process -FilePath $exe -PassThru
@@ -96,6 +97,9 @@ public static class MlvNativeVisual {
             $colors=New-Object 'System.Collections.Generic.HashSet[int]'
             for($yy=50;$yy -lt ($height-40);$yy+=17){for($xx=20;$xx -lt ($width-20);$xx+=17){[void]$colors.Add($bitmap.GetPixel($xx,$yy).ToArgb())}}
             if($colors.Count -lt 32){throw 'Native screenshot blank or uniform.'}
+            $contentColors=New-Object 'System.Collections.Generic.HashSet[int]'
+            for($yy=100;$yy -lt ($height-70);$yy+=17){for($xx=[int]($width*0.33);$xx -lt ($width-40);$xx+=17){[void]$contentColors.Add($bitmap.GetPixel($xx,$yy).ToArgb())}}
+            if($contentColors.Count -lt 24){throw 'Native content area is blank or uniform.'}
             $name="windows-$Viewport-$Surface.png"
             $file=Join-Path $out $name
             $bitmap.Save($file,[System.Drawing.Imaging.ImageFormat]::Png)
@@ -104,18 +108,20 @@ public static class MlvNativeVisual {
     }
     $empty=Find-NativeButton '(?i)^(Start empty|Empezar desde cero|Comenzar desde cero|Iniciar vac[ií]o|Empezar vac[ií]o)$' 25 -Optional
     if($null -ne $empty){Invoke-NativeButton $empty}
+    [void][MlvNativeVisual]::ShowWindow($hwnd,9)
     foreach($size in @(@{id='wide';w=1500;h=950},@{id='compact';w=1200;h=800})){
         if(-not [MlvNativeVisual]::MoveWindow($hwnd,0,0,$size.w,$size.h,$true)){throw 'Native resize failed.'}
         Start-Sleep -Milliseconds 800
-        Invoke-NativeButton (Find-NativeButton '(?i)(^|\s)(Today|Hoy|Home|Inicio|Dashboard|Panel)$')
+        Invoke-NativeButton (Find-NativeButton '(?i)(^|[^\p{L}])(Today|Hoy|Home|Inicio|Dashboard|Panel)$')
         Require-NativeText @('(?i)(Today|Hoy|Home|Inicio|Dashboard|Panel)','(?i)(Missions|Misiones)')
         Capture-NativeWindow 'home' $size.id
-        Invoke-NativeButton (Find-NativeButton '(?i)(^|\s)(Settings|Ajustes|Configuraci[oó]n)$')
-        Invoke-NativeButton (Find-NativeButton '(?i)(^|\s)(About|Acerca de)$')
+        Invoke-NativeButton (Find-NativeButton '(?i)(^|[^\p{L}])(Settings|Ajustes|Configuraci[oó]n)$')
+        Invoke-NativeButton (Find-NativeButton '(?i)(^|[^\p{L}])(About|Acerca de)$')
         Require-NativeText @('Michel Duarte','Michel.{0,3}s Lab','Instagram','GitHub')
         Capture-NativeWindow 'about' $size.id
     }
     if($captures.Count -ne 4 -or @($captures | ForEach-Object {"$($_.width)x$($_.height)"} | Select-Object -Unique).Count -lt 2){throw 'Incomplete distinct native visual evidence.'}
+    if(@($captures | ForEach-Object {$_.sha256} | Select-Object -Unique).Count -ne 4){throw 'Duplicate native screenshots.'}
     $report.status='PASS'
     Write-Host 'NATIVE_WINDOWS_UIA_PASS: four actual installed HWND renders at two sizes; no remote debugging enabled.'
 } finally {
