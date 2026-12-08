@@ -5,6 +5,19 @@ namespace MichelsLife;
 // Fixed-purpose synthetic native identity metrics. No user content is retained.
 internal static class NativeAboutEvidence
 {
+    // Non-interpolated raw JavaScript avoids C# interpolation treating the
+    // JS block braces as expressions. JSON serialization encodes the selector.
+    internal static string HitTestScript(string selector) => """
+        (() => {
+          const b = document.querySelector(__SELECTOR__);
+          if (!b || b.disabled) return null;
+          b.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+          const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+          return r.width>0 && r.height>0 && x>=0 && y>=0 && x<innerWidth && y<innerHeight &&
+            b.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+        })()
+        """.Replace("__SELECTOR__",JsonSerializer.Serialize(selector),StringComparison.Ordinal);
+
     internal const string MetricsScript = """
         (() => {
           const p=document.querySelector('#tab-settings.active [data-v30171-pane=about].active');

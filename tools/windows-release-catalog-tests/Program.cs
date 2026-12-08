@@ -117,3 +117,8 @@ foreach(var broken in new[]{
     about.Replace("\"viewportWidth\":1200","\"viewportWidth\":400"),
     "{}"})
     Require(!AboutAccept(broken),"native About missing identity rejected");
+
+var hitScript=NativeAboutEvidence.HitTestScript("#tab-settings [data-v30171-setting=about]");
+Require(hitScript.Contains("document.querySelector("+JsonSerializer.Serialize("#tab-settings [data-v30171-setting=about]")+")"),"selector is JSON encoded");
+Require(hitScript.Contains("{block:'center',inline:'center',behavior:'instant'}") && hitScript.Contains("? {x,y} : null"),"JavaScript braces preserved");
+Require(!hitScript.Contains("__SELECTOR__"),"selector sentinel fully replaced");

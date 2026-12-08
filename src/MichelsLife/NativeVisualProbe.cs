@@ -88,21 +88,11 @@ internal static class NativeVisualProbe
 
     private static async Task ClickVisible(CoreWebView2 core, string selector, string label)
     {
-        var selectorJson = JsonSerializer.Serialize(selector);
         var deadline = DateTime.UtcNow.AddSeconds(15);
         while (DateTime.UtcNow < deadline)
         {
             if (!Local(core.Source)) throw new InvalidOperationException("Probe origin changed");
-            var json = await core.ExecuteScriptAsync($"""
-                (() => {
-                  const b = document.querySelector({{selectorJson}});
-                  if (!b || b.disabled) return null;
-                  b.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
-                  const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
-                  return r.width>0 && r.height>0 && x>=0 && y>=0 && x<innerWidth && y<innerHeight &&
-                    b.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
-                })()
-                """);
+            var json = await core.ExecuteScriptAsync(NativeAboutEvidence.HitTestScript(selector));
             using var point = JsonDocument.Parse(json);
             if (point.RootElement.ValueKind == JsonValueKind.Object)
             {
