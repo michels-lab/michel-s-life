@@ -233,6 +233,7 @@ internal static class NativeVisualProbe
                 stage = size.Id + "-home";
                 await ClickVisible(core,"#v30171PrimaryNav [data-tab=dashboard]","Home navigation not clickable");
                 await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&tab&&tab.getClientRects().length);})()""", "Home brand/content missing");
+                await core.ExecuteScriptAsync("window.scrollTo(0,0)");
                 await Capture("home",size.Id);
                 stage = size.Id + "-about-header";
                 // The fixed header must remain outside the scrollable workspace
@@ -243,6 +244,10 @@ internal static class NativeVisualProbe
                 stage = size.Id + "-about-navigation";
                 await ClickVisible(core,"#mlvDesktopAppHeader [data-mlv-desktop-about]","About navigation not clickable");
                 await Require(core,"!!document.querySelector('#tab-settings.active [data-v30171-pane=about].active')","About pane did not activate");
+                // Verify the fixed route after scroll, then restore the top for
+                // actual identity evidence rather than photographing an arbitrary
+                // inherited scroll offset from the previous workspace.
+                await core.ExecuteScriptAsync("window.scrollTo(0,0)");
                 stage = size.Id + "-about-identity";
                 // Measure a fixed allowlist of booleans and dimensions only. Never export DOM,
                 // private text, URLs, localStorage, session data or arbitrary JavaScript results.

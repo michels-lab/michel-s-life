@@ -246,6 +246,11 @@ try{
   await page.screenshot({path:`${out}/08-home-1280x800.png`,fullPage:false});
   await assertFixedAbout(page,'compact from Dashboard');
   await page.waitForTimeout(350);
+  await page.evaluate(()=>window.MichelsLifeI18n.setLanguage('es',{userInitiated:true}));
+  await page.waitForFunction(()=>document.querySelector('[data-mlv-desktop-about-label]')?.textContent==='Acerca de');
+  await assertFixedAbout(page,'compact Spanish About');
+  await page.evaluate(()=>window.MichelsLifeI18n.setLanguage('en',{userInitiated:true}));
+  await page.waitForFunction(()=>document.querySelector('[data-mlv-desktop-about-label]')?.textContent==='About');
   const compactAbout=await page.evaluate(()=>{
     const pane=document.querySelector('[data-v30171-pane="about"].active');
     const avatar=pane?.querySelector('.mlvdev-avatar');
