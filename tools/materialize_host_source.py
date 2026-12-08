@@ -164,6 +164,26 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
     }
 
 '''+text[hi:]
+    if name=='Program.cs':
+        def replace_once(old,new):
+            global text
+            if text.count(old)!=1:
+                raise SystemExit('Native visual host anchor changed: '+old[:100])
+            text=text.replace(old,new)
+        replace_once('private static void Main()', 'private static void Main(string[] args)')
+        replace_once('        InstallCrashHandlers();', '        if (!NativeVisualProbe.Configure(args)) return;\n        InstallCrashHandlers();')
+        replace_once('MichelsLife.DesktopShell.RunSingleInstance(() => new MainForm());',
+                     'if (NativeVisualProbe.Active) Application.Run(new MainForm());\n        else MichelsLife.DesktopShell.RunSingleInstance(() => new MainForm());')
+        replace_once('_appDataDir = Path.Combine(', '_appDataDir = NativeVisualProbe.DataDirectory ?? Path.Combine(')
+        replace_once('var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MichelsLife", "Diagnostics");',
+                     'var root = NativeVisualProbe.Active ? Path.Combine(NativeVisualProbe.DataDirectory!, "Diagnostics") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MichelsLife", "Diagnostics");')
+        replace_once('            MichelsLife.DesktopShell.Attach(this, _webView);',
+                     '            if (!NativeVisualProbe.Active) MichelsLife.DesktopShell.Attach(this, _webView);')
+        replace_once('            _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);',
+                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);\n            else NativeVisualProbe.Attach(this, _webView);')
+        replace_once('                args.Handled = true;\n                try', '                args.Handled = true;\n                if (NativeVisualProbe.Active) return;\n                try')
+        replace_once('        FormClosing += async (_, _) => await AutoBackupOnCloseAsync();',
+                     '        FormClosing += async (_, _) => { if (!NativeVisualProbe.Active) await AutoBackupOnCloseAsync(); };')
     data=text.encode('utf-8')
     (ROOT/name).write_bytes(data)
     print('materialized',name)
