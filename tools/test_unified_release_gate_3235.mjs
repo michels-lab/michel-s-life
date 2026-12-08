@@ -33,17 +33,18 @@ test('future owner intent triggers ALL exact SHA gates',()=>{
    assert.ok(gate.includes('"'+name+'"'),'exact SHA gate is missing '+name);
  assert.match(source,/\.head_sha==\$sha/);
 });
-test('both installed platform versions and bundlers agree',()=>{
- assert.ok(cs.includes('<Version>3.0.235</Version>'));
- assert.ok(cs.includes('<AssemblyVersion>3.0.235.0</AssemblyVersion>'));
+test('preserved Android platform version and current Windows version remain independently consistent',()=>{
+ const version=cs.match(/<Version>([0-9]+\.[0-9]+\.[0-9]+)<\/Version>/)?.[1];
+ assert.ok(version);
+ assert.ok(cs.includes('<AssemblyVersion>'+version+'.0</AssemblyVersion>'));
  assert.ok(gradle.includes('versionName = "0.2.24"'));
  assert.ok(gradle.includes('versionCode = 26'));
  assert.ok(bridge.includes("__MICHELSLIFE_ANDROID_BRIDGE__='0.2.24'"));
  assert.ok(cloud.includes('ANDROID_VERSION = "0.2.24"'));
- assert.ok(bump.includes('TARGET_VERSION = "3.0.235"'));
- assert.ok(bump.includes('PREVIOUS_VERSIONS = ("3.0.234"'));
- assert.ok(host.includes("APP_VERSION='3.0.235'"));
- assert.ok(host.includes("LEGACY_APP_VERSIONS=('3.0.234'"));
+ assert.ok(bump.includes('TARGET_VERSION = "'+version+'"'));
+ assert.ok(host.includes("APP_VERSION='"+version+"'"));
+ assert.ok(bump.includes('"3.0.234"'));
+ assert.ok(host.includes("'3.0.234'"));
  assert.equal((android.match(/ANDROID_VERSION:\s*'?0\.2\.24'?/g)||[]).length,4);
  assert.ok(!android.includes('ANDROID_VERSION: 0.2.18'));
 });
@@ -74,7 +75,8 @@ test('all normal Android candidate native lanes still require actual same-run AP
 test('release validators cannot silently keep the previous build version',()=>{
  for(const path of ['tools/validate_generated_index.py','tools/validate_brand_identity.py']){
    const actual=read(path);
-   assert.ok(actual.includes('3.0.235'),path+' must check version of THIS source release');
+   const version=cs.match(/<Version>([0-9]+\.[0-9]+\.[0-9]+)<\/Version>/)?.[1];
+   assert.ok(version&&actual.includes(version),path+' must check the current desktop source version');
    assert.ok(!actual.includes('3.0.234'),path+' still validates previous release, rather than this one');
  }
 });

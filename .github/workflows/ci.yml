@@ -40,7 +40,9 @@ jobs:
         with:
           node-version: '22'
       - name: Verify independent installed Windows validation gates
-        run: python tools/test_windows_native_job_contract.py
+        run: |
+          python tools/test_windows_native_job_contract.py
+          python tools/test_windows_only_version.py
 
       - name: Enforce owner platform scope and exact Windows release-intent gates
         run: python tools/validate_windows_build_pause.py
