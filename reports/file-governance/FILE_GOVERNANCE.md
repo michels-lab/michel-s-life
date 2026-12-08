@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 533; classified: 529; readable documents: 121; above read cap: 0; findings: 7.
+Tracked: 556; classified: 552; readable documents: 124; above read cap: 0; findings: 8.
 
 ## File roles
 
@@ -14,24 +14,25 @@ Tracked: 533; classified: 529; readable documents: 121; above read cap: 0; findi
 | agent | 9 |
 | asset | 48 |
 | bitacora | 4 |
-| build_script | 6 |
+| build_script | 7 |
 | config | 30 |
 | database_migration | 3 |
-| document | 113 |
+| document | 116 |
 | encoded_source | 2 |
 | index | 4 |
 | installer_metadata | 1 |
-| release_intent | 25 |
-| source | 139 |
-| test | 67 |
+| release_intent | 26 |
+| source | 149 |
+| test | 73 |
 | text_metadata | 1 |
 | unknown | 6 |
 | web_ui | 3 |
-| workflow | 68 |
+| workflow | 70 |
 
 ## Findings (human review required)
 
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 101 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID f4d85d2478b3d839)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** GIT_AUDIT_LOG.md: 60 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/ci.yml, .github/workflows/granada-account-boundary.yml, .github/workflows/granada-chapter-focus-alarms-e2e.yml, .github/workflows/granada-classical-focus.yml, .github/workflows/granada-data-health.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 1bde4392d2db9f5a)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 136 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 832e93db7db7cf3f)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_aurora.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID 5f24662c6e85f329)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_glass.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID a3f98f17133ad740)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_midnight.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID f071b77e97a69cec)
