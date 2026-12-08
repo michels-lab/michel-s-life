@@ -196,6 +196,8 @@ jobs:
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object {$_.FullName -match '\\x64\\'} | Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $signtool) { throw 'signtool.exe not found' }
           & $signtool.FullName sign /fd SHA256 /f artifacts/signing.pfx /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 "artifacts/MichelsLife-Portable-v${{ steps.ver.outputs.version }}.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Portable Authenticode signing failed.' }
+          Copy-Item "artifacts/MichelsLife-Portable-v${{ steps.ver.outputs.version }}.exe" artifacts/publish/MichelsLife.exe -Force
           Remove-Item artifacts/signing.pfx -Force
 
       - name: Launch-smoke canonical portable executable
@@ -245,7 +247,9 @@ jobs:
         run: |
           [IO.File]::WriteAllBytes('artifacts/signing.pfx',[Convert]::FromBase64String($env:WINDOWS_CERT_BASE64))
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object {$_.FullName -match '\\x64\\'} | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found.' }
           & $signtool.FullName sign /fd SHA256 /f artifacts/signing.pfx /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 "artifacts/MichelsLife-Setup-v${{ steps.ver.outputs.version }}.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Setup Authenticode signing failed.' }
           Remove-Item artifacts/signing.pfx -Force
 
       - name: Install and launch-smoke Michel's Life installer
@@ -279,6 +283,15 @@ jobs:
           if (-not (Test-Path $installedExe)) {
             throw "MichelsLife.exe was not installed to $installDir."
           }
+          $portable=(Resolve-Path "artifacts/MichelsLife-Portable-v$v.exe").Path
+          if ((Get-FileHash $installedExe -Algorithm SHA256).Hash -ne (Get-FileHash $portable -Algorithm SHA256).Hash) {
+            throw 'Installed executable is not the exact canonical Portable payload.'
+          }
+          if ($env:HAS_WINDOWS_CERT -eq 'true') {
+            foreach ($file in @($portable,$installer,$installedExe)) {
+              if ((Get-AuthenticodeSignature $file).Status -ne 'Valid') { throw 'Configured Windows signature is not valid.' }
+            }
+          } else { Write-Host 'Windows certificate not configured; Unknown publisher/SmartScreen may appear.' }
           $installedVersion=(Get-Item $installedExe).VersionInfo.ProductVersion
           if (-not $installedVersion.StartsWith($v)) {
             throw "Installed executable version '$installedVersion' does not match v$v."

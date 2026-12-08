@@ -90,7 +90,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         var info = new OnlineReleaseInfo();
         try
         {
-            var candidate = await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp, PublicReleaseRepository);
+            var candidate = await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp, PublicReleaseRepository, WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath));
             if (candidate is null) { info.Status = "release-has-no-exe"; return info; }
             info.Version = candidate.Version;
             info.DownloadUrl = candidate.DownloadUrl;
@@ -121,7 +121,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         if (!Version.TryParse((versionText ?? string.Empty).Trim().TrimStart('v', 'V'), out var expectedVersion) ||
             expectedVersion <= CurrentAppVersion)
             throw new InvalidOperationException("The online release version is invalid or is not newer than this build.");
-        var candidate = await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp, PublicReleaseRepository);
+        var candidate = await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp, PublicReleaseRepository, WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath));
         if (candidate is null || candidate.Version != expectedVersion ||
             candidate.DownloadUrl != downloadUrl || candidate.ChecksumUrl != checksumUrl)
             throw new InvalidOperationException("The selected update is no longer the verified stable Windows release. Refresh and retry.");
@@ -135,7 +135,8 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
             expectedHash = WindowsReleaseCatalog.ParseChecksum(checksumText, candidate.DownloadUrl);
         }
         Directory.CreateDirectory(_updateDir);
-        var target = Path.Combine(_updateDir, $"MichelsLife_v{expectedVersion.ToString(3)}_downloaded.exe");
+        var installed = WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath);
+        var target = Path.Combine(_updateDir, installed ? $"MichelsLife-Setup-v{expectedVersion.ToString(3)}.exe" : $"MichelsLife_v{expectedVersion.ToString(3)}_downloaded.exe");
         var partial = Path.Combine(_updateDir, $".ml-update-{Guid.NewGuid():N}.exe");
         try
         {
@@ -155,10 +156,19 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                     throw new InvalidDataException("The downloaded update failed SHA-256 verification. Update cancelled.");
             }
             var actualVersion = TryGetExecutableVersion(partial);
-            if (actualVersion is null || actualVersion != expectedVersion)
+            if (actualVersion is null || actualVersion.ToString(3) != expectedVersion.ToString(3))
                 throw new InvalidDataException("The downloaded executable version does not match the GitHub release tag.");
             File.Move(partial, target, overwrite: true);
-            return await PrepareUpdateAsync(backupJson, target);
+            if (!installed) return await PrepareUpdateAsync(backupJson, target);
+            await WriteRestorePointAsync(backupJson, "before_update_" + expectedVersion.ToString(3).Replace('.', '_'));
+            // Inno Setup owns Program Files/UAC and the existing installation location.
+            // No silent flags or automatic elevation of arbitrary local executables.
+            using var installer = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = target,
+                UseShellExecute = true
+            }) ?? throw new InvalidOperationException("Could not open the verified Windows installer.");
+            return new { toVersion = expectedVersion.ToString(3), installerLaunched = true };
         }
         finally { try { File.Delete(partial); } catch { } }
     }
@@ -184,6 +194,15 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('                args.Handled = true;\n                try', '                args.Handled = true;\n                if (NativeVisualProbe.Active) return;\n                try')
         replace_once('        FormClosing += async (_, _) => await AutoBackupOnCloseAsync();',
                      '        FormClosing += async (_, _) => { if (!NativeVisualProbe.Active) await AutoBackupOnCloseAsync(); };')
+    if name=='Program.cs':
+        replace_once('        foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase))',
+                     '        foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase).Where(_ => !WindowsReleaseCatalog.IsInstalledCopy(currentExe)))')
+        replace_once('                    if (!name.Contains("Michel", StringComparison.OrdinalIgnoreCase) &&\n                        !name.Contains("MichelsLife", StringComparison.OrdinalIgnoreCase))',
+                     '                    if (!WindowsReleaseCatalog.IsPortableName(full))')
+        replace_once('        string? source = candidatePath;',
+                     '        if (WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath))\n            throw new InvalidOperationException("This installed copy must be upgraded with the official Windows Setup. Use the online update or download the official installer.");\n        ValidateRestorableBackup(backupJson);\n        string? source = candidatePath;')
+        replace_once('        source = Path.GetFullPath(source);',
+                     '        source = Path.GetFullPath(source);\n        if (!WindowsReleaseCatalog.IsPortableName(source) || System.Diagnostics.FileVersionInfo.GetVersionInfo(source).ProductName != "Michel\'s Life")\n            throw new InvalidOperationException("Choose an official Michel\'s Life Portable executable, not Setup.");')
     data=text.encode('utf-8')
     (ROOT/name).write_bytes(data)
     print('materialized',name)

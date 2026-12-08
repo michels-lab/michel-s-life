@@ -9,6 +9,10 @@
 AppId={{7F89006A-96B6-4B55-9151-46CB7D5953E1}
 AppName=Michel's Life
 AppVersion={#MyAppVersion}
+VersionInfoVersion={#MyAppVersion}
+VersionInfoProductVersion={#MyAppVersion}
+VersionInfoProductName=Michel's Life
+VersionInfoCompany=Michel's Lab
 AppPublisher=Michel's Lab
 DefaultDirName={autopf}\MichelsLife
 DefaultGroupName=Michel's Life

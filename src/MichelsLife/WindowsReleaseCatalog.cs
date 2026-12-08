@@ -18,7 +18,7 @@ internal static class WindowsReleaseCatalog
     private static bool Flag(JsonElement obj, string name) =>
         obj.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.False;
 
-    internal static Candidate? Select(IEnumerable<JsonElement> releases, string repo)
+    internal static Candidate? Select(IEnumerable<JsonElement> releases, string repo, bool installed = false)
     {
         if (!Regex.IsMatch(repo, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
             throw new ArgumentException("Invalid release repository");
@@ -39,10 +39,10 @@ internal static class WindowsReleaseCatalog
                 return url == prefix + name ? url : null;
             }
             // Prefer the official canonical binary; legacy aliases must match their own checksum.
-            var filename = $"MichelsLife-Portable-v{version.ToString(3)}.exe";
+            var filename = installed ? $"MichelsLife-Setup-v{version.ToString(3)}.exe" : $"MichelsLife-Portable-v{version.ToString(3)}.exe";
             var exe = Asset(filename);
             var checksum = Asset(filename + ".sha256");
-            if (exe is null || checksum is null)
+            if (!installed && (exe is null || checksum is null))
             {
                 filename = $"MichelsLife-v{version.ToString(3)}.exe";
                 exe = Asset(filename); checksum = Asset(filename + ".sha256");
@@ -58,6 +58,24 @@ internal static class WindowsReleaseCatalog
         return best[0];
     }
 
+    internal static bool IsInstalledCopy(string executable)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(executable))!;
+        if (File.Exists(Path.Combine(folder,"unins000.exe")) || File.Exists(Path.Combine(folder,"unins001.exe"))) return true;
+        foreach(var special in new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 })
+        {
+            var root = Environment.GetFolderPath(special);
+            if (!string.IsNullOrWhiteSpace(root) && (folder+Path.DirectorySeparatorChar).StartsWith(
+                Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar)+Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    internal static bool IsPortableName(string path) => Regex.IsMatch(Path.GetFileName(path),
+        @"^MichelsLife(?:-Portable)?-v[0-9]+\.[0-9]+\.[0-9]+\.exe$|^MichelsLife_v[0-9]+\.[0-9]+\.[0-9]+_downloaded\.exe$",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
     internal static string ParseChecksum(string text, string downloadUrl)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > 1024)
@@ -71,7 +89,7 @@ internal static class WindowsReleaseCatalog
         return fields[0].ToLowerInvariant();
     }
 
-    internal static async Task<Candidate?> DiscoverAsync(HttpClient client, string repo)
+    internal static async Task<Candidate?> DiscoverAsync(HttpClient client, string repo, bool installed = false)
     {
         if (!Regex.IsMatch(repo, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"))
             throw new ArgumentException("Invalid release repository");
@@ -89,7 +107,7 @@ internal static class WindowsReleaseCatalog
             if (document.RootElement.ValueKind != JsonValueKind.Array)
                 throw new InvalidDataException("Invalid release catalog");
             releases.AddRange(document.RootElement.EnumerateArray().Select(r => r.Clone()));
-            if (document.RootElement.GetArrayLength() < 100) return Select(releases, repo);
+            if (document.RootElement.GetArrayLength() < 100) return Select(releases, repo, installed);
         }
         throw new InvalidDataException("Release history exceeds bounded scan");
     }

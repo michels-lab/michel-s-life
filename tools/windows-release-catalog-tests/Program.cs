@@ -3,13 +3,14 @@ using MichelsLife;
 
 const string repo = "michels-lab/michel-s-life-releases";
 JsonElement Release(string tag, string version, bool checksum = true, bool draft = false,
-    bool pre = false, bool legacy = false, bool foreign = false)
+    bool pre = false, bool legacy = false, bool foreign = false, bool setupChecksum = true)
 {
     string name = legacy ? $"MichelsLife-v{version}.exe" : $"MichelsLife-Portable-v{version}.exe";
     string prefix = $"https://github.com/{repo}/releases/download/{tag}/";
     var assets = new List<object> { new { name, browser_download_url = foreign ? "https://example.invalid/" + name : prefix + name } };
     if (checksum) assets.Add(new { name = name + ".sha256", browser_download_url = prefix + name + ".sha256" });
     assets.Add(new { name = $"MichelsLife-Setup-v{version}.exe", browser_download_url = prefix + $"MichelsLife-Setup-v{version}.exe" });
+    if(setupChecksum) assets.Add(new { name = $"MichelsLife-Setup-v{version}.exe.sha256", browser_download_url = prefix + $"MichelsLife-Setup-v{version}.exe.sha256" });
     return JsonSerializer.SerializeToElement(new { tag_name = tag, draft, prerelease = pre, assets });
 }
 void Require(bool value, string label)
@@ -45,3 +46,16 @@ foreach(var bad in new[]{"x", hash+"  wrong.exe", hash+"\n"+hash, new string('z'
     catch(InvalidDataException) { rejectedHash=true; }
     Require(rejectedHash,"invalid or unrelated checksum rejected");
 }
+
+var installed = WindowsReleaseCatalog.Select(new[]{paired,win},repo,installed:true)!;
+Require(installed.DownloadUrl.EndsWith("MichelsLife-Setup-v3.0.236.exe") && installed.ChecksumUrl==installed.DownloadUrl+".sha256","installed route uses exact Setup pair");
+Require(WindowsReleaseCatalog.Select(new[]{Release("v3.0.236","3.0.236",setupChecksum:false)},repo,installed:true) is null,"no unsafe portable fallback for installed copy");
+Require(!WindowsReleaseCatalog.IsPortableName("MichelsLife-Setup-v3.0.236.exe") && WindowsReleaseCatalog.IsPortableName("MichelsLife-Portable-v3.0.236.exe"),"local scanner excludes Setup");
+var scratch=Path.Combine(Path.GetTempPath(),"mlv-install-kind-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(scratch);
+try {
+    var path=Path.Combine(scratch,"MichelsLife.exe");
+    Require(!WindowsReleaseCatalog.IsInstalledCopy(path),"portable directory");
+    File.WriteAllText(Path.Combine(scratch,"unins000.exe"),"synthetic");
+    Require(WindowsReleaseCatalog.IsInstalledCopy(path),"installed directory");
+} finally { Directory.Delete(scratch,true); }
