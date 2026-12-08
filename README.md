@@ -1,5 +1,10 @@
 # Michel's Life
 
+## Owner decision — 2026-12-08: Windows first, Android suspended
+
+Michel explicitly prioritizes a dependable Windows desktop release before further Android development. For Michel's Life only, this supersedes earlier Android-first and mandatory simultaneous publication instructions. Preserve existing Android code, APK, signing, history and candidate #244; no new Android work or Android-specific acceptance prerequisite for the next Windows-only stable release. Shared source/data safety checks remain applicable. Publish Windows only after exact-source desktop tests, installed Setup and portable runtime, updater compatibility, checksums and safe distribution are verified. Do not overwrite existing paired releases or change the Android feed/version; separate platform release discovery must be verified before promotion. No Developer Edition. Preserve approved glass UI and prioritize Focus, alarms, music, persistence and updater.
+
+
 ## Última estable verificada — 23 de noviembre de 2026
 
 **Windows 3.0.231 + Android Direct 0.2.20 (versionCode22)** es la [última release pública oficial](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.231-android-v0.2.20). Publicada **2026-11-23 20:13:17 UTC (14:13 Saltillo)**, `draft=false`, `prerelease=false`, **13 assets** con manifiesto, checksums y certificado Android de producción.
