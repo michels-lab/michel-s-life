@@ -1,6 +1,6 @@
 {
   "schema": "michels-lab-product-progress-v1",
-  "as_of": "2026-11-27",
+  "as_of": "2026-12-08",
   "repository": "michels-lab/michel-s-life",
   "scope": "Cierre funcional y aceptación de la siguiente estable unificada Windows/Android Michel's Life; pruebas de fuente y CI separadas de aceptación física",
   "state": "measured",
@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Consolidation #244: exact prior 18/20 workflows, 53/53 transport checks, merge main docs and strict coherent native persistence report; #190 superseded. Native gates remain red.",
+  "current_phase": "Windows-first convergence: native onboarding/installer, canonical local build integrity and pinned upgrade/publication contracts; final exact-head QA pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -35,7 +35,9 @@
     "https://github.com/michels-lab/michel-s-life/pull/233",
     "https://github.com/michels-lab/michel-s-life/pull/235",
     "https://github.com/michels-lab/michel-s-life/pull/241",
-    "https://github.com/michels-lab/michel-s-life/pull/244"
+    "https://github.com/michels-lab/michel-s-life/pull/244",
+    "https://github.com/michels-lab/michel-s-life/pull/248",
+    "https://github.com/michels-lab/michel-s-life/pull/249"
   ],
   "latest_public_release": "v3.0.235-android-v0.2.24",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.235-android-v0.2.24",
@@ -43,40 +45,44 @@
   "owner_acceptance": false,
   "release_hold": false,
   "last_granada": {
-    "date": "2026-11-27",
+    "date": "2026-12-08",
     "progress_before": 53,
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "candidate_unmerged_exact_head_ci_pending",
-    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/244",
-    "candidate_sha": "b1de24ae3af9991b9a5f5caa68e3c2e62b4d2a43",
+    "source_status": "windows_candidates_unmerged_exact_head_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/248",
+    "candidate_sha": "deb07d4fd6e0c008da78c649f36be2c29bec1174",
+    "local_pr": 249,
+    "local_sha": "6da52bc1c36e69eddc8381822876c8789155b8e0",
+    "publisher_pr": 25,
+    "publisher_sha": "ce00841ff6e9d4673da8811e1e7e80b7da198eec",
     "commits": [
-      "f70a81e027a34df47c0c29364d8ab6806922bcb8",
-      "b1de24ae3af9991b9a5f5caa68e3c2e62b4d2a43"
+      "cdfae6ac9fc4b062a97eb313fe8a63d76cd00e77",
+      "deb07d4fd6e0c008da78c649f36be2c29bec1174",
+      "6da52bc1c36e69eddc8381822876c8789155b8e0",
+      "2d5a144371173b78d8ad553f9e77a279a42b93ce",
+      "ce00841ff6e9d4673da8811e1e7e80b7da198eec"
     ],
-    "prior_head": "25fa4067f7ff9a3c8739d651e87f889a509b7b20",
-    "prior_ci_success": 18,
-    "prior_ci_total": 20,
-    "prior_android_compile": "success (both)",
-    "prior_native": "failure: API34 initial transport; API35 foreground after accessibility retries; API36 first 30s transport; all A/B arms fail",
-    "prior_transport": "53/53 PASS",
-    "prior_apk_sha256": "680e8107fda9bf8695ad101e2039f865d38a3d594497c21bf202cf281fd77377",
-    "closed_superseded": [
-      190
-    ],
-    "open_prs": 4,
-    "latest_ci_total": 20,
-    "latest_ci_success": 1,
-    "latest_native_build_run": 46062840828,
-    "latest_matrix_run": 46062840885,
+    "previous_native_run": 48168471688,
+    "previous_native_job": 147839679005,
+    "previous_native_result": "Setup/Portable installed/launch/minimize-relaunch pass; fresh onboarding confirmation fail",
+    "latest_native_run": 48171969046,
+    "local_previous_pass": 48169981639,
+    "local_latest_run": 48171597447,
+    "publisher_previous_pass": 48168632788,
+    "open_prs": 5,
+    "consolidated_android_head": "54d273c17629bd40fef3da34610dff3cb5d8b60b",
+    "consolidated_android_ci": {
+      "success": 25,
+      "total": 28
+    },
     "new_release_published": false,
     "remaining": [
-      "exact candidate strict evidence and native runtime",
-      "QEMU and native accessibility/foreground; cause unproven",
-      "historical #181/#166/#62 unique changes",
-      "physical Windows/Galaxy and real OAuth",
-      "alarm process-death rollback and remote Drive CAS"
+      "exact Windows installed visual and upgrade CI",
+      "exact local and publisher CI",
+      "reconcile #62/#166 after new evidence",
+      "real Windows/Galaxy, OAuth, audio, data and owner acceptance"
     ]
   },
   "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
@@ -86,8 +92,10 @@
   "latest_public_release_utc": "2026-11-27T09:33:26Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "consolidated_candidate_unmerged",
+    "status": "windows_first_candidate_unmerged",
     "source_prs": [
+      "https://github.com/michels-lab/michel-s-life/pull/248",
+      "https://github.com/michels-lab/michel-s-life/pull/249",
       "https://github.com/michels-lab/michel-s-life/pull/244"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
@@ -141,20 +149,18 @@
     "verified_milestones": 8,
     "total_milestones": 15
   },
-  "next_audit": "Check exact new candidate evidence tests and native result; reconcile historical PRs without repeating QEMU experiments. Stable 3.0.235/0.2.24 unchanged.",
+  "next_audit": "Inspect exact Windows native, local and publisher gates; reconcile historic branches and verify current stable. No merge or publish on incomplete proof.",
   "active_candidate": {
-    "pr": "https://github.com/michels-lab/michel-s-life/pull/244",
-    "head": "b1de24ae3af9991b9a5f5caa68e3c2e62b4d2a43",
+    "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
+    "head": "deb07d4fd6e0c008da78c649f36be2c29bec1174",
     "status": "implementation_candidate_unmerged",
     "progress_percent": 53,
-    "build_run": 46062840828,
-    "matrix_run": 46062840885,
+    "build_run": 48171969046,
     "remaining": [
-      "exact candidate strict evidence and native runtime",
-      "QEMU and native accessibility/foreground; cause unproven",
-      "historical #181/#166/#62 unique changes",
-      "physical Windows/Galaxy and real OAuth",
-      "alarm process-death rollback and remote Drive CAS"
+      "exact Windows installed visual and upgrade CI",
+      "exact local and publisher CI",
+      "reconcile #62/#166 after new evidence",
+      "real Windows/Galaxy, OAuth, audio, data and owner acceptance"
     ]
   },
   "owner_feedback_4b": {
@@ -394,6 +400,43 @@
       "QEMU/Android accessibility availability; no proven root cause",
       "historical #190/#181/#166/#62 semantic reconciliation",
       "physical Windows/Galaxy acceptance and real OAuth",
+      "alarm process-death rollback and remote Drive CAS"
+    ]
+  },
+  "previous_granada_2026_11_27": {
+    "date": "2026-11-27",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "candidate_unmerged_exact_head_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/244",
+    "candidate_sha": "b1de24ae3af9991b9a5f5caa68e3c2e62b4d2a43",
+    "commits": [
+      "f70a81e027a34df47c0c29364d8ab6806922bcb8",
+      "b1de24ae3af9991b9a5f5caa68e3c2e62b4d2a43"
+    ],
+    "prior_head": "25fa4067f7ff9a3c8739d651e87f889a509b7b20",
+    "prior_ci_success": 18,
+    "prior_ci_total": 20,
+    "prior_android_compile": "success (both)",
+    "prior_native": "failure: API34 initial transport; API35 foreground after accessibility retries; API36 first 30s transport; all A/B arms fail",
+    "prior_transport": "53/53 PASS",
+    "prior_apk_sha256": "680e8107fda9bf8695ad101e2039f865d38a3d594497c21bf202cf281fd77377",
+    "closed_superseded": [
+      190
+    ],
+    "open_prs": 4,
+    "latest_ci_total": 20,
+    "latest_ci_success": 1,
+    "latest_native_build_run": 46062840828,
+    "latest_matrix_run": 46062840885,
+    "new_release_published": false,
+    "remaining": [
+      "exact candidate strict evidence and native runtime",
+      "QEMU and native accessibility/foreground; cause unproven",
+      "historical #181/#166/#62 unique changes",
+      "physical Windows/Galaxy and real OAuth",
       "alarm process-death rollback and remote Drive CAS"
     ]
   }
