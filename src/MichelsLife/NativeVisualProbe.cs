@@ -118,6 +118,7 @@ internal static class NativeVisualProbe
         string status = "FAIL", error = "", stage = "initialization";
         var aboutMetrics = new List<JsonElement>();
         var resizeMetrics = new List<object>();
+        object? displayMetrics = null;
         try
         {
             if (!navigationSucceeded || !Local(core.Source)) throw new InvalidOperationException("Initial navigation failed");
@@ -181,9 +182,15 @@ internal static class NativeVisualProbe
             checks.Add("synthetic-alarm-persisted-after-reload");
             form.WindowState = FormWindowState.Normal;
             await Task.Delay(400);
-            var work=Screen.FromControl(form).WorkingArea;
+            stage="display-capacity";
+            var screen=Screen.FromControl(form);
+            var work=screen.WorkingArea;
             var minimum=form.MinimumSize;
             var maximum=form.MaximumSize;
+            displayMetrics=new {screenWidth=screen.Bounds.Width,screenHeight=screen.Bounds.Height,
+                workWidth=work.Width,workHeight=work.Height,minWidth=minimum.Width,minHeight=minimum.Height,
+                maxWidth=maximum.Width,maxHeight=maximum.Height,dpi=form.DeviceDpi,
+                actualWindowWidth=form.Width,actualWindowHeight=form.Height,windowState=form.WindowState.ToString()};
             // Old fixed 1500x950 and 1200x800 requests both exceeded this
             // runner's 1028x749 CSS viewport; Windows clamped both to the same size.
             var wide=NativeAboutEvidence.ChooseWindow(work.Width,work.Height,minimum.Width,minimum.Height,maximum.Width,maximum.Height,false);
@@ -260,7 +267,7 @@ internal static class NativeVisualProbe
         finally
         {
             File.WriteAllText(Path.Combine(root,"probe-result.json"),
-                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
+                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
             form.BeginInvoke(new Action(form.Close));
         }
 

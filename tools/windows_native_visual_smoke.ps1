@@ -31,6 +31,7 @@ try {
     $report.stage=$result.stage
     $report.about_metrics=@($result.about_metrics)
     $report.resize_metrics=@($result.resize_metrics)
+    $report.display_metrics=$result.display_metrics
     # Retain exact bounded metadata even if a later validation fails.
     $report.captures=@($result.captures)
     Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))

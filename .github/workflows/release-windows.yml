@@ -67,6 +67,11 @@ jobs:
           New-Item -ItemType Directory -Force artifacts | Out-Null
           $actual | Set-Content artifacts/windows-source-sha.txt -Encoding ascii
 
+      - name: Prepare actual hosted display for distinct native viewports
+        if: ${{ inputs.native_visual == true }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-native-visual/display-preflight.json
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
