@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
       - 'src/MichelsLife/frontend/personal-alarms.js'
       - 'src/MichelsLife/frontend/motivation-immersive.js'
       - 'src/MichelsLife/frontend/focus-immersive.js'

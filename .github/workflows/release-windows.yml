@@ -3,6 +3,16 @@ name: Build Windows release
 on:
   workflow_call:
     inputs:
+      native_visual:
+        description: Capture actual installed Windows UI using UI Automation and HWND rendering.
+        required: false
+        type: boolean
+        default: false
+      source_sha:
+        description: Optional exact candidate SHA for read-only Windows packaging.
+        required: false
+        type: string
+        default: ''
       bundle_url:
         description: Optional AppBundle.zip bootstrap URL.
         required: false
@@ -24,10 +34,8 @@ on:
         required: false
         default: false
         type: boolean
-  # Owner pause (2026-10-19): no automatic Windows release
-  # on pull requests or version-tag pushes until final product stage.
-  # Keep workflow_call + workflow_dispatch available for a future
-  # explicitly requested final Windows packaging.
+  # Windows-first: candidate PRs invoke this reusable workflow with publish=false.
+  # The release workflow itself remains opt-in; do not publish on PRs.
 
 permissions:
   contents: read
@@ -35,14 +43,29 @@ permissions:
 env:
   RELEASES_REPO: michels-lab/michel-s-life-releases
   HAS_WINDOWS_CERT: ${{ secrets.WINDOWS_CERT_BASE64 != '' }}
-  HAS_RELEASE_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN != '' }}
 
 jobs:
   build:
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+
+      - name: Verify exact Windows candidate source
+        shell: pwsh
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($env:EXPECTED_SOURCE -notmatch '^[0-9a-f]{40}$' -or $actual -cne $env:EXPECTED_SOURCE) { throw 'Windows source SHA mismatch.' }
+          if ('${{ inputs.publish }}' -eq 'true') { throw 'Source-side publication forbidden. Use the destination-owned verified publisher.' }
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $actual | Set-Content artifacts/windows-source-sha.txt -Encoding ascii
 
       - uses: actions/setup-python@v5
         with:
@@ -175,6 +198,8 @@ jobs:
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object {$_.FullName -match '\\x64\\'} | Sort-Object FullName -Descending | Select-Object -First 1
           if (-not $signtool) { throw 'signtool.exe not found' }
           & $signtool.FullName sign /fd SHA256 /f artifacts/signing.pfx /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 "artifacts/MichelsLife-Portable-v${{ steps.ver.outputs.version }}.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Portable Authenticode signing failed.' }
+          Copy-Item "artifacts/MichelsLife-Portable-v${{ steps.ver.outputs.version }}.exe" artifacts/publish/MichelsLife.exe -Force
           Remove-Item artifacts/signing.pfx -Force
 
       - name: Launch-smoke canonical portable executable
@@ -224,10 +249,13 @@ jobs:
         run: |
           [IO.File]::WriteAllBytes('artifacts/signing.pfx',[Convert]::FromBase64String($env:WINDOWS_CERT_BASE64))
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse | Where-Object {$_.FullName -match '\\x64\\'} | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'signtool.exe not found.' }
           & $signtool.FullName sign /fd SHA256 /f artifacts/signing.pfx /p $env:WINDOWS_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 "artifacts/MichelsLife-Setup-v${{ steps.ver.outputs.version }}.exe"
+          if ($LASTEXITCODE -ne 0) { throw 'Setup Authenticode signing failed.' }
           Remove-Item artifacts/signing.pfx -Force
 
       - name: Install and launch-smoke Michel's Life installer
+        timeout-minutes: 12
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -257,6 +285,15 @@ jobs:
           if (-not (Test-Path $installedExe)) {
             throw "MichelsLife.exe was not installed to $installDir."
           }
+          $portable=(Resolve-Path "artifacts/MichelsLife-Portable-v$v.exe").Path
+          if ((Get-FileHash $installedExe -Algorithm SHA256).Hash -ne (Get-FileHash $portable -Algorithm SHA256).Hash) {
+            throw 'Installed executable is not the exact canonical Portable payload.'
+          }
+          if ($env:HAS_WINDOWS_CERT -eq 'true') {
+            foreach ($file in @($portable,$installer,$installedExe)) {
+              if ((Get-AuthenticodeSignature $file).Status -ne 'Valid') { throw 'Configured Windows signature is not valid.' }
+            }
+          } else { Write-Host 'Windows certificate not configured; Unknown publisher/SmartScreen may appear.' }
           $installedVersion=(Get-Item $installedExe).VersionInfo.ProductVersion
           if (-not $installedVersion.StartsWith($v)) {
             throw "Installed executable version '$installedVersion' does not match v$v."
@@ -301,7 +338,6 @@ jobs:
           Copy-Item src/MichelsLife/Assets/michels_life_icon.ico artifacts/michels_life_icon.ico
 
       - name: Upload temporary build artifact
-        if: ${{ !((startsWith(github.ref, 'refs/tags/') || inputs.publish == true) && env.HAS_RELEASE_TOKEN == 'true') }}
         uses: actions/upload-artifact@v4
         with:
           name: MichelsLife-Windows-v${{ steps.ver.outputs.version }}
@@ -314,35 +350,157 @@ jobs:
             artifacts/MichelsLife-Setup-v${{ steps.ver.outputs.version }}.exe.sha256
             artifacts/MichelsLife-Portable-launch.txt
             artifacts/MichelsLife-Installed-launch.txt
+            artifacts/windows-source-sha.txt
             artifacts/AppBundle.zip
             artifacts/michels_life_icon.ico
 
-      - name: Publish to public release channel
-        if: ${{ (startsWith(github.ref, 'refs/tags/') || inputs.publish == true) && env.HAS_RELEASE_TOKEN == 'true' }}
+      # Public distribution is owned by the destination repository only.
+
+  upgrade-existing-install:
+    name: upgrade-existing-install
+    if: ${{ inputs.native_visual == true }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MichelsLife-Windows-v${{ needs.build.outputs.version }}
+          path: candidate-package
+      - name: Upgrade previous stable actual Windows installation in place
         shell: pwsh
         env:
-          GH_TOKEN: ${{ secrets.RELEASES_REPO_TOKEN }}
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
         run: |
-          $v='${{ steps.ver.outputs.version }}'
-          if ($env:GITHUB_REF_NAME -like 'v*') { $tag=$env:GITHUB_REF_NAME } else { $tag="v$v" }
-          $assets=@(
-            "artifacts/MichelsLife-Portable-v$v.exe",
-            "artifacts/MichelsLife-Portable-v$v.exe.sha256",
-            "artifacts/MichelsLife-v$v.exe",
-            "artifacts/MichelsLife-v$v.exe.sha256",
-            "artifacts/MichelsLife-Setup-v$v.exe",
-            "artifacts/MichelsLife-Setup-v$v.exe.sha256",
-            "artifacts/AppBundle.zip",
-            "artifacts/michels_life_icon.ico"
-          )
-          gh release view $tag --repo $env:RELEASES_REPO *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag @assets --repo $env:RELEASES_REPO --clobber
-          } else {
-            $notesFile="docs/releases/v$v.md"
-            if (Test-Path $notesFile) {
-              gh release create $tag @assets --repo $env:RELEASES_REPO --title "Michel's Life $tag" --notes-file $notesFile
-            } else {
-              gh release create $tag @assets --repo $env:RELEASES_REPO --title "Michel's Life $tag" --notes "Release $tag. See the source changelog for full details."
-            }
+          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade
+      - name: Upload non-private installed upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installed-upgrade-proof
+          path: artifacts/windows-upgrade/
+          if-no-files-found: error
+          retention-days: 14
+
+  native-visual:
+    name: native-visual
+    if: ${{ inputs.native_visual == true }}
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MichelsLife-Windows-v${{ needs.build.outputs.version }}
+          path: artifacts
+      - name: Verify exact source and both binary checksums before installing
+        shell: pwsh
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if((git rev-parse HEAD).Trim() -cne $env:EXPECTED_SOURCE -or (Get-Content artifacts/windows-source-sha.txt -Raw).Trim() -cne $env:EXPECTED_SOURCE){throw 'Exact candidate mismatch.'}
+          foreach($kind in @('Setup','Portable')){
+            $name="MichelsLife-$kind-v$env:CANDIDATE_VERSION.exe"
+            $file=Join-Path artifacts $name
+            $parts=((Get-Content "$file.sha256" -Raw).Trim() -split '\s+')
+            if($parts.Count -ne 2 -or $parts[1] -cne $name -or $parts[0] -cne (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()){throw 'Candidate checksum mismatch.'}
           }
+      - name: Prepare actual hosted display for distinct native viewports
+        if: ${{ inputs.native_visual == true }}
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-native-visual/display-preflight.json
+
+      - name: Install and launch-smoke Michel's Life installer
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $v='${{ needs.build.outputs.version }}'
+          $installer=(Resolve-Path "artifacts/MichelsLife-Setup-v$v.exe").Path
+          $installDir=Join-Path $env:RUNNER_TEMP 'MichelsLife-Visual-Smoke'
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+
+          $installArgs=@(
+            '/VERYSILENT',
+            '/SUPPRESSMSGBOXES',
+            '/NORESTART',
+            '/SP-',
+            '/CURRENTUSER',
+            "/DIR=`"$installDir`""
+          )
+          $install=Start-Process -FilePath $installer -ArgumentList $installArgs -PassThru
+          if (-not $install.WaitForExit(60000)) {
+            try { $install.Kill($true) } catch {}
+            throw 'Michel''s Life installer timed out during silent installation.'
+          }
+          if ($install.ExitCode -ne 0) {
+            throw "Michel's Life installer failed with exit code $($install.ExitCode)."
+          }
+
+          $installedExe=Join-Path $installDir 'MichelsLife.exe'
+          if (-not (Test-Path $installedExe)) {
+            throw "MichelsLife.exe was not installed to $installDir."
+          }
+          $portable=(Resolve-Path "artifacts/MichelsLife-Portable-v$v.exe").Path
+          if ((Get-FileHash $installedExe -Algorithm SHA256).Hash -ne (Get-FileHash $portable -Algorithm SHA256).Hash) {
+            throw 'Installed executable is not the exact canonical Portable payload.'
+          }
+          if ($env:HAS_WINDOWS_CERT -eq 'true') {
+            foreach ($file in @($portable,$installer,$installedExe)) {
+              if ((Get-AuthenticodeSignature $file).Status -ne 'Valid') { throw 'Configured Windows signature is not valid.' }
+            }
+          } else { Write-Host 'Windows certificate not configured; Unknown publisher/SmartScreen may appear.' }
+          $installedVersion=(Get-Item $installedExe).VersionInfo.ProductVersion
+          if (-not $installedVersion.StartsWith($v)) {
+            throw "Installed executable version '$installedVersion' does not match v$v."
+          }
+
+          pwsh -File tools/windows_launch_smoke.ps1 `
+            -ExePath $installedExe `
+            -MinimumAliveSeconds 8 `
+            -WindowTimeoutSeconds 20 `
+            -EvidencePath artifacts/MichelsLife-Installed-launch.txt
+
+          if ('${{ inputs.native_visual }}' -eq 'true') {
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/windows_native_visual_smoke.ps1 -ExePath $installedExe -SetupPath $installer -OutputDir artifacts/windows-native-visual -SourceSha (Get-Content artifacts/windows-source-sha.txt -Raw).Trim()
+            if ($LASTEXITCODE -ne 0) { throw 'Installed native Windows visual validation failed.' }
+          }
+
+          $uninstaller=Join-Path $installDir 'unins000.exe'
+          if (-not (Test-Path $uninstaller)) {
+            throw "Michel's Life uninstaller was not created."
+          }
+          $uninstall=Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
+          if (-not $uninstall.WaitForExit(60000)) {
+            try { $uninstall.Kill($true) } catch {}
+            throw 'Michel''s Life uninstall cleanup timed out.'
+          }
+          if ($uninstall.ExitCode -ne 0) {
+            throw "Michel's Life uninstall cleanup failed with exit code $($uninstall.ExitCode)."
+          }
+          if (Test-Path $installedExe) {
+            throw "Michel's Life uninstall left the installed executable behind."
+          }
+          if (Test-Path $installDir) { Remove-Item $installDir -Recurse -Force }
+          Write-Host "BUILD PASS + INSTALL PASS + LAUNCH PASS for Michel's Life Windows Setup."
+
+      - name: Keep actual installed Windows visual evidence
+        if: ${{ always() && inputs.native_visual == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installed-native-visual
+          path: artifacts/windows-native-visual/
+          if-no-files-found: error
+          retention-days: 14
+

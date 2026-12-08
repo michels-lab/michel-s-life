@@ -1,0 +1,30 @@
+import re,unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+def validate(wf,display):
+    jobs=dict(re.findall(r"(?ms)^  ([a-z][a-z-]+):\n(.*?)(?=^  [a-z][a-z-]+:\n|\Z)",wf.split("\njobs:\n",1)[1]))
+    assert {"build","upgrade-existing-install","native-visual"} <= jobs.keys()
+    build,upgrade,visual=(jobs[x] for x in ("build","upgrade-existing-install","native-visual"))
+    assert "windows_native_display_prepare.ps1" not in build and "windows_native_visual_smoke.ps1" not in build
+    for job in (upgrade,visual):
+        assert "needs: build" in job and "actions/download-artifact@v4" in job
+        assert "continue-on-error:" not in job
+        assert "inputs.native_visual == true" in job
+    assert "windows_upgrade_smoke.ps1" in upgrade
+    for marker in ("windows_native_display_prepare.ps1","windows_native_visual_smoke.ps1","windows-source-sha.txt","Candidate checksum mismatch","Installed executable is not the exact canonical Portable payload","windows-installed-native-visual"):
+        assert marker in visual
+    assert "EnumDisplaySettings(IntPtr device" in display
+    assert "EnumDisplaySettings(IntPtr.Zero,index,ref mode)" in display
+    assert "EnumDisplaySettings($null" not in display
+class Contract(unittest.TestCase):
+    def setUp(self):
+        self.wf=(ROOT/".github/workflows/release-windows.yml").read_text()
+        self.ps=(ROOT/"tools/windows_native_display_prepare.ps1").read_text()
+    def test_actual_contract(self):validate(self.wf,self.ps)
+    def test_reject_previous_null_string_path(self):
+        with self.assertRaises(AssertionError):validate(self.wf,self.ps.replace("IntPtr.Zero,index","device,index"))
+    def test_reject_visual_dependency_in_build(self):
+        with self.assertRaises(AssertionError):validate(self.wf.replace("  build:\n","  build:\n    # windows_native_display_prepare.ps1\n"),self.ps)
+    def test_reject_tolerated_visual_failure(self):
+        with self.assertRaises(AssertionError):validate(self.wf.replace("    name: native-visual","    name: native-visual\n    continue-on-error: true"),self.ps)
+if __name__=="__main__":unittest.main()

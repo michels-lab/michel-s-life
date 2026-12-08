@@ -14,6 +14,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
       - 'src/MichelsLife/frontend/settings-color-floating-preview.js'
       - 'src/MichelsLife/frontend/index.html'
       - 'tools/test_settings_color_preview_granada.mjs'

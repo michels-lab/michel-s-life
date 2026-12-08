@@ -382,12 +382,13 @@ function createQuickAlarm(minutes){
  const item=normal({id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
   label:tr('Quick alarm','Alarma rápida')+' · '+(minutes>=60?minutes/60+'h':minutes+'min'),
   ...dt,dueAt,repeat:'once',days:[],sound:screen?.querySelector('#mlv-alarm-sound')?.value||'gentle',enabled:true});
- if(!item)return false;records.push(item);store();return true;
+ if(!item)return false;records.push(item);return store();
 }
 
 let records=[],screen=null,ring=null,launcher=null,editing=null,lastTick=Date.now(),shown=new Set(),pendingDueRings=[],nativeError='',nativeCache='',ready=false;
 let windowsRingtone=null;
 const windowsNotifications=[];
+let lastConfirmedWindows=[];
 function normal(item){
   if(!item||! /^[a-zA-Z0-9_-]{1,64}$/.test(item.id)||!hhmm(item.time))return null;
   const repeat=['once','daily','weekly'].includes(item.repeat)?item.repeat:'once';
@@ -403,10 +404,29 @@ function localRead(){
   try{const data=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(data)?data.slice(0,80).map(normal).filter(Boolean):[];}catch(_){return [];}
 }
 function store(){
+  const desktop=!window.MichelsLifeAndroid&&document.documentElement?.dataset?.mlvPlatform!=='android';
+  if(desktop){
+    let previous=null,readPrevious=false;
+    try{
+      previous=localStorage.getItem(KEY);readPrevious=true;
+      const next=JSON.stringify(records);
+      localStorage.setItem(KEY,next);
+      if(localStorage.getItem(KEY)!==next)throw Error('Alarm write not verified');
+    }catch(_){
+      // Keep the confirmed prior schedule if storage rejects or silently drops a write.
+      if(readPrevious){
+        try{if(localStorage.getItem(KEY)!==previous){if(previous===null)localStorage.removeItem(KEY);else localStorage.setItem(KEY,previous);}}catch(_){}
+        try{const old=JSON.parse(previous||'[]');if(Array.isArray(old))records=old.slice(0,80).map(normal).filter(Boolean);}catch(_){}
+      }else{records=lastConfirmedWindows.map(item=>({...item,days:[...item.days]}));}
+      renderList();
+      window.alert?.(tr('Alarm change could not be saved. Check storage and retry.','No se pudo guardar la alarma. Revisa el almacenamiento y vuelve a intentarlo.'));
+      return false;
+    }
+    lastConfirmedWindows=records.map(item=>({...item,days:[...item.days]}));
+    renderList();return true;
+  }
   try{localStorage.setItem(KEY,JSON.stringify(records));}catch(e){console.warn('Alarm save unavailable',e);}
-  nativeCache='';
-  syncNative();
-  renderList();
+  nativeCache='';syncNative();renderList();return true;
 }
 function read(){
   const native=window.MichelsLifeAndroid;
@@ -425,6 +445,7 @@ function read(){
     }catch(e){nativeError=String(e);}
   }
   records=localRead();
+  lastConfirmedWindows=records.map(item=>({...item,days:[...item.days]}));
   syncNative();
 }
 function syncNative(){
@@ -687,7 +708,7 @@ function create(){
   if(base)records=records.map(x=>x.id===base.id?item:x);
   else if(records.length<80)records.push(item);
   else{window.alert(tr('Maximum 80 alarms.','Máximo 80 alarmas.'));return;}
-  store();resetForm();
+  if(store())resetForm();
  });
  q('[data-ring-dismiss]',ring).addEventListener('click',()=>dismissRing(false));
  q('[data-ring-snooze]',ring).addEventListener('click',()=>dismissRing(true));
@@ -867,9 +888,9 @@ function ringAlarm(id,{notify=true}={}){
 }
 function dismissRing(snooze){
  if(!ring||ring.hidden)return;
- if(windowsRingtone){window.clearInterval(windowsRingtone);windowsRingtone=null;}
- stopPresetAudio();
- stopCustomAudio(false);
+ if(snooze&&!android()&&(!records.some(x=>x.id===ringingId)||records.length>=80)){
+   window.alert(tr('Could not snooze. The alarm is still active.','No se pudo posponer. La alarma sigue activa.'));return;
+ }
  if(snooze&&ringingId){
   const item=records.find(x=>x.id===ringingId);
   if(item){
@@ -878,9 +899,13 @@ function dismissRing(snooze){
    const time=String(when.getHours()).padStart(2,'0')+':'+String(when.getMinutes()).padStart(2,'0');
    const snoozed={id:'s'+Date.now().toString(36),label:item.label||tr('Snoozed alarm','Alarma pospuesta'),
      date,time,dueAt,repeat:'once',days:[],sound:item.sound||'system',enabled:true};
-   if(records.length<80)records.push(snoozed);store();
+   if(records.length<80)records.push(snoozed);
+   if(!store()&&!android())return;
   }
  }
+ if(windowsRingtone){window.clearInterval(windowsRingtone);windowsRingtone=null;}
+ stopPresetAudio();
+ stopCustomAudio(false);
  try{window.MichelsLifeAndroid?.dismissPersonalAlarm?.(ringingId||'');}catch(_){}
  if(ringingId){for(let i=windowsNotifications.length-1;i>=0;i--)if(windowsNotifications[i].id===ringingId)windowsNotifications.splice(i,1)}
  ring.hidden=true;ringingId=null;document.body.classList.remove('mlv-alarm-visible');

@@ -26636,7 +26636,9 @@ console.info("Michel's Life build "+VERSION+' unified drag & drop planning loade
   position:relative!important;
   overflow:hidden!important;
   min-height:136px!important;
-  padding-right:760px!important;
+  padding-right:20px!important;
+  container-name:seasonal-status;
+  container-type:inline-size;
 }
 #v176StatusPanel>.v176-card:first-of-type>#v176Time,
 #v176StatusPanel>.v176-card:first-of-type>#v176Greeting{
@@ -26648,9 +26650,9 @@ console.info("Michel's Life build "+VERSION+' unified drag & drop planning loade
   z-index:18!important;pointer-events:none!important;border-radius:inherit!important;
 }
 .v30146-month{
-  position:absolute!important;top:17px!important;right:430px!important;width:315px!important;
+  position:relative!important;top:auto!important;right:auto!important;width:min(520px,100%)!important;
   z-index:42!important;pointer-events:none!important;
-  padding-left:18px!important;border-left:1px solid rgba(255,255,255,.14)!important;
+  margin-top:12px!important;padding:10px 0 0!important;border-left:0!important;border-top:1px solid rgba(255,255,255,.14)!important;
   display:flex!important;flex-direction:column!important;gap:8px!important;
 }
 .v30146-month-head{display:flex!important;align-items:flex-start!important;gap:11px!important}
@@ -26676,14 +26678,23 @@ console.info("Michel's Life build "+VERSION+' unified drag & drop planning loade
 .v30146-season-settings{margin-top:16px!important}
 .v30146-season-settings .v30146-row{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:center}
 .v30146-season-settings select{width:100%}
-@media(max-width:1180px){
-  #v176StatusPanel>.v176-card:first-of-type{padding-right:690px!important}
-  .v30146-month{right:390px!important;width:285px!important}
-  .v30146-month-name{font-size:27px!important}
+/* The actual card width (sidebar/zoom/compact), not the window width,
+   owns the seasonal layout. Keep the normal-flow layout on narrow cards.
+   The old fixed 690px/760px right padding squeezed the greeting to ~50px. */
+@container seasonal-status (min-width: 620px){
+  #v176StatusPanel>.v176-card:first-of-type>#v176Time,
+  #v176StatusPanel>.v176-card:first-of-type>#v176Greeting{
+    width:calc(100% - 320px)!important;max-width:455px!important;min-width:0!important;
+  }
+  #v176StatusPanel>.v176-card:first-of-type>#v176Time{white-space:nowrap!important}
+  .v30146-month{position:absolute!important;top:17px!important;right:20px!important;width:285px!important;
+    margin-top:0!important;padding:0 0 0 18px!important;border-top:0!important;border-left:1px solid rgba(255,255,255,.14)!important}
+}
+@container seasonal-status (max-width: 619px){
+  .v30146-month-name{font-size:clamp(18px,5cqw,27px)!important}
 }
 @media(max-width:980px){
   #v176StatusPanel>.v176-card:first-of-type{padding-right:18px!important;min-height:190px!important}
-  .v30146-month{position:relative!important;top:auto!important;right:auto!important;width:min(520px,100%)!important;margin-top:12px!important;padding:10px 0 0!important;border-left:0!important;border-top:1px solid rgba(255,255,255,.14)!important}
 }
 </style>
 <script id="v30146-seasonal-script">
@@ -26692,6 +26703,7 @@ console.info("Michel's Life build "+VERSION+' unified drag & drop planning loade
 if(window.SeasonalMonthV30146)return;
 const VERSION='3.0.147';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_ES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const META=[
  {icon:'❄',season:'Deep winter',note:'Cold light · clean start',motifs:['❄','✦','❄']},
  {icon:'♡',season:'Soft February',note:'Warmth · care · momentum',motifs:['♡','✦','♡']},
@@ -26726,7 +26738,22 @@ function ensure(){
  return !!ctx;
 }
 function resize(){if(!canvas||!hero)return;const r=hero.getBoundingClientRect();const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));const w=Math.max(1,Math.round(r.width*dpr)),h=Math.max(1,Math.round(r.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;canvas.style.width=r.width+'px';canvas.style.height=r.height+'px';ctx&&ctx.setTransform(dpr,0,0,dpr,0,0);particles=[]}}
-function updateMonth(){if(!ensure())return;const i=new Date().getMonth(),m=META[i],panel=document.getElementById('v176StatusPanel');panel.dataset.v30146Month=String(i+1);monthEl.querySelector('.v30146-month-icon').textContent=m.icon;monthEl.querySelector('.v30146-month-name').textContent=MONTHS[i];monthEl.querySelector('.v30146-season').textContent=m.season;monthEl.querySelector('.v30146-note').textContent=m.note;monthEl.querySelector('.v30146-motifs').innerHTML=m.motifs.map(x=>'<span class="v30146-motif">'+x+'</span>').join('');monthEl.style.display='';canvas.style.display=enabled()?'':'none';if(sceneMonth!==i+1){sceneMonth=i+1;particles=[]}}
+const SEASONAL_ES=[
+ {season:'Invierno profundo',note:'Luz fría · comienzo limpio'},
+ {season:'Febrero sereno',note:'Calidez · cuidado · impulso'},
+ {season:'Inicio de primavera',note:'Brotes nuevos · movimiento renovado'},
+ {season:'Lluvia primaveral',note:'Lluvia · renovación · crecimiento'},
+ {season:'Primavera plena',note:'Florecer · construir · expandirse'},
+ {season:'Inicio del verano',note:'Días luminosos · energía abierta'},
+ {season:'Verano pleno',note:'Luz larga · impulso total'},
+ {season:'Final del verano',note:'Luz cálida · cerrar la estación con fuerza'},
+ {season:'Inicio del otoño',note:'Cambio dorado · afinar la rutina'},
+ {season:'Halloween',note:'Energía nocturna · detalles más marcados'},
+ {season:'Final del otoño',note:'Luz ámbar · cerrar bien el año'},
+ {season:'Temporada festiva',note:'Luces de invierno · brillo de fin de año'}
+];
+function isSpanish(){return window.MichelsLifeI18n?.language==='es'}
+function updateMonth(){if(!ensure())return;const i=new Date().getMonth(),m=META[i],es=isSpanish(),localized=SEASONAL_ES[i],panel=document.getElementById('v176StatusPanel');panel.dataset.v30146Month=String(i+1);monthEl.querySelector('.v30146-month-icon').textContent=m.icon;monthEl.querySelector('.v30146-month-name').textContent=es?MONTHS_ES[i]:MONTHS[i];monthEl.querySelector('.v30146-season').textContent=es?localized.season:m.season;monthEl.querySelector('.v30146-note').textContent=es?localized.note:m.note;monthEl.querySelector('.v30146-motifs').innerHTML=m.motifs.map(x=>'<span class="v30146-motif">'+x+'</span>').join('');monthEl.style.display='';canvas.style.display=enabled()?'':'none';if(sceneMonth!==i+1){sceneMonth=i+1;particles=[]}}
 function rnd(a,b){return a+Math.random()*(b-a)}
 function cloudObj(w,h,index){return {type:'cloud',x:rnd(-w,w*.85),y:rnd(12,h*.58),s:rnd(56,105),vx:rnd(22,38),a:rnd(.46,.72),phase:index}}
 function initScene(w,h,m){particles=[];
@@ -26764,11 +26791,12 @@ function tick(ts){
 }
 function start(){if(!ensure())return;updateMonth();if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}}
 function decorate(){updateMonth();start()}
-function settingsCard(){const on=enabled(),i=new Date().getMonth();return `<section class="card v30146-season-settings"><div class="section-title"><div><h2>Seasonal panel</h2><p>Canvas-driven animated month scene.</p></div></div><div class="v30146-row"><div><b>${MONTHS[i]} · ${META[i].season}</b><div class="muted" style="margin-top:3px">Real frame-by-frame motion for clouds, rain, leaves, petals, Halloween, snow and lights.</div></div><select id="v30146SeasonalEnabled"><option value="true" ${on?'selected':''}>Animated decoration on</option><option value="false" ${!on?'selected':''}>Animated decoration off</option></select></div></section>`}
+function settingsCard(){const on=enabled(),i=new Date().getMonth(),es=isSpanish(),m=META[i],localized=SEASONAL_ES[i];return `<section class="card v30146-season-settings"><div class="section-title"><div><h2>${es?'Panel estacional':'Seasonal panel'}</h2><p>${es?'Escena mensual animada en lienzo.':'Canvas-driven animated month scene.'}</p></div></div><div class="v30146-row"><div><b>${es?MONTHS_ES[i]:MONTHS[i]} · ${es?localized.season:m.season}</b><div class="muted" style="margin-top:3px">${es?'Movimiento cuadro a cuadro para nubes, lluvia, hojas, pétalos, Halloween, nieve y luces.':'Real frame-by-frame motion for clouds, rain, leaves, petals, Halloween, snow and lights.'}</div></div><select id="v30146SeasonalEnabled"><option value="true" ${on?'selected':''}>${es?'Decoración animada activada':'Animated decoration on'}</option><option value="false" ${!on?'selected':''}>${es?'Decoración animada desactivada':'Animated decoration off'}</option></select></div></section>`}
 const baseSettings=window.renderSettings;if(typeof baseSettings==='function'&&!baseSettings.__v30146){const w=function(){return String(baseSettings.apply(this,arguments)||'')+settingsCard()};w.__v30146=true;window.renderSettings=w;try{renderSettings=w}catch(e){}}
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='v30146SeasonalEnabled'){S().seasonalPanelEnabled=e.target.value!=='false';saveNow();particles=[];decorate()}},true);
 const oldRender=window.renderAll;if(typeof oldRender==='function'&&!oldRender.__v30146){const w=function(){const r=oldRender.apply(this,arguments);setTimeout(decorate,0);setTimeout(decorate,180);return r};w.__v30146=true;window.renderAll=w;try{renderAll=w}catch(e){}}
 window.addEventListener('resize',()=>{resize();particles=[]});
+window.addEventListener('michelslife:languagechange',updateMonth);
 setInterval(updateMonth,3000);setTimeout(start,0);setTimeout(start,220);
 window.SeasonalMonthV30146={decorate,start,frameCount:()=>frameCount,month:()=>MONTHS[new Date().getMonth()],enabled};window.__MICHELS_LIFE_BUILD__=VERSION;
 console.info("Michel's Life build "+VERSION+' — canvas seasonal motion loaded');
@@ -28327,6 +28355,28 @@ window.ChapterScenesV30170={version:'3.0.182',PACKS,TIMES,currentPack,preview,sc
 
 <!-- v3.0.171: permanent left navigation + Settings category sidebar -->
 <style id="v30171-left-nav-settings-style">
+
+/* Desktop fixed application header: existing Settings/About is its single route.
+   Keep the cloud badge's own behavior and reserve a separate right-hand lane. */
+html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) .app{padding-top:64px!important}
+#mlvDesktopAppHeader{display:none}
+html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) #mlvDesktopAppHeader{
+ position:fixed;top:12px;left:calc(var(--v30171-nav-w,226px) + 28px);right:14px;height:40px;
+ z-index:1000;display:flex;align-items:center;justify-content:flex-start;
+ padding:3px 8px;border:1px solid rgba(var(--ui-gold-rgb,255,209,102),.18);
+ border-radius:14px;box-sizing:border-box;background:rgba(var(--ui-panel-rgb,8,16,26),.94);
+ color:var(--text);backdrop-filter:blur(18px);box-shadow:0 8px 24px rgba(0,0,0,.18);
+}
+#mlvDesktopAppHeader [data-mlv-desktop-about]{min-height:30px;padding:4px 12px;display:inline-flex;align-items:center;gap:7px;
+ font:750 12px/1.2 var(--mlv-ui-font,system-ui);color:var(--text);border:1px solid rgba(var(--ui-gold-rgb,255,209,102),.22);
+ border-radius:9px;background:rgba(var(--ui-gold-rgb,255,209,102),.08);cursor:pointer;white-space:nowrap}
+html[data-mlv-desktop-header="1"] #tab-settings [data-mlv-about-core]{scroll-margin-top:72px}
+#mlvDesktopAppHeader [data-mlv-desktop-about]:focus-visible{outline:2px solid var(--ui-accent,#75e4ff);outline-offset:2px}
+html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) #mlv197CloudBadge{top:19px!important;right:24px!important}
+@media(max-width:960px){
+ html[data-mlv-desktop-header="1"]:not([data-mlv-platform="android"]) #mlvDesktopAppHeader{left:12px;right:12px}
+}
+
 :root{--v30171-nav-w:226px;--v30171-gap:14px}
 body{--v30171-gold:var(--ui-gold,var(--gold,#ffd166));}
 .app{
@@ -28524,7 +28574,50 @@ function enforceBrandLockup(side){
  imp(sub,{display:'block',margin:'7px 0 0',padding:'0','font-size':'9.5px','line-height':'1.15','letter-spacing':'.14em','text-transform':'uppercase','text-align':'center',color:'var(--muted)','white-space':'nowrap',position:'static',transform:'none'});
  return brand;
 }
+function desktopHeader(){
+ const root=document.documentElement;
+ const android=root.dataset.mlvPlatform==='android'||window.MichelsLifeAndroid||window.__MICHELSLIFE_PLATFORM__==='android';
+ let header=document.getElementById('mlvDesktopAppHeader');
+ if(android){delete root.dataset.mlvDesktopHeader;header?.remove();return}
+ if(!header){
+   header=document.createElement('header');header.id='mlvDesktopAppHeader';
+   header.setAttribute('aria-label','Michel’s Life');
+   header.innerHTML='<button type="button" data-mlv-desktop-about><span aria-hidden="true">ⓘ</span><span data-mlv-desktop-about-label>About</span></button>';
+   // A real header outside the scrollable app; never clone the About pane.
+   document.body.appendChild(header);
+   header.querySelector('button').addEventListener('click',()=>{
+     window.__mlvSettingsSectionLock='about';
+     try{localStorage.setItem('michelsLife.settingsSection.v30171','about')}catch(_){}
+     route('settings');
+     if(String(state?.activeTab||'')==='settings'){buildSettings();activateSetting('about')}
+     // The shared Dashboard masthead precedes Settings in the real document.
+     // Route activation alone does not bring the requested product into view.
+     // One bounded navigation request, cancelled by a different route or user scroll.
+     const controller=new AbortController();
+     const stop=()=>controller.abort();
+     for(const event of ['wheel','touchstart','pointerdown','keydown'])
+       window.addEventListener(event,stop,{once:true,capture:true,signal:controller.signal});
+     const reveal=()=>{
+       if(controller.signal.aborted)return;
+       if(String(state?.activeTab||'')!=='settings'||window.__mlvSettingsSectionLock!=='about'){stop();return}
+       const card=document.querySelector('#tab-settings.active [data-v30171-pane=about].active [data-mlv-about-core]');
+       if(card)card.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+     };
+     requestAnimationFrame(reveal);
+     // Legacy Settings repair can replace the shell after the first render.
+     // Re-align after the last bounded route repair, without trapping user input.
+     setTimeout(()=>{reveal();stop()},1050);
+   });
+ }
+ root.dataset.mlvDesktopHeader='1';
+ const label=header.querySelector('[data-mlv-desktop-about-label]');
+ const es=window.MichelsLifeI18n?.language==='es';
+ const text=es?'Acerca de':'About';
+ if(label.textContent!==text)label.textContent=text;
+}
+window.addEventListener('michelslife:languagechange',desktopHeader);
 function renderNav(){
+ desktopHeader();
  let side=document.getElementById('v30171Sidebar');if(!side){side=document.createElement('aside');side.id='v30171Sidebar';side.className='v30171-sidebar';side.innerHTML='<nav id="v30171PrimaryNav" class="v30171-primary-nav"></nav>';(document.querySelector('.app')||document.body).prepend(side)}
  enforceBrandLockup(side);
  let wrap=side.querySelector('#v30171PrimaryNav');if(!wrap){wrap=document.createElement('nav');wrap.id='v30171PrimaryNav';wrap.className='v30171-primary-nav';side.appendChild(wrap)}
@@ -30669,9 +30762,41 @@ function notifyAutomaticUpdate(u){const version=String(u?.onlineVersion||'').tri
 function shouldAutoCheck(force=false){return force||!lastAutoUpdateCheckAt||Date.now()-lastAutoUpdateCheckAt>=AUTO_UPDATE_FOCUS_RECHECK_MS}
 async function checkUpdate(options={}){const automatic=!!options.automatic;if(updateBusy)return update;updateBusy=true;if(!automatic)mount();try{update=await bridge('updateStatus');lastAutoUpdateCheckAt=Date.now();if(automatic)notifyAutomaticUpdate(update)}catch(e){if(!automatic)notify('Update check',String(e?.message||e),{kind:'error',persistent:true})}finally{updateBusy=false;mount()}return update}
 function automaticUpdateCheck(force=false){if(!shouldAutoCheck(force))return Promise.resolve(update);return checkUpdate({automatic:true})}
-async function installOnline(){const u=update||await checkUpdate();if(!u?.onlineAvailable)return;if(!confirm(`Install Michel’s Life v${u.onlineVersion} from GitHub? A restore point will be created first.`))return;const backupJson=capture();if(!backupJson)throw new Error('Could not capture current state.');const r=await bridge('installOnlineUpdate',{backupJson,downloadUrl:u.onlineDownloadUrl,checksumUrl:u.onlineChecksumUrl,version:u.onlineVersion});notify('Update prepared',`v${r?.toVersion||u.onlineVersion} verified and ready. Michel’s Life will restart.`,{persistent:true})}
+async function installOnline(){const u=update||await checkUpdate();if(!u?.onlineAvailable)return;if(!confirm(`Install Michel’s Life v${u.onlineVersion} from GitHub? A restore point will be created first.`))return;const backupJson=capture();if(!backupJson)throw new Error('Could not capture current state.');const r=await bridge('installOnlineUpdate',{backupJson,downloadUrl:u.onlineDownloadUrl,checksumUrl:u.onlineChecksumUrl,version:u.onlineVersion});notify('Update prepared',r?.installerLaunched?(window.MichelsLifeI18n?.getLanguage?.()==='es'?'Instalador oficial verificado. Sigue el asistente de Windows; cierra Michel’s Life desde Salir si se solicita.':'Official installer verified. Follow the Windows wizard; exit Michel’s Life if prompted.'):`v${r?.toVersion||u.onlineVersion} verified and ready. Michel’s Life will restart.`,{persistent:true})}
 async function installLocal(path=''){if(!confirm('Install the newer local executable? A restore point will be created first.'))return;const backupJson=capture();if(!backupJson)throw new Error('Could not capture current state.');await bridge('installUpdate',{backupJson,candidatePath:path})}
-document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-mlv202-action]');if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.mlv202Action;try{if(a==='diagnostics')await runDiag();else if(a==='diagnostic-report'){const r=await bridge('createDiagnosticReport',{backupJson:capture()});notify('Diagnostic snapshot saved',r?.fileName||'Saved locally.')}else if(a==='open-diagnostics')await bridge('openDiagnosticsFolder');else if(a==='export-portable'){const raw=capture();if(!raw)throw new Error('Could not capture current state.');const r=await bridge('exportPortable',{backupJson:raw});if(!r?.cancelled)notify('Portable backup exported',r?.fileName||'Saved.')}else if(a==='import-portable'){const r=await bridge('importPortable');if(r?.cancelled)return;if(!confirm(`Import ${r.fileName||'this backup'}? The current state will be saved first.`))return;const cur=capture();if(cur)await bridge('createRestorePoint',{backupJson:cur,reason:'before_portable_import'});applyBackupJson(r.backupJson)}else if(a==='check-update')await checkUpdate();else if(a==='install-online')await installOnline();else if(a==='install-local'){const u=update||await checkUpdate();if(u?.candidatePath)await installLocal(u.candidatePath)}else if(a==='choose-local')await installLocal('')}catch(err){notify('Michel’s Life',String(err?.message||err),{kind:'error',persistent:true})}},true);
+let portableImportBusy=false;
+async function importPortableFromUi(){
+ if(portableImportBusy)return false;
+ portableImportBusy=true;
+ const identity=()=>({
+  owner:localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'',
+  account:String(window.SupabaseSyncV30216?.session?.()?.user?.id||'')
+ });
+ const original=identity(),es=window.MichelsLifeI18n?.getLanguage?.()==='es';
+ const checkOwner=()=>{
+  const current=identity();
+  if(current.owner!==original.owner||current.account!==original.account||(current.account&&current.owner!==current.account))
+    throw new Error(es?'La cuenta cambió durante la importación; no se modificaron tus datos.':'Account changed during import; your data was not modified.');
+ };
+ try{
+  checkOwner();
+  const r=await bridge('importPortable');
+  if(r?.cancelled)return false;
+  checkOwner();
+  if(!confirm(es?'¿Importar '+(r.fileName||'este respaldo')+'? Primero se guardará el estado actual.':'Import '+(r.fileName||'this backup')+'? The current state will be saved first.'))return false;
+  checkOwner();
+  const cur=capture();
+  if(!cur)throw new Error(es?'No se pudo capturar un respaldo previo.':'Could not capture the required safety backup.');
+  const saved=await bridge('createRestorePoint',{backupJson:cur,reason:'before_portable_import'});
+  if(saved?.created!==true)throw new Error(es?'No se confirmó el respaldo previo; importación cancelada.':'Safety backup was not confirmed; import cancelled.');
+  checkOwner();
+  if(capture()!==cur)throw new Error(es?'Los datos cambiaron durante el respaldo. Vuelve a intentarlo.':'Data changed during the safety backup. Retry import.');
+  applyBackupJson(r.backupJson);
+  return true;
+ }catch(err){notify('Michel’s Life',String(err?.message||err),{kind:'error',persistent:true});return false}
+ finally{portableImportBusy=false}
+}
+document.addEventListener('click',async e=>{const b=e.target.closest?.('[data-mlv202-action]');if(!b)return;e.preventDefault();e.stopPropagation();const a=b.dataset.mlv202Action;try{if(a==='diagnostics')await runDiag();else if(a==='diagnostic-report'){const r=await bridge('createDiagnosticReport',{backupJson:capture()});notify('Diagnostic snapshot saved',r?.fileName||'Saved locally.')}else if(a==='open-diagnostics')await bridge('openDiagnosticsFolder');else if(a==='export-portable'){const raw=capture();if(!raw)throw new Error('Could not capture current state.');const r=await bridge('exportPortable',{backupJson:raw});if(!r?.cancelled)notify('Portable backup exported',r?.fileName||'Saved.')}else if(a==='import-portable'){await importPortableFromUi()}else if(a==='check-update')await checkUpdate();else if(a==='install-online')await installOnline();else if(a==='install-local'){const u=update||await checkUpdate();if(u?.candidatePath)await installLocal(u.candidatePath)}else if(a==='choose-local')await installLocal('')}catch(err){notify('Michel’s Life',String(err?.message||err),{kind:'error',persistent:true})}},true);
 const mo=new MutationObserver(()=>{clearTimeout(mo._t);mo._t=setTimeout(mount,100)});try{mo.observe(document.body,{childList:true,subtree:true})}catch(_){}
 document.addEventListener('click',e=>{if(e.target.closest?.('[data-v30171-setting="data"],[data-v30171-setting="about"]'))setTimeout(()=>{mount();if(e.target.closest?.('[data-v30171-setting="about"]')&&!update)checkUpdate()},140)},true);
 if(sessionStorage.getItem('mlv202Imported')){sessionStorage.removeItem('mlv202Imported');setTimeout(()=>notify('Backup imported','Portable Michel’s Life state restored.'),800)}
@@ -30679,7 +30804,7 @@ setTimeout(mount,800);
 setTimeout(()=>automaticUpdateCheck(true).catch(()=>{}),2600);
 setInterval(()=>automaticUpdateCheck(true).catch(()=>{}),AUTO_UPDATE_INTERVAL_MS);
 window.addEventListener('focus',()=>automaticUpdateCheck(false).catch(()=>{}));
-window.MLV202ReleaseReadiness={version:VERSION,mount,runDiagnostics:runDiag,checkUpdates:checkUpdate,automaticUpdateCheck};
+window.MLV202ReleaseReadiness={version:VERSION,mount,runDiagnostics:runDiag,checkUpdates:checkUpdate,automaticUpdateCheck,importPortable:importPortableFromUi};
 })();
 </script>
 

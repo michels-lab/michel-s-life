@@ -39,7 +39,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Enforce owner's Windows packaging pause
+      - name: Verify independent installed Windows validation gates
+        run: |
+          python tools/test_windows_native_job_contract.py
+          python tools/test_windows_only_version.py
+
+      - name: Enforce owner platform scope and exact Windows release-intent gates
         run: python tools/validate_windows_build_pause.py
 
       - name: Materialize host source
@@ -49,7 +54,11 @@ jobs:
         run: python tools/release_smoke_test.py
 
       - name: Shared release asset resolver tests
-        run: python tools/test_download_release_asset.py
+        run: |
+          python tools/test_download_release_asset.py
+          python tools/test_download_latest_michels_life_bundle.py
+          python tools/test_michels_life_bootstrap.py
+          python tools/test_enable_i18n.py
 
       - name: Test exact-SHA UI triggers and real production-signed Android release gate
         run: node --test tools/test_unified_release_gate_3223.mjs tools/test_unified_release_gate_3235.mjs
@@ -72,6 +81,8 @@ jobs:
         run: |
           node --test tools/test_granada_transactional_cloud_restore.mjs tools/test_granada_cross_provider_restore_review.mjs
           node tools/test_granada_restore_review_gate.mjs
+          node tools/test_granada_account_boundary.mjs
+          node tools/test_windows_portable_backup_entry.mjs
 
       - name: Verify explicit Android Calendar mission publish/remove cannot mutate private state
         run: |
@@ -112,6 +123,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Test stable Windows release discovery
+        run: dotnet run --project tools/windows-release-catalog-tests/WindowsReleaseCatalog.Tests.csproj -c Release
       - name: Materialize Windows host and check alarm tray integration
         shell: pwsh
         run: |

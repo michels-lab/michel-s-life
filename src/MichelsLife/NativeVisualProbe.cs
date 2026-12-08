@@ -1,0 +1,300 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+namespace MichelsLife;
+
+// Fixed-purpose installed-render diagnostic. No remote debugging, arbitrary JS input,
+// user profile, cloud credentials, host bridge, or external navigation in this mode.
+internal static class NativeVisualProbe
+{
+    private static string? _root;
+    private static bool _started;
+    private static readonly NativeOnboardingConfirmation Onboarding = new();
+    internal static bool Active => _root is not null;
+    internal static string? DataDirectory => _root is null ? null : Path.Combine(_root, "synthetic-profile");
+
+    internal static bool Configure(string[] args)
+    {
+        if (!args.Contains("--native-visual-probe", StringComparer.Ordinal)) return true;
+        Environment.ExitCode = 1;
+        try
+        {
+            if (args.Length != 2 || args[0] != "--native-visual-probe" ||
+                Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
+                Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
+                return false;
+            var temp = Environment.GetEnvironmentVariable("RUNNER_TEMP") ?? throw new InvalidOperationException();
+            var parent = Path.GetFullPath(temp).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var root = Path.GetFullPath(args[1]);
+            if (!root.StartsWith(parent, StringComparison.OrdinalIgnoreCase) ||
+                !string.Equals(Path.GetDirectoryName(root)?.TrimEnd(Path.DirectorySeparatorChar),
+                    parent.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) ||
+                !Path.GetFileName(root).StartsWith("mlv-native-probe-", StringComparison.Ordinal) ||
+                Directory.Exists(root) || File.Exists(root)) return false;
+            Directory.CreateDirectory(root);
+            _root = root;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    private static bool Local(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) &&
+        u.Scheme == "https" && u.Host == "michelslife.local" && u.IsDefaultPort && string.IsNullOrEmpty(u.UserInfo);
+
+    internal static void Attach(Form form, WebView2 web)
+    {
+        if (!Active) throw new InvalidOperationException();
+        var core = web.CoreWebView2;
+        core.Settings.AreDevToolsEnabled = false;
+        core.Settings.AreDefaultScriptDialogsEnabled = false;
+        core.ScriptDialogOpening += (_, e) =>
+        {
+            if (Onboarding.Observe(e.Kind == CoreWebView2ScriptDialogKind.Confirm, e.Message))
+                e.Accept();
+        };
+        core.NavigationStarting += (_, e) => { if (!Local(e.Uri)) e.Cancel = true; };
+        core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
+        core.WebResourceRequested += (_, e) =>
+        {
+            if (!Local(e.Request.Uri) && Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var u)
+                && (u.Scheme == "http" || u.Scheme == "https"))
+                e.Response = core.Environment.CreateWebResourceResponse(new MemoryStream(), 403, "Probe isolation", "");
+        };
+        core.PermissionRequested += (_, e) => { e.State = CoreWebView2PermissionState.Deny; e.Handled = true; };
+        core.NavigationCompleted += async (_, e) =>
+        {
+            if (_started) return;
+            _started = true;
+            await RunAsync(form, web, e.IsSuccess);
+        };
+    }
+
+    private static async Task<bool> Eval(CoreWebView2 core, string script) =>
+        (await core.ExecuteScriptAsync(script)) == "true";
+
+    private static async Task Require(CoreWebView2 core, string script, string label, int seconds = 30)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        do
+        {
+            if (!Local(core.Source)) throw new InvalidOperationException("Probe origin changed");
+            if (await Eval(core, script)) return;
+            await Task.Delay(300);
+        } while (DateTime.UtcNow < deadline);
+        throw new InvalidOperationException(label);
+    }
+
+    private static async Task ClickVisible(CoreWebView2 core, string selector, string label)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (DateTime.UtcNow < deadline)
+        {
+            if (!Local(core.Source)) throw new InvalidOperationException("Probe origin changed");
+            var json = await core.ExecuteScriptAsync(NativeAboutEvidence.HitTestScript(selector));
+            using var point = JsonDocument.Parse(json);
+            if (point.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                var x=point.RootElement.GetProperty("x").GetDouble();
+                var y=point.RootElement.GetProperty("y").GetDouble();
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new {type="mousePressed", x, y, button="left", buttons=1, clickCount=1}));
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new {type="mouseReleased", x, y, button="left", buttons=0, clickCount=1}));
+                return;
+            }
+            await Task.Delay(300);
+        }
+        throw new InvalidOperationException(label);
+    }
+
+    private static async Task RunAsync(Form form, WebView2 web, bool navigationSucceeded)
+    {
+        var root = _root!;
+        var core = web.CoreWebView2;
+        var captures = new List<object>();
+        var checks = new List<string>();
+        string status = "FAIL", error = "", stage = "initialization";
+        var aboutMetrics = new List<JsonElement>();
+        var resizeMetrics = new List<object>();
+        object? displayMetrics = null;
+        try
+        {
+            if (!navigationSucceeded || !Local(core.Source)) throw new InvalidOperationException("Initial navigation failed");
+            await Require(core, "!!(window.LeftNavV30171 && document.querySelector('#v30171Sidebar'))", "Desktop interface unavailable", 60);
+            // Complete only the fresh synthetic profile's onboarding through its actual UI.
+            await Require(core, "!!document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]')", "Fresh onboarding action unavailable", 60);
+            // A DOM .click() is not trusted browser input; WebView2 may suppress a confirm.
+            // Resolve a visible, hit-tested target and send only fixed mouse commands to
+            // this isolated local WebView (no debugging port and no external JS input).
+            var pointJson = await core.ExecuteScriptAsync("""
+                (() => {
+                  const b = document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]');
+                  if (!b || b.disabled) return null;
+                  b.scrollIntoView({block:'center',inline:'center'});
+                  const r=b.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+                  return r.width>0 && r.height>0 && x>=0 && y>=0 && x<innerWidth && y<innerHeight &&
+                    b.contains(document.elementFromPoint(x,y)) ? {x,y} : null;
+                })()
+                """);
+            using var point = JsonDocument.Parse(pointJson);
+            if (point.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("Fresh onboarding action is obstructed or not visible");
+            var x = point.RootElement.GetProperty("x").GetDouble();
+            var y = point.RootElement.GetProperty("y").GetDouble();
+            Onboarding.Arm();
+            try
+            {
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new {type="mousePressed", x, y, button="left", buttons=1, clickCount=1}));
+                await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",
+                    JsonSerializer.Serialize(new {type="mouseReleased", x, y, button="left", buttons=0, clickCount=1}));
+                var deadline = DateTime.UtcNow.AddSeconds(15);
+                while (!Onboarding.Confirmed && !Onboarding.Unexpected && DateTime.UtcNow < deadline)
+                    await Task.Delay(100);
+                if (!Onboarding.Confirmed || Onboarding.Unexpected)
+                    throw new InvalidOperationException("Expected fresh onboarding confirmation was not accepted");
+            }
+            finally { Onboarding.Disarm(); }
+            await Require(core, "localStorage.getItem('michelsLife.onboarding.v30200')==='done' && !document.querySelector('#mlv200Onboarding')", "Onboarding did not finish");
+            checks.Add("fresh-onboarding-confirmed-and-persisted");
+            await Require(core, "!!window.MichelsLifeAlarms && typeof window.MichelsLifeAlarms.quickAlarm==='function'", "Alarm API unavailable");
+            if (!await Eval(core, "window.MichelsLifeAlarms.quickAlarm(60)===true")) throw new InvalidOperationException("Synthetic alarm not saved");
+            var idJson = await core.ExecuteScriptAsync("JSON.stringify(window.MichelsLifeAlarms.records().map(a=>a.id))");
+            // The fixed one-hour fixture is synthetic; do not write its content to the manifest.
+            var ids = JsonSerializer.Deserialize<string>(idJson) ?? "[]";
+            var expected = JsonSerializer.Deserialize<string[]>(ids) ?? Array.Empty<string>();
+            if (expected.Length != 1) throw new InvalidOperationException("Unexpected synthetic alarm count");
+            checks.Add("synthetic-alarm-created");
+            var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler<CoreWebView2NavigationCompletedEventArgs> onReload = (_, e) => loaded.TrySetResult(e.IsSuccess);
+            core.NavigationCompleted += onReload;
+            try
+            {
+                core.Reload();
+                if (!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(45))) throw new InvalidOperationException("Reload failed");
+            }
+            finally { core.NavigationCompleted -= onReload; }
+            await Require(core, "!!window.MichelsLifeAlarms && typeof window.MichelsLifeAlarms.records==='function'", "Alarm API missing after reload", 60);
+            // Initialization may be delayed; the persisted record must be the same ID.
+            await Require(core, $"window.MichelsLifeAlarms.records().some(a=>a.id==={JsonSerializer.Serialize(expected[0])})", "Synthetic alarm missing after reload");
+            checks.Add("synthetic-alarm-persisted-after-reload");
+            form.WindowState = FormWindowState.Normal;
+            await Task.Delay(400);
+            stage="display-capacity";
+            var screen=Screen.FromControl(form);
+            var work=screen.WorkingArea;
+            var minimum=form.MinimumSize;
+            var maximum=form.MaximumSize;
+            displayMetrics=new {screenWidth=screen.Bounds.Width,screenHeight=screen.Bounds.Height,
+                workWidth=work.Width,workHeight=work.Height,minWidth=minimum.Width,minHeight=minimum.Height,
+                maxWidth=maximum.Width,maxHeight=maximum.Height,dpi=form.DeviceDpi,
+                actualWindowWidth=form.Width,actualWindowHeight=form.Height,windowState=form.WindowState.ToString()};
+            // Old fixed 1500x950 and 1200x800 requests both exceeded this
+            // runner's 1028x749 CSS viewport; Windows clamped both to the same size.
+            var wide=NativeAboutEvidence.ChooseWindow(work.Width,work.Height,minimum.Width,minimum.Height,maximum.Width,maximum.Height,false);
+            var compact=NativeAboutEvidence.ChooseWindow(work.Width,work.Height,minimum.Width,minimum.Height,maximum.Width,maximum.Height,true);
+            int wideWidth=0,wideHeight=0;
+            foreach (var size in new[] { (Id:"wide", Width:wide.Width, Height:wide.Height), (Id:"compact", Width:compact.Width, Height:compact.Height) })
+            {
+                stage=size.Id+"-resize";
+                form.WindowState=FormWindowState.Normal;
+                form.SetBounds(work.Left,work.Top,size.Width,size.Height);
+                form.PerformLayout();
+                web.PerformLayout();
+                // Measure the actual local native WebView's CSS viewport after
+                // layout. Require a stable result, and for compact require a
+                // meaningful decrease before any capture can be called valid.
+                var resizeDeadline=DateTime.UtcNow.AddSeconds(15);
+                int vw=0,vh=0,previousWidth=0,previousHeight=0,stable=0;
+                while(DateTime.UtcNow<resizeDeadline)
+                {
+                    if(!Local(core.Source)) throw new InvalidOperationException("Probe origin changed");
+                    using var doc=JsonDocument.Parse(await core.ExecuteScriptAsync("({width:innerWidth,height:innerHeight})"));
+                    vw=doc.RootElement.GetProperty("width").GetInt32();
+                    vh=doc.RootElement.GetProperty("height").GetInt32();
+                    stable=(vw==previousWidth&&vh==previousHeight)?stable+1:0;
+                    previousWidth=vw;previousHeight=vh;
+                    if(stable>=2&&vw>=640&&vh>=480&&
+                        (size.Id=="wide"||NativeAboutEvidence.DistinctViewports(wideWidth,wideHeight,vw,vh))) break;
+                    await Task.Delay(250);
+                }
+                resizeMetrics.Add(new {viewport=size.Id,requestedWidth=size.Width,requestedHeight=size.Height,
+                    actualWindowWidth=form.Width,actualWindowHeight=form.Height,webWidth=web.ClientSize.Width,webHeight=web.ClientSize.Height,
+                    viewportWidth=vw,viewportHeight=vh,workWidth=work.Width,workHeight=work.Height,
+                    minWidth=minimum.Width,minHeight=minimum.Height,maxWidth=maximum.Width,maxHeight=maximum.Height,
+                    dpi=form.DeviceDpi,windowState=form.WindowState.ToString()});
+                if(stable<2||vw<640||vh<480||form.WindowState!=FormWindowState.Normal||
+                    (size.Id=="compact"&&!NativeAboutEvidence.DistinctViewports(wideWidth,wideHeight,vw,vh)))
+                    throw new InvalidOperationException("Native resize did not produce the requested distinct desktop viewport");
+                if(size.Id=="wide"){wideWidth=vw;wideHeight=vh;}
+                await Require(core, "!!window.LeftNavV30171 && !!document.querySelector('#v30171Sidebar')", "Sidebar not ready");
+                stage = size.Id + "-home";
+                await ClickVisible(core,"#v30171PrimaryNav [data-tab=dashboard]","Home navigation not clickable");
+                await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&tab&&tab.getClientRects().length);})()""", "Home brand/content missing");
+                await core.ExecuteScriptAsync("window.scrollTo(0,0)");
+                await Capture("home",size.Id);
+                stage = size.Id + "-about-header";
+                // The fixed header must remain outside the scrollable workspace
+                // and clickable after scrolling, not merely visible in Settings.
+                await Require(core,"""(() => {const h=document.querySelector('#mlvDesktopAppHeader'),b=h?.querySelector('button');if(!b)return false;const r=b.getBoundingClientRect();return h.parentElement===document.body&&getComputedStyle(h).position==='fixed'&&r.width>=60&&r.height>=28&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})()""","Fixed About header missing or obstructed");
+                await core.ExecuteScriptAsync("window.scrollTo(0,Math.min(500,document.documentElement.scrollHeight-innerHeight))");
+                await Require(core,"""(() => {const b=document.querySelector('#mlvDesktopAppHeader button');if(!b)return false;const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})()""","About header not accessible after scroll");
+                stage = size.Id + "-about-navigation";
+                await ClickVisible(core,"#mlvDesktopAppHeader [data-mlv-desktop-about]","About navigation not clickable");
+                await Require(core,"!!document.querySelector('#tab-settings.active [data-v30171-pane=about].active')","About pane did not activate");
+                // Verify the real navigation result. Do not scroll in the probe:
+                // a test-only scroll could hide the actual user-facing route bug.
+                await Task.Delay(1250);
+                stage = size.Id + "-about-identity";
+                // Measure a fixed allowlist of booleans and dimensions only. Never export DOM,
+                // private text, URLs, localStorage, session data or arbitrary JavaScript results.
+                var deadline=DateTime.UtcNow.AddSeconds(30);
+                JsonElement metrics=default;
+                while (DateTime.UtcNow < deadline)
+                {
+                    if (!Local(core.Source)) throw new InvalidOperationException("Probe origin changed");
+                    var raw=await core.ExecuteScriptAsync(NativeAboutEvidence.MetricsScript);
+                    using(var doc=JsonDocument.Parse(raw)) metrics=doc.RootElement.Clone();
+                    if(NativeAboutEvidence.Accept(metrics)) break;
+                    await Task.Delay(300);
+                }
+                if(metrics.ValueKind==JsonValueKind.Object) aboutMetrics.Add(metrics);
+                if(!NativeAboutEvidence.Accept(metrics))
+                    throw new InvalidOperationException("About native identity checks failed; see bounded about_metrics");
+                await Capture("about",size.Id);
+            }
+            if (captures.Count != 4 || Onboarding.Unexpected) throw new InvalidOperationException("Incomplete native capture or unexpected dialog");
+            stage = "complete";
+            status = "PASS";
+            Environment.ExitCode = 0;
+        }
+        catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
+        finally
+        {
+            File.WriteAllText(Path.Combine(root,"probe-result.json"),
+                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
+            form.BeginInvoke(new Action(form.Close));
+        }
+
+        async Task Capture(string surface,string viewport)
+        {
+            // Wait for fonts, layout and native compositing; capture actual WebView2 render.
+            await Require(core, "!document.fonts || document.fonts.status==='loaded'", "Native fonts not ready", 20);
+            await Task.Delay(1200);
+            var path = $"windows-{viewport}-{surface}.png";
+            var full = Path.Combine(root,path);
+            await using (var file = new FileStream(full,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file);
+            var bytes = await File.ReadAllBytesAsync(full);
+            if (bytes.Length < 10000 || bytes.Length < 24 || bytes[0]!=137 || bytes[1]!=80)
+                throw new InvalidOperationException("Invalid native WebView2 image");
+            var w = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16,4));
+            var h = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20,4));
+            if(w<640 || h<480 || w>3000 || h>2000) throw new InvalidOperationException("Unexpected native viewport");
+            captures.Add(new {surface,viewport,path,width=w,height=h,sha256=Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+                capture_method="native-webview2-capturepreview",pid=Environment.ProcessId,hwnd=form.Handle.ToInt64()});
+        }
+    }
+}
