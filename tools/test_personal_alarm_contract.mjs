@@ -374,3 +374,26 @@ test('actual import controller streams a 17 MiB MP3 and rolls back incomplete na
   assert.equal(await window.runImport(file),true);assert.equal(length,size);assert.ok(parts>64);assert.equal(largest,256*1024);assert.equal(saved.blob,file);assert.equal(select.value,'custom');assert.equal(label.textContent,'long.mp3');assert.equal(input.disabled,false);
   fail=true;const replacement={...file,name:'replacement.mp3'};assert.equal(await window.runImport(replacement),false);assert.equal(saved.blob,file);assert.equal(cancelled,1);assert.ok(alerted.length);assert.equal(input.disabled,false);
 });
+
+test('Windows quick alarm refuses unverified writes and keeps previously saved schedules',()=>{
+  const saved=new Map(),alerts=[];let mode='ok';
+  const window={alert:message=>alerts.push(message)};
+  const document={readyState:'loading',addEventListener(){}};
+  const storage={getItem:key=>saved.get(key)??null,removeItem:key=>saved.delete(key),
+    setItem:(key,value)=>{if(mode==='throw')throw Error('quota');if(mode!=='drop')saved.set(key,value);}};
+  vm.runInNewContext(alarms,{window,document,localStorage:storage,console},{timeout:1000});
+  const ui=window.MichelsLifeAlarms;
+  assert.equal(ui.quickAlarm(5),true);
+  const original=saved.get('michelsLife.alarms.v1');
+  for(const failure of ['throw','drop']){
+    mode=failure;assert.equal(ui.quickAlarm(10),false);
+    assert.equal(ui.records().length,1);assert.equal(saved.get('michelsLife.alarms.v1'),original);
+  }
+  mode='ok';assert.equal(ui.quickAlarm(30),true);assert.equal(ui.records().length,2);assert.equal(alerts.length,2);
+});
+test('Windows snooze commits the new deadline before stopping the active sound',()=>{
+  const snooze=alarms.slice(alarms.indexOf('function dismissRing('),alarms.indexOf('function collectDueAlarms('));
+  assert.ok(snooze.indexOf('if(!store()&&!android())return;')<snooze.indexOf('stopPresetAudio()'));
+  assert.match(snooze,/records\.length>=80/);
+  assert.match(alarms,/if\(store\(\)\)resetForm\(\)/);
+});
