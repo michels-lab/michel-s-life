@@ -20,7 +20,7 @@ def valid_archive():
 
 def gateway_timeout():
     return urllib.error.HTTPError(
-        "https://example.test/AppBundle.zip", 504, "Gateway Timeout", {}, None
+        "https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.221/AppBundle.zip", 504, "Gateway Timeout", {}, None
     )
 
 
@@ -32,7 +32,7 @@ class BootstrapRecoveryTests(unittest.TestCase):
         get.side_effect = [gateway_timeout(), io.BytesIO(archive)]
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "AppBundle.zip"
-            bundle.download("https://example.test/AppBundle.zip", output)
+            bundle.download("https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.221/AppBundle.zip", output)
             self.assertEqual(output.read_bytes(), archive)
             self.assertFalse((Path(tmp) / "AppBundle.zip.part").exists())
         self.assertEqual(get.call_count, 2)
@@ -46,7 +46,7 @@ class BootstrapRecoveryTests(unittest.TestCase):
                            io.BytesIO(archive)]
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "AppBundle.zip"
-            bundle.download("https://example.test/AppBundle.zip", output)
+            bundle.download("https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.221/AppBundle.zip", output)
             self.assertEqual(output.read_bytes(), archive)
             self.assertFalse(output.with_name(output.name + ".part").exists())
         self.assertEqual(get.call_count, 2)
@@ -56,12 +56,12 @@ class BootstrapRecoveryTests(unittest.TestCase):
     @patch.object(bundle.urllib.request, "urlopen")
     def test_permanent_404_fails_fast(self, get, sleep):
         get.side_effect = urllib.error.HTTPError(
-            "https://example.test/AppBundle.zip", 404, "Not Found", {}, None
+            "https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.221/AppBundle.zip", 404, "Not Found", {}, None
         )
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp) / "AppBundle.zip"
             with self.assertRaises(urllib.error.HTTPError):
-                bundle.download("https://example.test/AppBundle.zip", output)
+                bundle.download("https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.221/AppBundle.zip", output)
             self.assertFalse(output.exists())
             self.assertFalse(output.with_name(output.name + ".part").exists())
         self.assertEqual(get.call_count, 1)
@@ -76,7 +76,7 @@ class BootstrapRecoveryTests(unittest.TestCase):
             output = Path(tmp) / "AppBundle.zip"
             output.write_bytes(archive)
             with self.assertRaises(urllib.error.HTTPError):
-                bundle.download("https://example.test/AppBundle.zip", output)
+                bundle.download("https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.221/AppBundle.zip", output)
             self.assertEqual(output.read_bytes(), archive)
             self.assertFalse(output.with_name(output.name + ".part").exists())
         self.assertEqual(get.call_count, bundle.MAX_ATTEMPTS)
@@ -92,12 +92,12 @@ class BootstrapRecoveryTests(unittest.TestCase):
                 {"name": "AppBundle.zip", "browser_download_url": "https://pre"}]},
             {"tag_name": "v3.0.221", "assets": [
                 {"name": "AppBundle.zip",
-                 "browser_download_url": "https://example.test/AppBundle.zip"}]},
+                 "browser_download_url": "https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.221/AppBundle.zip"}]},
         ]
         get.side_effect = [gateway_timeout(), io.BytesIO(json.dumps(releases).encode())]
         self.assertEqual(
             bundle.resolve("michels-lab/michel-s-life-releases"),
-            ("v3.0.221", "https://example.test/AppBundle.zip"),
+            ("v3.0.221", "https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.221/AppBundle.zip"),
         )
         self.assertEqual(get.call_count, 2)
         sleep.assert_called_once_with(1)

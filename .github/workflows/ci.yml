@@ -52,6 +52,7 @@ jobs:
         run: |
           python tools/test_download_release_asset.py
           python tools/test_download_latest_michels_life_bundle.py
+          python tools/test_michels_life_bootstrap.py
           python tools/test_enable_i18n.py
 
       - name: Test exact-SHA UI triggers and real production-signed Android release gate
