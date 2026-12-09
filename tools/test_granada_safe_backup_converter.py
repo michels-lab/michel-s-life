@@ -296,6 +296,46 @@ class SafeBackupConversionTests(unittest.TestCase):
         self.assertTrue(report["unknown_fields_discarded"])
         self.assertGreater(report["storage_entries_excluded"], 0)
 
+    def test_conflicting_explicit_copies_never_create_output(self):
+        for secondary in ({**self.state, "xp": 999},
+                          {**self.state, "auth": {"token": "PRIVATE"}},
+                          {**self.state, "missions": []}):
+            src = self.write_input({"state": self.state, "runtimeState": secondary})
+            before = src.read_bytes()
+            dst = self.folder / "never.json"
+            with self.assertRaisesRegex(ConversionError, "conflicting_progress_copies"):
+                convert(src, dst, ROOT)
+            self.assertFalse(dst.exists())
+            self.assertEqual(src.read_bytes(), before)
+
+    def test_equal_explicit_and_embedded_copies_preserved(self):
+        src = self.write_input({"state": self.state, "runtimeState": self.state,
+                               "localStorage": {"vida_rpg_personal_progress_v2": json.dumps(self.state)}})
+        dst = self.folder / "safe.json"
+        convert(src, dst, ROOT)
+        self.assertEqual(read_snapshot(str(dst))["state"], self.state)
+
+    def test_malformed_secondary_and_missing_missions_fail_closed(self):
+        for payload, code in (
+            ({"state": self.state, "runtimeState": None}, "invalid_primary_state"),
+            ({"state": {"xp": 100}}, "missing_restorable_progress"),
+            ({"state": self.state, "localStorage": {"michelsLife.journal.v30184": {"text": "fixture"}}},
+             "invalid_shareable_storage_value"),
+        ):
+            src = self.write_input(payload)
+            dst = self.folder / "never.json"
+            with self.assertRaisesRegex(ConversionError, code):
+                convert(src, dst, ROOT)
+            self.assertFalse(dst.exists())
+
+    def test_embedded_exponent_overflow_fails_closed(self):
+        src = self.write_input({"localStorage": {"vida_rpg_personal_progress_v2":
+                                '{"missions":[],"xp":1e999}'}})
+        dst = self.folder / "never.json"
+        with self.assertRaisesRegex(ConversionError, "nonfinite_embedded_state_number"):
+            convert(src, dst, ROOT)
+        self.assertFalse(dst.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

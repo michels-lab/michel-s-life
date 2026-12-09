@@ -30,6 +30,25 @@ def digest(value: Any) -> str:
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
+def strict_json_loads(raw: str) -> Any:
+    def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        out = {}
+        for key, value in pairs:
+            if key in out:
+                raise ValueError('duplicate_json_key')
+            out[key] = value
+        return out
+
+    def finite_float(value: str) -> float:
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError('nonfinite_json_number')
+        return number
+
+    return json.loads(raw, object_pairs_hook=unique_keys, parse_float=finite_float,
+                      parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite_json_number')))
+
+
 def read_snapshot(path: str) -> Any:
     source = Path(path)
     if not source.is_file():
@@ -41,16 +60,7 @@ def read_snapshot(path: str) -> Any:
             raw = handle.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
             raise ValueError('snapshot_too_large')
-        def unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
-            out = {}
-            for key, value in pairs:
-                if key in out:
-                    raise ValueError('duplicate_json_key')
-                out[key] = value
-            return out
-        return json.loads(raw.decode('utf-8-sig'),
-                          object_pairs_hook=unique_keys,
-                          parse_constant=lambda _: (_ for _ in ()).throw(ValueError('nonfinite_json_number')))
+        return strict_json_loads(raw.decode('utf-8-sig'))
     except UnicodeError as exc:
         raise ValueError('invalid_utf8') from exc
     except json.JSONDecodeError as exc:
@@ -71,24 +81,32 @@ def inspect(snapshot: Any) -> dict[str, Any]:
         note('error', 'localstorage_not_object', 'localStorage')
         local = {}
 
-    state = snapshot.get('state')
-    if state is None and isinstance(snapshot.get('missions'), list):
-        state = snapshot  # explicitly allows canonical state-only exports
-    stored_state = None
+    copies: list[tuple[str, dict]] = []
+    for name in ('state', 'runtimeState'):
+        if name in snapshot:
+            value = snapshot[name]
+            if not isinstance(value, dict) or not value:
+                note('error', 'invalid_progress_copy', name)
+            else:
+                copies.append((name, value))
+    if not any(name in snapshot for name in ('state', 'runtimeState')) and isinstance(snapshot.get('missions'), list):
+        copies.append(('state', snapshot))
     if STORAGE_STATE_KEY in local:
         raw = local[STORAGE_STATE_KEY]
         if not isinstance(raw, str):
             note('error', 'stored_state_not_json_text', 'localStorage')
         else:
             try:
-                stored_state = json.loads(raw)
-            except (ValueError, TypeError):
+                stored_state = strict_json_loads(raw)
+                if not isinstance(stored_state, dict) or not stored_state:
+                    note('error', 'invalid_progress_copy', 'localStorage')
+                else:
+                    copies.append(('localStorage', stored_state))
+            except (ValueError, TypeError, RecursionError):
                 note('error', 'stored_state_invalid_json', 'localStorage')
-    if state is None:
-        state = stored_state
-    if not isinstance(state, dict):
+    state = copies[0][1] if copies else {}
+    if not copies:
         note('error', 'missing_canonical_state', 'state')
-        state = {}
 
     for key in local:
         if not isinstance(key, str):
@@ -111,9 +129,8 @@ def inspect(snapshot: Any) -> dict[str, Any]:
             for item in node:
                 if isinstance(item, (dict, list)):
                     scan_secrets(item, section, depth + 1)
-    scan_secrets(state)
-    if isinstance(stored_state, dict) and stored_state is not state:
-        scan_secrets(stored_state, 'localStorage')
+    for section, copy in copies:
+        scan_secrets(copy, section)
 
     counts: dict[str, int] = {}
     fingerprints: dict[str, str] = {}
@@ -132,7 +149,7 @@ def inspect(snapshot: Any) -> dict[str, Any]:
                 note('error', 'item_not_object', name)
                 continue
             raw_id = item.get('id')
-            if not isinstance(raw_id, (str, int)) or not str(raw_id).strip():
+            if isinstance(raw_id, bool) or not isinstance(raw_id, (str, int)) or not str(raw_id).strip():
                 note('warning', 'missing_item_id', name)
                 continue
             normalized = str(raw_id)
@@ -146,12 +163,12 @@ def inspect(snapshot: Any) -> dict[str, Any]:
     if xp is not None and (isinstance(xp, bool) or not isinstance(xp, (float, int))
                            or not math.isfinite(xp) or xp < 0):
         note('error', 'invalid_xp', 'state')
-    if isinstance(stored_state, dict) and stored_state is not state:
-        for field in ('missions', 'premiumContracts', 'projects', 'chapters', 'xp'):
-            if field in state and field in stored_state and digest(state[field]) != digest(stored_state[field]):
-                note('warning', 'embedded_state_divergence', field)
+    for section, copy in copies[1:]:
+        if digest(state) != digest(copy):
+            note('warning', 'embedded_state_divergence' if section == 'localStorage'
+                 else 'progress_copy_divergence', section)
 
-    if not any(k in snapshot for k in ('state', 'localStorage')) and not isinstance(snapshot.get('missions'), list):
+    if not any(k in snapshot for k in ('state', 'runtimeState', 'localStorage')) and not isinstance(snapshot.get('missions'), list):
         note('error', 'unrecognized_backup_envelope', 'root')
     severities = {f['severity'] for f in findings}
     return {
@@ -165,6 +182,10 @@ def inspect(snapshot: Any) -> dict[str, Any]:
 
 
 def compare(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
+    if left['status'] == 'blocked' or right['status'] == 'blocked':
+        return {'comparison_status': 'blocked', 'changed': None, 'collections': {},
+                'xp_before': None, 'xp_after': None,
+                'left_status': left['status'], 'right_status': right['status']}
     keys = sorted(set(left['counts']) | set(right['counts']))
     # Counts and change flags only. Raw identifiers, private body text and
     # unhashed Journal entries never appear in CLI output.

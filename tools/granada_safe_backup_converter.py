@@ -20,7 +20,7 @@ import sys
 import tempfile
 from typing import Any
 
-from granada_backup_preflight import MAX_BYTES, STORAGE_STATE_KEY, inspect, read_snapshot
+from granada_backup_preflight import MAX_BYTES, STORAGE_STATE_KEY, inspect, read_snapshot, strict_json_loads
 
 SHARED_PATTERN = re.compile(
     r"const MLV_SHARED_STORAGE_KEYS=new Set\((\[[^\]]+\])\);", re.DOTALL)
@@ -60,22 +60,13 @@ def source_allowlist(repo_root: Path) -> frozenset[str]:
 
 
 def parse_embedded_state(raw: str) -> dict:
-    # Outer JSON duplicate keys are caught by granada_backup_preflight.
-    # An embedded JSON-as-text state must follow the SAME rule.
-    def no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict:
-        out = {}
-        for key, value in pairs:
-            if key in out:
-                raise ConversionError("duplicate_embedded_state_key")
-            out[key] = value
-        return out
-
     try:
-        state = json.loads(raw, object_pairs_hook=no_duplicate_keys,
-                           parse_constant=lambda _: (_ for _ in ()).throw(
-                               ConversionError("nonfinite_embedded_state_number")))
+        state = strict_json_loads(raw)
     except (ValueError, TypeError, RecursionError) as exc:
-        raise ConversionError("invalid_embedded_state") from exc
+        code = {'duplicate_json_key': 'duplicate_embedded_state_key',
+                'nonfinite_json_number': 'nonfinite_embedded_state_number'}.get(
+                    str(exc), 'invalid_embedded_state')
+        raise ConversionError(code) from exc
     if not isinstance(state, dict) or not state:
         raise ConversionError("invalid_embedded_state")
     return state
@@ -130,35 +121,35 @@ def snapshot_to_safe(snapshot: Any, allowed: frozenset[str]) -> tuple[dict, dict
     if not any(k in snapshot for k in ACCEPTED_PREFIX):
         raise ConversionError("unsupported_backup_format")
 
-    safe_local = {
-        key: value for key, value in raw_local.items()
-        if key in allowed and isinstance(value, str)
-    }
+    if any(key in allowed and not isinstance(value, str)
+           for key, value in raw_local.items()):
+        raise ConversionError("invalid_shareable_storage_value")
+    safe_local = {key: value for key, value in raw_local.items() if key in allowed}
     excluded = len(raw_local) - len(safe_local)
 
-    primary = snapshot.get("state", snapshot.get("runtimeState"))
-    if primary is None and isinstance(snapshot.get("missions"), list):
-        primary = snapshot
-    embedded = None
+    copies = []
+    for name in ("state", "runtimeState"):
+        if name in snapshot:
+            value = snapshot[name]
+            if not isinstance(value, dict) or not value:
+                raise ConversionError("invalid_primary_state")
+            copies.append(value)
+    if not copies and isinstance(snapshot.get("missions"), list):
+        copies.append(snapshot)
     if STORAGE_STATE_KEY in raw_local:
-        raw = raw_local[STORAGE_STATE_KEY]
-        if not isinstance(raw, str):
-            raise ConversionError("invalid_embedded_state")
-        embedded = parse_embedded_state(raw)
-
-    if primary is not None and (not isinstance(primary, dict) or not primary):
-        raise ConversionError("invalid_primary_state")
-    if embedded is not None and (not isinstance(embedded, dict) or not embedded):
-        raise ConversionError("invalid_embedded_state")
-    if primary is None:
-        primary = embedded
-    if not isinstance(primary, dict) or not primary:
+        copies.append(parse_embedded_state(raw_local[STORAGE_STATE_KEY]))
+    if not copies:
         raise ConversionError("missing_restorable_progress")
+    primary = copies[0]
 
-    # Never choose between disagreeing state copies silently. A mismatched
-    # embedded board can be evidence of partial/cross-device corruption.
-    if embedded is not None and embedded != primary:
+    # Never silently choose between any of the explicit/embedded board copies.
+    def canonical(value):
+        return json.dumps(value, sort_keys=True, ensure_ascii=False,
+                          allow_nan=False, separators=(",", ":"))
+    if any(canonical(copy) != canonical(primary) for copy in copies[1:]):
         raise ConversionError("conflicting_progress_copies")
+    if not isinstance(primary.get("missions"), list):
+        raise ConversionError("missing_restorable_progress")
 
     if rejects_sensitive_state_keys(primary):
         raise ConversionError("sensitive_field_in_progress")

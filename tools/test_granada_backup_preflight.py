@@ -102,6 +102,45 @@ class PreflightTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(json.loads(capture.getvalue())['delta']['xp_after'], 29)
 
+    def test_all_progress_copies_inspected(self):
+        self.assertEqual(inspect({'runtimeState': self.state})['status'], 'pass')
+        self.assertEqual(inspect({'state': self.state, 'runtimeState': None})['status'], 'blocked')
+        conflicting = {'state': self.state, 'runtimeState': {**self.state, 'xp': 99}}
+        self.assertEqual(inspect(conflicting)['status'], 'review')
+        conflicting['runtimeState']['refresh_token'] = 'PRIVATE_FIXTURE'
+        report = inspect(conflicting)
+        self.assertEqual(report['status'], 'blocked')
+        self.assertNotIn('PRIVATE_FIXTURE', json.dumps(report))
+
+    def test_embedded_duplicate_and_nonfinite_numbers(self):
+        for raw in ('{"missions":[],"xp":1,"xp":2}', '{"missions":[],"xp":NaN}',
+                    '{"missions":[],"xp":1e999}', '[]', 'null'):
+            self.assertEqual(inspect({'state': self.state, 'localStorage': {
+                'vida_rpg_personal_progress_v2': raw}})['status'], 'blocked')
+
+    def test_invalid_comparison_does_not_infer_loss(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = (Path(tmp) / name for name in ('a.json', 'b.json'))
+            a.write_text('[]', encoding='utf-8')
+            b.write_text(json.dumps({'state': self.state}), encoding='utf-8')
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main([str(a), '--compare', str(b), '--json']), 2)
+            delta = json.loads(output.getvalue())['delta']
+            self.assertEqual(delta['comparison_status'], 'blocked')
+            self.assertIsNone(delta['changed'])
+            self.assertEqual(delta['collections'], {})
+
+    def test_outer_overflowing_exponent_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'input.json'
+            path.write_text('{"state":{"missions":[],"xp":1e999}}', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'nonfinite_json_number'):
+                read_snapshot(str(path))
+
+    def test_boolean_id_requires_review(self):
+        self.assertEqual(inspect({'state': {'missions': [{'id': True}]}})['status'], 'review')
+
 
 if __name__ == '__main__':
     unittest.main()
