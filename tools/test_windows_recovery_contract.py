@@ -78,10 +78,14 @@ class RecoveryContract(unittest.TestCase):
   self.assertGreaterEqual(alarm_restore.count('epoch!=_documentEpoch'),5)
   resume=bridge.split('internal async Task ResumeCopiesAsync',1)[1]
   self.assertIn('confirmedEpoch!=_documentEpoch',resume)
+  self.assertIn('ResumeConfirmedCopiesAsync(chosenScope,expected,confirmedEpoch)',resume)
+  resume_core=bridge.split('internal async Task<bool> ResumeConfirmedCopiesAsync',1)[1].split('internal async Task ResumeCopiesAsync',1)[0]
+  self.assertLess(resume_core.index('replacement!=expected'),resume_core.index('_store.PreserveAndResumeAsync(chosenScope,replacement)'))
+  self.assertIn('archive is null||_store.ReviewPending(chosenScope)',resume_core)
   self.assertIn('_alarms.ReadCopyAsync(copy)',alarm_restore)
   self.assertIn('RestoreAlarmCopyAsync(copies[list.SelectedIndex],epoch)',bridge)
   self.assertIn('Directory.Move(dir,archive)',(ROOT/'src/MichelsLife/DeviceAlarmRecoveryStore.cs').read_text())
-  for cp in ('native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent'):
+  for cp in ('native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads'):
    self.assertIn(cp,probe)
    self.assertIn(cp,runner)
 if __name__=='__main__':unittest.main()

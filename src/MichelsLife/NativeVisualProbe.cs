@@ -260,6 +260,37 @@ internal static class NativeVisualProbe
         checks.Add("native-device-alarm-recovery-disabled-and-reloaded");
         if(!store.ReviewPending("guest"))throw new InvalidOperationException("Review marker did not survive native restore reload.");
         checks.Add("native-recovery-canonical-restore-and-reload");
+        await checkpoint.FlushAsync();
+        string confirmed=await checkpoint.ReadResumeSnapshotAsync("guest")??throw new InvalidOperationException("Resume snapshot unavailable");
+        Verify(confirmed,138);
+        if(!await Eval(core,"(state.xp=139,save(),true)"))throw new InvalidOperationException("Could not change synthetic board during review");
+        if(await checkpoint.ResumeConfirmedCopiesAsync("guest",confirmed)||!store.ReviewPending("guest")||
+            (await store.ReadAsync("guest",false)).Json!=latest||(await store.ReadAsync("guest",true)).Json!=previous)
+            throw new InvalidOperationException("Stale resume confirmation altered recovery copies");
+        checks.Add("native-recovery-stale-confirmation-rejected");
+        string current=await checkpoint.ReadResumeSnapshotAsync("guest")??throw new InvalidOperationException("Current resume snapshot unavailable");
+        Verify(current,139);
+        if(!await checkpoint.ResumeConfirmedCopiesAsync("guest",current)||store.ReviewPending("guest"))
+            throw new InvalidOperationException("Confirmed board resume failed");
+        Verify((await store.ReadAsync("guest",false)).Json,139);
+        var archived=store.ListCopies("guest").Where(x=>x.Archive is not null).ToArray();
+        bool preservedLatest=false,preservedPrevious=false;
+        foreach(var copy in archived)
+        {
+            string archivedJson=(await store.ReadAsync("guest",copy.Previous,copy.Archive)).Json;
+            preservedLatest|=archivedJson==latest;preservedPrevious|=archivedJson==previous;
+        }
+        if(!preservedLatest||!preservedPrevious)throw new InvalidOperationException("Resumed native board lost prior generations");
+        if(!await Eval(core,"(state.xp=140,save(),true)"))throw new InvalidOperationException("Could not create post-resume checkpoint");
+        await checkpoint.FlushAsync();
+        Verify((await store.ReadAsync("guest",false)).Json,140);
+        Verify((await store.ReadAsync("guest",true)).Json,139);
+        await Navigate(original);
+        await AwaitCaptureReady();
+        await Require(core,"state.xp===140","Post-resume checkpoint state missing after reload");
+        await Require(core,journal,"Post-resume Journal missing after reload");
+        if(store.ReviewPending("guest"))throw new InvalidOperationException("Review unexpectedly returned after verified resume");
+        checks.Add("native-recovery-confirmed-resume-rotates-and-reloads");
     }
 
     private static async Task RunAsync(Form form, WebView2 web, StartupSurface startup, bool navigationSucceeded)

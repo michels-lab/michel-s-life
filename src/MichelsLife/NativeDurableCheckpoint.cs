@@ -335,33 +335,61 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&
             snapshot.ValueKind==JsonValueKind.Object&&snapshot.GetProperty("scope").GetString()==scope;
     }
+    // Capture a precise confirmation snapshot from the live document; the
+    // installed synthetic probe uses these same methods without approving
+    // a real user's modal. Never resume from a changed board or stale document.
+    internal async Task<string?> ReadResumeSnapshotAsync(string chosenScope,long? confirmedEpoch=null)
+    {
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        using var doc=JsonDocument.Parse(raw);
+        var snapshot=doc.RootElement;
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope||
+            snapshot.ValueKind!=JsonValueKind.Object||snapshot.GetProperty("scope").GetString()!=chosenScope||
+            !snapshot.GetProperty("meaningful").GetBoolean())return null;
+        string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
+        WindowsRecoveryStore.Validate(replacement);
+        return replacement;
+    }
+    internal async Task<bool> ResumeConfirmedCopiesAsync(string chosenScope,string expected,long? confirmedEpoch=null)
+    {
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(_disposed||_busy||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+            _scope!=chosenScope||!_store.ReviewPending(chosenScope))return false;
+        _busy=true;
+        try
+        {
+            string? replacement=await ReadResumeSnapshotAsync(chosenScope,epoch);
+            if(replacement is null||replacement!=expected)return false;
+            string? archive=await _store.PreserveAndResumeAsync(chosenScope,replacement);
+            if(archive is null||_store.ReviewPending(chosenScope))return false;
+            if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&_scope==chosenScope)
+            {_review=false;_warningCode=null;}
+            return true;
+        }
+        finally{_busy=false;}
+    }
     internal async Task ResumeCopiesAsync(Form owner)
     {
         await CaptureAsync();
         if(_busy||_selecting||_scope is null||!Local()||!_store.ReviewPending(_scope))return;
         string chosenScope=_scope;
         long confirmedEpoch=_documentEpoch;
-        if(MessageBox.Show(owner,
-            "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
-            "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
-        await CaptureAsync();
-        if(_busy||_scope!=chosenScope||!Local()||_navigationId.HasValue||confirmedEpoch!=_documentEpoch)return;
-        _busy=true;
+        _selecting=true;
         try
         {
-            var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            using var doc=JsonDocument.Parse(raw);
-            var snapshot=doc.RootElement;
-            if(_disposed||!Local()||_navigationId.HasValue||confirmedEpoch!=_documentEpoch||snapshot.ValueKind!=JsonValueKind.Object||
-                snapshot.GetProperty("scope").GetString()!=chosenScope||
-                !snapshot.GetProperty("meaningful").GetBoolean())return;
-            string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
-            WindowsRecoveryStore.Validate(replacement);
-            await _store.PreserveAndResumeAsync(chosenScope,replacement);
-            _review=false;_warningCode=null;
+            string? expected=await ReadResumeSnapshotAsync(chosenScope,confirmedEpoch);
+            if(expected is null||confirmedEpoch!=_documentEpoch)return;
+            if(MessageBox.Show(owner,
+                "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
+                "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+            if(!await ResumeConfirmedCopiesAsync(chosenScope,expected,confirmedEpoch))
+                MessageBox.Show(owner,"El tablero cambió o no se pudo verificar. Revisa tus datos y vuelve a confirmar. Las copias anteriores se conservaron. / The board changed or could not be verified. Review and confirm again.",
+                    "Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         catch{Warn("failed");}
-        finally{_busy=false;}
+        finally{_selecting=false;}
         await CaptureAsync();
     }
     public void Dispose()
