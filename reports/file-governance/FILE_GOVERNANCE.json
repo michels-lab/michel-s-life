@@ -26,12 +26,12 @@
     "workflow": 70
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "e3df3d854ad9896808de10f4adb6d28c32f73a4990430730ed7381c44a8c29ff",
-  "evidence_fingerprint": "429952ec0116d52f86748796676d50a48f3db879c832ff559034594534c72fed",
+  "finding_total": 7,
+  "inventory_fingerprint": "820eb594694327fd5ee489e3d81cd234f31ed2da630c56e42745e5e549a19b5b",
+  "evidence_fingerprint": "53ae2c647d0692f5366273f1ea966489b4e5a37a68f9ffb99dc33b81bd5cdf36",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -66,7 +66,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "9ccbd948b1b5e7740562692e56466c765cc306d1"
+      "blob": "529dd1538d00c3d508f296408c0f65e20f9aea6b"
     },
     {
       "path": ".github/workflows/android-build.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "a3ff73111d4e9cff0b6a631b3c9556d07ed9602a"
+      "blob": "bad6b2907a5d6e14945d19192bf7bd93b6b090da"
     },
     {
       "path": ".michelslab/project.yml",
@@ -843,7 +843,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "2f4fe1440217b78bcaa2a1137f8af869008c930e"
+      "blob": "8e183f21b674f732a2104c254159d0c2f0779d03"
     },
     {
       "path": "BUILD_MICHELS_LIFE_WINDOWS.bat",
@@ -864,7 +864,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "8ca062f4fa07697d01a53c96789c4f97e0a2cce8"
+      "blob": "69e2c667de2c5a1137134cfd90449dbccca4f51e"
     },
     {
       "path": "LICENSE.txt",
@@ -1816,7 +1816,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "589f608ae7ebac5f31c20382916ffdc132f28f85"
+      "blob": "95131aa1a8cda6580c936995dc516e5c3e4fa2b8"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1858,7 +1858,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e68eee85c062d5fb0a97b221ce88b23704154a21"
+      "blob": "c3e47949aa67a9e1830baa29ee4d85ab4e8fabf6"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -4060,15 +4060,6 @@
     }
   ],
   "findings": [
-    {
-      "id": "ad42e725b318b188",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: tools/granada_backup_preflight.py, tools/granada_safe_backup_converter.py, tools/test_granada_backup_preflight.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
     {
       "id": "d1838ecb945c4ed6",
       "code": "POTENTIAL_UNLOGGED_CHANGES",

@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Official Windows 3.0.237 published and independently verified; 15/15 exact main, 3/3 native jobs, 9/9 public downloads/digests. Source #250/#255/#256/#257 and destination #33 merged. Remaining Android #244/#166 suspended; physical owner Windows and real provider acceptance pending.",
+  "current_phase": "Windows 3.0.238 #259: repaired WebView serialization integrity, explicit corrupt-generation resume, verified scoped export; 55/55 native store assertions. Installed exact gate pending; release held.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -43,7 +43,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/255",
     "https://github.com/michels-lab/michel-s-life/pull/256",
     "https://github.com/michels-lab/michel-s-life/pull/250",
-    "https://github.com/michels-lab/michel-s-life/pull/257"
+    "https://github.com/michels-lab/michel-s-life/pull/257",
+    "https://github.com/michels-lab/michel-s-life/pull/259"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -56,749 +57,137 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "published_final_windows",
-    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/252",
-    "candidate_sha": "f84afd216800d20acbe649c2cf76c95fd42b184c",
-    "commits": [
-      "574037c761f9aea891b25bfc1d2d7987546028bf",
-      "812a39ca42ea8637eb513f8b0cf2adc0810193c0"
+    "source_status": "draft_exact_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "7a7df3f7e822c8a2828c61e376c36007ddb2b006",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 16,
+    "changed_files": 33,
+    "additions": 1279,
+    "deletions": 67,
+    "commits_this_granada": [
+      "5fe983a2998aef930e2b42bd591b3d72afbca8f2",
+      "341f661fac432566704fcf9d491c30bd9bf625d9",
+      "7a7df3f7e822c8a2828c61e376c36007ddb2b006"
     ],
-    "previous_native_run": 48179489616,
-    "previous_native_job": 147878300992,
-    "previous_native_result": "Cannot read actual primary display mode before build; PowerShell null string suspected, explicit native pointer implemented; root cause needs runtime validation",
-    "split_build_run": 48180421921,
-    "split_build_job": 147881580600,
-    "split_build_result": "success",
-    "split_visual_job": 147883902682,
-    "split_upgrade_job": 147883902749,
-    "split_source_run": 48180421796,
-    "split_contract_tests_pass": 4,
-    "versioned_build_run": 48180704791,
-    "windows_version_target": "3.0.236",
-    "android_version_preserved": "0.2.24",
-    "legacy_update_source": "f215871229b262abe79b86efa87131692f25e0eb",
-    "legacy_update_blob": "fcc202bf8b73047a80587edf6c7ba184076ab7c1",
-    "legacy_update_result": "gzip CRC and size verified; source reads /releases/latest; first migration manual",
-    "publisher_pr": 27,
-    "publisher_sha": "1e4ac3407ecca032d52470d5252069ae95a7bd9d",
-    "publisher_merge_sha": "505ada64a0178ee2c3271add6066b6f9f76ef4b0",
-    "publisher_tests_distinct_pass": 50,
-    "publisher_ci": [
-      48180904446,
-      48180904348
+    "issues": [
+      258,
+      251,
+      253,
+      224
     ],
-    "latest_native_run": 48188606152,
-    "latest_source_run": 48188606251,
-    "latest_ui_run": 48188606278,
-    "latest_local_run": 48188606375,
-    "latest_zip_run": 48185193332,
+    "deliverables": [
+      "Serialize checkpoint once in JavaScript and validate exact structural equality independent of property order and numeric representation, retaining conflict and credential rejection",
+      "Explicit resume verifies and archives all old bytes, then promotes current validated board and retains valid prior generation; review marker survives incomplete promotion",
+      "Mark corruption for review without profile loss; scoped verified portable export of archived or active generations to user-chosen new file, no overwrite"
+    ],
     "latest_ci_observed": {
-      "success": 15,
-      "total": 15,
-      "pending": 0,
-      "failed": 0
+      "success": 10,
+      "total": 18,
+      "pending": 8,
+      "failed": 0,
+      "cancelled": 0
     },
-    "public_stable": "v3.0.237",
-    "new_release_published": true,
-    "open_source_prs": 2,
-    "open_issues": 14,
-    "remaining": [
-      "physical owner Windows installation/visual/audio/data acceptance",
-      "real provider accounts and remaining integral acceptance; Android parked"
-    ],
-    "native_gate_followup": {
-      "prior_source": "cfe777e6757b014324c87f2d6b16e8b5e61da4d0",
-      "prior_run": 48180421921,
-      "visual_job": 147883902682,
-      "visual_result": "success",
-      "viewport_pixels": [
-        [
-          1484,
-          911
-        ],
-        [
-          1184,
-          761
-        ]
-      ],
-      "visual_artifact": 16225619577,
-      "upgrade_job": 147883902749,
-      "upgrade_result": "success",
-      "upgrade_path": "3.0.234 to 3.0.235",
-      "upgrade_artifact": 16227176662,
-      "physical_acceptance": false
+    "source_run": 48305608763,
+    "native_run": 48305608767,
+    "ui_run": 48305608841,
+    "restore_run": 48305609121,
+    "recovery_store_assertions": 55,
+    "prior_diagnostic": {
+      "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "failed": 1
+      },
+      "native_run": 48302105031,
+      "native_visual_job": 148299474412,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "failure": "Native checkpoint flush: conflicting-board",
+      "assertions": 36
     },
-    "publisher_about_gate": {
-      "pr": 28,
-      "sha": "37789508df3bdb3459cd328233855808ef3633af",
-      "run": 48183257038,
-      "ci": [
-        {
-          "name": "Windows-only publisher preflight",
-          "status": "completed",
-          "conclusion": "success"
-        }
-      ],
-      "negative_cases": 7,
-      "status": "merged",
-      "reason": "Existing verifier accepted manifest without native About metrics; validate both identities and bind to measured viewports.",
-      "merge_sha": "217e8b3b6a5c13c469d8247f117b15bcf6e14cc2",
-      "offline_test_counts": [
-        31,
-        5,
-        11
-      ],
-      "local_targeted_checks": 8
-    },
-    "versioned_native_proof": {
-      "sha": "1d6ffa860eb2beaaf3cbaf0ee8118a112e8d420a",
-      "run": 48180704791,
-      "visual_job": 147887591784,
-      "visual_artifact": 16228945788,
-      "visual_zip_sha256": "a9084588e1e36d02c8a411cba150bd9cf674751386ded1d4c191fc3afb268f9c",
-      "upgrade_job": 147887591821,
-      "upgrade_artifact": 16227237593,
-      "upgrade_zip_sha256": "c1b0ee244d47939b7d1d717d9e48c51189eede98baa3fbd0e8993fef659b26d4",
-      "result": "success",
-      "upgrade_from": "3.0.235",
-      "upgrade_to": "3.0.236",
-      "profile_files_verified": 3,
-      "review": "Four screenshots reviewed; compact captures start scrolled and omit upper content; later fixed About/scroll reset needs exact final runtime. No physical acceptance."
-    },
-    "prior_green_rejected_visual": {
-      "sha": "54284154b0afe5b7655039f96da1b08ea76ac95f",
-      "run": 48181859719,
-      "ci_success": 21,
-      "visual_artifact": 16228009608,
-      "visual_zip_sha256": "fc0638e9fddc7c496d8ece86e644428a26327b642bc1d860840258f93f6074d7",
-      "upgrade_artifact": 16227779806,
-      "upgrade_zip_sha256": "edc698fb0dbffc82465f77dc9bac3c30d6c95cf4fac78b0a9fb2b54e45b6b1c0",
-      "upgrade_result": "success",
-      "visual_review": "rejected: wide and compact About captures show Dashboard; identity below viewport",
-      "profile_files_verified": 3,
-      "physical_acceptance": false
-    },
-    "publisher_viewport_gate": {
-      "pr": 29,
-      "head": "812a39ca42ea8637eb513f8b0cf2adc0810193c0",
-      "merge_sha": "4dae1724193858afcff5e087e216c132e0981fc0",
-      "run": 48185314540,
-      "tests": [
-        35,
-        5,
-        11
-      ],
-      "status": "merged"
-    },
-    "source_merge_sha": "bc5d896723cc66e0c8acc3da4a600c2c43365731",
-    "source_intent_sha": "f700af1d471586e66bdfd8db6e99b90d5b520c10",
-    "source_pr_ci": {
-      "success": 21,
-      "total": 21,
-      "failed": 0
-    },
-    "source_pr_native_run": 48185193485,
-    "source_pr_visual_artifact": 16227154748,
-    "source_pr_visual_zip_sha256": "3a7ee2ee815b0f5ab8b7d235d37f57281b3a442442f16cbbd111b7dcaaf89028",
-    "source_pr_upgrade_artifact": 16229506914,
-    "source_pr_upgrade_zip_sha256": "0631e74411ad9f81692763454bad4fe912b6e98cb2ebd0d66084cdf7d7f49afc",
-    "source_pr_setup_sha256": "45051f6b1c04ba6592e2b80ededcee68f06e01ef27c832b0eac8348df670795c",
-    "source_pr_review": "actual four PNG decoded and verified, About anchors visible both sizes, minor floating control overlay on compact lower legal metadata; not owner acceptance",
-    "source_pr_upgrade": "PASS 3.0.235→3.0.236, three profile files and synthetic backup preserved",
-    "source_intent_published": true,
-    "publisher_image_gate": {
-      "pr": 30,
-      "head": "fb6575bd861571781fcffd8e9109a973fadb3ef1",
-      "merge_sha": "1ab91c0140e3e6a789dd5d53fb39f8e048a188f0",
-      "run": 48188961189,
-      "tests": [
-        38,
-        5,
-        11
-      ],
-      "status": "merged",
-      "negative_cases": 3
-    },
-    "historical_pr_62": {
-      "status": "closed_superseded_no_merge",
-      "head": "f0e8cee08d585758ae7895326d36b361e94f26f6",
-      "comment": 7534906693
-    },
-    "publisher_first_failure": {
-      "intent": "ee2896f7cbb2752b8432499e5f6fead81581e748",
-      "run": 48189938199,
-      "reason": "ModuleNotFoundError PIL before decoder setup; no release created",
-      "fix_pr": 31,
-      "fix_sha": "2caa5575af7b8cd17902a76383129d635649e202",
-      "fix_merge": "d928ee5e25521f9d73555708377e28f2ca541c8a",
-      "preflight_run": 48190100831,
-      "preflight_tests": 55,
-      "verifier_run": 48190100874,
-      "verifier_tests": 22
-    },
-    "release": {
-      "tag": "v3.0.237",
-      "release_id": 475022951,
-      "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
-      "published_utc": "2026-12-09T10:38:31Z",
-      "windows_version": "3.0.237",
-      "android_version_preserved": "0.2.24",
-      "android_tag_preserved": "v3.0.235-android-v0.2.24",
-      "assets": 9,
-      "source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
-      "source_run": 48281504191,
-      "source_workflows": {
-        "success": 15,
-        "total": 15
-      },
-      "source_merge_sha": "1d66ae0ecc19e04472034dbbef10877ee1967b1e",
-      "publisher_intent_sha": "205835f565cdb6fb3847ef7300a34a6c5a8f37fd",
-      "publisher_run": 48283013829,
-      "publisher_result": "success",
-      "independent_verifier_run": 48283245124,
-      "independent_verifier_result": "SUCCESS",
-      "setup_sha256": "3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
-      "portable_sha256": "bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
-      "asset_digests": {
-        "AppBundle.zip": "sha256:c66362affdcbec52e235da7e8af7974ca316848b906e7f1d915ee0486fcc5fa0",
-        "MichelsLife-Portable-v3.0.237.exe": "sha256:bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
-        "MichelsLife-Portable-v3.0.237.exe.sha256": "sha256:85784aa6d71d8bb736dcf7e27aa6ff7aa80c6e9b777d6e693c91d8d8f3a6b599",
-        "MichelsLife-Setup-v3.0.237.exe": "sha256:3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
-        "MichelsLife-Setup-v3.0.237.exe.sha256": "sha256:59db6eec47164eb9333b64aece5d88c4173d5ee22e089419f254155f1db57583",
-        "MichelsLife-v3.0.237.exe": "sha256:bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
-        "MichelsLife-v3.0.237.exe.sha256": "sha256:9b773a23c1f18840a8d9e87a8c1c758b06b28212faa8fb4e845fcbd3485f451e",
-        "michels_life_icon.ico": "sha256:abf2f46212ee3e0e54bd0a59bd76bd5185d3d7162ed8e17460a73ee66f5c908e",
-        "release-provenance.json": "sha256:525ae4c6656d64467a3d95f43a250c7c33de4c200cd7deb9aa6cc8bc6d6b2bc4"
-      },
-      "visual_artifact": 16273475393,
-      "visual_zip_sha256": "b5fe102a93deeea6a5402f018f90127aee3a0d664f65a4c1b70ab77fa8015afd",
-      "upgrade_artifact": 16272092370,
-      "upgrade_zip_sha256": "0e1c4d4b81b0288ef85caf7b332b17d27a6b88bd8e93bee0a4b68fec8dc08a37",
-      "notice_capture_sha256": "65acba359d98adc8b3b8903abd4bbbe9fe8e913ba66f884049c825219f6f704a",
-      "mini_capture_sha256": "5a533709b219ce85848285f958eadcf226f69e9e9d9249ef20192a8ae1cc532c",
-      "startup": {
-        "prior": {
-          "samples": 240,
-          "white": 48,
-          "black": 0,
-          "content": 152,
-          "max_gap_ms": 147
-        },
-        "cold": {
-          "samples": 229,
-          "white": 0,
-          "black": 0,
-          "content": 102,
-          "max_gap_ms": 177
-        },
-        "updated": {
-          "samples": 239,
-          "white": 0,
-          "black": 0,
-          "content": 185,
-          "max_gap_ms": 183
-        }
-      },
-      "profile_files_verified": 3,
-      "synthetic_backup_preserved": true,
-      "authenticode": "certificate not configured",
-      "physical_owner_acceptance": false
-    },
-    "working_candidate": {
-      "date": "2026-12-08",
-      "candidate_version": "3.0.237",
-      "head": "f84afd216800d20acbe649c2cf76c95fd42b184c",
-      "pr": 252,
-      "issues": [
-        251,
-        253
-      ],
-      "state": "integrated_exact_main_pending",
-      "source_run": 48196164366,
-      "native_run": 48196164537,
-      "baseline": "v3.0.236",
-      "startup_only_pass": {
-        "sha": "f42b0175d29e8098bb07a2f653761f5fe6a782f8",
-        "run": 48192547632,
-        "workflows": "5/5",
-        "native_artifact": 16232740769,
-        "upgrade_artifact": 16232985331,
-        "elapsed_ms": 4667,
-        "profile_files_verified": 3
-      },
-      "mini_prior": {
-        "sha": "dbe564a3ae408fbb089212cd7b7df5cdad263c31",
-        "run": 48194823042,
-        "passed_checks": [
-          "native-floating-focus-pause-resume-dismiss-restore-hide",
-          "native-floating-focus-close-keeps-app-and-session"
-        ],
-        "later_failure": "Home navigation not clickable; actual immersive minimize added 7718f161; no screenshot review yet"
-      },
-      "baseline_observation": {
-        "sha": "cd85911817ff251cef71c9f81e17f91e91de3f3d",
-        "run": 48195250296,
-        "artifact": 16234071304,
-        "archive_sha256": "02bceedad8e66843ee08e73d7acbfdc4546445da53b2b450693e54b2c2961338",
-        "samples": 10,
-        "white": 1,
-        "black": 0,
-        "max_gap_ms": 2296,
-        "coverage_ok": false,
-        "fix": "f84afd21 single BitBlt and memory pixel reads; unchanged 12 samples/1500ms gate"
-      },
-      "destination": {
-        "pr": 32,
-        "head": "75e312c123d63e1bb1120f37ff3d15d650e820da",
-        "merge": "6ee70c0045bd66228972296b94c6d59a5f856169",
-        "runs": [
-          48195627132,
-          48195627226
-        ],
-        "preflight_tests": 65,
-        "status": "merged"
-      },
-      "design": "308×142 logical px native dark branded, focus/break accents, clock/progress, draggable, pause/resume, open, close mini only; tray toggle/reopen, same engine/audio, no second process",
-      "publication": false,
-      "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes",
-      "merge_sha": "1b14c075641890806f362692b66aa5b4f5e9945f",
-      "source_intent_sha": "32f00fafb31fa62254e924db95cd180748985aff",
-      "main_native_run": 48197493996,
-      "status": "integrated_exact_main_pending",
-      "pr_workflows": {
-        "success": 6,
-        "total": 6
-      },
-      "visual_artifact": 16232608920,
-      "visual_archive_sha256": "94bba7ede35aa97b58849c8dc02a78ec7a947b48f0557ab309e2c8f7cbb5b38e",
-      "upgrade_artifact": 16234167320,
-      "upgrade_archive_sha256": "7ae53a7232b345faeaf3829a1b1c20595d9795d9c11ce92bfd54f2ee0ae3107d",
-      "setup_sha256": "e51037bd7db3879d463aaa0f7b5ce6c3acd12605f28317321e0f25f88cc5c925",
-      "startup": {
-        "prior": {
-          "samples": 229,
-          "white": 50,
-          "black": 0,
-          "max_gap_ms": 118
-        },
-        "cold": {
-          "samples": 238,
-          "white": 0,
-          "black": 0,
-          "max_gap_ms": 109
-        },
-        "upgraded": {
-          "samples": 227,
-          "white": 0,
-          "black": 0,
-          "max_gap_ms": 274
-        }
-      },
-      "native_review": "Five PNGs decoded/hash verified; mini 308x142, pause/open/X visible; About identity wide/compact. Preexisting compact legal overlay persists; capture English, source Spanish labels. No physical acceptance.",
-      "upgrade": "3.0.236→3.0.237 installed; three profile files and synthetic backup preserved",
-      "public_release": "v3.0.236",
-      "new_release_published": false,
-      "physical_acceptance": false
-    },
-    "offline_backup_integrity": {
-      "pr": 254,
-      "sha": "fb04eca5aa319d58686b4db29927eaecd15bdc66",
-      "state": "merged",
-      "regression_methods_added": 9,
-      "preflight_run": 48198316433,
-      "converter_run": 48198316471,
-      "real_data_used": false,
-      "preflight_result": "success_15_tests",
-      "head": "fb04eca5aa319d58686b4db29927eaecd15bdc66",
-      "merge": "ccedf570ba13a6ecbd1b46ee58e00a859b02f0fd",
-      "converter_combined_tests": 44,
-      "app_restore_contract": "PASS",
-      "result": "merged after all applicable PR workflows passed"
-    },
-    "exact_main_observed": {
-      "source_sha": "32f00fafb31fa62254e924db95cd180748985aff",
-      "run": 48197493996,
-      "workflows_passed": 14,
-      "workflows_total": 15,
-      "native_build": "success",
-      "native_visual_job": "success_false_green",
-      "native_upgrade": "in_progress_at_cut",
-      "visual_artifact": 16235125937,
-      "visual_zip_sha256": "7ac2b6ba7e75aba03b0f31fd70c279299f3b020ccf44d09b05e9cce98f3f4a02",
-      "setup_sha256": "795c3a739b15f1c527a49c529ec0b0bd0e1d94f011a32e4477d1e4acca585864",
-      "cold": {
-        "samples": 242,
-        "content": 0,
-        "white": 0,
-        "black": 0,
-        "max_gap_ms": 125,
-        "coverage_ok": false,
-        "clean": false
-      },
-      "cause": "fixed 18s sampling stopped while on cover; pwsh child threw but workflow omitted immediate exit check, later visual probe succeeded; why cold cover remained beyond 18s not proven",
-      "publication": "blocked; never use this run as full clean startup evidence",
-      "success": 14,
-      "total": 15,
-      "pending": 1,
-      "failed_evidence": 1
-    },
-    "granada_completion_and_privacy": {
-      "date": "2026-12-08",
-      "progress_before": 53,
-      "progress_after": 53,
-      "verified": 8,
-      "total": 15,
-      "release": "v3.0.236",
-      "new_release_published": false,
-      "integrated_backup": {
-        "pr": 254,
-        "head": "fb04eca5aa319d58686b4db29927eaecd15bdc66",
-        "merge": "ccedf570ba13a6ecbd1b46ee58e00a859b02f0fd",
-        "preflight_run": 48198316433,
-        "converter_run": 48198316471,
-        "converter_combined_tests": 44,
-        "app_restore_contract": "PASS",
-        "result": "merged after all applicable PR workflows passed"
-      },
-      "candidate_rejected": {
-        "source_sha": "32f00fafb31fa62254e924db95cd180748985aff",
-        "run": 48197493996,
-        "workflows_passed": 14,
-        "workflows_total": 15,
-        "native_build": "success",
-        "native_visual_job": "success_false_green",
-        "native_upgrade": "in_progress_at_cut",
-        "visual_artifact": 16235125937,
-        "visual_zip_sha256": "7ac2b6ba7e75aba03b0f31fd70c279299f3b020ccf44d09b05e9cce98f3f4a02",
-        "setup_sha256": "795c3a739b15f1c527a49c529ec0b0bd0e1d94f011a32e4477d1e4acca585864",
-        "cold": {
-          "samples": 242,
-          "content": 0,
-          "white": 0,
-          "black": 0,
-          "max_gap_ms": 125,
-          "coverage_ok": false,
-          "clean": false
-        },
-        "cause": "fixed 18s sampling stopped while on cover; pwsh child threw but workflow omitted immediate exit check, later visual probe succeeded; why cold cover remained beyond 18s not proven",
-        "publication": "blocked; never use this run as full clean startup evidence"
-      },
-      "windows_followup": {
-        "pr": 255,
-        "head": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
-        "prior_failed_head": "f2229b116fd0163186ca30e6474ddda00efc4225",
-        "prior_repair": "4555c1180f21eceae19e0847dd90519db1d97298",
-        "prior_regression_runs": [
-          48200833430,
-          48200833524
-        ],
-        "native_run": 48201812808,
-        "source_run": 48201812653,
-        "state": "draft_source_and_focus_pass_native_and_ui_pending",
-        "scope": "notification, actual startup evidence verdict and immediate child process exit guard; 90s cap, final three content frames, same flash/coverage thresholds, 8 synthetic PowerShell cases",
-        "source_result": "success",
-        "focus_result": "success",
-        "powershell_regression_tests_passed": 8,
-        "windows_shell_compile": "success_0_errors_3_warnings",
-        "shell_job": 147955746702
-      },
-      "privacy_followup": {
-        "pr": 256,
-        "head": "9a6728eca3761b19ab832c7d4d10ddbf2601bdd3",
-        "preflight_run": 48201363454,
-        "converter_run": 48201363269,
-        "status": "dedicated_ci_and_source_pass_ui_pending",
-        "scope": "shared normalized credential names, structured local storage JSON checks, missing missions, huge XP, bounded version metadata; seven regression methods",
-        "preflight_tests": 19,
-        "converter_combined_tests": 51,
-        "app_restore_contract": "PASS",
-        "source_run": 48201363439,
-        "source_result": "success"
-      },
-      "sources": {
-        "pr": 250,
-        "head": "50817aeae44f0d325cad45037c1486f392afc552",
-        "run": 48201043570,
-        "status": "current combined tree UI validation pending; historic Holiday season untranslated, main translation exists and prior exact UI green; archived modules unchanged",
-        "source_run": 48201043668,
-        "source_result": "success"
-      },
-      "inventory": {
-        "before": {
-          "open_prs": 5,
-          "drafts": 3,
-          "issues": 14,
-          "stacked": 0
-        },
-        "after": {
-          "open_prs": 5,
-          "drafts": 3,
-          "issues": 14,
-          "stacked": 0
-        },
-        "merged": 1,
-        "new_prs": 1,
-        "closed_issues": 0,
-        "android_parked": [
-          244,
-          166
+    "intermediate_evidence": [
+      {
+        "head": "5fe983a2998aef930e2b42bd591b3d72afbca8f2",
+        "source_run": 48305234152,
+        "assertions": 42,
+        "native_run": 48305234601,
+        "jobs": [
+          {
+            "name": "installed-windows / build",
+            "id": 148307778893,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "installed-windows / upgrade-existing-install",
+            "id": 148309934267,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "installed-windows / native-visual",
+            "id": 148309934274,
+            "status": "queued",
+            "conclusion": null
+          }
         ]
       },
-      "physical_acceptance": false,
-      "private_data_used": false,
-      "claim": "central inspected no active Life claim; no CLI claim because local checkout unavailable; no external agents"
-    },
-    "windows_convergence_20261209": {
-      "date": "2026-12-09",
-      "progress_before": 53,
-      "progress_after": 53,
-      "verified": 8,
-      "total": 15,
-      "new_release_published": true,
-      "public_windows": "v3.0.237",
-      "preserved_android": "v3.0.235-android-v0.2.24",
-      "integrations": [
-        {
-          "repo": "michels-lab/michel-s-life",
-          "pr": 256,
-          "head": "9a6728eca3761b19ab832c7d4d10ddbf2601bdd3",
-          "merge": "bd11a941d0ecbf3f6d1b7636008dd115e5b3e40e",
-          "applicable_workflows": "5/5 success",
-          "combined_tests": 51,
-          "preflight_tests": 19,
-          "real_provider_verified": false
-        },
-        {
-          "repo": "michels-lab/michel-s-life",
-          "pr": 250,
-          "head": "50817aeae44f0d325cad45037c1486f392afc552",
-          "merge": "9dc6d21283b6d73f692c7da0cf86b1756f774567",
-          "applicable_workflows": "3/3 success",
-          "archived_modules_verified": 8
-        },
-        {
-          "repo": "michels-lab/michel-s-life",
-          "pr": 255,
-          "head": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
-          "merge": "1d66ae0ecc19e04472034dbbef10877ee1967b1e",
-          "workflows": "6/6 success",
-          "native_run": 48201812808,
-          "upgrade_cancelled_job": 147959189852,
-          "rerun_job": 148222597929,
-          "upgrade_result": "success"
-        },
-        {
-          "repo": "michels-lab/michel-s-life-releases",
-          "pr": 33,
-          "head": "35b920ca464bc3218947b19259bd89c0f3f605c8",
-          "merge": "33b466614d489b7c15394698a21a54921628d04b",
-          "workflows": "2/2 success",
-          "runs": [
-            48281149485,
-            48281149535
-          ],
-          "combined_tests": 73
-        }
-      ],
-      "native": {
-        "source": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
-        "visual_artifact": 16236662877,
-        "visual_zip_sha256": "ea02196679447c0008a7183737e6db700728f2567df5cab5bb632034eeb06178",
-        "upgrade_artifact": 16270959017,
-        "upgrade_zip_sha256": "0744a8fb53cba5e684671c9bb8900f72bdadee6671c7a627b58c2c9338220f24",
-        "setup_sha256": "620498ed3c772f42dabbef7b5a0873a67e28a2b90df35a49dea9cf08cc7f1635",
-        "portable_sha256": "1c119043dbbd2ce9fea35e376ad08d44862e5a7d23bf24b992874170a8b9c4a1",
-        "six_pngs_hash_decode_review": true,
-        "mini": {
-          "width": 308,
-          "height": 142,
-          "sha256": "5a533709b219ce85848285f958eadcf226f69e9e9d9249ef20192a8ae1cc532c"
-        },
-        "notice": {
-          "width": 360,
-          "height": 160,
-          "sha256": "65acba359d98adc8b3b8903abd4bbbe9fe8e913ba66f884049c825219f6f704a",
-          "navy": 4487,
-          "cyan": 499,
-          "review": "visible topmost English native notice; both real completion checkpoints and break distinction; no duplicate event; owner Spanish visual/audio not physical tested"
-        },
-        "startup": {
-          "prior": {
-            "samples": 228,
-            "white": 51,
-            "black": 0,
-            "content": 138,
-            "max_gap_ms": 214
-          },
-          "cold": {
-            "samples": 227,
-            "white": 0,
-            "black": 0,
-            "content": 85,
-            "max_gap_ms": 167
-          },
-          "updated": {
-            "samples": 221,
-            "white": 0,
-            "black": 0,
-            "content": 159,
-            "max_gap_ms": 323
-          }
-        },
-        "final_three_content": true,
-        "upgrade_profile_files": 3,
-        "synthetic_backup_preserved": true,
-        "compact_about_lower_legal_overlap": "preexisting; persists"
-      },
-      "exact_main": {
-        "sha": "a6e181e499851116f0852d189db28077a3e2d424",
-        "run": 48281504191,
-        "success": 15,
-        "total": 15,
-        "pending": 0,
-        "failed": 0
-      },
-      "inventory": {
-        "source_before": 5,
-        "source_after": 2,
-        "drafts_before": 3,
-        "drafts_after": 1,
-        "stacked": 0,
-        "issues_before": 14,
-        "issues_after": 14,
-        "destination_before": 0,
-        "destination_after": 0,
-        "source_merged": 4,
-        "destination_new_and_merged": 1,
-        "android_parked": [
-          244,
-          166
-        ],
-        "source_new": 1
-      },
-      "private_data_used": false,
-      "physical_owner_acceptance": false,
-      "claims": "central consulted; no Life claim active; no CLI claim or separate agents",
-      "release": {
-        "tag": "v3.0.237",
-        "release_id": 475022951,
-        "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
-        "published_utc": "2026-12-09T10:38:31Z",
-        "windows_version": "3.0.237",
-        "android_version_preserved": "0.2.24",
-        "android_tag_preserved": "v3.0.235-android-v0.2.24",
-        "assets": 9,
-        "source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
-        "source_run": 48281504191,
-        "source_workflows": {
-          "success": 15,
-          "total": 15
-        },
-        "source_merge_sha": "1d66ae0ecc19e04472034dbbef10877ee1967b1e",
-        "publisher_intent_sha": "205835f565cdb6fb3847ef7300a34a6c5a8f37fd",
-        "publisher_run": 48283013829,
-        "publisher_result": "success",
-        "independent_verifier_run": 48283245124,
-        "independent_verifier_result": "SUCCESS",
-        "setup_sha256": "3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
-        "portable_sha256": "bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
-        "asset_digests": {
-          "AppBundle.zip": "sha256:c66362affdcbec52e235da7e8af7974ca316848b906e7f1d915ee0486fcc5fa0",
-          "MichelsLife-Portable-v3.0.237.exe": "sha256:bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
-          "MichelsLife-Portable-v3.0.237.exe.sha256": "sha256:85784aa6d71d8bb736dcf7e27aa6ff7aa80c6e9b777d6e693c91d8d8f3a6b599",
-          "MichelsLife-Setup-v3.0.237.exe": "sha256:3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
-          "MichelsLife-Setup-v3.0.237.exe.sha256": "sha256:59db6eec47164eb9333b64aece5d88c4173d5ee22e089419f254155f1db57583",
-          "MichelsLife-v3.0.237.exe": "sha256:bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
-          "MichelsLife-v3.0.237.exe.sha256": "sha256:9b773a23c1f18840a8d9e87a8c1c758b06b28212faa8fb4e845fcbd3485f451e",
-          "michels_life_icon.ico": "sha256:abf2f46212ee3e0e54bd0a59bd76bd5185d3d7162ed8e17460a73ee66f5c908e",
-          "release-provenance.json": "sha256:525ae4c6656d64467a3d95f43a250c7c33de4c200cd7deb9aa6cc8bc6d6b2bc4"
-        },
-        "visual_artifact": 16273475393,
-        "visual_zip_sha256": "b5fe102a93deeea6a5402f018f90127aee3a0d664f65a4c1b70ab77fa8015afd",
-        "upgrade_artifact": 16272092370,
-        "upgrade_zip_sha256": "0e1c4d4b81b0288ef85caf7b332b17d27a6b88bd8e93bee0a4b68fec8dc08a37",
-        "notice_capture_sha256": "65acba359d98adc8b3b8903abd4bbbe9fe8e913ba66f884049c825219f6f704a",
-        "mini_capture_sha256": "5a533709b219ce85848285f958eadcf226f69e9e9d9249ef20192a8ae1cc532c",
-        "startup": {
-          "prior": {
-            "samples": 240,
-            "white": 48,
-            "black": 0,
-            "content": 152,
-            "max_gap_ms": 147
-          },
-          "cold": {
-            "samples": 229,
-            "white": 0,
-            "black": 0,
-            "content": 102,
-            "max_gap_ms": 177
-          },
-          "updated": {
-            "samples": 239,
-            "white": 0,
-            "black": 0,
-            "content": 185,
-            "max_gap_ms": 183
-          }
-        },
-        "profile_files_verified": 3,
-        "synthetic_backup_preserved": true,
-        "authenticode": "certificate not configured",
-        "physical_owner_acceptance": false
-      },
-      "backup_comparison": {
-        "pr": 257,
-        "head": "535794e58a895830eef4a5e720f40ad3359ac9dd",
-        "state": "merged",
-        "preflight_run": 48282488577,
-        "preflight_tests": 26,
-        "converter_run": 48282488451,
-        "combined_tests": 58,
-        "source_run": 48282488387,
-        "source_result": "success",
-        "ui_run": 48282488390,
-        "android_ui_run": 48282488365,
-        "applicable_pass": 5,
-        "scope": "Journal and canonical shared preference diff without raw text or per-key hashes; partial absence not loss; ambiguous board no delta; shared allowlist parser",
-        "real_data_used": false,
-        "merge": "ddcf69debc0ce12cd611ca43791ba041283145e2",
-        "ui_result": "success",
-        "android_browser_regression": "success"
+      {
+        "head": "341f661fac432566704fcf9d491c30bd9bf625d9",
+        "source_run": 48305350550,
+        "assertions": 50
       }
-    },
-    "backup_comparison": {
-      "pr": 257,
-      "head": "535794e58a895830eef4a5e720f40ad3359ac9dd",
-      "state": "merged",
-      "preflight_run": 48282488577,
-      "preflight_tests": 26,
-      "converter_run": 48282488451,
-      "combined_tests": 58,
-      "source_run": 48282488387,
-      "source_result": "success",
-      "ui_run": 48282488390,
-      "android_ui_run": 48282488365,
-      "applicable_pass": 5,
-      "scope": "Journal and canonical shared preference diff without raw text or per-key hashes; partial absence not loss; ambiguous board no delta; shared allowlist parser",
-      "real_data_used": false,
-      "merge": "ddcf69debc0ce12cd611ca43791ba041283145e2",
-      "ui_result": "success",
-      "android_browser_regression": "success"
+    ],
+    "remaining": [
+      "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
+      "Full profile deletion and process restart, confirmed native restore UI and explicit resume across restart; real CCleaner not tested",
+      "Authoritative durable storage, device-local alarms/preferences and personal IndexedDB audio not migrated; periodic crash window remains",
+      "Destination #34 exact draft CI 2/2 PASS; no intent; integrate only after applicable source/P0 gates",
+      "Physical Windows, live provider acceptance; Android suspended"
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Checked live central ledger; no active Life claim. No local git/claim CLI due DNS and no checkout; no independent analyst log found in live target tree. No external agents.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
+      },
+      "preflight_run": 48301344034,
+      "independent_verifier_run": 48301344033,
+      "commits": [
+        "3b79de579abcd1a99c013b630709a4e2e97623f9",
+        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
+      ],
+      "files": 5,
+      "publication_intent": false,
+      "new_release_published": false
     }
   },
-  "note": "53%=8/15 bounded integral acceptance milestones; official Windows 3.0.237 release and source/offline convergence complete, physical owner and real provider checks remain distinct.",
+  "note": "53%=8/15 integral acceptance milestones, no increment for candidate-only work. Windows stable 3.0.237, Android preserved.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "stable_published_offline_comparison_integrated_owner_acceptance_pending",
-    "source_prs": [],
+    "status": "draft_exact_ci_pending",
+    "source_prs": [
+      "https://github.com/michels-lab/michel-s-life/pull/259"
+    ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
     "runtime_issue_state": "closed",
-    "new_release_published": true,
+    "new_release_published": false,
     "owner_acceptance": "pending",
     "milestones_verified": 8,
     "total_milestones": 15
@@ -894,87 +283,100 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Owner post-release physical Windows notice/audio/visual/data acceptance and live provider checks when authorized. Existing approved 3.0.237 stable; no Android native work. Track #251/#253 owner feedback, #55/#108 real provider, #224 physical color/audio, #31 generalized release recovery.",
+  "next_audit": "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
   "active_candidate": {
-    "pr": "https://github.com/michels-lab/michel-s-life/pull/255",
-    "head": "a6e181e499851116f0852d189db28077a3e2d424",
-    "status": "published_final_windows",
+    "pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "head": "7a7df3f7e822c8a2828c61e376c36007ddb2b006",
+    "status": "draft_exact_ci_pending",
     "progress_percent": 53,
-    "build_run": 48281504191,
+    "build_run": 48305608767,
     "remaining": [
-      "physical owner Windows installation/visual/audio/data acceptance",
-      "real provider accounts and remaining integral acceptance; Android parked"
+      "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
+      "Full profile deletion and process restart, confirmed native restore UI and explicit resume across restart; real CCleaner not tested",
+      "Authoritative durable storage, device-local alarms/preferences and personal IndexedDB audio not migrated; periodic crash window remains",
+      "Destination #34 exact draft CI 2/2 PASS; no intent; integrate only after applicable source/P0 gates",
+      "Physical Windows, live provider acceptance; Android suspended"
     ],
     "latest_ci_observed": {
-      "success": 15,
-      "total": 15,
-      "pending": 0,
-      "failed": 0
+      "success": 10,
+      "total": 18,
+      "pending": 8,
+      "failed": 0,
+      "cancelled": 0
     },
-    "publisher_about_pr": 28,
-    "publisher_about_sha": "37789508df3bdb3459cd328233855808ef3633af",
-    "native_jobs": [
-      {
-        "id": 147910173452,
-        "name": "installed-windows / build",
-        "status": "completed",
-        "conclusion": "success"
+    "new_release_published": false,
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
       },
-      {
-        "id": 147912517383,
-        "name": "installed-windows / native-visual",
-        "status": "completed",
-        "conclusion": "success"
-      },
-      {
-        "id": 147912517499,
-        "name": "installed-windows / upgrade-existing-install",
-        "status": "completed",
-        "conclusion": "success"
-      }
-    ],
-    "publisher_about_status": "merged",
-    "publisher_about_merge_sha": "217e8b3b6a5c13c469d8247f117b15bcf6e14cc2",
-    "publisher_viewport_status": "merged",
-    "publisher_viewport_merge_sha": "4dae1724193858afcff5e087e216c132e0981fc0",
-    "validated_pr_head": "574037c761f9aea891b25bfc1d2d7987546028bf",
-    "source_merge_sha": "bc5d896723cc66e0c8acc3da4a600c2c43365731",
-    "publisher_image_status": "merged",
-    "publisher_image_merge_sha": "1ab91c0140e3e6a789dd5d53fb39f8e048a188f0",
-    "release": {
-      "tag": "v3.0.236",
-      "release_id": 474484343,
-      "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.236",
-      "published_utc": "2026-12-08T23:49:34Z",
-      "windows_version": "3.0.236",
-      "android_version_preserved": "0.2.24",
-      "android_tag_preserved": "v3.0.235-android-v0.2.24",
-      "assets": 9,
-      "source_sha": "f700af1d471586e66bdfd8db6e99b90d5b520c10",
-      "source_run": 48188606152,
-      "source_workflows": {
-        "success": 15,
-        "total": 15
-      },
-      "source_merge_sha": "bc5d896723cc66e0c8acc3da4a600c2c43365731",
-      "publisher_intent_sha": "0b3c9661e76ce3d465f10684e89040740fc51d98",
-      "publisher_run": 48190246893,
-      "independent_verifier_run": 48190381352,
-      "publisher_result": "success",
-      "independent_verifier_result": "success",
-      "setup_sha256": "12d9d8a6e6c6eff1519eeff678c3e3c7dc3c9e4d91dfe7989369d4b5f25b0ee0",
-      "portable_sha256": "f62ca69764061ef497b394dfc6654c15ac123b44320c48485a53b071863d4fa8",
-      "visual_artifact": 16231785537,
-      "visual_zip_sha256": "dda290656445c2c3e895c21abcd6c36820fb26e94977bac54a6c1d0e56d9d30c",
-      "upgrade_artifact": 16231646917,
-      "upgrade_zip_sha256": "4bb1c10d28a63bb0b19b2edace99c5c755f96c3f455f5e73b0fe8edcf58cd803",
-      "authenticode": "certificate not configured",
-      "first_migration": "manual official Setup/Portable download and backup before update",
-      "physical_owner_acceptance": false,
-      "distribution_docs_commit": "bbb078ef733b09ccb7b5b5bdcde792cd86bf7612"
+      "preflight_run": 48301344034,
+      "independent_verifier_run": 48301344033,
+      "commits": [
+        "3b79de579abcd1a99c013b630709a4e2e97623f9",
+        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
+      ],
+      "files": 5,
+      "publication_intent": false,
+      "new_release_published": false
     },
-    "publisher_dependency_status": "merged",
-    "new_release_published": false
+    "previous_exact_installed_evidence": {
+      "head": "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "failed": 1
+      },
+      "native_run": 48300043374,
+      "build_job": 148289587990,
+      "upgrade_job": 148293699423,
+      "native_visual_job": 148293699372,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "cold_start": {
+        "samples": 238,
+        "white": 0,
+        "black": 0,
+        "content": 123,
+        "max_gap_ms": 111
+      },
+      "prior_start": {
+        "samples": 222,
+        "white": 0,
+        "black": 0,
+        "content": 81,
+        "max_gap_ms": 146
+      },
+      "upgraded": {
+        "samples": 222,
+        "white": 0,
+        "black": 0,
+        "content": 165,
+        "max_gap_ms": 243
+      },
+      "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
+      "visual_checks_passed": 9
+    },
+    "recovery_store_assertions": 55,
+    "prior_diagnostic": {
+      "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "failed": 1
+      },
+      "native_run": 48302105031,
+      "native_visual_job": 148299474412,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "failure": "Native checkpoint flush: conflicting-board",
+      "assertions": 36
+    }
   },
   "owner_feedback_4b": {
     "release": "v3.0.234-android-v0.2.23",
@@ -1917,5 +1319,1044 @@
     "design": "308×142 logical px native dark branded, focus/break accents, clock/progress, draggable, pause/resume, open, close mini only; tray toggle/reopen, same engine/audio, no second process",
     "status": "published_3.0.237",
     "completion_notice_pr": 255
+  },
+  "previous_granada_publication_2026_12_09": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "published_final_windows",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/252",
+    "candidate_sha": "f84afd216800d20acbe649c2cf76c95fd42b184c",
+    "commits": [
+      "574037c761f9aea891b25bfc1d2d7987546028bf",
+      "812a39ca42ea8637eb513f8b0cf2adc0810193c0"
+    ],
+    "previous_native_run": 48179489616,
+    "previous_native_job": 147878300992,
+    "previous_native_result": "Cannot read actual primary display mode before build; PowerShell null string suspected, explicit native pointer implemented; root cause needs runtime validation",
+    "split_build_run": 48180421921,
+    "split_build_job": 147881580600,
+    "split_build_result": "success",
+    "split_visual_job": 147883902682,
+    "split_upgrade_job": 147883902749,
+    "split_source_run": 48180421796,
+    "split_contract_tests_pass": 4,
+    "versioned_build_run": 48180704791,
+    "windows_version_target": "3.0.236",
+    "android_version_preserved": "0.2.24",
+    "legacy_update_source": "f215871229b262abe79b86efa87131692f25e0eb",
+    "legacy_update_blob": "fcc202bf8b73047a80587edf6c7ba184076ab7c1",
+    "legacy_update_result": "gzip CRC and size verified; source reads /releases/latest; first migration manual",
+    "publisher_pr": 27,
+    "publisher_sha": "1e4ac3407ecca032d52470d5252069ae95a7bd9d",
+    "publisher_merge_sha": "505ada64a0178ee2c3271add6066b6f9f76ef4b0",
+    "publisher_tests_distinct_pass": 50,
+    "publisher_ci": [
+      48180904446,
+      48180904348
+    ],
+    "latest_native_run": 48188606152,
+    "latest_source_run": 48188606251,
+    "latest_ui_run": 48188606278,
+    "latest_local_run": 48188606375,
+    "latest_zip_run": 48185193332,
+    "latest_ci_observed": {
+      "success": 15,
+      "total": 15,
+      "pending": 0,
+      "failed": 0
+    },
+    "public_stable": "v3.0.237",
+    "new_release_published": true,
+    "open_source_prs": 2,
+    "open_issues": 14,
+    "remaining": [
+      "physical owner Windows installation/visual/audio/data acceptance",
+      "real provider accounts and remaining integral acceptance; Android parked"
+    ],
+    "native_gate_followup": {
+      "prior_source": "cfe777e6757b014324c87f2d6b16e8b5e61da4d0",
+      "prior_run": 48180421921,
+      "visual_job": 147883902682,
+      "visual_result": "success",
+      "viewport_pixels": [
+        [
+          1484,
+          911
+        ],
+        [
+          1184,
+          761
+        ]
+      ],
+      "visual_artifact": 16225619577,
+      "upgrade_job": 147883902749,
+      "upgrade_result": "success",
+      "upgrade_path": "3.0.234 to 3.0.235",
+      "upgrade_artifact": 16227176662,
+      "physical_acceptance": false
+    },
+    "publisher_about_gate": {
+      "pr": 28,
+      "sha": "37789508df3bdb3459cd328233855808ef3633af",
+      "run": 48183257038,
+      "ci": [
+        {
+          "name": "Windows-only publisher preflight",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "negative_cases": 7,
+      "status": "merged",
+      "reason": "Existing verifier accepted manifest without native About metrics; validate both identities and bind to measured viewports.",
+      "merge_sha": "217e8b3b6a5c13c469d8247f117b15bcf6e14cc2",
+      "offline_test_counts": [
+        31,
+        5,
+        11
+      ],
+      "local_targeted_checks": 8
+    },
+    "versioned_native_proof": {
+      "sha": "1d6ffa860eb2beaaf3cbaf0ee8118a112e8d420a",
+      "run": 48180704791,
+      "visual_job": 147887591784,
+      "visual_artifact": 16228945788,
+      "visual_zip_sha256": "a9084588e1e36d02c8a411cba150bd9cf674751386ded1d4c191fc3afb268f9c",
+      "upgrade_job": 147887591821,
+      "upgrade_artifact": 16227237593,
+      "upgrade_zip_sha256": "c1b0ee244d47939b7d1d717d9e48c51189eede98baa3fbd0e8993fef659b26d4",
+      "result": "success",
+      "upgrade_from": "3.0.235",
+      "upgrade_to": "3.0.236",
+      "profile_files_verified": 3,
+      "review": "Four screenshots reviewed; compact captures start scrolled and omit upper content; later fixed About/scroll reset needs exact final runtime. No physical acceptance."
+    },
+    "prior_green_rejected_visual": {
+      "sha": "54284154b0afe5b7655039f96da1b08ea76ac95f",
+      "run": 48181859719,
+      "ci_success": 21,
+      "visual_artifact": 16228009608,
+      "visual_zip_sha256": "fc0638e9fddc7c496d8ece86e644428a26327b642bc1d860840258f93f6074d7",
+      "upgrade_artifact": 16227779806,
+      "upgrade_zip_sha256": "edc698fb0dbffc82465f77dc9bac3c30d6c95cf4fac78b0a9fb2b54e45b6b1c0",
+      "upgrade_result": "success",
+      "visual_review": "rejected: wide and compact About captures show Dashboard; identity below viewport",
+      "profile_files_verified": 3,
+      "physical_acceptance": false
+    },
+    "publisher_viewport_gate": {
+      "pr": 29,
+      "head": "812a39ca42ea8637eb513f8b0cf2adc0810193c0",
+      "merge_sha": "4dae1724193858afcff5e087e216c132e0981fc0",
+      "run": 48185314540,
+      "tests": [
+        35,
+        5,
+        11
+      ],
+      "status": "merged"
+    },
+    "source_merge_sha": "bc5d896723cc66e0c8acc3da4a600c2c43365731",
+    "source_intent_sha": "f700af1d471586e66bdfd8db6e99b90d5b520c10",
+    "source_pr_ci": {
+      "success": 21,
+      "total": 21,
+      "failed": 0
+    },
+    "source_pr_native_run": 48185193485,
+    "source_pr_visual_artifact": 16227154748,
+    "source_pr_visual_zip_sha256": "3a7ee2ee815b0f5ab8b7d235d37f57281b3a442442f16cbbd111b7dcaaf89028",
+    "source_pr_upgrade_artifact": 16229506914,
+    "source_pr_upgrade_zip_sha256": "0631e74411ad9f81692763454bad4fe912b6e98cb2ebd0d66084cdf7d7f49afc",
+    "source_pr_setup_sha256": "45051f6b1c04ba6592e2b80ededcee68f06e01ef27c832b0eac8348df670795c",
+    "source_pr_review": "actual four PNG decoded and verified, About anchors visible both sizes, minor floating control overlay on compact lower legal metadata; not owner acceptance",
+    "source_pr_upgrade": "PASS 3.0.235→3.0.236, three profile files and synthetic backup preserved",
+    "source_intent_published": true,
+    "publisher_image_gate": {
+      "pr": 30,
+      "head": "fb6575bd861571781fcffd8e9109a973fadb3ef1",
+      "merge_sha": "1ab91c0140e3e6a789dd5d53fb39f8e048a188f0",
+      "run": 48188961189,
+      "tests": [
+        38,
+        5,
+        11
+      ],
+      "status": "merged",
+      "negative_cases": 3
+    },
+    "historical_pr_62": {
+      "status": "closed_superseded_no_merge",
+      "head": "f0e8cee08d585758ae7895326d36b361e94f26f6",
+      "comment": 7534906693
+    },
+    "publisher_first_failure": {
+      "intent": "ee2896f7cbb2752b8432499e5f6fead81581e748",
+      "run": 48189938199,
+      "reason": "ModuleNotFoundError PIL before decoder setup; no release created",
+      "fix_pr": 31,
+      "fix_sha": "2caa5575af7b8cd17902a76383129d635649e202",
+      "fix_merge": "d928ee5e25521f9d73555708377e28f2ca541c8a",
+      "preflight_run": 48190100831,
+      "preflight_tests": 55,
+      "verifier_run": 48190100874,
+      "verifier_tests": 22
+    },
+    "release": {
+      "tag": "v3.0.237",
+      "release_id": 475022951,
+      "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
+      "published_utc": "2026-12-09T10:38:31Z",
+      "windows_version": "3.0.237",
+      "android_version_preserved": "0.2.24",
+      "android_tag_preserved": "v3.0.235-android-v0.2.24",
+      "assets": 9,
+      "source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
+      "source_run": 48281504191,
+      "source_workflows": {
+        "success": 15,
+        "total": 15
+      },
+      "source_merge_sha": "1d66ae0ecc19e04472034dbbef10877ee1967b1e",
+      "publisher_intent_sha": "205835f565cdb6fb3847ef7300a34a6c5a8f37fd",
+      "publisher_run": 48283013829,
+      "publisher_result": "success",
+      "independent_verifier_run": 48283245124,
+      "independent_verifier_result": "SUCCESS",
+      "setup_sha256": "3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
+      "portable_sha256": "bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
+      "asset_digests": {
+        "AppBundle.zip": "sha256:c66362affdcbec52e235da7e8af7974ca316848b906e7f1d915ee0486fcc5fa0",
+        "MichelsLife-Portable-v3.0.237.exe": "sha256:bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
+        "MichelsLife-Portable-v3.0.237.exe.sha256": "sha256:85784aa6d71d8bb736dcf7e27aa6ff7aa80c6e9b777d6e693c91d8d8f3a6b599",
+        "MichelsLife-Setup-v3.0.237.exe": "sha256:3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
+        "MichelsLife-Setup-v3.0.237.exe.sha256": "sha256:59db6eec47164eb9333b64aece5d88c4173d5ee22e089419f254155f1db57583",
+        "MichelsLife-v3.0.237.exe": "sha256:bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
+        "MichelsLife-v3.0.237.exe.sha256": "sha256:9b773a23c1f18840a8d9e87a8c1c758b06b28212faa8fb4e845fcbd3485f451e",
+        "michels_life_icon.ico": "sha256:abf2f46212ee3e0e54bd0a59bd76bd5185d3d7162ed8e17460a73ee66f5c908e",
+        "release-provenance.json": "sha256:525ae4c6656d64467a3d95f43a250c7c33de4c200cd7deb9aa6cc8bc6d6b2bc4"
+      },
+      "visual_artifact": 16273475393,
+      "visual_zip_sha256": "b5fe102a93deeea6a5402f018f90127aee3a0d664f65a4c1b70ab77fa8015afd",
+      "upgrade_artifact": 16272092370,
+      "upgrade_zip_sha256": "0e1c4d4b81b0288ef85caf7b332b17d27a6b88bd8e93bee0a4b68fec8dc08a37",
+      "notice_capture_sha256": "65acba359d98adc8b3b8903abd4bbbe9fe8e913ba66f884049c825219f6f704a",
+      "mini_capture_sha256": "5a533709b219ce85848285f958eadcf226f69e9e9d9249ef20192a8ae1cc532c",
+      "startup": {
+        "prior": {
+          "samples": 240,
+          "white": 48,
+          "black": 0,
+          "content": 152,
+          "max_gap_ms": 147
+        },
+        "cold": {
+          "samples": 229,
+          "white": 0,
+          "black": 0,
+          "content": 102,
+          "max_gap_ms": 177
+        },
+        "updated": {
+          "samples": 239,
+          "white": 0,
+          "black": 0,
+          "content": 185,
+          "max_gap_ms": 183
+        }
+      },
+      "profile_files_verified": 3,
+      "synthetic_backup_preserved": true,
+      "authenticode": "certificate not configured",
+      "physical_owner_acceptance": false
+    },
+    "working_candidate": {
+      "date": "2026-12-08",
+      "candidate_version": "3.0.237",
+      "head": "f84afd216800d20acbe649c2cf76c95fd42b184c",
+      "pr": 252,
+      "issues": [
+        251,
+        253
+      ],
+      "state": "integrated_exact_main_pending",
+      "source_run": 48196164366,
+      "native_run": 48196164537,
+      "baseline": "v3.0.236",
+      "startup_only_pass": {
+        "sha": "f42b0175d29e8098bb07a2f653761f5fe6a782f8",
+        "run": 48192547632,
+        "workflows": "5/5",
+        "native_artifact": 16232740769,
+        "upgrade_artifact": 16232985331,
+        "elapsed_ms": 4667,
+        "profile_files_verified": 3
+      },
+      "mini_prior": {
+        "sha": "dbe564a3ae408fbb089212cd7b7df5cdad263c31",
+        "run": 48194823042,
+        "passed_checks": [
+          "native-floating-focus-pause-resume-dismiss-restore-hide",
+          "native-floating-focus-close-keeps-app-and-session"
+        ],
+        "later_failure": "Home navigation not clickable; actual immersive minimize added 7718f161; no screenshot review yet"
+      },
+      "baseline_observation": {
+        "sha": "cd85911817ff251cef71c9f81e17f91e91de3f3d",
+        "run": 48195250296,
+        "artifact": 16234071304,
+        "archive_sha256": "02bceedad8e66843ee08e73d7acbfdc4546445da53b2b450693e54b2c2961338",
+        "samples": 10,
+        "white": 1,
+        "black": 0,
+        "max_gap_ms": 2296,
+        "coverage_ok": false,
+        "fix": "f84afd21 single BitBlt and memory pixel reads; unchanged 12 samples/1500ms gate"
+      },
+      "destination": {
+        "pr": 32,
+        "head": "75e312c123d63e1bb1120f37ff3d15d650e820da",
+        "merge": "6ee70c0045bd66228972296b94c6d59a5f856169",
+        "runs": [
+          48195627132,
+          48195627226
+        ],
+        "preflight_tests": 65,
+        "status": "merged"
+      },
+      "design": "308×142 logical px native dark branded, focus/break accents, clock/progress, draggable, pause/resume, open, close mini only; tray toggle/reopen, same engine/audio, no second process",
+      "publication": false,
+      "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes",
+      "merge_sha": "1b14c075641890806f362692b66aa5b4f5e9945f",
+      "source_intent_sha": "32f00fafb31fa62254e924db95cd180748985aff",
+      "main_native_run": 48197493996,
+      "status": "integrated_exact_main_pending",
+      "pr_workflows": {
+        "success": 6,
+        "total": 6
+      },
+      "visual_artifact": 16232608920,
+      "visual_archive_sha256": "94bba7ede35aa97b58849c8dc02a78ec7a947b48f0557ab309e2c8f7cbb5b38e",
+      "upgrade_artifact": 16234167320,
+      "upgrade_archive_sha256": "7ae53a7232b345faeaf3829a1b1c20595d9795d9c11ce92bfd54f2ee0ae3107d",
+      "setup_sha256": "e51037bd7db3879d463aaa0f7b5ce6c3acd12605f28317321e0f25f88cc5c925",
+      "startup": {
+        "prior": {
+          "samples": 229,
+          "white": 50,
+          "black": 0,
+          "max_gap_ms": 118
+        },
+        "cold": {
+          "samples": 238,
+          "white": 0,
+          "black": 0,
+          "max_gap_ms": 109
+        },
+        "upgraded": {
+          "samples": 227,
+          "white": 0,
+          "black": 0,
+          "max_gap_ms": 274
+        }
+      },
+      "native_review": "Five PNGs decoded/hash verified; mini 308x142, pause/open/X visible; About identity wide/compact. Preexisting compact legal overlay persists; capture English, source Spanish labels. No physical acceptance.",
+      "upgrade": "3.0.236→3.0.237 installed; three profile files and synthetic backup preserved",
+      "public_release": "v3.0.236",
+      "new_release_published": false,
+      "physical_acceptance": false
+    },
+    "offline_backup_integrity": {
+      "pr": 254,
+      "sha": "fb04eca5aa319d58686b4db29927eaecd15bdc66",
+      "state": "merged",
+      "regression_methods_added": 9,
+      "preflight_run": 48198316433,
+      "converter_run": 48198316471,
+      "real_data_used": false,
+      "preflight_result": "success_15_tests",
+      "head": "fb04eca5aa319d58686b4db29927eaecd15bdc66",
+      "merge": "ccedf570ba13a6ecbd1b46ee58e00a859b02f0fd",
+      "converter_combined_tests": 44,
+      "app_restore_contract": "PASS",
+      "result": "merged after all applicable PR workflows passed"
+    },
+    "exact_main_observed": {
+      "source_sha": "32f00fafb31fa62254e924db95cd180748985aff",
+      "run": 48197493996,
+      "workflows_passed": 14,
+      "workflows_total": 15,
+      "native_build": "success",
+      "native_visual_job": "success_false_green",
+      "native_upgrade": "in_progress_at_cut",
+      "visual_artifact": 16235125937,
+      "visual_zip_sha256": "7ac2b6ba7e75aba03b0f31fd70c279299f3b020ccf44d09b05e9cce98f3f4a02",
+      "setup_sha256": "795c3a739b15f1c527a49c529ec0b0bd0e1d94f011a32e4477d1e4acca585864",
+      "cold": {
+        "samples": 242,
+        "content": 0,
+        "white": 0,
+        "black": 0,
+        "max_gap_ms": 125,
+        "coverage_ok": false,
+        "clean": false
+      },
+      "cause": "fixed 18s sampling stopped while on cover; pwsh child threw but workflow omitted immediate exit check, later visual probe succeeded; why cold cover remained beyond 18s not proven",
+      "publication": "blocked; never use this run as full clean startup evidence",
+      "success": 14,
+      "total": 15,
+      "pending": 1,
+      "failed_evidence": 1
+    },
+    "granada_completion_and_privacy": {
+      "date": "2026-12-08",
+      "progress_before": 53,
+      "progress_after": 53,
+      "verified": 8,
+      "total": 15,
+      "release": "v3.0.236",
+      "new_release_published": false,
+      "integrated_backup": {
+        "pr": 254,
+        "head": "fb04eca5aa319d58686b4db29927eaecd15bdc66",
+        "merge": "ccedf570ba13a6ecbd1b46ee58e00a859b02f0fd",
+        "preflight_run": 48198316433,
+        "converter_run": 48198316471,
+        "converter_combined_tests": 44,
+        "app_restore_contract": "PASS",
+        "result": "merged after all applicable PR workflows passed"
+      },
+      "candidate_rejected": {
+        "source_sha": "32f00fafb31fa62254e924db95cd180748985aff",
+        "run": 48197493996,
+        "workflows_passed": 14,
+        "workflows_total": 15,
+        "native_build": "success",
+        "native_visual_job": "success_false_green",
+        "native_upgrade": "in_progress_at_cut",
+        "visual_artifact": 16235125937,
+        "visual_zip_sha256": "7ac2b6ba7e75aba03b0f31fd70c279299f3b020ccf44d09b05e9cce98f3f4a02",
+        "setup_sha256": "795c3a739b15f1c527a49c529ec0b0bd0e1d94f011a32e4477d1e4acca585864",
+        "cold": {
+          "samples": 242,
+          "content": 0,
+          "white": 0,
+          "black": 0,
+          "max_gap_ms": 125,
+          "coverage_ok": false,
+          "clean": false
+        },
+        "cause": "fixed 18s sampling stopped while on cover; pwsh child threw but workflow omitted immediate exit check, later visual probe succeeded; why cold cover remained beyond 18s not proven",
+        "publication": "blocked; never use this run as full clean startup evidence"
+      },
+      "windows_followup": {
+        "pr": 255,
+        "head": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+        "prior_failed_head": "f2229b116fd0163186ca30e6474ddda00efc4225",
+        "prior_repair": "4555c1180f21eceae19e0847dd90519db1d97298",
+        "prior_regression_runs": [
+          48200833430,
+          48200833524
+        ],
+        "native_run": 48201812808,
+        "source_run": 48201812653,
+        "state": "draft_source_and_focus_pass_native_and_ui_pending",
+        "scope": "notification, actual startup evidence verdict and immediate child process exit guard; 90s cap, final three content frames, same flash/coverage thresholds, 8 synthetic PowerShell cases",
+        "source_result": "success",
+        "focus_result": "success",
+        "powershell_regression_tests_passed": 8,
+        "windows_shell_compile": "success_0_errors_3_warnings",
+        "shell_job": 147955746702
+      },
+      "privacy_followup": {
+        "pr": 256,
+        "head": "9a6728eca3761b19ab832c7d4d10ddbf2601bdd3",
+        "preflight_run": 48201363454,
+        "converter_run": 48201363269,
+        "status": "dedicated_ci_and_source_pass_ui_pending",
+        "scope": "shared normalized credential names, structured local storage JSON checks, missing missions, huge XP, bounded version metadata; seven regression methods",
+        "preflight_tests": 19,
+        "converter_combined_tests": 51,
+        "app_restore_contract": "PASS",
+        "source_run": 48201363439,
+        "source_result": "success"
+      },
+      "sources": {
+        "pr": 250,
+        "head": "50817aeae44f0d325cad45037c1486f392afc552",
+        "run": 48201043570,
+        "status": "current combined tree UI validation pending; historic Holiday season untranslated, main translation exists and prior exact UI green; archived modules unchanged",
+        "source_run": 48201043668,
+        "source_result": "success"
+      },
+      "inventory": {
+        "before": {
+          "open_prs": 5,
+          "drafts": 3,
+          "issues": 14,
+          "stacked": 0
+        },
+        "after": {
+          "open_prs": 5,
+          "drafts": 3,
+          "issues": 14,
+          "stacked": 0
+        },
+        "merged": 1,
+        "new_prs": 1,
+        "closed_issues": 0,
+        "android_parked": [
+          244,
+          166
+        ]
+      },
+      "physical_acceptance": false,
+      "private_data_used": false,
+      "claim": "central inspected no active Life claim; no CLI claim because local checkout unavailable; no external agents"
+    },
+    "windows_convergence_20261209": {
+      "date": "2026-12-09",
+      "progress_before": 53,
+      "progress_after": 53,
+      "verified": 8,
+      "total": 15,
+      "new_release_published": true,
+      "public_windows": "v3.0.237",
+      "preserved_android": "v3.0.235-android-v0.2.24",
+      "integrations": [
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 256,
+          "head": "9a6728eca3761b19ab832c7d4d10ddbf2601bdd3",
+          "merge": "bd11a941d0ecbf3f6d1b7636008dd115e5b3e40e",
+          "applicable_workflows": "5/5 success",
+          "combined_tests": 51,
+          "preflight_tests": 19,
+          "real_provider_verified": false
+        },
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 250,
+          "head": "50817aeae44f0d325cad45037c1486f392afc552",
+          "merge": "9dc6d21283b6d73f692c7da0cf86b1756f774567",
+          "applicable_workflows": "3/3 success",
+          "archived_modules_verified": 8
+        },
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 255,
+          "head": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+          "merge": "1d66ae0ecc19e04472034dbbef10877ee1967b1e",
+          "workflows": "6/6 success",
+          "native_run": 48201812808,
+          "upgrade_cancelled_job": 147959189852,
+          "rerun_job": 148222597929,
+          "upgrade_result": "success"
+        },
+        {
+          "repo": "michels-lab/michel-s-life-releases",
+          "pr": 33,
+          "head": "35b920ca464bc3218947b19259bd89c0f3f605c8",
+          "merge": "33b466614d489b7c15394698a21a54921628d04b",
+          "workflows": "2/2 success",
+          "runs": [
+            48281149485,
+            48281149535
+          ],
+          "combined_tests": 73
+        }
+      ],
+      "native": {
+        "source": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+        "visual_artifact": 16236662877,
+        "visual_zip_sha256": "ea02196679447c0008a7183737e6db700728f2567df5cab5bb632034eeb06178",
+        "upgrade_artifact": 16270959017,
+        "upgrade_zip_sha256": "0744a8fb53cba5e684671c9bb8900f72bdadee6671c7a627b58c2c9338220f24",
+        "setup_sha256": "620498ed3c772f42dabbef7b5a0873a67e28a2b90df35a49dea9cf08cc7f1635",
+        "portable_sha256": "1c119043dbbd2ce9fea35e376ad08d44862e5a7d23bf24b992874170a8b9c4a1",
+        "six_pngs_hash_decode_review": true,
+        "mini": {
+          "width": 308,
+          "height": 142,
+          "sha256": "5a533709b219ce85848285f958eadcf226f69e9e9d9249ef20192a8ae1cc532c"
+        },
+        "notice": {
+          "width": 360,
+          "height": 160,
+          "sha256": "65acba359d98adc8b3b8903abd4bbbe9fe8e913ba66f884049c825219f6f704a",
+          "navy": 4487,
+          "cyan": 499,
+          "review": "visible topmost English native notice; both real completion checkpoints and break distinction; no duplicate event; owner Spanish visual/audio not physical tested"
+        },
+        "startup": {
+          "prior": {
+            "samples": 228,
+            "white": 51,
+            "black": 0,
+            "content": 138,
+            "max_gap_ms": 214
+          },
+          "cold": {
+            "samples": 227,
+            "white": 0,
+            "black": 0,
+            "content": 85,
+            "max_gap_ms": 167
+          },
+          "updated": {
+            "samples": 221,
+            "white": 0,
+            "black": 0,
+            "content": 159,
+            "max_gap_ms": 323
+          }
+        },
+        "final_three_content": true,
+        "upgrade_profile_files": 3,
+        "synthetic_backup_preserved": true,
+        "compact_about_lower_legal_overlap": "preexisting; persists"
+      },
+      "exact_main": {
+        "sha": "a6e181e499851116f0852d189db28077a3e2d424",
+        "run": 48281504191,
+        "success": 15,
+        "total": 15,
+        "pending": 0,
+        "failed": 0
+      },
+      "inventory": {
+        "source_before": 5,
+        "source_after": 2,
+        "drafts_before": 3,
+        "drafts_after": 1,
+        "stacked": 0,
+        "issues_before": 14,
+        "issues_after": 14,
+        "destination_before": 0,
+        "destination_after": 0,
+        "source_merged": 4,
+        "destination_new_and_merged": 1,
+        "android_parked": [
+          244,
+          166
+        ],
+        "source_new": 1
+      },
+      "private_data_used": false,
+      "physical_owner_acceptance": false,
+      "claims": "central consulted; no Life claim active; no CLI claim or separate agents",
+      "release": {
+        "tag": "v3.0.237",
+        "release_id": 475022951,
+        "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
+        "published_utc": "2026-12-09T10:38:31Z",
+        "windows_version": "3.0.237",
+        "android_version_preserved": "0.2.24",
+        "android_tag_preserved": "v3.0.235-android-v0.2.24",
+        "assets": 9,
+        "source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
+        "source_run": 48281504191,
+        "source_workflows": {
+          "success": 15,
+          "total": 15
+        },
+        "source_merge_sha": "1d66ae0ecc19e04472034dbbef10877ee1967b1e",
+        "publisher_intent_sha": "205835f565cdb6fb3847ef7300a34a6c5a8f37fd",
+        "publisher_run": 48283013829,
+        "publisher_result": "success",
+        "independent_verifier_run": 48283245124,
+        "independent_verifier_result": "SUCCESS",
+        "setup_sha256": "3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
+        "portable_sha256": "bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
+        "asset_digests": {
+          "AppBundle.zip": "sha256:c66362affdcbec52e235da7e8af7974ca316848b906e7f1d915ee0486fcc5fa0",
+          "MichelsLife-Portable-v3.0.237.exe": "sha256:bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
+          "MichelsLife-Portable-v3.0.237.exe.sha256": "sha256:85784aa6d71d8bb736dcf7e27aa6ff7aa80c6e9b777d6e693c91d8d8f3a6b599",
+          "MichelsLife-Setup-v3.0.237.exe": "sha256:3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
+          "MichelsLife-Setup-v3.0.237.exe.sha256": "sha256:59db6eec47164eb9333b64aece5d88c4173d5ee22e089419f254155f1db57583",
+          "MichelsLife-v3.0.237.exe": "sha256:bda808651962d05477d01bdf0d54d735cbaac8cde6975f9a30ac1fe8d470ebb3",
+          "MichelsLife-v3.0.237.exe.sha256": "sha256:9b773a23c1f18840a8d9e87a8c1c758b06b28212faa8fb4e845fcbd3485f451e",
+          "michels_life_icon.ico": "sha256:abf2f46212ee3e0e54bd0a59bd76bd5185d3d7162ed8e17460a73ee66f5c908e",
+          "release-provenance.json": "sha256:525ae4c6656d64467a3d95f43a250c7c33de4c200cd7deb9aa6cc8bc6d6b2bc4"
+        },
+        "visual_artifact": 16273475393,
+        "visual_zip_sha256": "b5fe102a93deeea6a5402f018f90127aee3a0d664f65a4c1b70ab77fa8015afd",
+        "upgrade_artifact": 16272092370,
+        "upgrade_zip_sha256": "0e1c4d4b81b0288ef85caf7b332b17d27a6b88bd8e93bee0a4b68fec8dc08a37",
+        "notice_capture_sha256": "65acba359d98adc8b3b8903abd4bbbe9fe8e913ba66f884049c825219f6f704a",
+        "mini_capture_sha256": "5a533709b219ce85848285f958eadcf226f69e9e9d9249ef20192a8ae1cc532c",
+        "startup": {
+          "prior": {
+            "samples": 240,
+            "white": 48,
+            "black": 0,
+            "content": 152,
+            "max_gap_ms": 147
+          },
+          "cold": {
+            "samples": 229,
+            "white": 0,
+            "black": 0,
+            "content": 102,
+            "max_gap_ms": 177
+          },
+          "updated": {
+            "samples": 239,
+            "white": 0,
+            "black": 0,
+            "content": 185,
+            "max_gap_ms": 183
+          }
+        },
+        "profile_files_verified": 3,
+        "synthetic_backup_preserved": true,
+        "authenticode": "certificate not configured",
+        "physical_owner_acceptance": false
+      },
+      "backup_comparison": {
+        "pr": 257,
+        "head": "535794e58a895830eef4a5e720f40ad3359ac9dd",
+        "state": "merged",
+        "preflight_run": 48282488577,
+        "preflight_tests": 26,
+        "converter_run": 48282488451,
+        "combined_tests": 58,
+        "source_run": 48282488387,
+        "source_result": "success",
+        "ui_run": 48282488390,
+        "android_ui_run": 48282488365,
+        "applicable_pass": 5,
+        "scope": "Journal and canonical shared preference diff without raw text or per-key hashes; partial absence not loss; ambiguous board no delta; shared allowlist parser",
+        "real_data_used": false,
+        "merge": "ddcf69debc0ce12cd611ca43791ba041283145e2",
+        "ui_result": "success",
+        "android_browser_regression": "success"
+      }
+    },
+    "backup_comparison": {
+      "pr": 257,
+      "head": "535794e58a895830eef4a5e720f40ad3359ac9dd",
+      "state": "merged",
+      "preflight_run": 48282488577,
+      "preflight_tests": 26,
+      "converter_run": 48282488451,
+      "combined_tests": 58,
+      "source_run": 48282488387,
+      "source_result": "success",
+      "ui_run": 48282488390,
+      "android_ui_run": 48282488365,
+      "applicable_pass": 5,
+      "scope": "Journal and canonical shared preference diff without raw text or per-key hashes; partial absence not loss; ambiguous board no delta; shared allowlist parser",
+      "real_data_used": false,
+      "merge": "ddcf69debc0ce12cd611ca43791ba041283145e2",
+      "ui_result": "success",
+      "android_browser_regression": "success"
+    }
+  },
+  "owner_feedback_2026_12_09": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "7b1b40222937c4506f3932f8362e975ddac1d419",
+    "baseline": "v3.0.237",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 7,
+    "changed_files": 25,
+    "additions": 751,
+    "deletions": 39,
+    "issues": [
+      251,
+      253,
+      224,
+      258
+    ],
+    "deliverables": [
+      "Native splash with official product icon and embedded Lab mark, title and credit; actual HWND cover sampling and captured evidence",
+      "Expanded 360x218 logical-pixel mini with text bounds checks and shared audio transport",
+      "Visible main Pomodoro previous/next, volume, position, mode and collection",
+      "Periodic account-bound native recovery checkpoint outside WebView2, two atomic verified generations, explicit safe restore",
+      "Persistent per-scope review markers and byte-verified preservation before explicitly resuming rotation"
+    ],
+    "latest_ci_observed": {
+      "success": 0,
+      "total": 20,
+      "pending": 20,
+      "failed": 0
+    },
+    "source_run": 48291984902,
+    "native_run": 48291985130,
+    "ui_run": 48291984550,
+    "restore_run": 48291984454,
+    "prior_evidence": {
+      "head": "95e92a772a3a123501fb48e9c3c4a7abd6e9b9cc",
+      "source_run": 48290052404,
+      "source": "success",
+      "classical_run": 48290053801,
+      "classical": "success",
+      "native_run": 48290052484,
+      "build_job": 148254832673,
+      "build": "success",
+      "native_visual": "queued",
+      "native_upgrade": "queued"
+    },
+    "prior_additional_evidence": {
+      "head": "4b5f06b73ccf531d236da974e97cc58ce11454c4",
+      "immersive": 48290954784,
+      "quick_audio": 48290954751,
+      "alarms": 48290954835,
+      "android_shared_daily": 48290955074,
+      "test_zip": 48290954643,
+      "result": "success; older SHA only"
+    },
+    "remaining": [
+      "Exact final CI, installed visual and upgrade artifacts, real screenshot review including text/DPI and audio transport",
+      "Recovery before first periodic capture and actual profile deletion/reopen in installed Windows; explicit review/resume across restart and retrieve preserved generations",
+      "Independent authoritative data storage, local device-only state and imported IndexedDB audio not yet migrated; real CCleaner acceptance pending",
+      "Next version 3.0.238 source and publisher pin/manifest updates, upgrade from 3.0.237, exact main and independent release verification",
+      "Physical Windows and provider acceptance; Android suspended"
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Central checked; no active Life claim at start. No CLI claim or external agents."
+  },
+  "previous_recovery_granada_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "7b1b40222937c4506f3932f8362e975ddac1d419",
+    "baseline": "v3.0.237",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 7,
+    "changed_files": 25,
+    "additions": 751,
+    "deletions": 39,
+    "issues": [
+      251,
+      253,
+      224,
+      258
+    ],
+    "deliverables": [
+      "Native splash with official product icon and embedded Lab mark, title and credit; actual HWND cover sampling and captured evidence",
+      "Expanded 360x218 logical-pixel mini with text bounds checks and shared audio transport",
+      "Visible main Pomodoro previous/next, volume, position, mode and collection",
+      "Periodic account-bound native recovery checkpoint outside WebView2, two atomic verified generations, explicit safe restore",
+      "Persistent per-scope review markers and byte-verified preservation before explicitly resuming rotation"
+    ],
+    "latest_ci_observed": {
+      "success": 0,
+      "total": 20,
+      "pending": 20,
+      "failed": 0
+    },
+    "source_run": 48291984902,
+    "native_run": 48291985130,
+    "ui_run": 48291984550,
+    "restore_run": 48291984454,
+    "prior_evidence": {
+      "head": "95e92a772a3a123501fb48e9c3c4a7abd6e9b9cc",
+      "source_run": 48290052404,
+      "source": "success",
+      "classical_run": 48290053801,
+      "classical": "success",
+      "native_run": 48290052484,
+      "build_job": 148254832673,
+      "build": "success",
+      "native_visual": "queued",
+      "native_upgrade": "queued"
+    },
+    "prior_additional_evidence": {
+      "head": "4b5f06b73ccf531d236da974e97cc58ce11454c4",
+      "immersive": 48290954784,
+      "quick_audio": 48290954751,
+      "alarms": 48290954835,
+      "android_shared_daily": 48290955074,
+      "test_zip": 48290954643,
+      "result": "success; older SHA only"
+    },
+    "remaining": [
+      "Exact final CI, installed visual and upgrade artifacts, real screenshot review including text/DPI and audio transport",
+      "Recovery before first periodic capture and actual profile deletion/reopen in installed Windows; explicit review/resume across restart and retrieve preserved generations",
+      "Independent authoritative data storage, local device-only state and imported IndexedDB audio not yet migrated; real CCleaner acceptance pending",
+      "Next version 3.0.238 source and publisher pin/manifest updates, upgrade from 3.0.237, exact main and independent release verification",
+      "Physical Windows and provider acceptance; Android suspended"
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Central checked; no active Life claim at start. No CLI claim or external agents."
+  },
+  "previous_granada_recovery_diagnostic_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 13,
+    "changed_files": 32,
+    "additions": 1090,
+    "deletions": 65,
+    "commits_this_granada": [
+      "4912dd0a527a8cb5917466788c54917063589765",
+      "506b80a4c0a33c623bf2f30ad0870cf95aac396b",
+      "a307d2462af25d907e3253ab08ecd7a3fc9b7f00",
+      "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
+      "d3417c9a99de3cc0ffac48d94907ce1e74a351cf"
+    ],
+    "issues": [
+      251,
+      253,
+      224,
+      258
+    ],
+    "deliverables": [
+      "Account-scoped current and preserved generation selector; date and integrity checks; path traversal rejected",
+      "Reject corrupt sole previous, preserve valid survivor, restrict reparse points and keep original archive time",
+      "Initial 2s readiness polling, serialized final capture, navigation-epoch protection and guarded copy selection",
+      "Installed WebView2 Local Storage/IndexedDB cleaning only inside disposable synthetic probe, canonical mission/XP/Journal restore and reload gate; UI import transaction covered separately",
+      "3.0.238 source version contract and actual previous release Setup/sidecar digest pin",
+      "Destination publisher and independent verifier reject missing native recovery/brand evidence, pin 3.0.237 Setup/Portable; exact draft CI 2/2 PASS",
+      "Bounded checkpoint failure diagnostics and real fixture eligibility checks; does not claim root cause fixed"
+    ],
+    "latest_ci_observed": {
+      "success": 12,
+      "total": 20,
+      "pending": 8,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48302105155,
+    "native_run": 48302105031,
+    "ui_run": 48302104737,
+    "restore_run": 48302105083,
+    "prior_evidence": {
+      "head": "488c344049928b58fcd0319043f474d28b719bdf",
+      "workflows": {
+        "success": 20,
+        "total": 20
+      },
+      "source_run": 48294420270,
+      "native_run": 48294420300,
+      "native_jobs": {
+        "build": 148269952182,
+        "upgrade": 148272143221,
+        "visual": 148272143283
+      },
+      "recovery_assertions": 27,
+      "cold_start": {
+        "samples": 221,
+        "white": 0,
+        "black": 0,
+        "content": 103,
+        "max_gap_ms": 371
+      },
+      "upgraded": {
+        "samples": 237,
+        "white": 0,
+        "black": 0,
+        "content": 183,
+        "max_gap_ms": 206
+      },
+      "limit": "old 3.0.237-labelled candidate, upgrade predecessor 3.0.236; no new native cleanup test yet"
+    },
+    "intermediate_evidence": {
+      "head": "4912dd0a527a8cb5917466788c54917063589765",
+      "source_run": 48298793434,
+      "recovery_assertions": 35,
+      "native_run": 48298796991,
+      "native_result": "success",
+      "test_zip": 48298793282,
+      "test_zip_result": "success",
+      "limit": "before new native cleanup gate and 3.0.238 versioning"
+    },
+    "remaining": [
+      "Diagnose installed recovery failure from bounded outcome, verify new exact native run; review actual screenshots, reconcile main before merge.",
+      "Actual full profile folder deletion and process restart, confirmed native restore UI and explicit resume across restart; CCleaner real not tested",
+      "Independent authoritative data store, device-local alarms/preferences and imported personal IndexedDB media not yet migrated; periodic crash window remains",
+      "Publisher #34 draft exact CI 2/2 PASS; reconcile main and merge only after source/P0 acceptance; independent verification of actual 3.0.238 publication still pending; no release intent.",
+      "Physical Windows and real provider acceptance; Android suspended"
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Central consulted; no active Life claim; no CLI claim or external agents.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
+      },
+      "preflight_run": 48301344034,
+      "independent_verifier_run": 48301344033,
+      "commits": [
+        "3b79de579abcd1a99c013b630709a4e2e97623f9",
+        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
+      ],
+      "files": 5,
+      "publication_intent": false,
+      "new_release_published": false
+    },
+    "previous_exact_installed_evidence": {
+      "head": "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "failed": 1
+      },
+      "native_run": 48300043374,
+      "build_job": 148289587990,
+      "upgrade_job": 148293699423,
+      "native_visual_job": 148293699372,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "cold_start": {
+        "samples": 238,
+        "white": 0,
+        "black": 0,
+        "content": 123,
+        "max_gap_ms": 111
+      },
+      "prior_start": {
+        "samples": 222,
+        "white": 0,
+        "black": 0,
+        "content": 81,
+        "max_gap_ms": 146
+      },
+      "upgraded": {
+        "samples": 222,
+        "white": 0,
+        "black": 0,
+        "content": 165,
+        "max_gap_ms": 243
+      },
+      "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
+      "visual_checks_passed": 9
+    }
   }
 }
