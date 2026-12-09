@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 account-safe recovery, first two verified copies and preference-only reviewed resume; expanded installed domain proof pending. Destination #38 merged 2/2; stable 3.0.237 unchanged.",
+  "current_phase": "Windows 3.0.238 #263 cdcba4d6: stale preference capture guard, economy-only progress recognition, bounded owned modal driver and stage receipt; 13/17 workflows pass, 4 pending, 0 failed; exact installed artifact review and P0 hold remain. Stable 3.0.237 unchanged.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -61,30 +61,41 @@
     "total": 15,
     "source_status": "draft_source_verified_native_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "candidate_sha": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
+    "candidate_sha": "cdcba4d62707f93cbc581c4366b98a20511d2337",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
-    "source_commits": 2,
-    "changed_files": 15,
-    "additions": 342,
-    "deletions": 44,
+    "source_commits": 1,
+    "changed_files": 6,
+    "additions": 175,
+    "deletions": 23,
     "commits_this_granada": [
-      "a167360563d577b97cc9140eb874bcebd9efcf48",
-      "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
-      "c9ad6825652a86f074e422c6b404d76bc067d6a9",
-      "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6"
+      "cdcba4d62707f93cbc581c4366b98a20511d2337"
     ],
     "issues": [
       258
     ],
     "deliverables": [
-      "Reproduced legacy cross-board mission deletion and carry dismissal, and misclassification of projects-only board using real JS source functions; new behavior 0 purges, no inherited dismissal, project recognized. Canonical scoped state; old global keys preserved but not applied without ownership.",
-      "Seed dual verified board/alarm copies on first save; heal missing second copy without rotating latest or overwriting valid survivor.",
-      "Preference-only reviewed resume with verified same-scope lineage and second live read; recognize Projects/Story/Focus/Inbox/decisions and deletion history.",
-      "Native synthetic profile-loss proof for preference-only actual dialogs, two first copies, project, Story, habit and Focus domains; destination requires these three checkpoints and rejects old manifests.",
-      "Source CI scope repaired for exact Windows branch; no Android implementation, no real user data."
+      "After asynchronous disk preference eligibility, re-read live WebView scope, epoch, payload bytes and readiness; fail closed on mismatch before writing preference-only snapshot.",
+      "Recognize earned coins and equipped inventory as meaningful board progress, even when missions/XP are empty; preserve blank default behavior.",
+      "Owned same-PID UI-thread modal enumeration, real default-No verification, bounded continuation through entire action; reject/dismiss unexpected secondary modal without confirming Yes.",
+      "Atomic bounded stage telemetry for synthetic native probe; exact PID/schema checks; 360s fixed ceiling rather than 240s, no partial PASS."
     ],
+    "direct_source_fixture": {
+      "sha": "cdcba4d62707f93cbc581c4366b98a20511d2337",
+      "assertions": 8,
+      "passed": 8,
+      "method": "Executed actual ReadScript old/new in isolated JS fixtures; earned coins and equipped inventory false->true; blank, project, mismatched account, mission, story and complete empty preferences preserved."
+    },
+    "previous_exact_failure": {
+      "head": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
+      "source_workflows": "16/17 success",
+      "native_run": 48377733496,
+      "build_job": 148566957106,
+      "visual_job": 148570185944,
+      "upgrade_job": 148570186093,
+      "reason": "240s timeout: no final probe result; build passed, native visual failed, upgrade cancelled. Root cause unproven; cold launch/setup/portable/same PID+HWND verified in old log."
+    },
     "latest_ci_observed": {
       "success": 13,
       "total": 17,
@@ -92,9 +103,31 @@
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48377733083,
-    "native_run": 48377733496,
-    "ui_run": 48377732853,
+    "source_run": 48409620040,
+    "native_run": 48409620189,
+    "ui_run": 48409619850,
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148681310674,
+          "name": "installed-windows / build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148684385068,
+          "name": "installed-windows / upgrade-existing-install",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148684385232,
+          "name": "installed-windows / native-visual",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    },
     "destination_candidate": {
       "pr": 38,
       "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
@@ -112,13 +145,13 @@
       "new_release_published": false
     },
     "remaining": [
-      "Exact #263 installed build, native visual/profile-loss proof and in-place upgrade; inspect artifacts and exact main before publication. Do not transfer previous results.",
+      "Inspect exact #263 installed run 48409620189, native/profile-loss and in-place upgrade jobs; review real manifests/screenshots, reconcile latest base, verify exact merged source before release. Never substitute prior SHA results.",
       "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false
   },
-  "note": "53%=8/15 integral milestones; current candidate not merged/installed-verified; no public release.",
+  "note": "53%=8/15; no new milestone verified; exact installed gate/artifact review pending; no public release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
@@ -227,15 +260,15 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Exact #263 installed build, native visual/profile-loss proof and in-place upgrade; inspect artifacts and exact main before publication. Do not transfer previous results.",
+  "next_audit": "Inspect exact #263 installed run 48409620189, native/profile-loss and in-place upgrade jobs; review real manifests/screenshots, reconcile latest base, verify exact merged source before release. Never substitute prior SHA results.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "head": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
+    "head": "cdcba4d62707f93cbc581c4366b98a20511d2337",
     "status": "draft_source_verified_native_pending",
     "progress_percent": 53,
-    "build_run": 48377733496,
+    "build_run": 48409620189,
     "remaining": [
-      "Exact #263 installed build, native visual/profile-loss proof and in-place upgrade; inspect artifacts and exact main before publication. Do not transfer previous results.",
+      "Inspect exact #263 installed run 48409620189, native/profile-loss and in-place upgrade jobs; review real manifests/screenshots, reconcile latest base, verify exact merged source before release. Never substitute prior SHA results.",
       "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
     ],
     "latest_ci_observed": {
@@ -4119,5 +4152,70 @@
       "status": "merged_exact_pr_installed_verified",
       "physical_owner_acceptance": false
     }
+  },
+  "previous_granada_account_first_copy_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_source_verified_native_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "candidate_sha": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "source_commits": 2,
+    "changed_files": 15,
+    "additions": 342,
+    "deletions": 44,
+    "commits_this_granada": [
+      "a167360563d577b97cc9140eb874bcebd9efcf48",
+      "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
+      "c9ad6825652a86f074e422c6b404d76bc067d6a9",
+      "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6"
+    ],
+    "issues": [
+      258
+    ],
+    "deliverables": [
+      "Reproduced legacy cross-board mission deletion and carry dismissal, and misclassification of projects-only board using real JS source functions; new behavior 0 purges, no inherited dismissal, project recognized. Canonical scoped state; old global keys preserved but not applied without ownership.",
+      "Seed dual verified board/alarm copies on first save; heal missing second copy without rotating latest or overwriting valid survivor.",
+      "Preference-only reviewed resume with verified same-scope lineage and second live read; recognize Projects/Story/Focus/Inbox/decisions and deletion history.",
+      "Native synthetic profile-loss proof for preference-only actual dialogs, two first copies, project, Story, habit and Focus domains; destination requires these three checkpoints and rejects old manifests.",
+      "Source CI scope repaired for exact Windows branch; no Android implementation, no real user data."
+    ],
+    "latest_ci_observed": {
+      "success": 13,
+      "total": 17,
+      "pending": 4,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48377733083,
+    "native_run": 48377733496,
+    "ui_run": 48377732853,
+    "destination_candidate": {
+      "pr": 38,
+      "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
+      "merge_sha": "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6",
+      "preflight_run": 48377927709,
+      "independent_verifier_run": 48377927645,
+      "workflows": {
+        "success": 2,
+        "total": 2,
+        "pending": 0,
+        "failed": 0
+      },
+      "status": "merged_gate_source_native_pending",
+      "publication_intent": false,
+      "new_release_published": false
+    },
+    "remaining": [
+      "Exact #263 installed build, native visual/profile-loss proof and in-place upgrade; inspect artifacts and exact main before publication. Do not transfer previous results.",
+      "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false
   }
 }
