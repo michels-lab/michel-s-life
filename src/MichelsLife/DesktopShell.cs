@@ -535,6 +535,14 @@ internal static class DesktopShell
 
     private static string QuoteExecutablePath(string path) => $"\"{path}\"";
 
+    internal static bool ConfirmUnverifiedExit(Form? owner,bool spanish)
+    {
+        return MessageBox.Show(owner,spanish?
+            "No se pudo confirmar una copia local actual del tablero o de las alarmas. Las copias anteriores se conservan. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
+            "A current local board or alarm backup could not be confirmed. Previous copies are retained. Exit anyway? Choose No to stay in the app and review Recovery.",
+            "Michel’s Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+    }
+
     private static async void ExitApplication()
     {
         if(_exitRequested||_exitInProgress)return;
@@ -550,11 +558,7 @@ internal static class DesktopShell
                     RestoreWindow();
                     bool spanish=IsInstalledLanguageSpanish();
                     try{if(_webView?.CoreWebView2 is { } core)spanish=await core.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'").WaitAsync(TimeSpan.FromSeconds(2))=="true";}catch{}
-                    var answer=MessageBox.Show(_form,spanish?
-                        "No se pudo confirmar una copia local actual del tablero o de las alarmas. Las copias anteriores se conservan. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
-                        "A current local board or alarm backup could not be confirmed. Previous copies are retained. Exit anyway? Choose No to stay in the app and review Recovery.",
-                        "Michel’s Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
-                    if(answer!=DialogResult.Yes){_recovery?.ResumeAfterExitCanceled();return;}
+                    if(!ConfirmUnverifiedExit(_form,spanish)){_recovery?.ResumeAfterExitCanceled();return;}
                 }
             }
             _exitRequested=true;

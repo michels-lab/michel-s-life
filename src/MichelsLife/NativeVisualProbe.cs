@@ -17,6 +17,41 @@ internal static class NativeVisualProbe
     private static readonly NativeOnboardingConfirmation Onboarding = new();
     private static bool? _archiveAnswer;
     private static bool _archiveDialogObserved;
+    private static bool? _boardDialogAnswer;
+    private static bool _boardDialogObserved,_boardRestoreAccepted,_boardRequestSeen;
+    private static string? _boardSafetyPayload;
+    // The ordinary host bridge remains disconnected in the synthetic probe,
+    // except for one exact local createRestorePoint request after the expected
+    // confirmation. No cloud, updater, account, external URL or arbitrary path.
+    internal static bool AllowSyntheticRestorePoint(CoreWebView2WebMessageReceivedEventArgs e,CoreWebView2 core,string backupDir)
+    {
+        if(!Active||RestartRecovery||!_boardRestoreAccepted||_boardRequestSeen||
+            !LocalIndex(e.Source)||!LocalIndex(core.Source))return false;
+        try
+        {
+            string data=Path.GetFullPath(DataDirectory!);
+            if(!string.Equals(Path.GetFullPath(core.Environment.UserDataFolder),Path.Combine(data,"WebView2Profile"),StringComparison.OrdinalIgnoreCase)||
+               !string.Equals(Path.GetFullPath(backupDir),Path.Combine(data,"Backups"),StringComparison.OrdinalIgnoreCase))return false;
+            VerifiedBackupFile.RejectRedirect(backupDir);
+            string raw=e.WebMessageAsJson;if(raw.Length>WindowsRecoveryStore.MaxBytes*2)return false;
+            using var doc=JsonDocument.Parse(raw);var request=doc.RootElement;
+            if(request.ValueKind!=JsonValueKind.Object||request.EnumerateObject().Count()!=4||
+               request.GetProperty("channel").GetString()!="michels-life-google-calendar"||
+               request.GetProperty("action").GetString()!="createRestorePoint"||
+               !System.Text.RegularExpressions.Regex.IsMatch(request.GetProperty("requestId").GetString()??"",@"\Amlv202-[0-9]+-[0-9]+\z"))return false;
+            var payload=request.GetProperty("payload");
+            if(payload.ValueKind!=JsonValueKind.Object||payload.EnumerateObject().Count()!=2||
+               payload.GetProperty("reason").GetString()!="before_portable_import")return false;
+            string json=payload.GetProperty("backupJson").GetString()??"";
+            VerifiedBackupFile.Validate(json);
+            using var backup=JsonDocument.Parse(json);
+            if(backup.RootElement.GetProperty("app").GetString()!="Michel's Life"||
+               backup.RootElement.GetProperty("state").GetProperty("missions").ValueKind!=JsonValueKind.Array)return false;
+            _boardSafetyPayload=json;_boardRequestSeen=true;return true;
+        }
+        catch{return false;}
+    }
+    private static bool LocalIndex(string? url)=>Uri.TryCreate(url,UriKind.Absolute,out var u)&&Local(url!)&&u.AbsolutePath=="/index.html";
     internal static bool Active => _root is not null;
     internal static string? DataDirectory => _root is null ? null : Path.Combine(_root, "synthetic-profile");
 
@@ -102,6 +137,14 @@ internal static class NativeVisualProbe
                 _archiveDialogObserved=true;
                 bool accept=_archiveAnswer.Value;_archiveAnswer=null;
                 if(accept)e.Accept();
+                return;
+            }
+            if(_boardDialogAnswer.HasValue&&!_boardDialogObserved&&e.Kind==CoreWebView2ScriptDialogKind.Confirm&&
+                (e.Message=="Import latest recovery? The current state will be saved first."||
+                 e.Message=="¿Importar latest recovery? Primero se guardará el estado actual."))
+            {
+                _boardDialogObserved=true;_boardRestoreAccepted=_boardDialogAnswer.Value;_boardDialogAnswer=null;
+                if(_boardRestoreAccepted)e.Accept();
                 return;
             }
             if (Onboarding.Observe(e.Kind == CoreWebView2ScriptDialogKind.Confirm, e.Message))
@@ -571,6 +614,97 @@ internal static class NativeVisualProbe
         timer.Stop();
         if(failure is not null||stage!=4)throw new InvalidOperationException(failure??"Native alarm archive dialog did not complete");
     }
+    [DllImport("user32.dll",EntryPoint="GetDlgItem")]
+    private static extern IntPtr RecoveryGetDlgItem(IntPtr dialog,int id);
+    [DllImport("user32.dll",EntryPoint="PostMessageW")]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RecoveryPostMessage(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
+    private static async Task DriveRecoveryWarningAsync(string title,string expected,bool accept,Func<Task> action)
+    {
+        bool seen=false;string? failure=null;
+        var deadline=DateTime.UtcNow.AddSeconds(20);
+        using var timer=new System.Windows.Forms.Timer{Interval=100};
+        timer.Tick+=(_,_)=>{
+            IntPtr h=ProbeDialog(title);
+            if(h==IntPtr.Zero){if(DateTime.UtcNow>=deadline){failure="Expected recovery warning absent";timer.Stop();}return;}
+            if(!DialogTextContains(h,expected)){if(DateTime.UtcNow>=deadline){failure="Unexpected recovery warning";timer.Stop();SendKeys.SendWait("{ESC}");}return;}
+            if(seen)return;seen=true;timer.Stop();
+            if(!accept){SendKeys.SendWait("{ENTER}");return;} // default must be No
+            IntPtr yes=RecoveryGetDlgItem(h,6); // IDYES, exact owned dialog only
+            if(yes==IntPtr.Zero||!RecoveryPostMessage(yes,0x00F5,IntPtr.Zero,IntPtr.Zero))
+            {failure="Recovery Yes control unavailable";SendKeys.SendWait("{ESC}");}
+        };
+        timer.Start();await action();timer.Stop();
+        if(!seen||failure is not null)throw new InvalidOperationException(failure??"Recovery warning not observed");
+    }
+    // Drive the real selector and the existing frontend confirmation. Accept
+    // only the latest synthetic copy, and require the ordinary host bridge to
+    // write a byte-identical safety point before the board can reload.
+    private static async Task DriveBoardRecoveryDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,CoreWebView2 core,bool accept)
+    {
+        if(!Active||RestartRecovery||!LocalIndex(core.Source))throw new InvalidOperationException("Unsafe board recovery probe");
+        string folder=Path.Combine(DataDirectory!,"Backups");
+        string[] before=Directory.GetFiles(folder,"michels_life_restore_point_before_portable_import_*.json");
+        var prior=before.ToDictionary(p=>p,p=>VerifiedBackupFile.ContentDigest(File.ReadAllText(p)),StringComparer.OrdinalIgnoreCase);
+        _boardDialogAnswer=accept;_boardDialogObserved=false;_boardRestoreAccepted=false;_boardRequestSeen=false;_boardSafetyPayload=null;
+        bool selected=false;string? failure=null;
+        var deadline=DateTime.UtcNow.AddSeconds(25);
+        using var timer=new System.Windows.Forms.Timer{Interval=100};
+        timer.Tick+=(_,_)=>{
+            var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Visible&&f!=owner&&f.Text=="Michel’s Life · Recuperación / Recovery");
+            if(dialog is null){if(DateTime.UtcNow>=deadline)timer.Stop();return;}
+            try
+            {
+                if(GetWindowThreadProcessId(dialog.Handle,out uint pid)==0||pid!=(uint)Environment.ProcessId)return;
+                dialog.Size=dialog.MinimumSize;dialog.PerformLayout();
+                var panel=dialog.Controls.OfType<TableLayoutPanel>().Single();
+                var buttons=panel.Controls.OfType<Button>().ToArray();
+                if(buttons.Length!=3||buttons.Any(b=>!b.Visible||b.Bounds.Left<0||b.Bounds.Top<0||
+                    b.Bounds.Right>panel.ClientSize.Width||b.Bounds.Bottom>panel.ClientSize.Height||b.Width<80||b.Height<24))
+                    throw new InvalidOperationException("Compact board recovery controls clipped");
+                var list=dialog.Controls.OfType<ListBox>().Single();
+                int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true,-1);
+                if(index<0)throw new InvalidOperationException("Latest board missing from selector");
+                var review=buttons.Single(b=>b.DialogResult==DialogResult.OK);
+                if(review.Enabled)throw new InvalidOperationException("Review enabled before explicit selection");
+                list.SelectedIndex=index;
+                if(!review.Enabled)throw new InvalidOperationException("Review disabled after selection");
+                selected=true;timer.Stop();review.PerformClick();
+            }
+            catch(Exception ex){failure=ex.GetType().Name;timer.Stop();dialog.Close();}
+        };
+        var loaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler<CoreWebView2NavigationCompletedEventArgs> onReload=(_,e)=>loaded.TrySetResult(e.IsSuccess);
+        core.NavigationCompleted+=onReload;
+        try
+        {
+            timer.Start();await checkpoint.OpenCopiesAsync(owner);timer.Stop();
+            while(!_boardDialogObserved&&DateTime.UtcNow<deadline)await Task.Delay(100);
+            if(failure is not null||!selected||!_boardDialogObserved||Onboarding.Unexpected)
+                throw new InvalidOperationException(failure??"Board recovery confirmation not observed");
+            if(accept)
+            {
+                if(!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(35))||!_boardRequestSeen||_boardSafetyPayload is null)
+                    throw new InvalidOperationException("Board recovery did not complete through the host safety point");
+                string[] added=Directory.GetFiles(folder,"michels_life_restore_point_before_portable_import_*.json").Except(before,StringComparer.OrdinalIgnoreCase).ToArray();
+                if(added.Length!=1||await File.ReadAllTextAsync(added[0])!=_boardSafetyPayload)
+                    throw new InvalidOperationException("Actual pre-restore safety file missing or changed");
+            }
+            else
+            {
+                await Task.Delay(300);
+                if(loaded.Task.IsCompleted||_boardRequestSeen||Directory.GetFiles(folder,"michels_life_restore_point_before_portable_import_*.json").Length!=before.Length)
+                    throw new InvalidOperationException("Canceled board recovery wrote a safety point or reloaded");
+            }
+            if(prior.Any(pair=>!File.Exists(pair.Key)||VerifiedBackupFile.ContentDigest(File.ReadAllText(pair.Key))!=pair.Value))
+                throw new InvalidOperationException("Prior synthetic safety points changed");
+        }
+        finally
+        {
+            timer.Stop();core.NavigationCompleted-=onReload;
+            _boardDialogAnswer=null;_boardRestoreAccepted=false;_boardSafetyPayload=null;
+        }
+    }
     private static async Task ExerciseRecoveryAsync(CoreWebView2 core,WebView2 web,string root,List<string> checks)
     {
         string allowed=Path.GetFullPath(DataDirectory!);
@@ -709,8 +843,17 @@ internal static class NativeVisualProbe
             throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
         checks.Add("native-webview-storage-clean-freezes-recovery");
         if(await checkpoint.FlushForExitAsync())throw new InvalidOperationException("Review-held close checkpoint falsely accepted");
+        await DriveRecoveryWarningAsync("Michel’s Life","No se pudo confirmar una copia local",false,()=>{
+            if(DesktopShell.ConfirmUnverifiedExit(alarmOwner,true))throw new InvalidOperationException("Default Exit warning accepted unsafe exit");
+            return Task.CompletedTask;
+        });
+        await DriveRecoveryWarningAsync("Michel’s Life","A current local board or alarm backup",true,()=>{
+            if(!DesktopShell.ConfirmUnverifiedExit(alarmOwner,false))throw new InvalidOperationException("Explicit Exit warning choice was not accepted");
+            return Task.CompletedTask;
+        });
         checkpoint.ResumeAfterExitCanceled();
         checks.Add("native-recovery-close-checkpoint-verifies-both-stores");
+        checks.Add("native-recovery-exit-warning-default-no-explicit-yes");
         await VerifyDeviceLanguageAsync(core,root,false);
         checks.Add("native-device-language-localstorage-clean-recovery");
         await ExerciseDeviceAudioAsync(core,false);
@@ -750,11 +893,15 @@ internal static class NativeVisualProbe
             throw new InvalidOperationException("Preserved alarm generation not recoverable");
         await Require(core,alarmProof,"Repeated archived alarm recovery duplicated or enabled a schedule");
         checks.Add("native-device-alarm-archive-recovery-idempotent");
-        // The real shared-storage policy restores only the isolated fixture.
-        // Do not claim the production confirmation/backup bridge was exercised.
-        string payload=JsonSerializer.Serialize(latest);
-        if(!await Eval(core,"(()=>{const b=JSON.parse("+payload+");window.MLVCloudSharedStorageV30216.restoreNative(b.localStorage,b.state);save();return true;})()"))
-            throw new InvalidOperationException("Native canonical storage restore failed.");
+        // First cancel the real board confirmation, then accept through the
+        // actual installed host restore-point writer. No direct JS restore.
+        string beforeBoard=await core.ExecuteScriptAsync("localStorage.getItem('vida_rpg_personal_progress_v2')");
+        await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,false);
+        if(await core.ExecuteScriptAsync("localStorage.getItem('vida_rpg_personal_progress_v2')")!=beforeBoard||
+            !store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||(await store.ReadAsync("guest",true)).Json!=previous)
+            throw new InvalidOperationException("Canceled board recovery changed state or copies");
+        await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,true);
+        checks.Add("native-recovery-board-dialog-cancel-restore-safety-point");
         const string storedBoard="JSON.parse(localStorage.getItem('vida_rpg_personal_progress_v2')||'{}')";
         await Require(core,storedBoard+".xp===138","Restored XP missing before reload");
         await Require(core,storedBoard+".missions.some(m=>m.id==='synthetic-native-recovery')","Restored mission missing before reload");
@@ -779,8 +926,14 @@ internal static class NativeVisualProbe
         checks.Add("native-recovery-stale-confirmation-rejected");
         string current=await checkpoint.ReadResumeSnapshotAsync("guest")??throw new InvalidOperationException("Current resume snapshot unavailable");
         Verify(current,139);
-        if(!await checkpoint.ResumeConfirmedCopiesAsync("guest",current)||store.ReviewPending("guest"))
-            throw new InvalidOperationException("Confirmed board resume failed");
+        await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",false,()=>checkpoint.ResumeCopiesAsync(alarmOwner));
+        if(!store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||(await store.ReadAsync("guest",true)).Json!=previous)
+            throw new InvalidOperationException("Default No changed held recovery generations");
+        await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",true,()=>checkpoint.ResumeCopiesAsync(alarmOwner));
+        if(store.ReviewPending("guest"))throw new InvalidOperationException("Confirmed board resume failed");
+        // Stop periodic capture again so the following fixture still proves the hint.
+        await checkpoint.FlushAsync();
+        checks.Add("native-recovery-resume-warning-default-no-explicit-yes");
         Verify((await store.ReadAsync("guest",false)).Json,139);
         var archived=store.ListCopies("guest").Where(x=>x.Archive is not null).ToArray();
         bool preservedLatest=false,preservedPrevious=false;

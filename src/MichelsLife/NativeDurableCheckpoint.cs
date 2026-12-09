@@ -276,7 +276,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 return;
             }
             using var dialog=new Form {Text="Michel’s Life · Recuperación / Recovery",StartPosition=FormStartPosition.CenterParent,
-                ClientSize=new System.Drawing.Size(570,330),MinimumSize=new System.Drawing.Size(420,250),
+                ClientSize=new System.Drawing.Size(570,360),MinimumSize=new System.Drawing.Size(420,300),
                 AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
             var label=new Label {Text="Elige una copia de la cuenta actual. Se verificará antes de restaurar. / Choose a current-account copy; it will be verified before restore.",
                 Dock=DockStyle.Top,Height=48,Padding=new Padding(8)};
@@ -287,12 +287,14 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 string generation=copy.Interrupted is not null?"Escritura interrumpida / Interrupted write":copy.Previous?"Anterior / Previous":"Última / Latest";
                 list.Items.Add($"{kind} · {generation} · {copy.Saved:g}");
             }
-            var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4)};
-            var cancel=new Button {Text="Cancelar / Cancel",AutoSize=true,DialogResult=DialogResult.Cancel};
-            var select=new Button {Text="Revisar / Review",AutoSize=true,DialogResult=DialogResult.OK,Enabled=false};
-            var export=new Button {Text="Exportar / Export",AutoSize=true,DialogResult=DialogResult.Retry,Enabled=false};
+            var buttons=new TableLayoutPanel {Dock=DockStyle.Bottom,Height=88,ColumnCount=2,RowCount=2,Padding=new Padding(4)};
+            buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+            buttons.RowStyles.Add(new RowStyle(SizeType.Percent,50));buttons.RowStyles.Add(new RowStyle(SizeType.Percent,50));
+            var cancel=new Button {Text="Cancelar / Cancel",Dock=DockStyle.Fill,DialogResult=DialogResult.Cancel};
+            var select=new Button {Text="Revisar / Review",Dock=DockStyle.Fill,DialogResult=DialogResult.OK,Enabled=false};
+            var export=new Button {Text="Exportar / Export",Dock=DockStyle.Fill,DialogResult=DialogResult.Retry,Enabled=false};
             list.SelectedIndexChanged+=(_,_)=>select.Enabled=export.Enabled=list.SelectedIndex>=0;
-            buttons.Controls.Add(cancel);buttons.Controls.Add(select);buttons.Controls.Add(export);
+            buttons.Controls.Add(export,0,0);buttons.Controls.Add(cancel,0,1);buttons.Controls.Add(select,1,1);
             dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
             dialog.AcceptButton=select;dialog.CancelButton=cancel;
             var action=dialog.ShowDialog(owner);
@@ -304,7 +306,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 using var save=new SaveFileDialog {Title="Exportar copia personal / Export personal backup",
                     Filter="Michel’s Life JSON (*.json)|*.json",DefaultExt="json",AddExtension=true,
                     FileName="MichelsLife-Recovery-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json",
-                    CheckPathExists=true,OverwritePrompt=true,RestoreDirectory=true};
+                    CheckPathExists=true,OverwritePrompt=false,RestoreDirectory=true};
                 if(save.ShowDialog(owner)!=DialogResult.OK)return;
                 // Modal UI may outlive a sign-out or navigation. Recheck the
                 // live account without rotating the selected checkpoint.
@@ -504,7 +506,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(expected is null||confirmedEpoch!=_documentEpoch)return;
             if(MessageBox.Show(owner,
                 "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
-                "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+                "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             if(!await ResumeConfirmedCopiesAsync(chosenScope,expected,confirmedEpoch))
                 MessageBox.Show(owner,"El tablero cambió o no se pudo verificar. Revisa tus datos y vuelve a confirmar. Las copias anteriores se conservaron. / The board changed or could not be verified. Review and confirm again.",
                     "Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
