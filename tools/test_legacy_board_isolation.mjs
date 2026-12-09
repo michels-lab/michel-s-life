@@ -55,6 +55,8 @@ test('carryover dismissal belongs to current board and not a previous account',(
 });
 for(const [label,board] of [
  ['project',{missions:[],settings:{v30106Projects:[{id:'p'}]}}],
+ ['inbox',{missions:[],settings:{v30106Inbox:[{id:'i'}]}}],
+ ['decision',{missions:[],settings:{v30106Decisions:[{id:'d'}]}}],
  ['chapter',{missions:[],v30162StoryChapters:[{id:'c'}]}],
  ['focus history',{missions:[],v30162FocusSessions:[{id:'f'}]}],
  ['canonical deletion',{missions:[],settings:{v260DeletedMissionIds:['m']}}]

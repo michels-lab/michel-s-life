@@ -705,6 +705,77 @@ internal static class NativeVisualProbe
             _boardDialogAnswer=null;_boardRestoreAccepted=false;_boardSafetyPayload=null;
         }
     }
+    // This fixture runs only inside the fixed hosted disposable profile.
+    // Temporarily use the real live board/save path, not a fake native ACK.
+    private static async Task ExercisePreferenceOnlyRecoveryAsync(CoreWebView2 core,WebView2 web,string root)
+    {
+        if(!Active||RestartRecovery||!LocalIndex(core.Source)||
+           !string.Equals(Path.GetFullPath(core.Environment.UserDataFolder),Path.Combine(DataDirectory!,"WebView2Profile"),StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Preference recovery probe outside synthetic profile");
+        string originalRaw=await core.ExecuteScriptAsync(NativeDurableCheckpoint.ReadScript);
+        using var originalDoc=JsonDocument.Parse(originalRaw);
+        string original=originalDoc.RootElement.GetProperty("backupJson").GetString()??throw new InvalidOperationException("Synthetic original board missing");
+        var preferenceStore=new WindowsRecoveryStore(Path.Combine(root,"synthetic-preference-only"));
+        try
+        {
+            if(!await Eval(core,"""
+                (()=>{state=defaultState();state.createdAt='2026-01-02T00:00:00Z';
+                state.settings.onboardingRequired=false;state.settings.characterName='Player';
+                state.settings.hideCompleted=true;localStorage.removeItem('michelsLife.journal.v30184');save();return true;})()
+                """))throw new InvalidOperationException("Unable to prepare empty preference-only fixture");
+            await Require(core,"(()=>{const r="+NativeDurableCheckpoint.ReadScript+";return r?.scope==='guest'&&!r.meaningful&&r.preferencesReady;})()",
+                "Preference-only fixture misclassified");
+            using var preferenceCheckpoint=new NativeDurableCheckpoint(web,preferenceStore,_=>{});
+            await preferenceCheckpoint.FlushAsync();
+            string latest=(await preferenceStore.ReadAsync("guest",false)).Json,previous=(await preferenceStore.ReadAsync("guest",true)).Json;
+            foreach(string saved in new[]{latest,previous})
+            {
+                using var doc=JsonDocument.Parse(saved);
+                var board=doc.RootElement.GetProperty("state");
+                if(board.GetProperty("createdAt").GetString()!="2026-01-02T00:00:00Z"||
+                   !board.GetProperty("settings").GetProperty("hideCompleted").GetBoolean()||
+                   board.GetProperty("missions").GetArrayLength()!=0)
+                    throw new InvalidOperationException("First preference checkpoint did not preserve both copies");
+            }
+            preferenceStore.RequireReview("guest");
+            await preferenceCheckpoint.FlushAsync();
+            if(await preferenceCheckpoint.ReadResumeSnapshotAsync("guest") is null)
+                throw new InvalidOperationException("Verified preference-only resume unavailable");
+            if(!await Eval(core,"(state.createdAt='2026-02-02T00:00:00Z',save(),true)")||
+               await preferenceCheckpoint.ReadResumeSnapshotAsync("guest") is not null||
+               !preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest)
+                throw new InvalidOperationException("Fresh empty lineage released the recovery hold");
+            if(!await Eval(core,"(state.createdAt='2026-01-02T00:00:00Z',save(),true)"))
+                throw new InvalidOperationException("Unable to return to original preference lineage");
+            var owner=web.FindForm()??throw new InvalidOperationException("Preference recovery owner missing");
+            await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",false,()=>preferenceCheckpoint.ResumeCopiesAsync(owner));
+            if(!preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||
+               (await preferenceStore.ReadAsync("guest",true)).Json!=previous)
+                throw new InvalidOperationException("Canceled preference-only resume altered copies");
+            await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",true,()=>preferenceCheckpoint.ResumeCopiesAsync(owner));
+            if(preferenceStore.ReviewPending("guest")||!preferenceStore.ListCopies("guest").Any(c=>c.Archive is not null))
+                throw new InvalidOperationException("Explicit preference-only resume did not preserve original copies");
+        }
+        finally
+        {
+            // Restore the earlier synthetic fixture before the full profile-loss
+            // flow. This is not the tested user-facing restore operation.
+            string payload=JsonSerializer.Serialize(original);
+            if(!await Eval(core,"(()=>{const b=JSON.parse("+payload+");window.MLVCloudSharedStorageV30216.restoreNative(b.localStorage,b.state);save();return true;})()"))
+                throw new InvalidOperationException("Synthetic fixture restoration failed");
+        }
+    }
+
+    private const string RecoveryDomainProof="""
+        (()=>{const m=state.missions.find(m=>m.id==='synthetic-native-recovery');
+          return !!m&&m.type==='daily'&&m.days.includes(3)&&m.v30106ProjectId==='synthetic-recovery-project'&&
+            state.settings?.hideCompleted===true&&
+            state.settings.v30106Projects?.some(p=>p.id==='synthetic-recovery-project'&&p.missionIds.includes(m.id)&&p.notes==='Synthetic project notes')&&
+            state.v30162StoryChapters?.some(c=>c.id==='synthetic-recovery-chapter'&&c.moments.some(x=>x.id==='synthetic-recovery-moment'&&x.detail==='Synthetic moment detail'))&&
+            state.v30162FocusSessions?.some(x=>x.id==='synthetic-recovery-focus'&&x.elapsedMs===60000&&x.missionId===m.id);
+        })()
+        """;
+
     private static async Task ExerciseRecoveryAsync(CoreWebView2 core,WebView2 web,string root,List<string> checks)
     {
         string allowed=Path.GetFullPath(DataDirectory!);
@@ -747,11 +818,20 @@ internal static class NativeVisualProbe
         await Navigate(original);
         await AwaitCaptureReady();
         await Require(core,"window.__MLVRecoveryMissingAtBoot===false","Original synthetic board missing before cleaning");
+        await ExercisePreferenceOnlyRecoveryAsync(core,web,root);
+        checks.Add("native-recovery-preference-only-resume");
+        await Navigate(original);
+        await AwaitCaptureReady();
         await VerifyDeviceLanguageAsync(core,root,true);
         checks.Add("native-device-language-explicit-choice-persisted");
         if(!await Eval(core,"""
             (()=>{const m=makeMission('Synthetic recovery fixture','order','daily','easy',[1,2,3,4,5]);m.id='synthetic-native-recovery';
-            state.missions.push(m);state.xp=137;save();
+            m.v30106ProjectId='synthetic-recovery-project';
+            state.missions.push(m);state.xp=137;state.settings.hideCompleted=true;
+            state.settings.v30106Projects=[...(state.settings.v30106Projects||[]),{id:'synthetic-recovery-project',name:'Synthetic project',description:'Synthetic recovery',notes:'Synthetic project notes',status:'active',targetDate:'',missionIds:[m.id],contractKeys:[],createdAt:'2026-01-01T00:00:00Z'}];
+            state.v30162StoryChapters=[...(state.v30162StoryChapters||[]),{id:'synthetic-recovery-chapter',name:'Synthetic chapter',motto:'Synthetic',startDate:'2026-01-01',endDate:'2026-01-02',status:'closed',createdAt:'2026-01-01T00:00:00Z',moments:[{id:'synthetic-recovery-moment',title:'Synthetic moment',detail:'Synthetic moment detail',date:'2026-01-01',at:'2026-01-01T12:00:00Z'}]}];
+            state.v30162FocusSessions=[...(state.v30162FocusSessions||[]),{id:'synthetic-recovery-focus',date:'2026-01-01',startedAt:'2026-01-01T12:00:00Z',endedAt:'2026-01-01T12:01:00Z',elapsedMs:60000,status:'completed',missionId:m.id,missionName:m.name,category:m.category,chapterId:'synthetic-recovery-chapter',preset:'custom'}];
+            save();
             localStorage.setItem('michelsLife.journal.v30184',JSON.stringify({'2026-01-01':{title:'Synthetic recovery',body:'Synthetic recovery fixture'}}));
             return true;})()
             """))throw new InvalidOperationException("Could not create synthetic recovery fixture.");
@@ -782,6 +862,11 @@ internal static class NativeVisualProbe
             }
         }
         await CaptureFixture(137,false);
+        Verify((await store.ReadAsync("guest",true)).Json,137);
+        if(await alarmStore.ReadAsync(true)!=await alarmStore.ReadAsync())
+            throw new InvalidOperationException("First alarm checkpoint did not seed two matching generations");
+        await Require(core,RecoveryDomainProof,"Synthetic domain records not persisted");
+        checks.Add("native-recovery-first-write-two-generations");
         var oldSelection=(await store.ListVerifiedCopiesAsync("guest")).Single(c=>c.Archive is null&&!c.Previous);
         string oldContent=(await store.ReadCopyAsync("guest",oldSelection)).Json;
         Verify(oldContent,137);
@@ -912,6 +997,8 @@ internal static class NativeVisualProbe
         await Require(core,"state.xp===138","Restored native XP missing after reload");
         await Require(core,"state.missions.some(m=>m.id==='synthetic-native-recovery')","Restored native mission missing after reload");
         await Require(core,journal,"Restored native Journal missing after reload");
+        await Require(core,RecoveryDomainProof,"Restored project, Story, Focus history, habit or preference missing after reload");
+        checks.Add("native-recovery-domain-records-restored");
         await Require(core,alarmProof,"Recovered disabled alarms missing after reload");
         checks.Add("native-device-alarm-recovery-disabled-and-reloaded");
         if(!store.ReviewPending("guest"))throw new InvalidOperationException("Review marker did not survive native restore reload.");
@@ -1056,6 +1143,7 @@ internal static class NativeVisualProbe
             try{core.Reload();if(!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(45)))throw new InvalidOperationException("Restart restore reload failed");}
             finally{core.NavigationCompleted-=onReload;}
             await Require(core,"state.xp===141&&state.missions.some(m=>m.id==='synthetic-native-recovery')","Restart interrupted board missing after reload");
+            await Require(core,RecoveryDomainProof,"Restart project, Story, Focus history, habit or preference missing");
             await Require(core,"JSON.parse(localStorage.getItem('michelsLife.journal.v30184')||'{}')['2026-01-01']?.body==='Synthetic recovery fixture'","Restart journal missing");
             using var alarms=JsonDocument.Parse(interruptedAlarms);
             string ids=JsonSerializer.Serialize(alarms.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()));

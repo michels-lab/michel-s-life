@@ -91,6 +91,7 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome)',bridge)
   self.assertIn('CanCapturePreferencesAsync(scope,payload)',bridge)
   self.assertIn('CanResumePreferencesAsync(chosenScope,replacement)',bridge)
+  self.assertIn('live.GetProperty("backupJson").GetString()!=replacement',bridge)
   self.assertIn('preferencesReady',bridge.split('internal async Task<string?> ReadResumeSnapshotAsync',1)[1])
   self.assertIn('RetainsPreferenceSnapshot(prior,json)',native)
   self.assertIn('Initial recovery copy readback failed',native)
@@ -118,6 +119,11 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('Native checkpoint flush: ',probe)
   self.assertNotIn('await store.SaveAsync',probe)
   self.assertIn('Recovery probe is outside its disposable profile',probe)
+  self.assertIn('ExercisePreferenceOnlyRecoveryAsync',probe)
+  self.assertIn('await Require(core,RecoveryDomainProof,"Restart project',probe)
+  for cp in ('native-recovery-preference-only-resume','native-recovery-first-write-two-generations','native-recovery-domain-records-restored'):
+   self.assertIn(cp,probe)
+   self.assertIn(cp,runner)
   self.assertIn('CoreWebView2BrowsingDataKinds.LocalStorage|CoreWebView2BrowsingDataKinds.IndexedDb',probe)
   for checkpoint in ('native-recovery-two-verified-generations','native-webview-storage-clean-freezes-recovery','native-recovery-canonical-restore-and-reload'):
    self.assertIn(checkpoint,probe)

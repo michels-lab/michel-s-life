@@ -52,3 +52,7 @@ Root cause: v260 read device-wide legacy deletion mirrors after applySnapshot re
 | Derived views/session UI, downloaded updates/runtime | WebView2 cache/session and AppData/MichelsLife/Runtime/Updates | Regenerable; other legacy keys require classification. |
 
 Synthetic tests only; no actual CCleaner, power failure, account/provider or authoritative zero-loss proof.
+
+### Installed acceptance expansion and CI correction
+
+Exact a1673605 source validation passed. Classical Focus workflow 48376692520 failed three assertions against the preserved Android native UI because the new Windows branch was not yet in its existing owner-authorized Windows scope allowlist. No Android edits; add exact new Windows branch to existing scope, still run all shared/desktop contracts. Add actual installed preference-only store/real No/Yes dialogs with fresh-lineage rejection, verify two first active copies and exercise real project, Story moment, Focus history, daily habit and preference fixtures through profile cleanup and restart. The native resume now rechecks exact live snapshot/scope after async disk eligibility. Inbox and decision-only records also qualify as meaningful. These are new tests, not PASS claims; exact updated CI is required.

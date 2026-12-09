@@ -106,7 +106,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
           // previously nonempty checkpoint after cleaning or sign-out.
           const meaningful=Number(board.xp||0)>0||Number(board.coins||0)>0||
             ['missions','goals','history','owned','achievements','projects','chapters','premiumContracts','contracts','v30162StoryChapters','v30162FocusSessions'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
-            ['v30106Projects','v260DeletedMissionIds','v260DeletedMissionKeys','v259DeletedMissionIds','v259DeletedMissionKeys','deletedMissionIds','deletedMissionKeys'].some(k=>Array.isArray(board.settings?.[k])&&board.settings[k].length>0)||
+            ['v30106Projects','v30106Inbox','v30106Decisions','v260DeletedMissionIds','v260DeletedMissionKeys','v259DeletedMissionIds','v259DeletedMissionKeys','deletedMissionIds','deletedMissionKeys'].some(k=>Array.isArray(board.settings?.[k])&&board.settings[k].length>0)||
             (typeof board.settings?.characterName==='string'&&!['','Player'].includes(board.settings.characterName))||
             (!!local['michelsLife.journal.v30184']&&!['{}','[]','null'].includes(local['michelsLife.journal.v30184']));
           const preferencesReady=localStorage.getItem('michelsLife.onboarding.v30200')==='done'||board.settings?.onboardingRequired===false;
@@ -473,8 +473,20 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             snapshot.ValueKind!=JsonValueKind.Object||snapshot.GetProperty("scope").GetString()!=chosenScope)return null;
         string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
         WindowsRecoveryStore.Validate(replacement);
-        if(!snapshot.GetProperty("meaningful").GetBoolean()&&
-           (!snapshot.GetProperty("preferencesReady").GetBoolean()||!await _store.CanResumePreferencesAsync(chosenScope,replacement)))return null;
+        if(!snapshot.GetProperty("meaningful").GetBoolean())
+        {
+            if(!snapshot.GetProperty("preferencesReady").GetBoolean()||
+               !await _store.CanResumePreferencesAsync(chosenScope,replacement))return null;
+            // Checking verified files introduces an asynchronous boundary.
+            // Re-read exact scope and bytes; a changed board or account cannot
+            // inherit the earlier eligible preference-only confirmation.
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+            string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+            using var liveDoc=JsonDocument.Parse(liveRaw);
+            var live=liveDoc.RootElement;
+            if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope||
+               live.GetProperty("backupJson").GetString()!=replacement||!live.GetProperty("preferencesReady").GetBoolean())return null;
+        }
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
         return replacement;
     }

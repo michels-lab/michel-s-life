@@ -135,6 +135,8 @@ test('completed empty board can request preference-only capture without falsely 
 
 for(const [name,board] of [
  ['projects',{missions:[],xp:0,settings:{v30106Projects:[{id:'project'}]}}],
+ ['inbox',{missions:[],xp:0,settings:{v30106Inbox:[{id:'inbox'}]}}],
+ ['decisions',{missions:[],xp:0,settings:{v30106Decisions:[{id:'decision'}]}}],
  ['Story',{missions:[],xp:0,v30162StoryChapters:[{id:'chapter'}]}],
  ['Focus history',{missions:[],xp:0,v30162FocusSessions:[{id:'focus'}]}],
  ['deletion history',{missions:[],xp:0,settings:{v260DeletedMissionIds:['deleted']}}],
