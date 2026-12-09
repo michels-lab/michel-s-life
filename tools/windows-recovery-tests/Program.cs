@@ -83,6 +83,10 @@ try{
        "explicit resume eligible for same verified empty board lineage");
  Check(!await store.CanResumePreferencesAsync(emptyOwner,Prefs("#778899","2026-03-01T00:00:00Z")),"fresh default lineage cannot unlock held preferences");
  Check(!await store.CanResumePreferencesAsync(emptyOwner,Prefs("#778899",project:"foreign")),"changed protected record cannot unlock held preferences");
+ Check(await store.CanResumeMeaningfulAsync(emptyOwner,Prefs("#778899",records:1)),"meaningful same-lineage board may explicitly resume");
+ Check(!await store.CanResumeMeaningfulAsync(emptyOwner,Prefs("#778899","2026-03-01T00:00:00Z",records:1)),"new lineage with meaningful records cannot bypass recovery hold");
+ Check(!await store.CanResumeMeaningfulAsync(emptyOwner,Snapshot(99)),"missing lineage cannot bypass known recovery lineage");
+ Check(!await store.CanResumeMeaningfulAsync(preferencesOwner,Prefs("#778899",records:1)),"meaningful resume requires explicit review hold");
  Check(!await store.CanResumePreferencesAsync(emptyOwner,dropped.ToJsonString()),"missing shared preference cannot unlock hold");
  Check(store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#445566"),"eligibility alone does not change review or copies");
  var emptyArchive=await store.PreserveAndResumeAsync(emptyOwner,Prefs("#778899"));
@@ -94,6 +98,7 @@ try{
  Check(store.ReviewPending(onlyStageOwner)&&!await store.SaveAsync(onlyStageOwner,Snapshot(0)),"sole interrupted board freezes on recovery review");
  var onlyChoice=(await store.ListVerifiedCopiesAsync(onlyStageOwner)).Single();
  Check((await store.ReadCopyAsync(onlyStageOwner,onlyChoice)).Json==Snapshot(20),"sole interrupted generation readable without current");
+ Check(await store.CanResumeMeaningfulAsync(onlyStageOwner,Snapshot(21)),"verified legacy generation without lineage retains explicit repair path");
  var onlyArchive=await store.PreserveAndResumeAsync(onlyStageOwner,Snapshot(21));
  Check(onlyArchive is not null&&File.Exists(onlyStage)&&File.Exists(Path.Combine(onlyArchive,Path.GetFileName(onlyStage)))&&
        (await store.ReadAsync(onlyStageOwner,true)).Json==Snapshot(20),"resume preserves interrupted original and verified previous");

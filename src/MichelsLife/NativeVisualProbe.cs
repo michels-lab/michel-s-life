@@ -831,11 +831,28 @@ internal static class NativeVisualProbe
             await preferenceCheckpoint.FlushAsync();
             if(await preferenceCheckpoint.ReadResumeSnapshotAsync("guest") is null)
                 throw new InvalidOperationException("Verified preference-only resume unavailable");
-            if(!await Eval(core,"(state.createdAt='2026-02-02T00:00:00Z',save(),true)")||
-               await preferenceCheckpoint.ReadResumeSnapshotAsync("guest") is not null||
-               !preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest)
-                throw new InvalidOperationException("Fresh empty lineage released the recovery hold");
-            if(!await Eval(core,"(state.createdAt='2026-01-02T00:00:00Z',save(),true)"))
+            // Separate mutation, live proof, eligibility and durable hold
+            // assertions. A failed fixture write is not a failed data gate.
+            if(!await Eval(core,"(()=>{state.createdAt='2026-02-02T00:00:00Z';save();return true;})()"))
+                throw new InvalidOperationException("Fresh lineage fixture write failed");
+            await Require(core,"(()=>{const r="+NativeDurableCheckpoint.ReadScript+";return r?.scope==='guest'&&JSON.parse(r.backupJson).state.createdAt==='2026-02-02T00:00:00Z';})()",
+                "Fresh lineage fixture not persisted",5);
+            if(await preferenceCheckpoint.ReadResumeSnapshotAsync("guest") is not null)
+                throw new InvalidOperationException("Fresh lineage unexpectedly eligible for resume");
+            if(!preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||
+               (await preferenceStore.ReadAsync("guest",true)).Json!=previous)
+                throw new InvalidOperationException("Fresh lineage altered held recovery copies");
+            // Even real progress on a newly initialized, different lineage
+            // must not turn a pending recovery hold into a resume path.
+            if(!await Eval(core,"(()=>{state.xp=1;save();return true;})()"))
+                throw new InvalidOperationException("Fresh meaningful lineage fixture write failed");
+            await Require(core,"(()=>{const r="+NativeDurableCheckpoint.ReadScript+";return r?.meaningful&&JSON.parse(r.backupJson).state.createdAt==='2026-02-02T00:00:00Z';})()",
+                "Fresh meaningful lineage fixture not persisted",5);
+            if(await preferenceCheckpoint.ReadResumeSnapshotAsync("guest") is not null||
+               !preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||
+               (await preferenceStore.ReadAsync("guest",true)).Json!=previous)
+                throw new InvalidOperationException("Meaningful foreign lineage bypassed hold");
+            if(!await Eval(core,"(()=>{state.createdAt='2026-01-02T00:00:00Z';state.xp=0;save();return true;})()"))
                 throw new InvalidOperationException("Unable to return to original preference lineage");
             var owner=web.FindForm()??throw new InvalidOperationException("Preference recovery owner missing");
             WriteProbeStage("preference-resume-cancel");

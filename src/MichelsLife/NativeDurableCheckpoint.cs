@@ -105,7 +105,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
           // An empty guest or newly created account must not replace a
           // previously nonempty checkpoint after cleaning or sign-out.
           const meaningful=Number(board.xp||0)>0||Number(board.coins||0)>0||Number(board.totalCoinsEarned||0)>0||
-            (!!board.equipped&&typeof board.equipped==='object'&&!Array.isArray(board.equipped)&&Object.keys(board.equipped).length>0)||
+            (!!board.equipped&&typeof board.equipped==='object'&&!Array.isArray(board.equipped)&&Object.values(board.equipped).some(v=>typeof v==='string'&&v.trim().length>0))||
             ['missions','goals','history','owned','achievements','projects','chapters','premiumContracts','contracts','v30162StoryChapters','v30162FocusSessions'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
             ['v30106Projects','v30106Inbox','v30106Decisions','v260DeletedMissionIds','v260DeletedMissionKeys','v259DeletedMissionIds','v259DeletedMissionKeys','deletedMissionIds','deletedMissionKeys'].some(k=>Array.isArray(board.settings?.[k])&&board.settings[k].length>0)||
             (typeof board.settings?.characterName==='string'&&!['','Player'].includes(board.settings.characterName))||
@@ -484,20 +484,23 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             snapshot.ValueKind!=JsonValueKind.Object||snapshot.GetProperty("scope").GetString()!=chosenScope)return null;
         string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
         WindowsRecoveryStore.Validate(replacement);
-        if(!snapshot.GetProperty("meaningful").GetBoolean())
+        bool meaningful=snapshot.GetProperty("meaningful").GetBoolean();
+        if(meaningful)
         {
-            if(!snapshot.GetProperty("preferencesReady").GetBoolean()||
-               !await _store.CanResumePreferencesAsync(chosenScope,replacement))return null;
-            // Checking verified files introduces an asynchronous boundary.
-            // Re-read exact scope and bytes; a changed board or account cannot
-            // inherit the earlier eligible preference-only confirmation.
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
-            string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            using var liveDoc=JsonDocument.Parse(liveRaw);
-            var live=liveDoc.RootElement;
-            if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope||
-               live.GetProperty("backupJson").GetString()!=replacement||!live.GetProperty("preferencesReady").GetBoolean())return null;
+            if(!await _store.CanResumeMeaningfulAsync(chosenScope,replacement))return null;
         }
+        else if(!snapshot.GetProperty("preferencesReady").GetBoolean()||
+                !await _store.CanResumePreferencesAsync(chosenScope,replacement))return null;
+        // Checking verified files introduces an asynchronous boundary for
+        // both routes. A changed board/account cannot inherit eligibility.
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        using var liveDoc=JsonDocument.Parse(liveRaw);
+        var live=liveDoc.RootElement;
+        if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope||
+           live.GetProperty("backupJson").GetString()!=replacement||
+           live.GetProperty("meaningful").GetBoolean()!=meaningful||
+           (!meaningful&&!live.GetProperty("preferencesReady").GetBoolean()))return null;
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
         return replacement;
     }

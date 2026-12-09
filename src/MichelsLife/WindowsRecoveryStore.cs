@@ -409,6 +409,36 @@ internal sealed class WindowsRecoveryStore
         }
         return false;
     }
+    // A board with incidental history/economy records must not bypass a
+    // known recovery lineage. Legacy/corrupt copies with no verifiable
+    // lineage retain the explicit archive-and-resume repair path. Do not
+    // treat an I/O or access error as evidence that no lineage exists.
+    internal async Task<bool> CanResumeMeaningfulAsync(string owner,string json)
+    {
+        Validate(json);
+        if(!ReviewPending(owner))return false;
+        static string? Lineage(string payload)
+        {
+            using var doc=JsonDocument.Parse(payload);
+            var board=doc.RootElement.GetProperty("state");
+            return board.TryGetProperty("createdAt",out var id)&&id.ValueKind==JsonValueKind.String&&
+                !string.IsNullOrWhiteSpace(id.GetString())?id.GetString():null;
+        }
+        string? next=Lineage(json);
+        bool known=false;
+        foreach(var copy in ListCopies(owner))
+        {
+            string prior;
+            try {prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json;}
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+            {continue;}
+            string? lineage=Lineage(prior);
+            if(lineage is null)continue;
+            known=true;
+            if(string.Equals(lineage,next,StringComparison.Ordinal))return true;
+        }
+        return !known;
+    }
     internal async Task<bool> CanCapturePreferencesAsync(string owner,string json)
     {
         Validate(json);

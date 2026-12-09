@@ -146,5 +146,6 @@ for(const [name,board] of [
 // Economy-only records are durable personal progress, not a fresh guest board.
 test('earned coin history and equipped inventory alone are meaningful, defaults are not',()=>{
  for(const board of [{missions:[],xp:0,totalCoinsEarned:120},{missions:[],xp:0,equipped:{head:'synthetic-owned'}}])assert.equal(fixture({board}).read().meaningful,true);
- assert.equal(fixture({board:{missions:[],xp:0,totalCoinsEarned:0,equipped:{}}}).read().meaningful,false);
+ for(const equipped of [{},{head:null,petHat:'',petFace:'   '},{head:false}])
+  assert.equal(fixture({board:{missions:[],xp:0,totalCoinsEarned:0,equipped}}).read().meaningful,false);
 });
