@@ -135,6 +135,7 @@ internal static class NativeVisualProbe
         string original=core.Source;
         if(!Local(original))throw new InvalidOperationException("Recovery probe origin invalid.");
         var store=new WindowsRecoveryStore(Path.Combine(root,"synthetic-recovery"));
+        var alarmStore=new DeviceAlarmRecoveryStore(Path.Combine(root,"synthetic-alarm-recovery"));
         await core.AddScriptToExecuteOnDocumentCreatedAsync(NativeDurableCheckpoint.BootScript);
         async Task Navigate(string url)
         {
@@ -173,7 +174,9 @@ internal static class NativeVisualProbe
             localStorage.setItem('michelsLife.journal.v30184',JSON.stringify({'2026-01-01':{title:'Synthetic recovery',body:'Synthetic recovery fixture'}}));
             return true;})()
             """))throw new InvalidOperationException("Could not create synthetic recovery fixture.");
-        using var checkpoint=new NativeDurableCheckpoint(web,store,_=>{});
+        await Require(core,"window.MichelsLifeAlarms?.recoveryReady?.()===true","Alarm recovery API not ready");
+        if(!await Eval(core,"window.MichelsLifeAlarms.quickAlarm(60)===true"))throw new InvalidOperationException("Could not create alarm recovery fixture");
+        using var checkpoint=new NativeDurableCheckpoint(web,store,_=>{},alarmStore);
         async Task CaptureFixture(int xp,bool previousExpected)
         {
             // Confirm the real canonical state has been persisted and eligible
@@ -201,6 +204,9 @@ internal static class NativeVisualProbe
         if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
         await CaptureFixture(138,true);
         checks.Add("native-recovery-two-verified-generations");
+        string alarmsBefore=await alarmStore.ReadAsync();
+        using var originalAlarms=JsonDocument.Parse(alarmsBefore);
+        if(originalAlarms.RootElement.GetArrayLength()==0)throw new InvalidOperationException("Device alarm fixture missing");
         string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
         // Unload the app first so no page timer can repopulate cleared storage.
         await Navigate("about:blank");
@@ -215,6 +221,20 @@ internal static class NativeVisualProbe
             (await store.ReadAsync("guest",true)).Json!=previous)
             throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
         checks.Add("native-webview-storage-clean-freezes-recovery");
+        await Require(core,"window.MichelsLifeAlarms?.recoveryReady?.()===true&&window.__MLVAlarmMissingAtBoot===true","Alarm profile loss not detected");
+        await checkpoint.FlushAsync();
+        if(!alarmStore.ReviewPending||await alarmStore.ReadAsync()!=alarmsBefore)
+            throw new InvalidOperationException("Device alarm copies not protected after cleaning");
+        if(!await checkpoint.RestoreAlarmCopyAsync(false))
+            throw new InvalidOperationException("Native alarm recovery merge not confirmed");
+        string restoredAlarms=await alarmStore.ReadAsync();
+        using var alarmResult=JsonDocument.Parse(restoredAlarms);
+        if(alarmResult.RootElement.GetArrayLength()!=originalAlarms.RootElement.GetArrayLength()||
+            alarmResult.RootElement.EnumerateArray().Any(x=>x.GetProperty("enabled").GetBoolean())||alarmStore.ReviewPending)
+            throw new InvalidOperationException("Recovered alarms must remain disabled");
+        string ids=JsonSerializer.Serialize(originalAlarms.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()));
+        string alarmProof="(()=>{const expected="+ids+";const rows=window.MichelsLifeAlarms?.records?.()||[];return rows.length===expected.length&&expected.every(id=>rows.some(x=>x.id===id&&!x.enabled));})()";
+        await Require(core,alarmProof,"Recovered alarm schedule not applied");
         // The real shared-storage policy restores only the isolated fixture.
         // Do not claim the production confirmation/backup bridge was exercised.
         string payload=JsonSerializer.Serialize(latest);
@@ -230,6 +250,8 @@ internal static class NativeVisualProbe
         await Require(core,"state.xp===138","Restored native XP missing after reload");
         await Require(core,"state.missions.some(m=>m.id==='synthetic-native-recovery')","Restored native mission missing after reload");
         await Require(core,journal,"Restored native Journal missing after reload");
+        await Require(core,alarmProof,"Recovered disabled alarms missing after reload");
+        checks.Add("native-device-alarm-recovery-disabled-and-reloaded");
         if(!store.ReviewPending("guest"))throw new InvalidOperationException("Review marker did not survive native restore reload.");
         checks.Add("native-recovery-canonical-restore-and-reload");
     }

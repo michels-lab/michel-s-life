@@ -126,5 +126,7 @@ try{
  await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"label\"","\"accessToken\""),false),"alarm recovery rejects arbitrary credential field");
  await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"09:00\"","\"99:99\""),false),"alarm recovery rejects invalid time");
  Check(await alarmRestart.ReadAsync()==Alarm("two",false),"rejected alarms retain prior verified schedule");
+ await alarmRestart.CaptureAsync(null,false);
+ Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false),"inconsistent live alarm snapshot freezes existing copies");
  Console.WriteLine($"Recovery store: {count} assertions passed");
 }finally{Directory.Delete(root,true);}

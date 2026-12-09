@@ -69,4 +69,10 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('applyBackupJson(r.backupJson,nativeRecovery!==null)',html)
   self.assertIn('restoreNative(b.localStorage,b.state);save()',probe)
   self.assertIn('Restored board missing at next document boot',probe)
+  self.assertIn('DeviceAlarmRecoveryStore.DefaultRoot',(ROOT/'src/MichelsLife/DesktopShell.cs').read_text())
+  self.assertNotIn('michelsLife.alarms.v1',allowed)
+  self.assertIn('RestoreAlarmCopyAsync(false)',probe)
+  for cp in ('native-device-alarm-recovery-disabled-and-reloaded',):
+   self.assertIn(cp,probe)
+   self.assertIn(cp,runner)
 if __name__=='__main__':unittest.main()

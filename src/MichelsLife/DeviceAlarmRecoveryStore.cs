@@ -88,7 +88,7 @@ internal sealed class DeviceAlarmRecoveryStore
     internal async Task CaptureAsync(string? raw,bool missingAtBoot)
     {
         bool existing=Exists()||Exists(true);
-        if(missingAtBoot&&existing)Hold();
+        if((missingAtBoot||raw is null)&&existing)Hold();
         if(raw is null||ReviewPending)return;
         Validate(raw);
         if(!existing&&raw=="[]")return;

@@ -1009,6 +1009,7 @@ if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&
    return canonical===JSON.stringify(records)?canonical:null;
   }catch(_){return null;}
  }
+ window.MichelsLifeAlarms.recoveryReady=()=>ready;
  window.MichelsLifeAlarms.recoverySnapshot=recoverySnapshot;
  window.MichelsLifeAlarms.mergeWindowsRecovery=(incoming,expected)=>{
   if(recoverySnapshot()!==expected||expected===null||!Array.isArray(incoming)||incoming.length>80)return {ok:false};
