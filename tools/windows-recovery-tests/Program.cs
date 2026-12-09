@@ -200,11 +200,11 @@ try{
  var copies=audio.ListAlarmCopies();
  Check(copies.Count==2&&copies.Count(x=>x.Selected)==1&&copies.Single(x=>x.Selected).Meta==alarmReplacement,"archived sounds list distinct selected and previous generations");
  var oldCopy=copies.Single(x=>x.Meta==alarmOriginal);
- using(var archived=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
+ using(var archivedAudio=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
  {
   using var result=new MemoryStream();
-  for(long offset=0;offset<archived.Info.Size;offset+=DeviceAudioRecoveryStore.ChunkBytes)
-   await result.WriteAsync(await archived.ReadAsync(offset));
+  for(long offset=0;offset<archivedAudio.Info.Size;offset+=DeviceAudioRecoveryStore.ChunkBytes)
+   await result.WriteAsync(await archivedAudio.ReadAsync(offset));
   Check(result.ToArray().SequenceEqual(sound),"archived sound reads exact original bytes");
  }
  await Reject(()=>audio.OpenAlarmCopyAsync("../outside",oldCopy.Meta.Sha256),"archived sound path traversal rejected");
@@ -237,8 +237,8 @@ try{
  await Reject(()=>audio.ExportAlarmCopyAsync(oldCopy.Generation,new string('0',64),Path.Combine(root,"stale.wav")),"stale archive export rejected before writing");
  await Reject(()=>audio.ExportAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256,Path.Combine(audioRoot,"inside.wav")),"archive export refuses own recovery store");
  Check(File.ReadAllBytes(exported).SequenceEqual(sound)&&!File.Exists(Path.Combine(root,"stale.wav"))&&!Directory.EnumerateFiles(root,".mlv-audio-export-*").Any(),"failed export retains original and no partial file");
- using(var archived=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
-  Check(archived.Info==alarmOriginal,"archived read independent of corrupt selection");
+ using(var archivedAudio=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
+  Check(archivedAudio.Info==alarmOriginal,"archived read independent of corrupt selection");
  var languageRoot=Path.Combine(root,"device-language");
  var preference=new DeviceLanguagePreferenceStore(languageRoot);
  Check(preference.Read() is null&&await preference.ObserveInstallerAsync("en") is null,"fresh language store does not invent an explicit override");
