@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows owner feedback and durable recovery candidate #259; exact CI and installed recovery acceptance pending; stable 3.0.237 preserved.",
+  "current_phase": "Windows 3.0.238 candidate #259: recovery history, safe rotation, navigation/exit durability, real installed cleanup gate and exact predecessor pinned; final CI pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,15 +59,22 @@
     "total": 15,
     "source_status": "draft_exact_ci_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "candidate_sha": "7b1b40222937c4506f3932f8362e975ddac1d419",
+    "candidate_sha": "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
     "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
     "new_release_published": false,
     "open_source_prs": 3,
     "open_issues": 15,
-    "source_commits": 7,
-    "changed_files": 25,
-    "additions": 751,
-    "deletions": 39,
+    "source_commits": 12,
+    "changed_files": 32,
+    "additions": 1044,
+    "deletions": 65,
+    "commits_this_granada": [
+      "4912dd0a527a8cb5917466788c54917063589765",
+      "506b80a4c0a33c623bf2f30ad0870cf95aac396b",
+      "a307d2462af25d907e3253ab08ecd7a3fc9b7f00",
+      "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6"
+    ],
     "issues": [
       251,
       253,
@@ -75,55 +82,75 @@
       258
     ],
     "deliverables": [
-      "Native splash with official product icon and embedded Lab mark, title and credit; actual HWND cover sampling and captured evidence",
-      "Expanded 360x218 logical-pixel mini with text bounds checks and shared audio transport",
-      "Visible main Pomodoro previous/next, volume, position, mode and collection",
-      "Periodic account-bound native recovery checkpoint outside WebView2, two atomic verified generations, explicit safe restore",
-      "Persistent per-scope review markers and byte-verified preservation before explicitly resuming rotation"
+      "Account-scoped current and preserved generation selector; date and integrity checks; path traversal rejected",
+      "Reject corrupt sole previous, preserve valid survivor, restrict reparse points and keep original archive time",
+      "Initial 2s readiness polling, serialized final capture, navigation-epoch protection and guarded copy selection",
+      "Installed WebView2 Local Storage/IndexedDB cleaning only inside disposable synthetic probe, canonical mission/XP/Journal restore and reload gate; UI import transaction covered separately",
+      "3.0.238 source version contract and actual previous release Setup/sidecar digest pin"
     ],
     "latest_ci_observed": {
-      "success": 0,
+      "success": 9,
       "total": 20,
-      "pending": 20,
-      "failed": 0
+      "pending": 11,
+      "failed": 0,
+      "cancelled": 0
     },
-    "source_run": 48291984902,
-    "native_run": 48291985130,
-    "ui_run": 48291984550,
-    "restore_run": 48291984454,
+    "source_run": 48300043424,
+    "native_run": 48300043374,
+    "ui_run": 48300043271,
+    "restore_run": 48300043313,
     "prior_evidence": {
-      "head": "95e92a772a3a123501fb48e9c3c4a7abd6e9b9cc",
-      "source_run": 48290052404,
-      "source": "success",
-      "classical_run": 48290053801,
-      "classical": "success",
-      "native_run": 48290052484,
-      "build_job": 148254832673,
-      "build": "success",
-      "native_visual": "queued",
-      "native_upgrade": "queued"
+      "head": "488c344049928b58fcd0319043f474d28b719bdf",
+      "workflows": {
+        "success": 20,
+        "total": 20
+      },
+      "source_run": 48294420270,
+      "native_run": 48294420300,
+      "native_jobs": {
+        "build": 148269952182,
+        "upgrade": 148272143221,
+        "visual": 148272143283
+      },
+      "recovery_assertions": 27,
+      "cold_start": {
+        "samples": 221,
+        "white": 0,
+        "black": 0,
+        "content": 103,
+        "max_gap_ms": 371
+      },
+      "upgraded": {
+        "samples": 237,
+        "white": 0,
+        "black": 0,
+        "content": 183,
+        "max_gap_ms": 206
+      },
+      "limit": "old 3.0.237-labelled candidate, upgrade predecessor 3.0.236; no new native cleanup test yet"
     },
-    "prior_additional_evidence": {
-      "head": "4b5f06b73ccf531d236da974e97cc58ce11454c4",
-      "immersive": 48290954784,
-      "quick_audio": 48290954751,
-      "alarms": 48290954835,
-      "android_shared_daily": 48290955074,
-      "test_zip": 48290954643,
-      "result": "success; older SHA only"
+    "intermediate_evidence": {
+      "head": "4912dd0a527a8cb5917466788c54917063589765",
+      "source_run": 48298793434,
+      "recovery_assertions": 35,
+      "native_run": 48298796991,
+      "native_result": "success",
+      "test_zip": 48298793282,
+      "test_zip_result": "success",
+      "limit": "before new native cleanup gate and 3.0.238 versioning"
     },
     "remaining": [
-      "Exact final CI, installed visual and upgrade artifacts, real screenshot review including text/DPI and audio transport",
-      "Recovery before first periodic capture and actual profile deletion/reopen in installed Windows; explicit review/resume across restart and retrieve preserved generations",
-      "Independent authoritative data storage, local device-only state and imported IndexedDB audio not yet migrated; real CCleaner acceptance pending",
-      "Next version 3.0.238 source and publisher pin/manifest updates, upgrade from 3.0.237, exact main and independent release verification",
-      "Physical Windows and provider acceptance; Android suspended"
+      "Exact 3.0.238 source and installed QA including storage purge, visual review and upgrade from 3.0.237; reconcile latest main and exact SHA before merge",
+      "Actual full profile folder deletion and process restart, confirmed native restore UI and explicit resume across restart; CCleaner real not tested",
+      "Independent authoritative data store, device-local alarms/preferences and imported personal IndexedDB media not yet migrated; periodic crash window remains",
+      "Publisher pin/manifest and independent verification; next-release hold remains",
+      "Physical Windows and real provider acceptance; Android suspended"
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Central checked; no active Life claim at start. No CLI claim or external agents."
+    "claims": "Central consulted; no active Life claim; no CLI claim or external agents."
   },
-  "note": "53%=8/15 bounded integral acceptance milestones; official Windows 3.0.237 release and source/offline convergence complete, physical owner and real provider checks remain distinct.",
+  "note": "53%=8/15 integral acceptance milestones, no increment for candidate-only work. Windows stable 3.0.237, Android preserved.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
@@ -232,25 +259,26 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Verify #259 exact-head CI, native visual/upgrade, installed recovery and durable-loss safety, then 3.0.238 version/publisher gates. No Android development.",
+  "next_audit": "Exact 3.0.238 source and installed QA including storage purge, visual review and upgrade from 3.0.237; reconcile latest main and exact SHA before merge",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "head": "7b1b40222937c4506f3932f8362e975ddac1d419",
+    "head": "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
     "status": "draft_exact_ci_pending",
     "progress_percent": 53,
-    "build_run": 48291985130,
+    "build_run": 48300043374,
     "remaining": [
-      "Exact final CI, installed visual and upgrade artifacts, real screenshot review including text/DPI and audio transport",
-      "Recovery before first periodic capture and actual profile deletion/reopen in installed Windows; explicit review/resume across restart and retrieve preserved generations",
-      "Independent authoritative data storage, local device-only state and imported IndexedDB audio not yet migrated; real CCleaner acceptance pending",
-      "Next version 3.0.238 source and publisher pin/manifest updates, upgrade from 3.0.237, exact main and independent release verification",
-      "Physical Windows and provider acceptance; Android suspended"
+      "Exact 3.0.238 source and installed QA including storage purge, visual review and upgrade from 3.0.237; reconcile latest main and exact SHA before merge",
+      "Actual full profile folder deletion and process restart, confirmed native restore UI and explicit resume across restart; CCleaner real not tested",
+      "Independent authoritative data store, device-local alarms/preferences and imported personal IndexedDB media not yet migrated; periodic crash window remains",
+      "Publisher pin/manifest and independent verification; next-release hold remains",
+      "Physical Windows and real provider acceptance; Android suspended"
     ],
     "latest_ci_observed": {
-      "success": 0,
+      "success": 9,
       "total": 20,
-      "pending": 20,
-      "failed": 0
+      "pending": 11,
+      "failed": 0,
+      "cancelled": 0
     },
     "new_release_published": false
   },
@@ -1934,6 +1962,78 @@
     }
   },
   "owner_feedback_2026_12_09": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "7b1b40222937c4506f3932f8362e975ddac1d419",
+    "baseline": "v3.0.237",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 7,
+    "changed_files": 25,
+    "additions": 751,
+    "deletions": 39,
+    "issues": [
+      251,
+      253,
+      224,
+      258
+    ],
+    "deliverables": [
+      "Native splash with official product icon and embedded Lab mark, title and credit; actual HWND cover sampling and captured evidence",
+      "Expanded 360x218 logical-pixel mini with text bounds checks and shared audio transport",
+      "Visible main Pomodoro previous/next, volume, position, mode and collection",
+      "Periodic account-bound native recovery checkpoint outside WebView2, two atomic verified generations, explicit safe restore",
+      "Persistent per-scope review markers and byte-verified preservation before explicitly resuming rotation"
+    ],
+    "latest_ci_observed": {
+      "success": 0,
+      "total": 20,
+      "pending": 20,
+      "failed": 0
+    },
+    "source_run": 48291984902,
+    "native_run": 48291985130,
+    "ui_run": 48291984550,
+    "restore_run": 48291984454,
+    "prior_evidence": {
+      "head": "95e92a772a3a123501fb48e9c3c4a7abd6e9b9cc",
+      "source_run": 48290052404,
+      "source": "success",
+      "classical_run": 48290053801,
+      "classical": "success",
+      "native_run": 48290052484,
+      "build_job": 148254832673,
+      "build": "success",
+      "native_visual": "queued",
+      "native_upgrade": "queued"
+    },
+    "prior_additional_evidence": {
+      "head": "4b5f06b73ccf531d236da974e97cc58ce11454c4",
+      "immersive": 48290954784,
+      "quick_audio": 48290954751,
+      "alarms": 48290954835,
+      "android_shared_daily": 48290955074,
+      "test_zip": 48290954643,
+      "result": "success; older SHA only"
+    },
+    "remaining": [
+      "Exact final CI, installed visual and upgrade artifacts, real screenshot review including text/DPI and audio transport",
+      "Recovery before first periodic capture and actual profile deletion/reopen in installed Windows; explicit review/resume across restart and retrieve preserved generations",
+      "Independent authoritative data storage, local device-only state and imported IndexedDB audio not yet migrated; real CCleaner acceptance pending",
+      "Next version 3.0.238 source and publisher pin/manifest updates, upgrade from 3.0.237, exact main and independent release verification",
+      "Physical Windows and provider acceptance; Android suspended"
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Central checked; no active Life claim at start. No CLI claim or external agents."
+  },
+  "previous_recovery_granada_20261209": {
     "date": "2026-12-09",
     "progress_before": 53,
     "progress_after": 53,
