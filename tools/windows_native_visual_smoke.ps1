@@ -54,6 +54,15 @@ try {
         $colors=New-Object 'System.Collections.Generic.HashSet[int]'
         for($y=8;$y -lt ($miniBitmap.Height-8);$y+=4){for($x=8;$x -lt ($miniBitmap.Width-8);$x+=4){[void]$colors.Add($miniBitmap.GetPixel($x,$y).ToArgb())}}
         if($colors.Count -lt 24){throw 'Mini timer capture visually blank.'}
+        # Reject a screenshot of another foreground window: the branded
+        # navy panel and cyan focus controls must actually be on screen.
+        $navy=0;$cyan=0
+        for($y=8;$y -lt ($miniBitmap.Height-8);$y+=3){for($x=8;$x -lt ($miniBitmap.Width-8);$x+=3){
+            $pixel=$miniBitmap.GetPixel($x,$y)
+            if([Math]::Abs($pixel.R-16) -le 5 -and [Math]::Abs($pixel.G-23) -le 5 -and [Math]::Abs($pixel.B-40) -le 5){$navy++}
+            if($pixel.R -ge 90 -and $pixel.R -le 145 -and $pixel.G -ge 210 -and $pixel.B -ge 230){$cyan++}
+        }}
+        if($navy -lt 100 -or $cyan -lt 40){throw 'Actual mini brand colors absent from composed capture.'}
         $report.mini_capture=[ordered]@{path='windows-mini-pomodoro.png';sha256=(Get-FileHash $miniPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$miniBitmap.Width;height=$miniBitmap.Height;capture_method='native-composited-screen'}
     } finally {$miniBitmap.Dispose()}
     Copy-Item $miniPath (Join-Path $out 'windows-mini-pomodoro.png')

@@ -190,8 +190,18 @@ internal static class NativeVisualProbe
             await core.ExecuteScriptAsync("window.FocusStoryV30162.resetFocus();window.FocusStoryV30162.startFocus()");
             using(var mini=new NativeFocusMini(form,web,()=>{form.Show();form.WindowState=FormWindowState.Normal;},false))
             {
+                async Task WaitMini(Func<bool> predicate,string failure)
+                {
+                    var limit=DateTime.UtcNow.AddSeconds(12);
+                    do {
+                        await mini.RefreshAsync();
+                        if(predicate())return;
+                        await Task.Delay(120);
+                    }while(DateTime.UtcNow<limit);
+                    throw new InvalidOperationException(failure);
+                }
                 form.WindowState=FormWindowState.Minimized;
-                await mini.RefreshAsync();
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Mini did not appear after minimize");
                 if(!mini.ProbeWindow.Visible||!mini.ProbeWindow.TopMost||mini.ProbeWindow.ShowInTaskbar||
                     mini.ProbeClock.Length<5)throw new InvalidOperationException("Floating native focus did not appear");
                 await Task.Delay(350);
@@ -206,33 +216,30 @@ internal static class NativeVisualProbe
                 }
                 mini.ProbeToggle.PerformClick();
                 await Require(core,"window.FocusStoryV30162.focusState().status==='paused'","Native mini pause not reflected in owner");
-                await mini.RefreshAsync();
-                await Task.Delay(300);
+                await WaitMini(()=>mini.ProbeToggle.Enabled&&(mini.ProbeToggle.Text=="Resume"||mini.ProbeToggle.Text=="Reanudar"),"Mini did not show paused state");
                 mini.ProbeToggle.PerformClick();
                 await Require(core,"window.FocusStoryV30162.focusState().status==='running'","Native mini resume not reflected in owner");
-                await mini.RefreshAsync();
+                await WaitMini(()=>mini.ProbeToggle.Enabled&&(mini.ProbeToggle.Text=="Pause"||mini.ProbeToggle.Text=="Pausar"),"Mini did not show resumed state");
                 mini.ProbeDismiss.PerformClick();
                 await mini.RefreshAsync();
                 if(mini.ProbeWindow.Visible||form.IsDisposed||
                     !await Eval(core,"window.FocusStoryV30162.focusState().status==='running'"))
                     throw new InvalidOperationException("Dismiss closed or paused the application");
                 mini.ShowRequested();
-                await Task.Delay(750);await mini.RefreshAsync();
-                if(!mini.ProbeWindow.Visible)throw new InvalidOperationException("Dismissed mini did not reopen");
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Dismissed mini did not reopen");
                 mini.ProbeWindow.Close(); // OS close/Alt+F4 uses the same hide-only path.
                 if(mini.ProbeWindow.IsDisposed||mini.ProbeWindow.Visible||form.IsDisposed||
                     !await Eval(core,"window.FocusStoryV30162.focusState().status==='running'"))
                     throw new InvalidOperationException("Native mini close changed session or app lifetime");
                 mini.ShowRequested();
-                await Task.Delay(750);await mini.RefreshAsync();
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Mini did not reopen after OS close");
                 mini.ProbeOpen.PerformClick();
                 if(form.WindowState==FormWindowState.Minimized||mini.ProbeWindow.Visible||form.IsDisposed)
                     throw new InvalidOperationException("Mini did not restore the main window");
                 // Closing the main form into the tray is represented by Hide in
                 // the isolated probe, without enabling production tray/registry.
                 form.Hide();mini.ShowRequested();
-                await Task.Delay(750);await mini.RefreshAsync();
-                if(!mini.ProbeWindow.Visible)throw new InvalidOperationException("Hidden main form did not expose mini");
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Hidden main form did not expose mini");
                 mini.Enabled=false;
                 if(mini.ProbeWindow.Visible)throw new InvalidOperationException("Mini preference did not hide it");
                 form.Show();form.WindowState=FormWindowState.Normal;

@@ -7,7 +7,7 @@ def validate(code,shell,probe):
     for marker in ("window.FocusStoryV30162","api.remaining(s)","a.pauseFocus()","a.startFocus()",
                    "ShowWithoutActivation=>true","ShowInTaskbar=false;TopMost=true",
                    "_window.Dismiss.Click+=(_,_)=>Dismiss()","e.Cancel=true;Dismiss()",
-                   "_dismissed=true;_window.Hide()","if(!Backgrounded){_window.Hide();return;}",
+                   "_dismissed=true;_window.Hide()","if(!Backgrounded){_dismissed=false;_window.Hide();return;}",
                    "private bool Backgrounded=>!_main.Visible||_main.WindowState==FormWindowState.Minimized",
                    "_main.Resize-=MainChanged","_poll.Stop();_poll.Dispose();_window.Dispose()"):
         assert marker in code, marker

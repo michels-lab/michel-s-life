@@ -81,7 +81,7 @@ internal sealed class NativeFocusMini : IDisposable
     private void MainChanged(object? sender,EventArgs e)
     {
         if(_disposed)return;
-        if(!Backgrounded){_window.Hide();return;}
+        if(!Backgrounded){_dismissed=false;_window.Hide();return;}
         _=RefreshAsync();
     }
     private void Dismiss(){_dismissed=true;_window.Hide();}
@@ -90,6 +90,7 @@ internal sealed class NativeFocusMini : IDisposable
     internal async Task RefreshAsync()
     {
         if(_disposed||_busy||_command||_main.IsDisposed)return;
+        if(!_enabled||!Backgrounded){_window.Hide();return;}
         _busy=true;
         try
         {
@@ -109,6 +110,7 @@ internal sealed class NativeFocusMini : IDisposable
             {_last=null;_window.Hide();return;}
             _last=state;
             if(!CanShow){_window.Hide();return;}
+            if(!Local()){_last=null;_window.Hide();return;}
             _window.Render(state);
             if(!_window.Visible){_window.Place(Screen.FromControl(_main).WorkingArea);_window.Show();}
         }
@@ -161,7 +163,7 @@ internal sealed class NativeFocusMini : IDisposable
             AutoScaleDimensions=new SizeF(96,96);ClientSize=new Size(308,142);
             BackColor=Background;ForeColor=Foreground;DoubleBuffered=true;
             _brand=LabelAt("MICHEL’S LIFE",32,10,170,22,9,Muted,FontStyle.Bold);
-            _phase=LabelAt("ENFOQUE",17,37,96,20,9,Accent,FontStyle.Bold);
+            _phase=LabelAt("ENFOQUE",17,37,160,20,9,Accent,FontStyle.Bold);
             Clock=LabelAt("25:00",17,55,156,47,29,Foreground,FontStyle.Bold);
             Clock.AccessibleName="Tiempo restante / Remaining time";
             Toggle=ButtonAt("Pausar",177,59,114,35,Accent,Background);
@@ -192,7 +194,7 @@ internal sealed class NativeFocusMini : IDisposable
         {
             if(ClientSize.Width<2||ClientSize.Height<2)return;
             using var path=new GraphicsPath();
-            int d=Math.Min(22,Math.Min(ClientSize.Width,ClientSize.Height));
+            int d=Math.Min((int)Math.Round(22*DeviceDpi/96.0),Math.Min(ClientSize.Width,ClientSize.Height));
             var w=ClientSize.Width;var h=ClientSize.Height;
             path.AddArc(0,0,d,d,180,90);path.AddArc(w-d,0,d,d,270,90);
             path.AddArc(w-d,h-d,d,d,0,90);path.AddArc(0,h-d,d,d,90,90);path.CloseFigure();
@@ -219,7 +221,7 @@ internal sealed class NativeFocusMini : IDisposable
             _accent=state.Mode=="break"?BreakAccent:Accent;
             _phase.ForeColor=_accent;
             _phase.Text=state.Mode=="break"?(es?"DESCANSO":"BREAK"):(es?"ENFOQUE":"FOCUS");
-            if(paused)_phase.Text+=es?" · II":" · II";
+            if(paused)_phase.Text+=es?" · PAUSA":" · PAUSED";
             Clock.Text=$"{state.Seconds/60:00}:{state.Seconds%60:00}";
             Toggle.Text=paused?(es?"Reanudar":"Resume"):(es?"Pausar":"Pause");
             Toggle.BackColor=_accent;OpenApp.Text=es?"Abrir":"Open";
@@ -230,10 +232,11 @@ internal sealed class NativeFocusMini : IDisposable
         {
             base.OnPaint(e);
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
-            if(_icon is not null)e.Graphics.DrawIcon(_icon,new Rectangle(11,12,19,19));
-            using var border=new Pen(Color.FromArgb(95,_accent),1);
-            e.Graphics.DrawLine(border,16,1,ClientSize.Width-16,1);
-            var track=new RectangleF(17,ClientSize.Height-21,Math.Max(1,ClientSize.Width-34),4);
+            float scale=DeviceDpi/96f;
+            if(_icon is not null)e.Graphics.DrawIcon(_icon,new Rectangle((int)(11*scale),(int)(12*scale),(int)(19*scale),(int)(19*scale)));
+            using var border=new Pen(Color.FromArgb(95,_accent),Math.Max(1,scale));
+            e.Graphics.DrawLine(border,16*scale,scale,ClientSize.Width-16*scale,scale);
+            var track=new RectangleF(17*scale,ClientSize.Height-21*scale,Math.Max(1,ClientSize.Width-34*scale),4*scale);
             using var dark=new SolidBrush(Color.FromArgb(52,65,87));
             using var bright=new SolidBrush(_accent);
             e.Graphics.FillRectangle(dark,track);
