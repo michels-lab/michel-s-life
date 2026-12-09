@@ -14,6 +14,8 @@ internal sealed class DeviceAudioRecoveryStore
     private readonly string _root;
     internal static string DefaultRoot=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MichelsLab","MichelsLife","DeviceAudio");
     internal record Item(string Id,string Name,long Size,string Type,string Sha256);
+    internal record AlarmCopy(string Generation,Item Meta,DateTime SavedUtc,bool Selected);
+    private static bool Generation(string value)=>Regex.IsMatch(value,@"\A[a-f0-9]{32}\z");
     private static readonly JsonSerializerOptions Wire=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase};
     internal DeviceAudioRecoveryStore(string root)=>_root=Path.GetFullPath(root);
     private static void RejectLink(string path)
@@ -83,16 +85,74 @@ internal sealed class DeviceAudioRecoveryStore
         }
         return items;
     }
-    internal Writer Begin(string id,string name,long size,string type,bool replace)
+    internal IReadOnlyList<AlarmCopy> ListAlarmCopies()
+    {
+        RejectLink(_root);
+        if(!Directory.Exists(_root))return Array.Empty<AlarmCopy>();
+        string? selected=null;
+        // A damaged selection pointer must not hide recoverable independent
+        // generations. Selection is still fail-closed; exporting/reading a
+        // named verified copy is independent of that pointer.
+        try{selected=DirectoryFor("selected");}catch(InvalidDataException){}
+        var copies=new List<AlarmCopy>();
+        foreach(string dir in Directory.EnumerateDirectories(_root,"alarm-*"))
+        {
+            string generation=Path.GetFileName(dir)[6..];
+            if(!Generation(generation))continue;
+            try
+            {
+                var item=ReadInfo(dir,"selected");
+                copies.Add(new AlarmCopy(generation,item,File.GetLastWriteTimeUtc(Path.Combine(dir,"metadata.json")),string.Equals(dir,selected,StringComparison.OrdinalIgnoreCase)));
+            }
+            catch(InvalidDataException){}
+            catch(JsonException){}
+            catch(IOException){}
+        }
+        return copies.OrderByDescending(x=>x.Selected).ThenByDescending(x=>x.SavedUtc).ThenBy(x=>x.Generation,StringComparer.Ordinal).ToArray();
+    }
+    internal async Task<Reader> OpenAlarmCopyAsync(string generation,string expectedHash)
+    {
+        if(!Generation(generation)||!Regex.IsMatch(expectedHash,@"\A[a-f0-9]{64}\z"))
+            throw new InvalidDataException("Invalid archived audio identity");
+        var reader=await OpenDirectoryAsync(Child("alarm-"+generation),"selected");
+        if(reader.Info.Sha256!=expectedHash){reader.Dispose();throw new InvalidDataException("Archived audio changed");}
+        return reader;
+    }
+    private async Task<string?> FindVerifiedAlarmAsync(Item item)
+    {
+        foreach(var copy in ListAlarmCopies().Where(x=>x.Meta==item))
+        {
+            using var reader=await OpenAlarmCopyAsync(copy.Generation,item.Sha256);
+            if(reader.Info==item)return copy.Generation;
+        }
+        return null;
+    }
+    private async Task PromoteAlarmAsync(string generation)
+    {
+        if(!Generation(generation))throw new InvalidDataException("Invalid alarm generation");
+        string partial=Child(".pointer-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            await WriteNew(partial,generation);
+            File.Move(partial,Child("alarm-current.txt"),overwrite:true);
+        }
+        finally{if(File.Exists(partial))File.Delete(partial);}
+    }
+    internal Writer Begin(string id,string name,long size,string type,bool replace,bool preserve=false)
     {
         Validate(id,name,size,type);
         if(replace&&id!="selected")throw new InvalidDataException("Cannot replace a Focus recording");
+        if(preserve&&(id!="selected"||replace))throw new InvalidDataException("Invalid archive-only transfer");
         RejectLink(_root);Directory.CreateDirectory(_root);
-        return new Writer(this,id,name,size,type,replace);
+        return new Writer(this,id,name,size,type,replace,preserve);
     }
     internal async Task<Reader?> OpenAsync(string id)
     {
         string? dir=DirectoryFor(id);if(dir is null)return null;
+        return await OpenDirectoryAsync(dir,id);
+    }
+    private static async Task<Reader> OpenDirectoryAsync(string dir,string id)
+    {
         var item=ReadInfo(dir,id);
         var input=new FileStream(Path.Combine(dir,"audio.bin"),FileMode.Open,FileAccess.Read,FileShare.Read,ChunkBytes,FileOptions.Asynchronous|FileOptions.SequentialScan);
         try
@@ -121,12 +181,12 @@ internal sealed class DeviceAudioRecoveryStore
         private readonly DeviceAudioRecoveryStore _store;
         private readonly string _stage,_id,_name,_type;
         private readonly long _size;
-        private readonly bool _replace;
+        private readonly bool _replace,_preserve;
         private FileStream? _output;
         private bool _completed;
-        internal Writer(DeviceAudioRecoveryStore store,string id,string name,long size,string type,bool replace)
+        internal Writer(DeviceAudioRecoveryStore store,string id,string name,long size,string type,bool replace,bool preserve)
         {
-            _store=store;_id=id;_name=name;_size=size;_type=type;_replace=replace;
+            _store=store;_id=id;_name=name;_size=size;_type=type;_replace=replace;_preserve=preserve;
             _stage=store.Child(".pending-"+Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_stage);
             try{_output=new FileStream(Path.Combine(_stage,"audio.bin"),FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,ChunkBytes,FileOptions.Asynchronous);}
@@ -150,6 +210,7 @@ internal sealed class DeviceAudioRecoveryStore
             if(ReadInfo(_stage,_id)!=item)throw new InvalidDataException("Audio metadata readback mismatch");
             // Always validate the old generation before any replacement. A
             // corrupted selected pointer/file must remain available for review.
+            if(!_preserve)
             using(var old=await _store.OpenAsync(_id))
             {
                 if(old is not null)
@@ -158,19 +219,19 @@ internal sealed class DeviceAudioRecoveryStore
                     if(!_replace)throw new InvalidDataException("Existing audio identity differs");
                 }
             }
+            // An already verified generation can be selected again without
+            // copying the whole audio file. An archive-only import deliberately
+            // does not change the current pointer, even after a mismatch.
+            string? existing=_id=="selected"?await _store.FindVerifiedAlarmAsync(item):null;
+            if(existing is not null)
+            {
+                if(!_preserve)await _store.PromoteAlarmAsync(existing);
+                return item;
+            }
             string generation=Guid.NewGuid().ToString("N");
             string final=_store.Child(_id=="selected"?"alarm-"+generation:"focus-"+_id);
             Directory.Move(_stage,final);_completed=true;
-            if(_id=="selected")
-            {
-                string partial=_store.Child(".pointer-"+generation);
-                try
-                {
-                    await WriteNew(partial,generation);
-                    File.Move(partial,_store.Child("alarm-current.txt"),overwrite:true);
-                }
-                finally{if(File.Exists(partial))File.Delete(partial);}
-            }
+            if(_id=="selected"&&!_preserve)await _store.PromoteAlarmAsync(generation);
             return item;
         }
         public void Dispose()

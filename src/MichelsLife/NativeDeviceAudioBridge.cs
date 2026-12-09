@@ -84,9 +84,11 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             switch(action)
             {
                 case "list":value=_store.List(Str("kind"));break;
+                case "listAlarmCopies":value=_store.ListAlarmCopies();break;
                 case "beginWrite":
                     if(_writer is not null||_reader is not null)throw new InvalidOperationException("Audio transfer already open");
-                    _writer=_store.Begin(Str("id"),Str("name"),Num("size"),Str("type"),p.GetProperty("replace").GetBoolean());
+                    _writer=_store.Begin(Str("id"),Str("name"),Num("size"),Str("type"),p.GetProperty("replace").GetBoolean(),
+                        p.TryGetProperty("preserve",out var preserve)&&preserve.GetBoolean());
                     _writeToken=Guid.NewGuid().ToString("N");value=_writeToken;break;
                 case "append":
                     if(_writer is null||Str("token")!=_writeToken)throw new InvalidOperationException("Invalid audio write token");
@@ -99,8 +101,9 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
                     finally{_writer.Dispose();_writer=null;_writeToken=null;}
                     break;
                 case "beginRead":
+                case "beginAlarmCopy":
                     if(_reader is not null||_writer is not null)throw new InvalidOperationException("Audio transfer already open");
-                    _reader=await _store.OpenAsync(Str("id"));
+                    _reader=action=="beginAlarmCopy"?await _store.OpenAlarmCopyAsync(Str("generation"),Str("sha256")):await _store.OpenAsync(Str("id"));
                     if(_reader is null){value=null;break;}
                     _readToken=Guid.NewGuid().ToString("N");value=new {token=_readToken,meta=_reader.Info};break;
                 case "read":
@@ -158,9 +161,9 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
           const reader=new FileReader();reader.onload=()=>{const raw=String(reader.result||''),index=raw.indexOf(';base64,');if(index<0)reject(Error('Invalid audio block'));else resolve(raw.slice(index+8));};
           reader.onerror=()=>reject(Error('Audio read failed'));reader.readAsDataURL(part);
         });
-        const put=(id,name,blob,replace=false)=>serial(async()=>{
+        const put=(id,name,blob,replace=false,preserve=false)=>serial(async()=>{
           if(!(blob instanceof Blob)||!Number.isSafeInteger(blob.size)||blob.size<128)throw Error('Invalid audio data');
-          const token=await rpc('beginWrite',{id,name,size:blob.size,type:blob.type||'',replace});
+          const token=await rpc('beginWrite',{id,name,size:blob.size,type:blob.type||'',replace,preserve});
           try{
             for(let offset=0;offset<blob.size;offset+=chunk){
               const data=await encode(blob.slice(offset,Math.min(blob.size,offset+chunk)));
@@ -171,11 +174,11 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             return result;
           }catch(error){try{await rpc('cancel',{token});}catch(_){}throw error;}
         });
-        const get=id=>serial(async()=>{
-          const start=await rpc('beginRead',{id});if(start===null)return null;
+        const get=(id,archive=null)=>serial(async()=>{
+          const start=archive?await rpc('beginAlarmCopy',{generation:archive.generation,sha256:archive.sha256}):await rpc('beginRead',{id});if(start===null)return null;
           const {token,meta}=start;
           try{
-            if(meta?.id!==id||!Number.isSafeInteger(meta.size)||meta.size<128)throw Error('Invalid audio recovery metadata');
+            if(meta?.id!==id||(archive&&meta.sha256!==archive.sha256)||!Number.isSafeInteger(meta.size)||meta.size<128)throw Error('Invalid audio recovery metadata');
             const parts=[];
             for(let offset=0;offset<meta.size;offset+=chunk){
               const row=await rpc('read',{token,offset});
@@ -189,7 +192,12 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             return {meta,blob};
           }finally{await rpc('closeRead',{token});}
         });
-        Object.defineProperty(window,'MLVNativeDeviceAudio',{value:Object.freeze({list:(kind='all')=>serial(()=>rpc('list',{kind})),put,get}),writable:false,configurable:false});
+        Object.defineProperty(window,'MLVNativeDeviceAudio',{value:Object.freeze({list:(kind='all')=>serial(()=>rpc('list',{kind})),
+          put:(id,name,blob,replace=false)=>put(id,name,blob,replace),
+          preserveAlarm:(name,blob)=>put('selected',name,blob,false,true),
+          listAlarmCopies:()=>serial(()=>rpc('listAlarmCopies')),
+          getAlarmCopy:(generation,sha256)=>get('selected',{generation,sha256}),
+          get:id=>get(id)}),writable:false,configurable:false});
         })()
         """;
 }
