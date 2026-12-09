@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "f004239ff20063ca6bc37434cf744a369a1a18f3013f0dd6e6e7d7e81060ed7d",
-  "evidence_fingerprint": "f11d22578a526a086573dcb7a316671a0ad7d12ae5e328fb6f8d48df96819e1c",
+  "inventory_fingerprint": "0fa976ef46ceb785c84d14a11dcea966375fa944bb799509b6e683c64a02d8a1",
+  "evidence_fingerprint": "2396dcfcbae5b50f6fbceaad8e2e9487c248950ed4fd756db07c5a9836033b37",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -808,7 +808,7 @@
       "role": "release_intent",
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
-      "blob": "195cd582ccfb8c6cd2701a19db4e542a3f776300"
+      "blob": "03889c749acd127d01ceec79b5fa5d4c59b6e05f"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -4061,11 +4061,11 @@
   ],
   "findings": [
     {
-      "id": "e05e9bc174ec3562",
+      "id": "7a7f9c2c1cda4252",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "19 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/project-progress.json, docs/chatgpt-sources/v2.0/manifest.json, src/MichelsLife/DesktopShell.cs",
+      "observation": "20 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/project-progress.json, .michelslab/release-intents/windows-only-v3.0.237.txt, docs/chatgpt-sources/v2.0/manifest.json",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
