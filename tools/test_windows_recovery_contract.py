@@ -202,7 +202,10 @@ class RecoveryContract(unittest.TestCase):
   upgrade=(ROOT/'tools/windows_upgrade_smoke.ps1').read_text()
   self.assertIn("Set-UpgradeStage 'verify-preserved-profile'",upgrade)
   self.assertIn("Set-UpgradeStage 'complete'",upgrade)
-  self.assertIn('--retry-max-time $retryBudget',upgrade)
+  self.assertIn('windows_upgrade_predecessors.json',upgrade)
+  self.assertIn('Predecessor input receipt identity mismatch',upgrade)
+  self.assertNotIn('curl.exe',upgrade)
+  self.assertIn('Pinned prior public Setup digest mismatch',upgrade)
   self.assertLess(upgrade.index("Set-UpgradeStage 'complete'"),upgrade.index("$report.status='PASS'"))
   for cp in ('native-recovery-verified-staging-before-interruption','native-interrupted-write-recovery-after-forced-process-stop'):
    self.assertIn(cp,probe)

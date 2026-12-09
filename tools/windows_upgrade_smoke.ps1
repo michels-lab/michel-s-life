@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory=$true)][string]$PackageDir,
     [Parameter(Mandatory=$true)][string]$Version,
     [Parameter(Mandatory=$true)][string]$SourceSha,
-    [Parameter(Mandatory=$true)][string]$OutputDir
+    [Parameter(Mandatory=$true)][string]$OutputDir,
+    [Parameter(Mandatory=$true)][string]$PriorInputDir
 )
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
@@ -14,22 +15,18 @@ if((Get-Content (Join-Path $pkg 'windows-source-sha.txt') -Raw).Trim() -cne $Sou
 # Pin the exact public predecessor for the current candidate and the next
 # releasable Windows version. Future versions must add an independently verified
 # predecessor; never silently test an older upgrade path.
-$priorPins=@{
-    '3.0.235'=@{version='3.0.234';tag='v3.0.234-android-v0.2.23';setup='9f60ed00e60c786fb49b61adcd552ac2b7bdfc0b7b45ba413f128ecf7d990984';sidecar='d9ef21a54c6238eb9ff902426273e7414633c2291494e9f423eb7baad18fc1be'}
-    '3.0.236'=@{version='3.0.235';tag='v3.0.235-android-v0.2.24';setup='2c60bfaeed2a857cf3e9352c992d11945e3cb7b473dcc3b52a508c6f5fafab51';sidecar='11be518b7b4cf482755e8ff195bd5db126e995cde8a1ec493335b9e080bf1df5'}
-    '3.0.237'=@{version='3.0.236';tag='v3.0.236';setup='12d9d8a6e6c6eff1519eeff678c3e3c7dc3c9e4d91dfe7989369d4b5f25b0ee0';sidecar='adf8f4c185e89cf227f9ca8f9e6a1bb38394ce571d2e7dc1396408e781b63418'}
-    '3.0.238'=@{version='3.0.237';tag='v3.0.237';setup='3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0';sidecar='59db6eec47164eb9333b64aece5d88c4173d5ee22e089419f254155f1db57583'}
-}
+$priorPins=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'windows_upgrade_predecessors.json') -Raw | ConvertFrom-Json -AsHashtable
 if(-not $priorPins.ContainsKey($Version)){throw 'No independently pinned immediately preceding stable Windows release for this candidate.'}
 $prior=$priorPins[$Version]
-$base="https://github.com/michels-lab/michel-s-life-releases/releases/download/$($prior.tag)/"
+if($prior.version -cne ('3.0.'+([int]($Version.Split('.')[-1])-1))){throw 'Pinned predecessor is not immediate.'}
 $oldName="MichelsLife-Setup-v$($prior.version).exe"
 $newName="MichelsLife-Setup-v$Version.exe"
 $newSetup=Join-Path $pkg $newName
 $root=Join-Path $env:RUNNER_TEMP ('mlv-upgrade-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $root | Out-Null
 $installDir=Join-Path $root 'installed'
-$oldSetup=Join-Path $root $oldName
+$priorDir=(Resolve-Path $PriorInputDir).Path
+$oldSetup=Join-Path $priorDir $oldName
 $profileRoot=Join-Path ([Environment]::GetFolderPath('ApplicationData')) 'MichelsLife'
 if(Test-Path $profileRoot){throw 'Upgrade smoke must start with a fresh hosted user profile.'}
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
@@ -73,17 +70,20 @@ function Profile-Snapshot {
     return $values
 }
 try {
-    # Pin the immediately preceding public stable pair; never download an arbitrary latest executable.
-    foreach($name in @($oldName,"$oldName.sha256")){
-        $dest=Join-Path $root $name
-        $sidecar=$name.EndsWith('.sha256',[StringComparison]::Ordinal)
-        if($sidecar){Set-UpgradeStage 'download-prior-sidecar';$maxTime=30;$retryBudget=45}
-        else{Set-UpgradeStage 'download-prior-setup';$maxTime=180;$retryBudget=180}
-        # Bound predecessor acquisition without weakening the digest gates.
-        curl.exe --fail --location --connect-timeout 25 --retry 2 --retry-delay 2 --retry-max-time $retryBudget --max-time $maxTime --output $dest ($base+$name)
-        if($LASTEXITCODE -ne 0){throw 'Pinned previous installer download failed.'}
-    }
+    # The interactive Windows runner consumes the independently pinned
+    # predecessor from a successful, separately bounded acquisition job.
+    # No network download, fallback tag or cache reuse at runtime.
     Set-UpgradeStage 'verify-pinned-inputs'
+    $inputProof=Get-Content -LiteralPath (Join-Path $priorDir 'prior-input.json') -Raw | ConvertFrom-Json
+    if($inputProof.schema -cne 'michelslab-windows-upgrade-input-v1' -or
+       $inputProof.source_commit -cne $SourceSha -or $inputProof.candidate_version -cne $Version -or
+       $inputProof.prior_release_tag -cne $prior.tag -or $inputProof.prior_setup_sha256 -cne $prior.setup -or
+       $inputProof.prior_sidecar_sha256 -cne $prior.sidecar -or $inputProof.setup_bytes -ne (Get-Item -LiteralPath $oldSetup).Length){
+        throw 'Predecessor input receipt identity mismatch.'
+    }
+    foreach($file in @($oldSetup,"$oldSetup.sha256")){
+        if((Get-Item -LiteralPath $file).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)){throw 'Redirected predecessor input.'}
+    }
     if((Get-FileHash "$oldSetup.sha256" -Algorithm SHA256).Hash.ToLowerInvariant() -cne $prior.sidecar){throw 'Pinned prior checksum sidecar digest mismatch.'}
     $report.prior_setup_sha256=Verify-File $oldSetup "$oldSetup.sha256"
     if($report.prior_setup_sha256 -cne $prior.setup){throw 'Pinned prior public Setup digest mismatch.'}

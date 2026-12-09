@@ -358,10 +358,31 @@ jobs:
 
       # Public distribution is owned by the destination repository only.
 
+  prepare-upgrade-predecessor:
+    name: prepare-upgrade-predecessor
+    if: ${{ inputs.native_visual == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - name: Acquire and verify exact public predecessor
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+        run: python3 tools/prepare_windows_upgrade_input.py --source-sha "$EXPECTED_SOURCE" --output prior-package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-upgrade-predecessor
+          path: prior-package/
+          if-no-files-found: error
+          retention-days: 14
+
   upgrade-existing-install:
     name: upgrade-existing-install
     if: ${{ inputs.native_visual == true }}
-    needs: build
+    needs: [build, prepare-upgrade-predecessor]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -373,6 +394,10 @@ jobs:
         with:
           name: MichelsLife-Windows-v${{ needs.build.outputs.version }}
           path: candidate-package
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-upgrade-predecessor
+          path: prior-package
       - name: Prepare hosted display for cold and existing-profile startup sampling
         shell: pwsh
         run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-upgrade/display-preflight.json
@@ -384,7 +409,7 @@ jobs:
           EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
           CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
         run: |
-          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade
+          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
           if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed.' }
       - name: Upload non-private installed upgrade evidence
         if: always()
