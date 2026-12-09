@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "441a7cabac516617d56536ea10dff7782d3e09d451f84764f98d0ab9c1d2dcb3",
-  "evidence_fingerprint": "8e1601b1ccaae6a83d328760662aa83d839718cba491473833b0f2642f3a075f",
+  "inventory_fingerprint": "8bf9ad4ddc15df61e47b5a24170bb0bdacc02817c6d5351547d37670815761d9",
+  "evidence_fingerprint": "5065553df5cbde38353e76ab93d5378e5b41dc2b8b13db297e467e116f509bf3",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "a9eec25f68b034d106a61d055dcc3bf6c1c19f3d"
+      "blob": "f06ae22b53d530bd8d37f67b2197dbe666450656"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "52967d70a3a327f1ac2eb459eb7dc83aac2865f7"
+      "blob": "33d36e3bb38cf07b0ed06ea148366c621fe7c2c9"
     },
     {
       "path": ".michelslab/project.yml",
@@ -864,7 +864,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "3c65e83966478c6d30c61b00d40dfb0a29c1fa87"
+      "blob": "be6e65e00fa28b6dd75371459756761fac78c061"
     },
     {
       "path": "LICENSE.txt",
@@ -885,7 +885,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "76a0ce15ee087ab2a12762373dec13a90006f280"
+      "blob": "1b73023104698d254ea5cd67f6ce1ec37fab70cd"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1816,7 +1816,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b5f783e01dc65d5d47c2073d22ac6c5a8473a721"
+      "blob": "29c6b114f0e47e18a282f6f960fb9ba26bedff07"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1858,7 +1858,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "dd668b4e435b822ba7899e9f480f1d2942e70213"
+      "blob": "7de98384b33ce3112dff93aec2e52e4d6025b7d3"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2173,7 +2173,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "0ea7cadfe16fcdda303c635e1ca826af5ba70a76"
+      "blob": "30d56355202b391edd2e94058fadc9dbbf356575"
     },
     {
       "path": "docs/audit/2026-12-09-windows-owner-polish.md",
@@ -2453,7 +2453,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "1ddac0191470e1abb65e1cbd85af47a41607d49b"
+      "blob": "638a5a1f4895ddc5f4351148ff5730bd4b716542"
     },
     {
       "path": "installer/MichelsLife.iss",
@@ -2488,7 +2488,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "32166200c755c1d0451192045e31e394f5d3105d"
+      "blob": "54b7972751999429b5ced5d59dc3d805493a428b"
     },
     {
       "path": "src/MichelsLife/DeviceAlarmRecoveryStore.cs",
@@ -2558,7 +2558,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "887d3bf1900b752d365a9db7f805e3133dff7585"
+      "blob": "bf57ae41f45fbbc988bf0984e1f517e005900f9a"
     },
     {
       "path": "src/MichelsLife/NativeFocusCompletionNotice.cs",
@@ -2586,7 +2586,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "66ee5ad4e6445662409d7e4a92b7c294619c28d7"
+      "blob": "967c9b062cd70c1b88f479fdf375947c3a2a2f3a"
     },
     {
       "path": "src/MichelsLife/Program.cs.gz.b64",
@@ -3132,7 +3132,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "43ee466e824996bee75116003a02c4e4539c1fb3"
+      "blob": "ea5009d10b2a9c54bcc31d2f2bd3b0260cb80a0a"
     },
     {
       "path": "tools/release_smoke_test.py",
@@ -3727,7 +3727,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e6647cd2a59d554c71dda040c074a02668096e8d"
+      "blob": "2d48b53a27c58a48583606744c66767565aa053c"
     },
     {
       "path": "tools/test_windows_startup_evidence.ps1",
@@ -4154,7 +4154,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "64c6be0a9e4ceb4d17a464182b9874e37a18f9ca"
+      "blob": "a59dcd9b9b2b777573e6fd668db6ae9856903108"
     },
     {
       "path": "tools/windows_probe_process_tree.ps1",
@@ -4173,11 +4173,11 @@
   ],
   "findings": [
     {
-      "id": "d99d62031e4146ef",
+      "id": "a04640da6c33818b",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "42 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, .github/workflows/granada-classical-focus.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/DesktopShell.cs, src/MichelsLife/DeviceAlarmRecoveryStore.cs",
+      "observation": "7 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, src/MichelsLife/DesktopShell.cs, src/MichelsLife/NativeDurableCheckpoint.cs, src/MichelsLife/NativeVisualProbe.cs, tools/materialize_host_source.py, tools/test_windows_recovery_contract.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
