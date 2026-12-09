@@ -33,6 +33,34 @@ PRIVATE_JSON_SUFFIXES = ('accesstoken', 'refreshtoken', 'idtoken',
                          'sessiontoken', 'clientsecret', 'privatekey',
                          'authtoken', 'password', 'apikey', 'authorization')
 MAX_SAFE_XP = 2**53 - 1
+SHARED_PATTERN = re.compile(
+    r"const MLV_SHARED_STORAGE_KEYS=new Set\((\[[^\]]+\])\);", re.DOTALL)
+JOURNAL_KEY = 'michelsLife.journal.v30184'
+
+
+def load_shared_storage_keys(repo_root: Path) -> frozenset[str]:
+    """Read the actual app policy, never a second hand-maintained allowlist."""
+    path = repo_root / 'src/MichelsLife/frontend/index.html'
+    try:
+        source = path.read_text(encoding='utf-8')
+    except (OSError, UnicodeError) as exc:
+        raise ValueError('missing_shared_storage_contract') from exc
+    matches = SHARED_PATTERN.findall(source)
+    if len(matches) != 1:
+        raise ValueError('missing_shared_storage_contract')
+    try:
+        raw = strict_json_loads(matches[0])
+    except (ValueError, TypeError, RecursionError) as exc:
+        raise ValueError('invalid_shared_storage_contract') from exc
+    if (not isinstance(raw, list) or not all(isinstance(v, str) and v for v in raw)
+            or len(raw) != len(set(raw)) or STORAGE_STATE_KEY not in raw
+            or JOURNAL_KEY not in raw):
+        raise ValueError('invalid_shared_storage_contract')
+    if any(part in key.lower() for key in raw for part in (
+            'supabase', 'token', 'auth', 'session', 'device', 'secret',
+            'credential', 'password', 'notification', 'permission')):
+        raise ValueError('unsafe_shared_storage_contract')
+    return frozenset(raw)
 
 
 def is_sensitive_key(key: Any) -> bool:
@@ -219,16 +247,66 @@ def inspect(snapshot: Any) -> dict[str, Any]:
     }
 
 
-def compare(left: dict[str, Any], right: dict[str, Any]) -> dict[str, Any]:
-    if left['status'] == 'blocked' or right['status'] == 'blocked':
-        return {'comparison_status': 'blocked', 'changed': None, 'collections': {},
-                'xp_before': None, 'xp_after': None,
+def compare_shared_values(left_snapshot: dict[str, Any], right_snapshot: dict[str, Any],
+                          allowed: frozenset[str]) -> dict[str, Any]:
+    """Compare only canonical shared keys in memory; never export raw values or their hashes."""
+    a = left_snapshot.get('localStorage', {})
+    b = right_snapshot.get('localStorage', {})
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        raise ValueError('invalid_shareable_storage_value')
+    # Board is already compared separately through the canonical state.
+    keys = allowed - {STORAGE_STATE_KEY}
+    if any(key in store and not isinstance(store[key], str)
+           for key in keys for store in (a, b)):
+        raise ValueError('invalid_shareable_storage_value')
+    def state_for(key: str) -> str:
+        if key not in a:
+            return 'only_after' if key in b else 'not_present'
+        if key not in b:
+            return 'only_before'
+        return 'unchanged' if a[key] == b[key] else 'modified'
+    # A legacy partial export may omit preferences or Journal. Presence
+    # differences are observations, NOT a deletion/loss or restore directive.
+    groups = {name: 0 for name in ('unchanged', 'modified', 'only_before', 'only_after')}
+    for key in keys - {JOURNAL_KEY}:
+        status = state_for(key)
+        if status in groups:
+            groups[status] += 1
+    journal = state_for(JOURNAL_KEY)
+    return {'comparison_basis': 'exact_stored_strings',
+            'journal': journal,
+            'preferences': groups,
+            'observed_difference': journal in ('modified', 'only_before', 'only_after')
+                or any(groups[k] for k in ('modified', 'only_before', 'only_after')),
+            'absence_proves_loss': False}
+
+
+def compare(left: dict[str, Any], right: dict[str, Any], *,
+            left_snapshot: dict[str, Any] | None = None,
+            right_snapshot: dict[str, Any] | None = None,
+            allowed: frozenset[str] | None = None) -> dict[str, Any]:
+    statuses = (left['status'], right['status'])
+    # Never infer drift or loss from ambiguous/invalid primary board copies.
+    if any(status != 'pass' for status in statuses):
+        return {'comparison_status': 'blocked' if 'blocked' in statuses else 'review',
+                'changed': None, 'state_changed': None, 'collections': {},
+                'shareable_storage': None, 'xp_before': None, 'xp_after': None,
                 'left_status': left['status'], 'right_status': right['status']}
+    storage = None
+    if left_snapshot is not None or right_snapshot is not None or allowed is not None:
+        if left_snapshot is None or right_snapshot is None or allowed is None:
+            raise ValueError('missing_shared_storage_contract')
+        storage = compare_shared_values(left_snapshot, right_snapshot, allowed)
     keys = sorted(set(left['counts']) | set(right['counts']))
+    state_changed = left.get('state_fingerprint') != right.get('state_fingerprint')
     # Counts and change flags only. Raw identifiers, private body text and
-    # unhashed Journal entries never appear in CLI output.
+    # per-preference hashes never appear in CLI output.
     return {
-        'changed': left.get('state_fingerprint') != right.get('state_fingerprint'),
+        'comparison_status': 'pass',
+        'comparison_scope': 'board_and_shareable_storage' if storage is not None else 'board_only',
+        'changed': state_changed or bool(storage and storage['observed_difference']),
+        'state_changed': state_changed,
+        'shareable_storage': storage,
         'collections': {
             key: {'before': left['counts'].get(key, 0), 'after': right['counts'].get(key, 0),
                   'identities_changed': left['identity_fingerprints'].get(key) != right['identity_fingerprints'].get(key)}
@@ -246,12 +324,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--strict', action='store_true', help='Treat review warnings as blocking')
     args = parser.parse_args(argv)
     try:
-        report = inspect(read_snapshot(args.snapshot))
+        first_snapshot = read_snapshot(args.snapshot)
+        report = inspect(first_snapshot)
         result: dict[str, Any] = {'preflight': report}
         if args.compare:
-            second = inspect(read_snapshot(args.compare))
+            second_snapshot = read_snapshot(args.compare)
+            second = inspect(second_snapshot)
             result['compared_preflight'] = second
-            result['delta'] = compare(report, second)
+            if report['status'] == second['status'] == 'pass':
+                allowed = load_shared_storage_keys(Path(__file__).resolve().parents[1])
+                result['delta'] = compare(report, second, left_snapshot=first_snapshot,
+                                          right_snapshot=second_snapshot, allowed=allowed)
+            else:
+                result['delta'] = compare(report, second)
         blocked = any(r['status'] == 'blocked' or
                       (args.strict and r['status'] == 'review')
                       for r in [report] + ([second] if args.compare else []))
@@ -260,7 +345,9 @@ def main(argv: list[str] | None = None) -> int:
         result = {'preflight': {'status': 'blocked', 'findings': [
             {'severity': 'error', 'code': str(exc) if isinstance(exc, ValueError) and str(exc) in {
                 'not_a_file', 'snapshot_too_large', 'duplicate_json_key', 'nonfinite_json_number',
-                'invalid_utf8', 'invalid_json'} else 'unreadable_snapshot', 'section': 'input'}]}}
+                'invalid_utf8', 'invalid_json', 'missing_shared_storage_contract',
+                'invalid_shared_storage_contract', 'unsafe_shared_storage_contract',
+                'invalid_shareable_storage_value'} else 'unreadable_snapshot', 'section': 'input'}]}}
         blocked = True
     if args.json:
         print(json.dumps(result, sort_keys=True, ensure_ascii=False))

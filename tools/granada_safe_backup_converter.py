@@ -21,10 +21,9 @@ import tempfile
 from typing import Any
 
 from granada_backup_preflight import (MAX_BYTES, STORAGE_STATE_KEY, inspect,
-                                      read_snapshot, strict_json_loads, is_sensitive_key)
+                                      read_snapshot, strict_json_loads, is_sensitive_key,
+                                      load_shared_storage_keys)
 
-SHARED_PATTERN = re.compile(
-    r"const MLV_SHARED_STORAGE_KEYS=new Set\((\[[^\]]+\])\);", re.DOTALL)
 PRIVATE_ERROR = "private_storage_key_in_backup"
 ACCEPTED_PREFIX = frozenset({"state", "runtimeState", "localStorage", "missions"})
 SAFE_COPY_META = ("app", "version")
@@ -36,28 +35,11 @@ class ConversionError(Exception):
 
 
 def source_allowlist(repo_root: Path) -> frozenset[str]:
-    path = repo_root / "src/MichelsLife/frontend/index.html"
     try:
-        source = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise ConversionError("missing_shared_storage_contract") from exc
-    matches = SHARED_PATTERN.findall(source)
-    if len(matches) != 1:
-        raise ConversionError("missing_shared_storage_contract")
-    try:
-        raw = json.loads(matches[0])
-    except (ValueError, TypeError) as exc:
-        raise ConversionError("invalid_shared_storage_contract") from exc
-    if not isinstance(raw, list) or len(raw) != len(set(raw)) or not all(
-        isinstance(v, str) and v for v in raw
-    ) or STORAGE_STATE_KEY not in raw:
-        raise ConversionError("invalid_shared_storage_contract")
-    if any(s in v.lower() for v in raw for s in (
-        "supabase", "token", "auth", "session", "device", "secret",
-        "credential", "password", "notification", "permission",
-    )):
-        raise ConversionError("unsafe_shared_storage_contract")
-    return frozenset(raw)
+        return load_shared_storage_keys(repo_root)
+    except ValueError as exc:
+        # Preserve the converter's stable redacted error contract.
+        raise ConversionError(str(exc)) from exc
 
 
 def parse_embedded_state(raw: str) -> dict:
