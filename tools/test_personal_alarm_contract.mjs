@@ -464,3 +464,20 @@ test('archive restoration clears stale success synchronously and fails explicitl
  finish({meta:copy.meta,blob:{size:200}});
  assert.equal(await result,false);assert.equal(status.dataset.operation,'failed');assert.equal(controls.disabled,false);
 });
+
+test('archive import promotes the exact generation without uploading its bytes again; failed promotion rolls back IDB',async()=>{
+ const begin=alarms.indexOf('function readDataURL(part)'),end=alarms.indexOf("/* Michel's Life exclusive alarm suite",begin);
+ const original={blob:{old:true},name:'previous.wav'},file={name:'old.wav',size:200,type:'audio/wav'};
+ const archive={generation:'a'.repeat(32),meta:{id:'selected',name:file.name,size:file.size,type:file.type,sha256:'b'.repeat(64)}};
+ let saved=original,preserved=0,promotions=0,fail=true;
+ const native={preserveAlarm:async(name,blob)=>{assert.equal(name,original.name);assert.equal(blob,original.blob);preserved++;},
+  put:async()=>assert.fail('verified archive must not upload bytes again'),
+  selectAlarmCopy:async(g,h)=>{assert.equal(g,archive.generation);assert.equal(h,archive.meta.sha256);promotions++;if(fail)throw Error('stale digest');return archive.meta;}};
+ const context={window:{MLVNativeDeviceAudio:native,alert(){}},screen:null,android:()=>false,tr:en=>en,deviceAudioTask:null,readCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.runImport=importSound;',context);
+ assert.equal(await context.window.runImport(file,archive),false);assert.equal(saved.blob,original.blob);
+ fail=false;assert.equal(await context.window.runImport(file,archive),true);assert.equal(saved.blob,file);
+ assert.equal(preserved,2);assert.equal(promotions,2);
+ assert.equal(await context.window.runImport({...file,name:'different.wav'},archive),false);
+ assert.equal(promotions,2);
+});

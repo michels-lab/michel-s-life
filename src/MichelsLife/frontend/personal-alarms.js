@@ -162,11 +162,13 @@ async function restoreCustomBlob(saved){
  const db=await customDatabase();
  try{await new Promise((resolve,reject)=>{const tx=db.transaction('audio','readwrite');tx.objectStore('audio').delete('selected');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
 }
-async function importSound(file){
+async function importSound(file,archive=null){
  if(!file||importingAudio)return false;
  if(!Number.isSafeInteger(file.size)||file.size<128||!/\.(mp3|wav|ogg)$/i.test(file.name)){
   window.alert(tr('Choose a valid MP3, WAV or OGG file.','Elige un archivo MP3, WAV u OGG válido.'));return false;
  }
+ if(archive&&(!window.MLVNativeDeviceAudio||android()||!/^[a-f0-9]{32}$/.test(archive.generation)||!/^[a-f0-9]{64}$/.test(archive.meta?.sha256)||archive.meta.name!==file.name||archive.meta.size!==file.size||archive.meta.type!==file.type))return false;
+ const storedName=archive?archive.meta.name:file.name.slice(0,100);
  importingAudio=true;
  const input=screen&&q('#mlv-alarm-custom-file',screen),label=screen&&q('#mlv-alarm-custom-name',screen);
  const oldLabel=label?.textContent||'';if(input)input.disabled=true;
@@ -196,14 +198,17 @@ async function importSound(file){
    // native version. Preserve its exact bytes independently before replacing it.
    await window.MLVNativeDeviceAudio.preserveAlarm(previous.name,previous.blob);
   }
-  await saveCustomBlob(file,file.name.slice(0,100));webSaved=true;
+  await saveCustomBlob(file,storedName);webSaved=true;
   if(token){nativeResult(native.finishCustomAlarmSound(token));committed=true;}
   else if(window.MLVNativeDeviceAudio){
-   await window.MLVNativeDeviceAudio.put('selected',file.name.slice(0,100),file,true);
+   if(archive){
+    const result=await window.MLVNativeDeviceAudio.selectAlarmCopy(archive.generation,archive.meta.sha256);
+    if(result?.id!=='selected'||result.name!==storedName||result.size!==file.size||result.type!==file.type||result.sha256!==archive.meta.sha256)throw Error('Archive promotion mismatch');
+   }else await window.MLVNativeDeviceAudio.put('selected',storedName,file,true);
    committed=true;
   }
   const select=screen&&q('#mlv-alarm-sound',screen);if(select)select.value='custom';
-  if(label)label.textContent=file.name.slice(0,100);
+  if(label)label.textContent=storedName;
   return true;
  }catch(e){
   if(webSaved&&!committed)try{await restoreCustomBlob(previous);}catch(_){}
@@ -257,7 +262,7 @@ async function restoreAlarmAudioCopy(copy){
   // Restore through the normal import transaction; never arm a schedule or
   // play a tone automatically. Existing identical archive bytes are reused.
   const file=new File([recovered.blob],recovered.meta.name,{type:recovered.meta.type});
-  if(!await importSound(file))throw Error('Audio import failed');
+  if(!await importSound(file,copy))throw Error('Audio import failed');
   return true;
  }catch(_){if(status){status.dataset.operation='failed';status.textContent=tr('Recovery failed. Existing files retained.','No se pudo recuperar el audio. Se conservaron los archivos.');}return false;}
  finally{alarmAudioRestoring=false;if(input)input.disabled=false;if(select)select.disabled=false;if(refresh)refresh.disabled=false;if(restore)restore.disabled=!select||select.selectedIndex<0;if(exportButton)exportButton.disabled=!select||select.selectedIndex<0;}

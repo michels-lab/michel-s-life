@@ -86,6 +86,9 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             {
                 case "list":value=_store.List(Str("kind"));break;
                 case "listAlarmCopies":value=_store.ListAlarmCopies();break;
+                case "selectAlarmCopy":
+                    if(_reader is not null||_writer is not null)throw new InvalidOperationException("Audio transfer already open");
+                    value=await _store.SelectAlarmCopyAsync(Str("generation"),Str("sha256"));break;
                 case "exportAlarmCopy":
                     if(_reader is not null||_writer is not null)throw new InvalidOperationException("Audio transfer already open");
                     string gen=Str("generation"),sha=Str("sha256");
@@ -219,6 +222,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
           preserveAlarm:(name,blob)=>put('selected',name,blob,false,true),
           listAlarmCopies:()=>serial(()=>rpc('listAlarmCopies')),
           getAlarmCopy:(generation,sha256)=>get('selected',{generation,sha256}),
+          selectAlarmCopy:(generation,sha256)=>serial(()=>rpc('selectAlarmCopy',{generation,sha256})),
           exportAlarmCopy:(generation,sha256)=>serial(()=>rpc('exportAlarmCopy',{generation,sha256})),
           get:id=>get(id)}),writable:false,configurable:false});
         })()

@@ -209,6 +209,20 @@ try{
  }
  await Reject(()=>audio.OpenAlarmCopyAsync("../outside",oldCopy.Meta.Sha256),"archived sound path traversal rejected");
  await Reject(()=>audio.OpenAlarmCopyAsync(oldCopy.Generation,new string('0',64)),"stale archive digest rejected");
+ var replacementCopy=copies.Single(x=>x.Selected);
+ await Reject(()=>audio.SelectAlarmCopyAsync(oldCopy.Generation,new string('0',64)),"archive selection rejects stale digest");
+ Check(audio.ListAlarmCopies().Single(x=>x.Selected).Generation==replacementCopy.Generation,"failed archive selection leaves pointer unchanged");
+ await audio.SelectAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256);
+ Check(audio.ListAlarmCopies().Single(x=>x.Selected).Generation==oldCopy.Generation&&(await GetAudio(audio,"selected")).SequenceEqual(sound),"archive selection promotes exact verified generation");
+ // Simulate two independently preserved historical identities with equal bytes.
+ string duplicateGeneration=Guid.NewGuid().ToString("N"),duplicateDir=Path.Combine(audioRoot,"alarm-"+duplicateGeneration);
+ Directory.CreateDirectory(duplicateDir);
+ File.Copy(Path.Combine(oldDir,"metadata.json"),Path.Combine(duplicateDir,"metadata.json"));
+ File.Copy(Path.Combine(oldDir,"audio.bin"),Path.Combine(duplicateDir,"audio.bin"));
+ await audio.SelectAlarmCopyAsync(duplicateGeneration,oldCopy.Meta.Sha256);
+ Check(audio.ListAlarmCopies().Single(x=>x.Selected).Generation==duplicateGeneration,"equal content cannot substitute for requested opaque identity");
+ await audio.SelectAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256);
+ Directory.Delete(duplicateDir,true); // isolated synthetic duplicate only
  await PutAudio("selected","Original.wav",sound,true);
  Check((await GetAudio(audio,"selected")).SequenceEqual(sound)&&audio.ListAlarmCopies().Count==2,"restoring existing verified archive reuses bytes");
  await PutAudio("selected","Replacement.wav",second,true);
@@ -227,6 +241,7 @@ try{
  string pointer=Path.Combine(audioRoot,"alarm-current.txt");
  File.WriteAllText(pointer,new string('z',32));
  await Reject(()=>audio.OpenAsync("selected"),"corrupt alarm pointer is rejected");
+ await Reject(()=>audio.SelectAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256),"archive selection cannot overwrite damaged pointer");
  await Reject(()=>PutAudio("selected","New.wav",sound,true),"corrupt alarm pointer cannot be overwritten");
  Check(File.ReadAllText(pointer)==new string('z',32)&&Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()==3,"pointer failure preserves both alarm versions");
  Check(audio.ListAlarmCopies().Count==3&&audio.ListAlarmCopies().All(x=>!x.Selected),"damaged pointer does not hide valid archived copies");

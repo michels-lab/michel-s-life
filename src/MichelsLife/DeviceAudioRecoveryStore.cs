@@ -121,6 +121,17 @@ internal sealed class DeviceAudioRecoveryStore
         if(reader.Info.Sha256!=expectedHash){reader.Dispose();throw new InvalidDataException("Archived audio changed");}
         return reader;
     }
+    // Select the exact immutable identity requested by the archive picker.
+    // Matching metadata/bytes may exist in more than one old generation;
+    // a content search must not silently promote a different generation.
+    internal async Task<Item> SelectAlarmCopyAsync(string generation,string expectedHash)
+    {
+        using var old=await OpenAsync("selected"); // fail closed on a damaged current pointer
+        using var target=await OpenAlarmCopyAsync(generation,expectedHash);
+        if(!string.Equals(DirectoryFor("selected"),Child("alarm-"+generation),StringComparison.OrdinalIgnoreCase))
+            await PromoteAlarmAsync(generation);
+        return target.Info;
+    }
     // Export is independent of the selected pointer and uses a path chosen
     // by the native SaveFileDialog, never a browser-supplied destination.
     internal async Task ExportAlarmCopyAsync(string generation,string expectedHash,string destination)
