@@ -35,6 +35,16 @@ if(Test-Path $profileRoot){throw 'Upgrade smoke must start with a fresh hosted u
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 $out=(Resolve-Path $OutputDir).Path
 $report=[ordered]@{schema='michelslab-windows-upgrade-v1';source_commit=$SourceSha;from_version=$prior.version;prior_release_tag=$prior.tag;to_version=$Version;status='FAIL';checks=@();prior_setup_sha256='';candidate_setup_sha256='';profile_files_verified=0;synthetic_backup_sha256=''}
+function Set-UpgradeStage([string]$Stage){
+    if($Stage -cnotmatch '^[a-z0-9-]{1,64}$'){throw 'Invalid upgrade stage.'}
+    $report['stage']=$Stage
+    $receipt=[ordered]@{schema='michelslab-windows-upgrade-stage-v1';source_commit=$SourceSha;stage=$Stage;pid=$PID;updated_utc=[DateTime]::UtcNow.ToString('o')}
+    $temp=Join-Path $out 'upgrade-stage.pending'
+    $target=Join-Path $out 'upgrade-stage.json'
+    $receipt | ConvertTo-Json -Compress | Set-Content -LiteralPath $temp -Encoding utf8
+    [IO.File]::Move($temp,$target,$true)
+    Write-Host ('UPGRADE_STAGE: '+$Stage)
+}
 function Verify-File([string]$File,[string]$Checksum){
     $fields=((Get-Content $Checksum -Raw).Trim() -split '\s+')
     if($fields.Count -ne 2 -or $fields[0] -notmatch '^[0-9a-fA-F]{64}$' -or $fields[1].TrimStart('*') -cne [IO.Path]::GetFileName($File)){throw 'Checksum sidecar identity invalid.'}
@@ -66,16 +76,23 @@ try {
     # Pin the immediately preceding public stable pair; never download an arbitrary latest executable.
     foreach($name in @($oldName,"$oldName.sha256")){
         $dest=Join-Path $root $name
-        curl.exe --fail --location --retry 3 --retry-delay 2 --max-time 180 --output $dest ($base+$name)
+        $sidecar=$name.EndsWith('.sha256',[StringComparison]::Ordinal)
+        if($sidecar){Set-UpgradeStage 'download-prior-sidecar';$maxTime=30;$retryBudget=45}
+        else{Set-UpgradeStage 'download-prior-setup';$maxTime=180;$retryBudget=180}
+        # Bound predecessor acquisition without weakening the digest gates.
+        curl.exe --fail --location --connect-timeout 25 --retry 2 --retry-delay 2 --retry-max-time $retryBudget --max-time $maxTime --output $dest ($base+$name)
         if($LASTEXITCODE -ne 0){throw 'Pinned previous installer download failed.'}
     }
+    Set-UpgradeStage 'verify-pinned-inputs'
     if((Get-FileHash "$oldSetup.sha256" -Algorithm SHA256).Hash.ToLowerInvariant() -cne $prior.sidecar){throw 'Pinned prior checksum sidecar digest mismatch.'}
     $report.prior_setup_sha256=Verify-File $oldSetup "$oldSetup.sha256"
     if($report.prior_setup_sha256 -cne $prior.setup){throw 'Pinned prior public Setup digest mismatch.'}
     $report.candidate_setup_sha256=Verify-File $newSetup "$newSetup.sha256"
+    Set-UpgradeStage 'install-prior-stable'
     $exe=Install-Setup $oldSetup $prior.version
     $priorArgs=@('-ExePath',$exe,'-MinimumAliveSeconds','18','-WindowTimeoutSeconds','40','-EvidencePath',(Join-Path $out 'prior-launch.txt'))
     if([version]$Version -ge [version]'3.0.237'){$priorArgs+=@('-StartupFrameEvidencePath',(Join-Path $out 'prior-startup-frames.json'))}
+    Set-UpgradeStage 'launch-prior-stable'
     pwsh -NoProfile -File tools/windows_launch_smoke.ps1 @priorArgs
     if($LASTEXITCODE -ne 0){throw 'Previous stable executable failed to launch.'}
     $report.checks+=@('prior-stable-installed-and-launched')
@@ -85,11 +102,14 @@ try {
     $sentinel=Join-Path $backups 'michels_life_restore_point_upgrade_ci.json'
     '{"app":"Michel''s Life","state":{"xp":17,"missions":[{"id":"synthetic-upgrade-fixture"}]}}' | Set-Content -Path $sentinel -Encoding utf8 -NoNewline
     $report.synthetic_backup_sha256=(Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-UpgradeStage 'verify-prior-profile'
     $snapshot=$null
     for($i=0;$i -lt 20 -and $null -eq $snapshot;$i++){try{$snapshot=Profile-Snapshot}catch{Start-Sleep -Seconds 1}}
     if($null -eq $snapshot){throw 'Previous profile could not be verified.'}
     $report.profile_files_verified=$snapshot.Count
+    Set-UpgradeStage 'install-candidate-in-place'
     $exe=Install-Setup $newSetup $Version
+    Set-UpgradeStage 'verify-preserved-profile'
     # Before starting the new build, prove Setup did not replace any existing WebView storage files.
     foreach($file in $snapshot.Keys){
         if(-not (Test-Path $file) -or (Get-FileHash $file -Algorithm SHA256).Hash -cne $snapshot[$file]){throw 'Setup modified prior WebView profile before app launch.'}
@@ -100,6 +120,7 @@ try {
     if((Get-FileHash $exe -Algorithm SHA256).Hash -cne (Get-FileHash $canonical -Algorithm SHA256).Hash){throw 'Upgraded executable differs from verified Portable payload.'}
     $newArgs=@('-ExePath',$exe,'-MinimumAliveSeconds','18','-WindowTimeoutSeconds','40','-EvidencePath',(Join-Path $out 'upgraded-launch.txt'))
     if([version]$Version -ge [version]'3.0.237'){$newArgs+=@('-StartupFrameEvidencePath',(Join-Path $out 'upgraded-startup-frames.json'),'-RequireCleanStartup')}
+    Set-UpgradeStage 'launch-upgraded-candidate'
     pwsh -NoProfile -File tools/windows_launch_smoke.ps1 @newArgs
     if($LASTEXITCODE -ne 0){throw 'Upgraded installed app failed launch.'}
     if((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.synthetic_backup_sha256){throw 'Upgraded runtime modified existing backup.'}
@@ -109,6 +130,7 @@ try {
         $report.candidate_startup_frame_sha256=(Get-FileHash (Join-Path $out 'upgraded-startup-frames.json') -Algorithm SHA256).Hash.ToLowerInvariant()
         $report.checks+=@('upgraded-startup-samples-clean')
     }
+    Set-UpgradeStage 'uninstall-and-verify-backup'
     $uninstaller=Join-Path $installDir 'unins000.exe'
     $proc=Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
     try{if(-not $proc.WaitForExit(90000) -or $proc.ExitCode -ne 0){throw 'Upgrade uninstall failed.'}}
@@ -116,6 +138,7 @@ try {
     if(Test-Path $exe){throw 'Upgrade uninstall retained executable.'}
     if((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.synthetic_backup_sha256){throw 'Uninstall removed synthetic backup.'}
     $report.checks+=@('uninstall-preserves-synthetic-backup')
+    Set-UpgradeStage 'complete'
     $report.status='PASS'
     Write-Host 'WINDOWS_UPGRADE_PASS: prior actual Setup -> candidate same directory; profile bytes and synthetic backup preserved.'
 } finally {

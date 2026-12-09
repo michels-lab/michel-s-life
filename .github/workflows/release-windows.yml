@@ -378,6 +378,8 @@ jobs:
         run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-upgrade/display-preflight.json
       - name: Upgrade previous stable actual Windows installation in place
         shell: pwsh
+        # Leave time for uploading bounded failure evidence before the job cap.
+        timeout-minutes: 16
         env:
           EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
           CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
