@@ -540,9 +540,33 @@ internal static class NativeVisualProbe
             }
         }
         await CaptureFixture(137,false);
+        var oldSelection=(await store.ListVerifiedCopiesAsync("guest")).Single(c=>c.Archive is null&&!c.Previous);
+        string oldContent=(await store.ReadCopyAsync("guest",oldSelection)).Json;
+        Verify(oldContent,137);
         if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
         await CaptureFixture(138,true);
         checks.Add("native-recovery-two-verified-generations");
+        // The selected old generation is not authenticated by date alone.
+        // Change only the synthetic file timestamp to reproduce equal dates.
+        string latestFile=Path.Combine(store.Folder("guest"),"latest.checkpoint");
+        DateTime latestTime=File.GetLastWriteTimeUtc(latestFile);
+        string boardExport=Path.Combine(root,"synthetic-board-export.json");
+        try
+        {
+            File.SetLastWriteTime(latestFile,oldSelection.Saved);
+            var currentSelection=(await store.ListVerifiedCopiesAsync("guest")).Single(c=>c.Archive is null&&!c.Previous);
+            if(currentSelection.Saved!=oldSelection.Saved||currentSelection.Sha256==oldSelection.Sha256)
+                throw new InvalidOperationException("Same-date board fixture did not reproduce identity conflict");
+            bool rejected=false;
+            try{await store.ExportCopyAsync("guest",oldSelection,boardExport);}
+            catch(IOException){rejected=true;}
+            if(!rejected||File.Exists(boardExport))throw new InvalidOperationException("Stale board digest exported a replacement");
+            await store.ExportCopyAsync("guest",currentSelection,boardExport);
+            Verify(await File.ReadAllTextAsync(boardExport),138);
+            Verify((await store.ReadAsync("guest",true)).Json,137);
+        }
+        finally{File.SetLastWriteTimeUtc(latestFile,latestTime);}
+        checks.Add("native-recovery-exact-content-selection-and-export");
         await ExerciseDeviceAudioAsync(core,true);
         checks.Add("native-device-audio-import-and-legacy-migration");
         checks.Add("native-device-audio-same-metadata-conflicts-preserved");
@@ -553,6 +577,11 @@ internal static class NativeVisualProbe
         string alarmsBefore=await alarmStore.ReadAsync();
         using var originalAlarms=JsonDocument.Parse(alarmsBefore);
         if(originalAlarms.RootElement.GetArrayLength()==0)throw new InvalidOperationException("Device alarm fixture missing");
+        string alarmExport=Path.Combine(root,"synthetic-alarm-schedule-export.json");
+        var alarmSelection=alarmStore.ListCopies().Single(c=>c.Archive is null&&c.Generation=="latest.json");
+        await alarmStore.ExportCopyAsync(alarmSelection,alarmExport);
+        if(await alarmStore.ReadExternalAsync(alarmExport)!=alarmsBefore)
+            throw new InvalidOperationException("Alarm schedule export was not an exact roundtrip");
         string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
         // Unload the app first so no page timer can repopulate cleared storage.
         await Navigate("about:blank");
@@ -575,8 +604,11 @@ internal static class NativeVisualProbe
         await checkpoint.FlushAsync();
         if(!alarmStore.ReviewPending||await alarmStore.ReadAsync()!=alarmsBefore)
             throw new InvalidOperationException("Device alarm copies not protected after cleaning");
-        if(!await checkpoint.RestoreAlarmCopyAsync(false))
-            throw new InvalidOperationException("Native alarm recovery merge not confirmed");
+        // Exercise the actual external import's strict reader and confirmed
+        // merge against the cleaned installed profile (no real user dialog).
+        string importedAlarms=await alarmStore.ReadExternalAsync(alarmExport);
+        if(importedAlarms!=alarmsBefore||!await checkpoint.MergeAlarmSnapshotAsync(importedAlarms))
+            throw new InvalidOperationException("Native external alarm file merge not confirmed");
         string restoredAlarms=await alarmStore.ReadAsync();
         using var alarmResult=JsonDocument.Parse(restoredAlarms);
         if(alarmResult.RootElement.GetArrayLength()!=originalAlarms.RootElement.GetArrayLength()||
@@ -585,9 +617,16 @@ internal static class NativeVisualProbe
         string ids=JsonSerializer.Serialize(originalAlarms.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()));
         string alarmProof="(()=>{const expected="+ids+";const rows=window.MichelsLifeAlarms?.records?.()||[];return rows.length===expected.length&&expected.every(id=>rows.some(x=>x.id===id&&!x.enabled));})()";
         await Require(core,alarmProof,"Recovered alarm schedule not applied");
-        var preservedAlarm=alarmStore.ListCopies().FirstOrDefault(x=>x.Archive is not null&&x.Generation=="latest.json");
-        if(preservedAlarm is null||await alarmStore.ReadCopyAsync(preservedAlarm)!=alarmsBefore||
-            !await checkpoint.RestoreAlarmCopyAsync(preservedAlarm))
+        if(!await checkpoint.MergeAlarmSnapshotAsync(await alarmStore.ReadExternalAsync(alarmExport)))
+            throw new InvalidOperationException("Repeated external alarm import not confirmed");
+        await Require(core,alarmProof,"Repeated external file import duplicated or enabled a schedule");
+        checks.Add("native-device-alarm-external-roundtrip-disabled-idempotent");
+        DeviceAlarmRecoveryStore.Copy? preservedAlarm=null;
+        foreach(var copy in alarmStore.ListCopies().Where(x=>x.Archive is not null&&x.Generation=="latest.json"))
+        {
+            if(await alarmStore.ReadCopyAsync(copy)==alarmsBefore){preservedAlarm=copy;break;}
+        }
+        if(preservedAlarm is null||!await checkpoint.RestoreAlarmCopyAsync(preservedAlarm))
             throw new InvalidOperationException("Preserved alarm generation not recoverable");
         await Require(core,alarmProof,"Repeated archived alarm recovery duplicated or enabled a schedule");
         checks.Add("native-device-alarm-archive-recovery-idempotent");

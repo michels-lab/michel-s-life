@@ -384,8 +384,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         }
         finally{_selecting=wasSelecting;}
     }
-    private async Task<bool> MergeAlarmSnapshotAsync(string selected,long epoch)
+    internal async Task<bool> MergeAlarmSnapshotAsync(string selected,long? confirmedEpoch=null)
     {
+        long epoch=confirmedEpoch??_documentEpoch;
         if(_alarms is null||_busy||_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
         DeviceAlarmRecoveryStore.Validate(selected);
         bool wasSelecting=_selecting;_selecting=true;
