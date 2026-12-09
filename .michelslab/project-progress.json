@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.236 published, independently verified and explicitly designated the approved baseline by Michel; startup white/black flash reported (#251), keep current version unchanged. Full acceptance pending.",
+  "current_phase": "Approved Windows 3.0.236 remains public; next 3.0.237 draft #252 includes startup and native floating Pomodoro hide-only close. Prior mini checks passed, corrected later QA failures; destination #32 integrated, exact CI pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -50,7 +50,7 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "published_verified_windows_stable",
+    "source_status": "draft_237_exact_ci_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/248",
     "candidate_sha": "574037c761f9aea891b25bfc1d2d7987546028bf",
     "commits": [
@@ -93,7 +93,7 @@
       "failed": 0
     },
     "public_stable": "v3.0.236",
-    "new_release_published": true,
+    "new_release_published": false,
     "open_source_prs": 3,
     "open_issues": 12,
     "remaining": [
@@ -261,6 +261,64 @@
       "first_migration": "manual official Setup/Portable download and backup before update",
       "physical_owner_acceptance": false,
       "distribution_docs_commit": "bbb078ef733b09ccb7b5b5bdcde792cd86bf7612"
+    },
+    "working_candidate": {
+      "date": "2026-12-08",
+      "candidate_version": "3.0.237",
+      "head": "f84afd216800d20acbe649c2cf76c95fd42b184c",
+      "pr": 252,
+      "issues": [
+        251,
+        253
+      ],
+      "state": "draft_exact_ci_pending",
+      "source_run": 48196164366,
+      "native_run": 48196164537,
+      "baseline": "v3.0.236",
+      "startup_only_pass": {
+        "sha": "f42b0175d29e8098bb07a2f653761f5fe6a782f8",
+        "run": 48192547632,
+        "workflows": "5/5",
+        "native_artifact": 16232740769,
+        "upgrade_artifact": 16232985331,
+        "elapsed_ms": 4667,
+        "profile_files_verified": 3
+      },
+      "mini_prior": {
+        "sha": "dbe564a3ae408fbb089212cd7b7df5cdad263c31",
+        "run": 48194823042,
+        "passed_checks": [
+          "native-floating-focus-pause-resume-dismiss-restore-hide",
+          "native-floating-focus-close-keeps-app-and-session"
+        ],
+        "later_failure": "Home navigation not clickable; actual immersive minimize added 7718f161; no screenshot review yet"
+      },
+      "baseline_observation": {
+        "sha": "cd85911817ff251cef71c9f81e17f91e91de3f3d",
+        "run": 48195250296,
+        "artifact": 16234071304,
+        "archive_sha256": "02bceedad8e66843ee08e73d7acbfdc4546445da53b2b450693e54b2c2961338",
+        "samples": 10,
+        "white": 1,
+        "black": 0,
+        "max_gap_ms": 2296,
+        "coverage_ok": false,
+        "fix": "f84afd21 single BitBlt and memory pixel reads; unchanged 12 samples/1500ms gate"
+      },
+      "destination": {
+        "pr": 32,
+        "head": "75e312c123d63e1bb1120f37ff3d15d650e820da",
+        "merge": "6ee70c0045bd66228972296b94c6d59a5f856169",
+        "runs": [
+          48195627132,
+          48195627226
+        ],
+        "preflight_tests": 65,
+        "status": "merged"
+      },
+      "design": "308×142 logical px native dark branded, focus/break accents, clock/progress, draggable, pause/resume, open, close mini only; tray toggle/reopen, same engine/audio, no second process",
+      "publication": false,
+      "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes"
     }
   },
   "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
@@ -338,7 +396,7 @@
     "physical_owner_acceptance": false,
     "distribution_docs_commit": "bbb078ef733b09ccb7b5b5bdcde792cd86bf7612"
   },
-  "next_audit": "Verify exact startup PR #252 native build/visual results, check lifecycle and actual cold/warm startup behavior before integration; preserve official approved 3.0.236 and do not publish without authorization.",
+  "next_audit": "Exact f84afd21 run 48196164537: inspect cold/warm frame samples, native mini screenshot/session/close, Home/About, upgrade from 3.0.236; only merge and publish with all applicable gates. Android suspended.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
     "head": "f700af1d471586e66bdfd8db6e99b90d5b520c10",
@@ -945,14 +1003,107 @@
   "startup_flash_candidate": {
     "issue": 251,
     "pr": 252,
-    "head": "f42b0175d29e8098bb07a2f653761f5fe6a782f8",
-    "status": "draft_ci_in_progress",
-    "source_run": 48192547594,
-    "native_run": 48192547632,
+    "head": "f84afd216800d20acbe649c2cf76c95fd42b184c",
+    "status": "combined_237_draft_ci_pending",
+    "source_run": 48196164366,
+    "native_run": 48196164537,
     "ui_run": 48192547442,
     "source_contract_step": "success",
     "source_diagnosis": "Exact released gzip CRC verified; form shown before WebView2 initialization, default background unset, bundle prepared before first navigation; HTML cover too late. White flicker mechanism documented; owner's exact black/white frames not yet reproduced.",
     "change": "Process-local early background, native same-form branded cover, wait local UI and existing cover removal, bounded failure path; no frontend/data/Android change.",
-    "limitations": "Native lifecycle evidence pending; no frame-by-frame physical capture or owner validation; no merge or publication."
+    "limitations": "Native lifecycle evidence pending; no frame-by-frame physical capture or owner validation; no merge or publication.",
+    "first_native_pass": {
+      "sha": "f42b0175d29e8098bb07a2f653761f5fe6a782f8",
+      "run": 48192547632,
+      "workflows": "5/5",
+      "native_artifact": 16232740769,
+      "upgrade_artifact": 16232985331,
+      "elapsed_ms": 4667,
+      "profile_files_verified": 3
+    },
+    "frame_sampling": {
+      "sha": "cd85911817ff251cef71c9f81e17f91e91de3f3d",
+      "run": 48195250296,
+      "artifact": 16234071304,
+      "archive_sha256": "02bceedad8e66843ee08e73d7acbfdc4546445da53b2b450693e54b2c2961338",
+      "samples": 10,
+      "white": 1,
+      "black": 0,
+      "max_gap_ms": 2296,
+      "coverage_ok": false,
+      "fix": "f84afd21 single BitBlt and memory pixel reads; unchanged 12 samples/1500ms gate"
+    }
+  },
+  "latest_granada_working_candidate": {
+    "date": "2026-12-08",
+    "candidate_version": "3.0.237",
+    "head": "f84afd216800d20acbe649c2cf76c95fd42b184c",
+    "pr": 252,
+    "issues": [
+      251,
+      253
+    ],
+    "state": "draft_exact_ci_pending",
+    "source_run": 48196164366,
+    "native_run": 48196164537,
+    "baseline": "v3.0.236",
+    "startup_only_pass": {
+      "sha": "f42b0175d29e8098bb07a2f653761f5fe6a782f8",
+      "run": 48192547632,
+      "workflows": "5/5",
+      "native_artifact": 16232740769,
+      "upgrade_artifact": 16232985331,
+      "elapsed_ms": 4667,
+      "profile_files_verified": 3
+    },
+    "mini_prior": {
+      "sha": "dbe564a3ae408fbb089212cd7b7df5cdad263c31",
+      "run": 48194823042,
+      "passed_checks": [
+        "native-floating-focus-pause-resume-dismiss-restore-hide",
+        "native-floating-focus-close-keeps-app-and-session"
+      ],
+      "later_failure": "Home navigation not clickable; actual immersive minimize added 7718f161; no screenshot review yet"
+    },
+    "baseline_observation": {
+      "sha": "cd85911817ff251cef71c9f81e17f91e91de3f3d",
+      "run": 48195250296,
+      "artifact": 16234071304,
+      "archive_sha256": "02bceedad8e66843ee08e73d7acbfdc4546445da53b2b450693e54b2c2961338",
+      "samples": 10,
+      "white": 1,
+      "black": 0,
+      "max_gap_ms": 2296,
+      "coverage_ok": false,
+      "fix": "f84afd21 single BitBlt and memory pixel reads; unchanged 12 samples/1500ms gate"
+    },
+    "destination": {
+      "pr": 32,
+      "head": "75e312c123d63e1bb1120f37ff3d15d650e820da",
+      "merge": "6ee70c0045bd66228972296b94c6d59a5f856169",
+      "runs": [
+        48195627132,
+        48195627226
+      ],
+      "preflight_tests": 65,
+      "status": "merged"
+    },
+    "design": "308×142 logical px native dark branded, focus/break accents, clock/progress, draggable, pause/resume, open, close mini only; tray toggle/reopen, same engine/audio, no second process",
+    "publication": false,
+    "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes"
+  },
+  "floating_pomodoro_candidate": {
+    "sha": "dbe564a3ae408fbb089212cd7b7df5cdad263c31",
+    "run": 48194823042,
+    "passed_checks": [
+      "native-floating-focus-pause-resume-dismiss-restore-hide",
+      "native-floating-focus-close-keeps-app-and-session"
+    ],
+    "later_failure": "Home navigation not clickable; actual immersive minimize added 7718f161; no screenshot review yet",
+    "issue": 253,
+    "pr": 252,
+    "current_head": "f84afd216800d20acbe649c2cf76c95fd42b184c",
+    "design": "308×142 logical px native dark branded, focus/break accents, clock/progress, draggable, pause/resume, open, close mini only; tray toggle/reopen, same engine/audio, no second process",
+    "status": "exact_ci_pending"
   }
 }
