@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "cf79aff56f4a696c80285682c1ef929b3bd5305858ddc755425bafe1a60788dd",
-  "evidence_fingerprint": "47da7279d7fb4f9384fc92b7573ee844f0ce44eb7f65cd144070c4c70d9b0ad8",
+  "inventory_fingerprint": "ea090c9777bded3a42c642c4a8d57587a2b38b03b1cc5fc458431c36b6a46556",
+  "evidence_fingerprint": "11ae4aeab34bacee94bee43afefe5bc6a5b49869d09b7073828e273722aa6865",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "6cb7b2d55a2c8fffb72da4fbde56b30f8819eda1"
+      "blob": "8d1fff94b38869706c0f9dc10dfb2ca04709537e"
     },
     {
       "path": ".michelslab/project.yml",
@@ -864,7 +864,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "0b5c7051c9ec8cfe963c2bfe086a1d7d75004b6d"
+      "blob": "2c18aa1b12398bbcbb939d10ae6bb71c3f5678e3"
     },
     {
       "path": "LICENSE.txt",
@@ -1816,7 +1816,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "611cd2b8abf27a9987bf4140731e78a990e38884"
+      "blob": "f5a2a69b99eebf41412485ed5ab5d13d6ecbb94c"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1858,7 +1858,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e7f93de3b46213ca68ad98f1fae6d46886123f04"
+      "blob": "64796ab885049d8f13acbe24efe4a567b3f022fb"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -3963,11 +3963,11 @@
   ],
   "findings": [
     {
-      "id": "abc8e3cdb5706ddc",
+      "id": "41633b621b15e956",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: tools/granada_backup_preflight.py, tools/granada_safe_backup_converter.py, tools/test_granada_backup_preflight.py, tools/test_granada_safe_backup_converter.py",
+      "observation": "1 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
