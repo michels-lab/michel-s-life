@@ -996,6 +996,36 @@ function isAudible(){
   (livePresetContext?.state==='running')||(!!liveRecording&&!liveRecording.paused)||(!!customAudio&&!customAudio.paused));
 }
 window.MichelsLifeAlarms={open,close,ringAlarm,read,records:()=>records.slice(),next,localAt,dismissRing,quickAlarm:createQuickAlarm,pollWindows:tick,takeWindowsNotification,isAudible};
+// Host-local recovery only. Never serialize alarms through cloud/shared policy.
+if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&&window.chrome?.webview&&!android()){
+ function recoverySnapshot(){
+  const raw=localStorage.getItem(KEY);
+  if(raw===null)return records.length===0?'[]':null;
+  try{
+   const parsed=JSON.parse(raw);if(!Array.isArray(parsed)||parsed.length>80)return null;
+   const normalized=parsed.map(normal);
+   if(normalized.some(x=>!x)||new Set(normalized.map(x=>x.id)).size!==normalized.length)return null;
+   const canonical=JSON.stringify(normalized);
+   return canonical===JSON.stringify(records)?canonical:null;
+  }catch(_){return null;}
+ }
+ window.MichelsLifeAlarms.recoverySnapshot=recoverySnapshot;
+ window.MichelsLifeAlarms.mergeWindowsRecovery=(incoming,expected)=>{
+  if(recoverySnapshot()!==expected||expected===null||!Array.isArray(incoming)||incoming.length>80)return {ok:false};
+  const normalized=incoming.map(normal);
+  if(normalized.some(x=>!x)||new Set(normalized.map(x=>x.id)).size!==normalized.length||
+     normalized.some((x,i)=>x.sound!==incoming[i].sound))return {ok:false};
+  const known=new Set(records.map(x=>x.id));
+  // Preserve existing schedules. Recovered entries are explicitly disabled,
+  // including expired one-shots; the user decides which ones to re-enable.
+  const added=normalized.filter(x=>!known.has(x.id)).map(x=>({...x,enabled:false}));
+  if(records.length+added.length>80)return {ok:false};
+  if(added.length===0)return {ok:true,added:0,snapshot:recoverySnapshot()};
+  const prior=records;records=[...records,...added];
+  if(!store()){records=prior;return {ok:false};}
+  return {ok:true,added:added.length,snapshot:recoverySnapshot()};
+ };
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
 else boot();
 })();

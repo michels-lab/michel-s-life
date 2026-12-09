@@ -30743,7 +30743,8 @@ function bridge(action,payload={}){return new Promise((resolve,reject)=>{if(!win
 if(window.chrome?.webview?.addEventListener)window.chrome.webview.addEventListener('message',ev=>{const d=ev?.data;if(!d||d.channel!==RESPONSE)return;const p=pending.get(d.requestId);if(!p)return;clearTimeout(p.timer);pending.delete(d.requestId);d.ok?p.resolve(d.payload):p.reject(new Error(d.error||'Request failed.'))});
 function capture(){try{return window.GoogleCloudV30192?.capture?.()||window.GoogleCloudV30191?.capture?.()||''}catch(_){return''}}
 function dataPane(){return document.querySelector('[data-v30171-pane="data"]')}function aboutPane(){return document.querySelector('[data-v30171-pane="about"]')}
-function applyBackupJson(raw,nativeRecovery=false){
+function applyBackupJson(raw){
+ const nativeRecovery=arguments[1]===true;
  const b=JSON.parse(raw);
  const ls=b.localStorage&&typeof b.localStorage==='object'?b.localStorage:null;
  const st=b.state&&typeof b.state==='object'?b.state:

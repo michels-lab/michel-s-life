@@ -397,3 +397,17 @@ test('Windows snooze commits the new deadline before stopping the active sound',
   assert.match(snooze,/records\.length>=80/);
   assert.match(alarms,/if\(store\(\)\)resetForm\(\)/);
 });
+
+test('native local alarm recovery merges missing alarms disabled, retains active records and rejects stale state',()=>{
+ const saved=new Map(),window={chrome:{webview:{}}},document={readyState:'loading',documentElement:{dataset:{}},addEventListener(){}};
+ const localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)};
+ vm.runInNewContext(alarms,{window,document,localStorage,location:{origin:'https://michelslife.local'},console},{timeout:1000});
+ const ui=window.MichelsLifeAlarms;assert.equal(ui.quickAlarm(60),true);
+ const snapshot=ui.recoverySnapshot(),existing=JSON.parse(snapshot)[0],incoming=[{...existing,label:'Do not replace'},{...existing,id:'restore-only',enabled:true}];
+ assert.equal(ui.mergeWindowsRecovery(incoming,'[]').ok,false);assert.equal(ui.records().length,1);
+ assert.equal(ui.mergeWindowsRecovery([...incoming,{...incoming[1]}],snapshot).ok,false);
+ const merged=ui.mergeWindowsRecovery(incoming,snapshot);assert.equal(merged.ok,true);assert.equal(merged.added,1);
+ const rows=JSON.parse(merged.snapshot);assert.equal(rows[0].label,existing.label);assert.equal(rows[0].enabled,true);assert.equal(rows[1].enabled,false);
+ assert.equal(ui.next(rows[1],Date.now()),0);assert.equal(ui.mergeWindowsRecovery(incoming,merged.snapshot).added,0);
+ assert.equal(typeof runtime().mergeWindowsRecovery,'undefined');
+});

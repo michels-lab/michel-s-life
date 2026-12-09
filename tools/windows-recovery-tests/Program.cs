@@ -112,5 +112,19 @@ try{
  File.WriteAllText(Path.Combine(store.Folder(b),"latest.checkpoint"),packed.ToJsonString());
  await Reject(async()=>{_=await store.ReadAsync(b,false);},"tampered payload digest rejected");
  Check(!Directory.Exists(browser),"no browser data recreated by native store");
+ var device=new DeviceAlarmRecoveryStore(Path.Combine(root,"device-alarms"));
+ string Alarm(string id,bool enabled=true)=>JsonSerializer.Serialize(new[]{new{id,label="Synthetic alarm",time="09:00",repeat="daily",date="",days=Array.Empty<int>(),sound="gentle",dueAt=0,enabled}});
+ await device.CaptureAsync(Alarm("one"),false);await device.CaptureAsync(Alarm("two"),false);
+ Check(await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"device alarm generations verified");
+ await device.CaptureAsync("[]",true);
+ var alarmRestart=new DeviceAlarmRecoveryStore(Path.Combine(root,"device-alarms"));
+ Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two"),"profile loss freezes device alarm copies across restart");
+ var archive=await alarmRestart.PreserveAsync("[]");
+ Check(File.Exists(Path.Combine(archive,"before-merge.json"))&&File.Exists(Path.Combine(archive,"latest.json"))&&File.Exists(Path.Combine(archive,"previous.json")),"alarm merge archives both copies and current schedule");
+ await alarmRestart.CompleteMergeAsync(Alarm("two",false),Alarm("two"));
+ Check(!alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false),"verified alarm merge activates new copy only after archive");
+ await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"label\"","\"accessToken\""),false),"alarm recovery rejects arbitrary credential field");
+ await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"09:00\"","\"99:99\""),false),"alarm recovery rejects invalid time");
+ Check(await alarmRestart.ReadAsync()==Alarm("two",false),"rejected alarms retain prior verified schedule");
  Console.WriteLine($"Recovery store: {count} assertions passed");
 }finally{Directory.Delete(root,true);}

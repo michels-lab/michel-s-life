@@ -1,0 +1,137 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace MichelsLife;
+
+// Independent device-local alarm schedule, never part of a cloud/portable board.
+// No audio blobs, provider credentials, OS notification handles or arbitrary keys.
+internal sealed class DeviceAlarmRecoveryStore
+{
+    private readonly string _root;
+    private const int Limit=256*1024;
+    internal static string DefaultRoot=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MichelsLab","MichelsLife","DeviceAlarms");
+    internal DeviceAlarmRecoveryStore(string root)=>_root=Path.GetFullPath(root);
+    private string PathFor(string name)
+    {
+        if(Directory.Exists(_root)&&File.GetAttributes(_root).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Alarm recovery root redirected");
+        string path=Path.Combine(_root,name);
+        if((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Alarm recovery file redirected");
+        return path;
+    }
+    internal bool Exists(bool previous=false)=>File.Exists(PathFor(previous?"previous.json":"latest.json"));
+    internal bool ReviewPending=>File.Exists(PathFor("review.pending"));
+    private void Hold()
+    {
+        Directory.CreateDirectory(_root);
+        string marker=PathFor("review.pending");
+        if(File.Exists(marker))return;
+        using var file=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+        file.Flush(true);
+    }
+    internal static void Validate(string raw)
+    {
+        if(Encoding.UTF8.GetByteCount(raw)>Limit)throw new InvalidDataException("Alarm recovery size");
+        using var doc=JsonDocument.Parse(raw);
+        var list=doc.RootElement;
+        if(list.ValueKind!=JsonValueKind.Array||list.GetArrayLength()>80)throw new InvalidDataException("Alarm recovery array");
+        var ids=new HashSet<string>(StringComparer.Ordinal);
+        var fields=new HashSet<string>(new[]{"id","label","time","repeat","date","days","sound","dueAt","enabled"},StringComparer.Ordinal);
+        foreach(var a in list.EnumerateArray())
+        {
+            if(a.ValueKind!=JsonValueKind.Object||a.EnumerateObject().Count()!=fields.Count||
+                !fields.SetEquals(a.EnumerateObject().Select(x=>x.Name)))throw new InvalidDataException("Alarm recovery fields");
+            string id=a.GetProperty("id").GetString()??"",label=a.GetProperty("label").GetString()??"";
+            string time=a.GetProperty("time").GetString()??"",date=a.GetProperty("date").GetString()??"";
+            string repeat=a.GetProperty("repeat").GetString()??"",sound=a.GetProperty("sound").GetString()??"";
+            if(!Regex.IsMatch(id,@"\A[a-zA-Z0-9_-]{1,64}\z")||!ids.Add(id)||label.Length>60||
+                !Regex.IsMatch(time,@"\A(?:[01]\d|2[0-3]):[0-5]\d\z")||
+                repeat is not ("once" or "daily" or "weekly")||
+                (date!=""&&!DateOnly.TryParseExact(date,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out _))||
+                (repeat=="once"&&date=="")||!Regex.IsMatch(sound,@"\A[a-z0-9_]{1,64}\z"))
+                throw new InvalidDataException("Alarm recovery value");
+            var days=a.GetProperty("days");
+            if(days.ValueKind!=JsonValueKind.Array||days.GetArrayLength()>7)throw new InvalidDataException("Alarm recovery weekdays");
+            var used=new HashSet<int>();
+            foreach(var day in days.EnumerateArray())if(!day.TryGetInt32(out int n)||n<0||n>6||!used.Add(n))
+                throw new InvalidDataException("Alarm recovery weekday");
+            if(repeat=="weekly"&&used.Count==0)throw new InvalidDataException("Alarm recovery weekly");
+            if(!a.GetProperty("dueAt").TryGetInt64(out long due)||due<0||due>9007199254740991L||
+                (repeat!="once"&&due!=0)||a.GetProperty("enabled").ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                throw new InvalidDataException("Alarm recovery deadline");
+        }
+    }
+    private static string Hash(string raw)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
+    private static string Pack(string raw)=>JsonSerializer.Serialize(new {state=new {kind="device-alarms-v1"},payload=raw,sha256=Hash(raw)});
+    private static string Unpack(string packed)
+    {
+        if(Encoding.UTF8.GetByteCount(packed)>Limit*8)throw new InvalidDataException("Alarm recovery envelope size");
+        using var doc=JsonDocument.Parse(packed);var r=doc.RootElement;
+        if(r.ValueKind!=JsonValueKind.Object||r.EnumerateObject().Count()!=3||
+            r.EnumerateObject().Select(x=>x.Name).Distinct(StringComparer.Ordinal).Count()!=3||
+            r.GetProperty("state").GetProperty("kind").GetString()!="device-alarms-v1")
+            throw new InvalidDataException("Alarm recovery envelope");
+        string raw=r.GetProperty("payload").GetString()??"";
+        if(r.GetProperty("sha256").GetString()!=Hash(raw))throw new InvalidDataException("Alarm recovery digest");
+        Validate(raw);return raw;
+    }
+    private static async Task<string> ReadPacked(string path)
+    {
+        if(!File.Exists(path)||new FileInfo(path).Length>Limit*8)throw new InvalidDataException("Alarm recovery unavailable");
+        return await File.ReadAllTextAsync(path);
+    }
+    internal async Task<string> ReadAsync(bool previous=false)=>Unpack(await ReadPacked(PathFor(previous?"previous.json":"latest.json")));
+    internal async Task CaptureAsync(string? raw,bool missingAtBoot)
+    {
+        bool existing=Exists()||Exists(true);
+        if(missingAtBoot&&existing)Hold();
+        if(raw is null||ReviewPending)return;
+        Validate(raw);
+        if(!existing&&raw=="[]")return;
+        string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null;
+        try
+        {
+            if(File.Exists(previous))Unpack(await ReadPacked(previous));
+            if(File.Exists(latest)){old=await ReadPacked(latest);if(Unpack(old)==raw)return;}
+        }
+        catch(Exception ex) when(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
+        {Hold();throw;}
+        if(old is not null)await VerifiedBackupFile.WriteAsync(previous,old);
+        await VerifiedBackupFile.WriteAsync(latest,Pack(raw));
+    }
+    // Save the pre-merge schedule and both original generations before changing
+    // the browser schedule. A failed/aborted merge leaves the hold and originals.
+    internal async Task<string> PreserveAsync(string current)
+    {
+        Validate(current);Hold();
+        string dir=PathFor("preserved-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        await VerifiedBackupFile.WriteAsync(Path.Combine(dir,"before-merge.json"),Pack(current),overwrite:false);
+        foreach(string name in new[]{"latest.json","previous.json"})
+        {
+            string source=PathFor(name);
+            if(!File.Exists(source))continue;
+            string destination=Path.Combine(dir,name);
+            await using var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read);
+            await using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {await input.CopyToAsync(output);await output.FlushAsync();output.Flush(true);}
+            input.Position=0;byte[] expected=await SHA256.HashDataAsync(input);
+            byte[] actual;await using(var output=File.OpenRead(destination))actual=await SHA256.HashDataAsync(output);
+            if(!CryptographicOperations.FixedTimeEquals(expected,actual))throw new IOException("Alarm archive verification failed");
+        }
+        return dir;
+    }
+    internal async Task CompleteMergeAsync(string merged,string selected)
+    {
+        Validate(merged);Validate(selected);
+        if(!ReviewPending)throw new InvalidOperationException("Alarm review not active");
+        await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),Pack(selected));
+        await VerifiedBackupFile.WriteAsync(PathFor("latest.json"),Pack(merged));
+        if(await ReadAsync()!=merged||await ReadAsync(true)!=selected)throw new IOException("Alarm merge verification failed");
+        File.Delete(PathFor("review.pending"));
+    }
+}

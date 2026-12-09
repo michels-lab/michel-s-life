@@ -8,6 +8,8 @@ internal sealed class NativeDurableCheckpoint : IDisposable
 {
     private readonly WebView2 _web;
     private readonly WindowsRecoveryStore _store;
+    private readonly DeviceAlarmRecoveryStore? _alarms;
+    private bool _alarmBootChecked;
     private readonly Action<string> _warning;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
     private bool _busy,_disposed,_review,_bootChecked;
@@ -38,6 +40,8 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         try{const raw=localStorage.getItem('vida_rpg_personal_progress_v2');let valid=false;
         try{valid=Array.isArray(JSON.parse(raw||'null')?.missions)}catch(_){}
         Object.defineProperty(window,'__MLVRecoveryMissingAtBoot',{value:!valid,configurable:false,writable:false});
+        let alarmValid=false;try{alarmValid=Array.isArray(JSON.parse(localStorage.getItem('michelsLife.alarms.v1')||'null'))}catch(_){}
+        Object.defineProperty(window,'__MLVAlarmMissingAtBoot',{value:!alarmValid,configurable:false,writable:false});
         const owner=localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'';
         if(!valid&&owner&&localStorage.getItem('michelsLife.restoreReview.v1')===null)
             localStorage.setItem('michelsLife.restoreReview.v1',JSON.stringify({version:1,ownerId:owner,source:'native-profile-recovery',createdAt:new Date().toISOString()}));
@@ -66,9 +70,14 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             backupJson:JSON.stringify({app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local})};
         }catch(_){return null}})()
         """;
-    internal NativeDurableCheckpoint(WebView2 web,WindowsRecoveryStore store,Action<string> warning)
+    internal const string AlarmReadScript="""
+        (()=>{if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return null;
+          const api=window.MichelsLifeAlarms;if(typeof api?.recoverySnapshot!=='function')return null;
+          return {missing:window.__MLVAlarmMissingAtBoot!==false,snapshot:api.recoverySnapshot()};})()
+        """;
+    internal NativeDurableCheckpoint(WebView2 web,WindowsRecoveryStore store,Action<string> warning,DeviceAlarmRecoveryStore? alarms=null)
     {
-        _web=web;_store=store;_warning=warning;
+        _web=web;_store=store;_warning=warning;_alarms=alarms;
         _web.CoreWebView2.NavigationStarting+=OnNavigationStarting;
         _web.CoreWebView2.NavigationCompleted+=OnNavigationCompleted;
         _timer.Tick+=async (_,_)=>await CaptureAsync();
@@ -79,6 +88,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _navigationId=e.NavigationId;
         _documentEpoch++;
         _bootChecked=false;
+        _alarmBootChecked=false;
         _scope=null;
         _timer.Interval=2000;
     }
@@ -110,6 +120,23 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _busy=true;_scope=null;
         try
         {
+            if(_alarms is not null)
+            {
+                try
+                {
+                    string alarmRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+                    using var alarmDoc=JsonDocument.Parse(alarmRaw);
+                    var a=alarmDoc.RootElement;
+                    if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&a.ValueKind==JsonValueKind.Object)
+                    {
+                        await _alarms.CaptureAsync(a.GetProperty("snapshot").GetString(),!_alarmBootChecked&&a.GetProperty("missing").GetBoolean());
+                        _alarmBootChecked=true;
+                        if(_alarms.ReviewPending)Warn("alarm-review");
+                    }
+                }
+                catch{Warn("alarm-failed");}
+            }
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
             var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)
             {LastCaptureOutcome="navigation-or-size";return;}
@@ -209,6 +236,43 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         {
             MessageBox.Show(owner,"No se pudo verificar la copia. No se modificaron los archivos de recuperación. Elige otra copia o vuelve a intentarlo. / Copy could not be verified; recovery files were retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
+        finally{_selecting=false;}
+    }
+    internal async Task OpenAlarmCopiesAsync(Form owner)
+    {
+        if(_alarms is null)return;
+        await CaptureAsync();
+        if(_busy||_selecting||!Local()||_navigationId.HasValue)return;
+        _selecting=true;long epoch=_documentEpoch;
+        try
+        {
+            bool latest=_alarms.Exists(),previous=_alarms.Exists(true);
+            if(!latest&&!previous)
+            {MessageBox.Show(owner,"No hay copias de alarmas locales. / No local alarm copies.","Michel’s Life");return;}
+            var choice=MessageBox.Show(owner,
+                "Recuperar alarmas del dispositivo sin reemplazar las actuales. Las importadas estarán desactivadas. Sí: última; No: anterior. / Restore missing device alarms disabled. Yes: latest; No: previous.",
+                "Michel’s Life · Alarmas / Alarms",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Warning);
+            if(choice==DialogResult.Cancel)return;
+            bool old=choice==DialogResult.No;
+            string selected=await _alarms.ReadAsync(old);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
+            string raw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+            using var doc=JsonDocument.Parse(raw);
+            if(doc.RootElement.ValueKind!=JsonValueKind.Object)return;
+            string? current=doc.RootElement.GetProperty("snapshot").GetString();
+            if(current is null)throw new InvalidDataException("Current schedule unavailable");
+            await _alarms.PreserveAsync(current);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
+            string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+")");
+            using var merged=JsonDocument.Parse(result);
+            if(merged.RootElement.ValueKind!=JsonValueKind.Object||!merged.RootElement.GetProperty("ok").GetBoolean())
+                throw new InvalidOperationException("Alarm merge not confirmed");
+            string snapshot=merged.RootElement.GetProperty("snapshot").GetString()??throw new InvalidDataException("Alarm merge snapshot missing");
+            await _alarms.CompleteMergeAsync(snapshot,selected);
+            _alarmBootChecked=true;
+            MessageBox.Show(owner,"Copias preservadas. Revisa las alarmas recuperadas antes de activarlas. / Copies preserved. Review restored alarms before enabling.","Michel’s Life");
+        }
+        catch{MessageBox.Show(owner,"No se pudo completar la recuperación de alarmas. Las copias se conservaron. / Alarm recovery could not complete; copies retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         finally{_selecting=false;}
     }
     private async Task<bool> IsCurrentScopeAsync(string scope)

@@ -61,13 +61,18 @@ internal static class DesktopShell
             if(_trayIcon is null)return;
             _trayIcon.ShowBalloonTip(10000,"Michel’s Life",code=="review"?
                 (spanish?"Hay copias locales. Revisa Recuperación antes de continuar.":"Local recovery copies found. Review Recovery before continuing."):
+                code=="alarm-review"?(spanish?"Revisa las copias de alarmas locales.":"Review local alarm copies."):
+                code=="alarm-failed"?(spanish?"No se pudo guardar la copia de alarmas.":"Could not save alarm recovery copy."):
                 (spanish?"No se pudo guardar una copia de recuperación. Conserva un respaldo manual.":"Recovery copy could not be saved. Keep a manual backup."),ToolTipIcon.Warning);
-        });
+        },new DeviceAlarmRecoveryStore(DeviceAlarmRecoveryStore.DefaultRoot));
         var recoveryItem=menu.Items.Add(spanish?"Copias de recuperación":"Recovery copies",null,async (_,_)=>{
             RestoreWindow();if(_recovery is not null)await _recovery.OpenCopiesAsync(form);
         });
         var resumeRecoveryItem=menu.Items.Add(spanish?"Reanudar copias automáticas":"Resume automatic copies",null,async (_,_)=>{
             RestoreWindow();if(_recovery is not null)await _recovery.ResumeCopiesAsync(form);
+        });
+        var alarmRecoveryItem=menu.Items.Add(spanish?"Recuperar alarmas locales":"Recover local alarms",null,async (_,_)=>{
+            RestoreWindow();if(_recovery is not null)await _recovery.OpenAlarmCopiesAsync(form);
         });
         var startupItem = new ToolStripMenuItem(spanish ? "Iniciar con Windows" : "Start with Windows")
         {
@@ -112,6 +117,7 @@ internal static class DesktopShell
             try { es = await webView.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'") == "true"; } catch { }
             recoveryItem.Text=es?"Copias de recuperación":"Recovery copies";
             resumeRecoveryItem.Text=es?"Reanudar copias automáticas":"Resume automatic copies";
+            alarmRecoveryItem.Text=es?"Recuperar alarmas locales":"Recover local alarms";
             miniItem.Text = es ? "Mini Pomodoro flotante" : "Floating mini Pomodoro";
             showMini.Text = es ? "Mostrar mini Pomodoro" : "Show mini Pomodoro";
             showMini.Enabled = miniItem.Checked;
