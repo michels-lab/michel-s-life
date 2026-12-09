@@ -258,7 +258,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             foreach(var copy in copies)
             {
                 string kind=copy.Archive is null?"Actual / Current":"Preservada / Preserved";
-                string generation=copy.Previous?"Anterior / Previous":"Última / Latest";
+                string generation=copy.Interrupted is not null?"Escritura interrumpida / Interrupted write":copy.Previous?"Anterior / Previous":"Última / Latest";
                 list.Items.Add($"{kind} · {generation} · {copy.Saved:g}");
             }
             var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4)};
@@ -290,7 +290,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             var candidate=await _store.ReadCopyAsync(chosenScope,selected);
             if(!await IsCurrentScopeAsync(chosenScope)||confirmedEpoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
             string argument=JsonSerializer.Serialize(new {scope=chosenScope,backupJson=candidate.Json,
-                fileName=selected.Archive is null?(selected.Previous?"previous recovery":"latest recovery"):"preserved recovery"});
+                fileName=selected.Interrupted is not null?"interrupted recovery":selected.Archive is null?(selected.Previous?"previous recovery":"latest recovery"):"preserved recovery"});
             await _web.CoreWebView2.ExecuteScriptAsync("void window.MLV202ReleaseReadiness?.importRecovery?.("+argument+")");
         }
         catch
@@ -317,7 +317,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             foreach(var copy in copies)
             {
                 string kind=copy.Archive is null?"Actual / Current":"Preservada / Preserved";
-                string generation=copy.Generation switch {"latest.json"=>"Última / Latest","previous.json"=>"Anterior / Previous",_=>"Antes de combinar / Before merge"};
+                string generation=copy.Generation switch {"latest.json"=>"Última / Latest","previous.json"=>"Anterior / Previous","before-merge.json"=>"Antes de combinar / Before merge",_=>"Escritura interrumpida / Interrupted write"};
                 list.Items.Add($"{kind} · {generation} · {copy.Saved.ToLocalTime():g}");
             }
             var buttons=new TableLayoutPanel {Dock=DockStyle.Bottom,Height=88,ColumnCount=2,RowCount=2,Padding=new Padding(4)};

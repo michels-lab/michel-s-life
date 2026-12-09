@@ -66,7 +66,7 @@ internal sealed class DeviceAlarmRecoveryStore
         }
     }
     private static string Hash(string raw)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(raw))).ToLowerInvariant();
-    private static string Pack(string raw)=>JsonSerializer.Serialize(new {state=new {kind="device-alarms-v1"},payload=raw,sha256=Hash(raw)});
+    internal static string Pack(string raw)=>JsonSerializer.Serialize(new {state=new {kind="device-alarms-v1"},payload=raw,sha256=Hash(raw)});
     private static string Unpack(string packed)
     {
         if(Encoding.UTF8.GetByteCount(packed)>Limit*8)throw new InvalidDataException("Alarm recovery envelope size");
@@ -91,7 +91,7 @@ internal sealed class DeviceAlarmRecoveryStore
     internal sealed record Copy(string? Archive,string Generation,DateTime Saved,string Sha256);
     private string CopyPath(string? archive,string generation)
     {
-        if(generation is not ("latest.json" or "previous.json" or "before-merge.json")||
+        if((generation is not ("latest.json" or "previous.json" or "before-merge.json")&&!VerifiedBackupFile.IsStageName(generation))||
             (archive is null&&generation=="before-merge.json"))throw new InvalidDataException("Alarm copy generation");
         if(archive is null)return PathFor(generation);
         if(!Regex.IsMatch(archive,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z"))
@@ -120,13 +120,14 @@ internal sealed class DeviceAlarmRecoveryStore
 
         }
         Add(null,"latest.json");Add(null,"previous.json");
+        foreach(string name in VerifiedBackupFile.StageNames(_root))Add(null,name);
         if(Directory.Exists(_root))
             foreach(string directory in Directory.EnumerateDirectories(_root,"preserved-*").OrderByDescending(x=>x,StringComparer.Ordinal))
             {
                 string archive=Path.GetFileName(directory);
                 if(!Regex.IsMatch(archive,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z")||
                     File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))continue;
-                foreach(string name in new[]{"latest.json","previous.json","before-merge.json"})
+                foreach(string name in new[]{"latest.json","previous.json","before-merge.json"}.Concat(VerifiedBackupFile.StageNames(directory)))
                 {
                     try{Add(archive,name);}catch(InvalidDataException){/* redirected entry is never offered */}
                 }
@@ -163,7 +164,7 @@ internal sealed class DeviceAlarmRecoveryStore
         =>Unpack(await ReadPacked(ExternalPath(source)));
     internal async Task CaptureAsync(string? raw,bool missingAtBoot)
     {
-        bool existing=Exists()||Exists(true);
+        bool existing=Exists()||Exists(true)||VerifiedBackupFile.StageNames(_root).Any();
         if((missingAtBoot||raw is null)&&existing)Hold();
         if(raw is null||ReviewPending)return;
         Validate(raw);
@@ -189,7 +190,7 @@ internal sealed class DeviceAlarmRecoveryStore
         string dir=PathFor(".preserving-"+suffix);
         Directory.CreateDirectory(dir);
         await VerifiedBackupFile.WriteAsync(Path.Combine(dir,"before-merge.json"),Pack(current),overwrite:false);
-        foreach(string name in new[]{"latest.json","previous.json"})
+        foreach(string name in new[]{"latest.json","previous.json"}.Concat(VerifiedBackupFile.StageNames(_root)))
         {
             string source=PathFor(name);
             if(!File.Exists(source))continue;

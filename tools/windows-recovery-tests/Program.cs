@@ -23,7 +23,31 @@ try{
  try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious);throw new Exception("stale expected current accepted");}
  catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"stale current cannot rotate either generation");}
  Check(!Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Any(),"failed stage cleaned without touching recovery generations");
+ // Simulate the files left by a process that died after verified staging
+ // and one incomplete/foreign write. Neither is allowed to become live.
+ string stagedBoard=await VerifiedBackupFile.StageRotationAsync(rotateLatest,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)));
+ string malformedStage=Path.Combine(store.Folder(a),".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
+ File.WriteAllText(malformedStage,"{incomplete");
+ var abandoned=(await store.ListVerifiedCopiesAsync(a)).Single(x=>x.Interrupted==Path.GetFileName(stagedBoard));
+ Check((await store.ReadCopyAsync(a,abandoned)).Json==Snapshot(3),"verified interrupted board offered explicitly");
+ Check((await store.ReadAsync(a,false)).Json==Snapshot(2)&&(await store.ReadAsync(a,true)).Json==Snapshot(1),"interrupted board does not replace active generations");
+ Check(!(await store.ListVerifiedCopiesAsync(a)).Any(x=>x.Interrupted==Path.GetFileName(malformedStage))&&File.ReadAllText(malformedStage)=="{incomplete","incomplete stage retained but never offered");
+ await Reject(async()=>{_=await store.ReadAsync(a,false,null,"../outside");},"interrupted stage traversal rejected");
+ string foreignStage=Path.Combine(store.Folder(a),".mlv-rotate-"+Guid.NewGuid().ToString("N")+".part");
+ File.WriteAllText(foreignStage,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(b),Snapshot(8)));
+ Check(!(await store.ListVerifiedCopiesAsync(a)).Any(x=>x.Interrupted==Path.GetFileName(foreignStage)),"foreign staged board excluded");
+ // Test fixture only: remove these temporary inputs before existing archive-count checks.
+ File.Delete(stagedBoard);File.Delete(malformedStage);File.Delete(foreignStage);
  Check(await store.SaveAsync(b,Snapshot(8)),"separate account");
+ string onlyStageOwner="44444444-4444-4444-4444-444444444444";
+ string onlyStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(store.Folder(onlyStageOwner),"latest.checkpoint"),WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(onlyStageOwner),Snapshot(20)));
+ store.RequireReview(onlyStageOwner);
+ Check(store.ReviewPending(onlyStageOwner)&&!await store.SaveAsync(onlyStageOwner,Snapshot(0)),"sole interrupted board freezes on recovery review");
+ var onlyChoice=(await store.ListVerifiedCopiesAsync(onlyStageOwner)).Single();
+ Check((await store.ReadCopyAsync(onlyStageOwner,onlyChoice)).Json==Snapshot(20),"sole interrupted generation readable without current");
+ var onlyArchive=await store.PreserveAndResumeAsync(onlyStageOwner,Snapshot(21));
+ Check(onlyArchive is not null&&File.Exists(onlyStage)&&File.Exists(Path.Combine(onlyArchive,Path.GetFileName(onlyStage)))&&
+       (await store.ReadAsync(onlyStageOwner,true)).Json==Snapshot(20),"resume preserves interrupted original and verified previous");
  Check(await store.SaveAsync("guest",Snapshot(3)),"separate guest");
  Check(store.Folder(a)!=store.Folder(b)&&!store.Folder(a).Contains(a)&&store.Exists("guest"),"scopes isolated and pseudonymous");
  store.FreezeExisting();
@@ -131,6 +155,13 @@ try{
  string Alarm(string id,bool enabled=true)=>JsonSerializer.Serialize(new[]{new{id,label="Synthetic alarm",time="09:00",repeat="daily",date="",days=Array.Empty<int>(),sound="gentle",dueAt=0,enabled}});
  await device.CaptureAsync(Alarm("one"),false);await device.CaptureAsync(Alarm("two"),false);
  Check(await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"device alarm generations verified");
+ string alarmStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(alarmRoot,"latest.json"),DeviceAlarmRecoveryStore.Pack(Alarm("three")));
+ var interruptedAlarm=device.ListCopies().Single(x=>x.Generation==Path.GetFileName(alarmStage));
+ Check(await device.ReadCopyAsync(interruptedAlarm)==Alarm("three")&&await device.ReadAsync()==Alarm("two"),"interrupted alarm copy independently recoverable without activation");
+ string partialAlarm=Path.Combine(alarmRoot,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
+ File.WriteAllText(partialAlarm,"{bad");
+ Check(!device.ListCopies().Any(x=>x.Generation==Path.GetFileName(partialAlarm))&&File.Exists(partialAlarm),"incomplete alarm write retained and excluded");
+ File.Delete(alarmStage);File.Delete(partialAlarm);
  await device.CaptureAsync("[]",true);
  var alarmRestart=new DeviceAlarmRecoveryStore(Path.Combine(root,"device-alarms"));
  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two"),"profile loss freezes device alarm copies across restart");

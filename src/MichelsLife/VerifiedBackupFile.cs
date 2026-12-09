@@ -20,6 +20,30 @@ internal static class VerifiedBackupFile
             throw new InvalidDataException("Backup has no restorable state.");
     }
 
+    // A process can disappear after staging but before publication. The
+    // fixed, opaque filename is never a live generation. Readers may offer
+    // it only after revalidating the product envelope and digest.
+    internal static bool IsStageName(string name)=>System.Text.RegularExpressions.Regex.IsMatch(name,@"\A\.mlv-(?:rotate|backup)-[a-f0-9]{32}\.part\z");
+    internal static IEnumerable<string> StageNames(string folder)
+    {
+        RejectRedirect(folder);
+        if(!Directory.Exists(folder))yield break;
+        foreach(string path in Directory.EnumerateFiles(folder,".mlv-*.part"))
+        {
+            string name=Path.GetFileName(path);
+            if(IsStageName(name)&&!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))yield return name;
+        }
+    }
+    internal static async Task<string> StageRotationAsync(string destination,string json)
+    {
+        Validate(json);
+        string path=Path.GetFullPath(destination);
+        RejectRedirect(path);
+        string parent=Path.GetDirectoryName(path)??throw new InvalidDataException("Backup path invalid.");
+        string staged=Path.Combine(parent,".mlv-rotate-"+Guid.NewGuid().ToString("N")+".part");
+        await WriteAsync(staged,json,overwrite:false);
+        return staged;
+    }
     internal static async Task RotateAsync(string destination,string previous,string json,string expectedCurrent)
     {
         Validate(json);Validate(expectedCurrent);
@@ -29,14 +53,14 @@ internal static class VerifiedBackupFile
            string.Equals(path,prior,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Recovery rotation requires distinct files in one directory.");
         RejectRedirect(path);RejectRedirect(prior);
-        string staged=Path.Combine(parent,".mlv-rotate-"+Guid.NewGuid().ToString("N")+".part");
+        string? staged=null;
         byte[] expected=SHA256.HashData(new UTF8Encoding(false,true).GetBytes(expectedCurrent));
         byte[] next=SHA256.HashData(new UTF8Encoding(false,true).GetBytes(json));
         try
         {
             // WriteAsync flushes to disk and verifies staging before touching
             // either active generation. A changed current file is not rotated.
-            await WriteAsync(staged,json,overwrite:false);
+            staged=await StageRotationAsync(path,json);
             RejectRedirect(path);RejectRedirect(prior);
             if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),expected))
                 throw new IOException("Recovery changed before rotation.");
@@ -47,7 +71,7 @@ internal static class VerifiedBackupFile
                !CryptographicOperations.FixedTimeEquals(await DigestFileAsync(prior),expected))
                 throw new IOException("Recovery rotation readback failed.");
         }
-        finally{try{File.Delete(staged);}catch{}}
+        finally{try{if(staged is not null)File.Delete(staged);}catch{}}
     }
     private static async Task<byte[]> DigestFileAsync(string path)
     {

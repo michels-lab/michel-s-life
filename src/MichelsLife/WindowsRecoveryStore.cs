@@ -32,7 +32,7 @@ internal sealed class WindowsRecoveryStore
         RejectReparsePoint(dir);
         return dir;
     }
-    internal sealed record RecoveryCopy(string? Archive,bool Previous,DateTime Saved,string? Sha256=null);
+    internal sealed record RecoveryCopy(string? Archive,bool Previous,DateTime Saved,string? Sha256=null,string? Interrupted=null);
     private static bool IsArchiveId(string id)=>id.Length==57&&id.StartsWith("preserved-",StringComparison.Ordinal)&&
         id.Substring(10,14).All(c=>c>='0'&&c<='9')&&id[24]=='-'&&Guid.TryParseExact(id[25..],"N",out _);
     internal IReadOnlyList<RecoveryCopy> ListCopies(string owner)
@@ -48,6 +48,8 @@ internal sealed class WindowsRecoveryStore
                 if(File.Exists(file)&&!File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))
                     result.Add(new RecoveryCopy(archive,previous,File.GetLastWriteTime(file)));
             }
+            foreach(string name in VerifiedBackupFile.StageNames(folder))
+                result.Add(new RecoveryCopy(archive,false,File.GetLastWriteTime(Path.Combine(folder,name)),Interrupted:name));
         }
         Add(dir,null);
         foreach(string folder in Directory.EnumerateDirectories(dir).Where(d=>IsArchiveId(Path.GetFileName(d))&&
@@ -62,7 +64,7 @@ internal sealed class WindowsRecoveryStore
         {
             try
             {
-                var read=await ReadAsync(owner,copy.Previous,copy.Archive);
+                var read=await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted);
                 if(read.Saved==copy.Saved)valid.Add(copy with {Sha256=read.Sha256});
             }
             catch(Exception ex) when(ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException or KeyNotFoundException or InvalidOperationException or FormatException){}
@@ -71,19 +73,21 @@ internal sealed class WindowsRecoveryStore
     }
     internal async Task<(string Json,DateTime Saved,string Sha256)> ReadCopyAsync(string owner,RecoveryCopy copy)
     {
-        var candidate=await ReadAsync(owner,copy.Previous,copy.Archive);
+        var candidate=await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted);
         if(candidate.Saved!=copy.Saved||candidate.Sha256!=copy.Sha256)
             throw new IOException("Recovery copy changed; select again.");
         return candidate;
     }
     internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.checkpoint"))||
         File.Exists(Path.Combine(Folder(owner),"previous.checkpoint"));
+    private static bool HasRecoverableFiles(string folder)=>File.Exists(Path.Combine(folder,"latest.checkpoint"))||
+        File.Exists(Path.Combine(folder,"previous.checkpoint"))||VerifiedBackupFile.StageNames(folder).Any();
     internal bool Any()
     {
         RejectReparsePoint(_root);
         return Directory.Exists(_root)&&Directory.EnumerateDirectories(_root)
             .Where(d=>!File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))
-            .Any(d=>File.Exists(Path.Combine(d,"latest.checkpoint"))||File.Exists(Path.Combine(d,"previous.checkpoint")));
+            .Any(HasRecoverableFiles);
     }
     // Recovery review is independent of WebView2 and survives app restarts.
     // Do not rotate a recovered account's only old copies into a new board.
@@ -100,7 +104,7 @@ internal sealed class WindowsRecoveryStore
     internal void RequireReview(string owner)
     {
         string dir=Folder(owner);
-        if(Exists(owner))MarkReview(dir);
+        if(HasRecoverableFiles(dir))MarkReview(dir);
     }
     internal async Task ExportCopyAsync(string owner,RecoveryCopy copy,string destination)
     {
@@ -121,7 +125,7 @@ internal sealed class WindowsRecoveryStore
             string scope=Path.GetFileName(dir);
             if(scope!="guest"&&(!scope.StartsWith("account-",StringComparison.Ordinal)||
                 scope.Length!=72||scope.Skip(8).Any(c=>!Uri.IsHexDigit(c))))continue;
-            if(!File.Exists(Path.Combine(dir,"latest.checkpoint"))&&!File.Exists(Path.Combine(dir,"previous.checkpoint")))continue;
+            if(!HasRecoverableFiles(dir))continue;
             MarkReview(dir);
         }
     }
@@ -143,7 +147,7 @@ internal sealed class WindowsRecoveryStore
         Directory.CreateDirectory(staging);
         string? validPrior=null;
         int preserved=0;
-        foreach(string name in new[]{"latest.checkpoint","previous.checkpoint"})
+        foreach(string name in new[]{"latest.checkpoint","previous.checkpoint"}.Concat(VerifiedBackupFile.StageNames(dir).OrderBy(x=>x,StringComparer.Ordinal)))
         {
             string source=Path.Combine(dir,name);
             if(!File.Exists(source))continue;
@@ -299,7 +303,7 @@ internal sealed class WindowsRecoveryStore
         if(!local.TryGetProperty("vida_rpg_personal_progress_v2",out _))throw new InvalidDataException("Missing stored board");
     }
     private static string Hash(string value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
-    private static string Pack(string scope,string json)
+    internal static string Pack(string scope,string json)
     {
         using var doc=JsonDocument.Parse(json);
         return JsonSerializer.Serialize(new {recoveryScope=scope,payloadSha256=Hash(json),payload=json,
@@ -322,7 +326,7 @@ internal sealed class WindowsRecoveryStore
             throw new InvalidDataException("Recovery envelope board mismatch");
         return payload;
     }
-    private string GenerationPath(string owner,bool previous,string? archive=null)
+    private string GenerationPath(string owner,bool previous,string? archive=null,string? interrupted=null)
     {
         string folder=Folder(owner);
         if(archive is not null)
@@ -331,13 +335,15 @@ internal sealed class WindowsRecoveryStore
             folder=Path.Combine(folder,archive);
             RejectReparsePoint(folder);
         }
-        string file=Path.Combine(folder,previous?"previous.checkpoint":"latest.checkpoint");
+        if(interrupted is not null&&(previous||!VerifiedBackupFile.IsStageName(interrupted)))
+            throw new InvalidDataException("Invalid interrupted recovery identity");
+        string file=Path.Combine(folder,interrupted??(previous?"previous.checkpoint":"latest.checkpoint"));
         RejectReparsePoint(file);
         return file;
     }
-    internal async Task<(string Json,DateTime Saved,string Sha256)> ReadAsync(string owner,bool previous,string? archive=null)
+    internal async Task<(string Json,DateTime Saved,string Sha256)> ReadAsync(string owner,bool previous,string? archive=null,string? interrupted=null)
     {
-        string file=GenerationPath(owner,previous,archive);
+        string file=GenerationPath(owner,previous,archive,interrupted);
         if(!File.Exists(file)||new FileInfo(file).Length>MaxBytes*4)throw new InvalidDataException("Recovery copy unavailable");
         DateTime saved=File.GetLastWriteTime(file);
         var raw=await File.ReadAllTextAsync(file);
