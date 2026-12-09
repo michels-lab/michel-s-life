@@ -128,6 +128,9 @@ jobs:
           python-version: '3.12'
       - name: Test stable Windows release discovery
         run: dotnet run --project tools/windows-release-catalog-tests/WindowsReleaseCatalog.Tests.csproj -c Release
+      - name: Exercise actual startup evidence verdict on synthetic frames
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/test_windows_startup_evidence.ps1
       - name: Materialize Windows host and check alarm tray integration
         shell: pwsh
         run: |

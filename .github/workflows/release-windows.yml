@@ -211,6 +211,7 @@ jobs:
             -MinimumAliveSeconds 8 `
             -WindowTimeoutSeconds 20 `
             -EvidencePath artifacts/MichelsLife-Portable-launch.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Canonical portable launch smoke failed.' }
 
       - name: Create portable checksum
         shell: pwsh
@@ -304,6 +305,7 @@ jobs:
             -MinimumAliveSeconds 8 `
             -WindowTimeoutSeconds 20 `
             -EvidencePath artifacts/MichelsLife-Installed-launch.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Installed launch smoke failed.' }
 
           $uninstaller=Join-Path $installDir 'unins000.exe'
           if (-not (Test-Path $uninstaller)) {
@@ -381,6 +383,7 @@ jobs:
           CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
         run: |
           pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade
+          if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed.' }
       - name: Upload non-private installed upgrade evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -476,6 +479,7 @@ jobs:
             -EvidencePath artifacts/MichelsLife-Installed-launch.txt `
             -StartupFrameEvidencePath artifacts/windows-native-visual/cold-startup-frames.json `
             -RequireCleanStartup
+          if ($LASTEXITCODE -ne 0) { throw 'Cold installed startup sampling failed; native visual probe cannot override it.' }
 
           if ('${{ inputs.native_visual }}' -eq 'true') {
             powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/windows_native_visual_smoke.ps1 -ExePath $installedExe -SetupPath $installer -OutputDir artifacts/windows-native-visual -SourceSha (Get-Content artifacts/windows-source-sha.txt -Raw).Trim()

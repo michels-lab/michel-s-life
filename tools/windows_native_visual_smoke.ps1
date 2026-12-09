@@ -70,6 +70,18 @@ try {
         $report.mini_capture=[ordered]@{path='windows-mini-pomodoro.png';sha256=(Get-FileHash $miniPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$miniBitmap.Width;height=$miniBitmap.Height;capture_method='native-composited-screen'}
     } finally {$miniBitmap.Dispose()}
     Copy-Item $miniPath (Join-Path $out 'windows-mini-pomodoro.png')
+    if($checks -notcontains 'native-focus-completion-visible-while-hidden' -or $checks -notcontains 'native-focus-completion-single-event-and-break-distinction'){throw 'Native completion notice acceptance missing.'}
+    $noticePath=Join-Path $probe 'windows-focus-completion.png'
+    if(-not (Test-Path $noticePath)){throw 'Actual completion notice capture missing.'}
+    $noticeBitmap=[System.Drawing.Bitmap]::new($noticePath)
+    try{
+        if($noticeBitmap.Width -lt 320 -or $noticeBitmap.Height -lt 135){throw 'Completion notice capture size invalid.'}
+        $noticeColors=[System.Collections.Generic.HashSet[int]]::new()
+        for($y=0;$y -lt $noticeBitmap.Height;$y+=3){for($x=0;$x -lt $noticeBitmap.Width;$x+=3){[void]$noticeColors.Add($noticeBitmap.GetPixel($x,$y).ToArgb())}}
+        if($noticeColors.Count -lt 24){throw 'Completion notice capture visually blank.'}
+        $report.focus_completion_capture=[ordered]@{path='windows-focus-completion.png';sha256=(Get-FileHash $noticePath -Algorithm SHA256).Hash.ToLowerInvariant();width=$noticeBitmap.Width;height=$noticeBitmap.Height;capture_method='native-composited-screen'}
+    }finally{$noticeBitmap.Dispose()}
+    Copy-Item $noticePath (Join-Path $out 'windows-focus-completion.png')
     if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
     Add-Type -AssemblyName System.Drawing
     $captures=@($result.captures)

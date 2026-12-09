@@ -21,6 +21,7 @@ internal static class DesktopShell
     private static System.Windows.Forms.Timer? _taskbarTimer;
     private static TaskbarProgress? _taskbarProgress;
     private static NativeFocusMini? _focusMini;
+    private static NativeFocusCompletionNotice? _focusCompletionNotice;
     private static bool _taskbarPollBusy;
     private static bool _alarmPollBusy;
     private static bool _focusNotificationPollBusy;
@@ -69,6 +70,7 @@ internal static class DesktopShell
         };
         menu.Items.Add(startupItem);
         _focusMini = new NativeFocusMini(form, webView, RestoreWindow);
+        _focusCompletionNotice = new NativeFocusCompletionNotice(form, RestoreWindow);
         var miniItem = new ToolStripMenuItem(spanish ? "Mini Pomodoro flotante" : "Floating mini Pomodoro")
         {
             CheckOnClick = true,
@@ -325,9 +327,10 @@ internal static class DesktopShell
         _focusNotificationPollBusy = true;
         try
         {
-            var raw = await _webView.CoreWebView2.ExecuteScriptAsync(
-                "(()=>{try{return window.FocusStoryV30162?.takeWindowsNotification?.()||null}catch(_){return null}})()"
-            );
+            var core = _webView.CoreWebView2;
+            if (!NativeFocusCompletionNotice.IsLocal(core.Source)) return;
+            var raw = await core.ExecuteScriptAsync(NativeFocusCompletionNotice.ReadEventScript);
+            if (_form is null || _form.IsDisposed || !NativeFocusCompletionNotice.IsLocal(core.Source)) return;
             using var json = System.Text.Json.JsonDocument.Parse(raw);
             var root = json.RootElement;
             if (root.ValueKind != System.Text.Json.JsonValueKind.Object) return;
@@ -337,14 +340,22 @@ internal static class DesktopShell
             var detail = root.TryGetProperty("detail", out var d) &&
                 d.ValueKind == System.Text.Json.JsonValueKind.String
                 ? d.GetString() ?? string.Empty : string.Empty;
-            var spanish = IsInstalledLanguageSpanish();
+            var spanish = root.TryGetProperty("spanish", out var es) &&
+                es.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False
+                ? es.GetBoolean() : IsInstalledLanguageSpanish();
+            // The completion card is the primary visible alert. Windows tray
+            // balloons can be suppressed, so use them only as fallback for
+            // completion; no duplicate alert or additional sound is requested.
+            if (type == "completed" && _focusCompletionNotice?.TryShow(root, spanish) == true)
+                return;
             var title = type switch
             {
                 "started" => spanish ? "Michel's Life · Pomodoro iniciado" : "Michel's Life · Focus started",
                 "paused" => spanish ? "Michel's Life · Pomodoro pausado" : "Michel's Life · Focus paused",
-                "completed" => spanish ? "Michel's Life · Tiempo cumplido" : "Michel's Life · Focus complete",
+                "completed" => "Michel's Life · " + NativeFocusCompletionNotice.Copy(detail, spanish).Title,
                 _ => spanish ? "Michel's Life · Pomodoro" : "Michel's Life · Focus timer"
             };
+            if (type == "completed") detail = NativeFocusCompletionNotice.Copy(detail, spanish).Body;
             if (detail.Length > 140) detail = detail[..140];
             _trayIcon?.ShowBalloonTip(type == "completed" ? 12000 : 5500,
                 title, detail, ToolTipIcon.Info);
@@ -515,6 +526,8 @@ internal static class DesktopShell
 
     private static void Dispose()
     {
+        _focusCompletionNotice?.Dispose();
+        _focusCompletionNotice = null;
         _focusMini?.Dispose();
         _focusMini = null;
         _taskbarTimer?.Stop();

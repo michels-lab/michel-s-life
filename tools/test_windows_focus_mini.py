@@ -34,4 +34,27 @@ class Mini(unittest.TestCase):
         with self.assertRaises(AssertionError):validate(self.code,self.shell.replace("_focusMini?.Dispose();",""),self.probe)
     def test_no_capture_rejected(self):
         with self.assertRaises(AssertionError):validate(self.code,self.shell,self.probe.replace("graphics.CopyFromScreen","fakeCapture"))
+class CompletionNotice(unittest.TestCase):
+    def test_single_owner_visible_without_tray(self):
+        code=read("src/MichelsLife/NativeFocusCompletionNotice.cs")
+        shell=read("src/MichelsLife/DesktopShell.cs")
+        probe=read("src/MichelsLife/NativeVisualProbe.cs")
+        for marker in ('takeWindowsNotification?.()', 'type.GetString() != "completed"',
+                       'TopMost = true', 'ShowInTaskbar = false',
+                       'ShowWithoutActivation => true', '¡Pomodoro terminado!',
+                       'Descanso terminado', '_dismissTimer.Stop();', '_window.Dispose();'):
+            self.assertIn(marker,code)
+        for forbidden in ('SystemSounds', 'deadlineAt=', 'startFocus()', 'Application.Exit'):
+            self.assertNotIn(forbidden,code)
+        self.assertIn('_focusCompletionNotice?.TryShow(root, spanish) == true',shell)
+        self.assertIn('_focusCompletionNotice?.Dispose();',shell)
+        self.assertIn('NativeFocusCompletionNotice.ReadEventScript',shell)
+        self.assertIn('native-focus-completion-visible-while-hidden',probe)
+        self.assertIn('native-focus-completion-single-event-and-break-distinction',probe)
+        self.assertIn('windows-focus-completion.png',probe)
+        self.assertIn('deadlineAt=Date.now()-1',probe)
+        wrapper=read("tools/windows_native_visual_smoke.ps1")
+        self.assertIn('native-focus-completion-visible-while-hidden',wrapper)
+        self.assertIn('windows-focus-completion.png',wrapper)
+
 if __name__=="__main__":unittest.main()
