@@ -826,6 +826,20 @@ internal static class NativeVisualProbe
                    board.GetProperty("missions").GetArrayLength()!=0)
                     throw new InvalidOperationException("First preference checkpoint did not preserve both copies");
             }
+            WriteProbeStage("preference-outgoing-archive");
+            // Simulate the final preference edit immediately before an identity
+            // swap while the periodic checkpoint timer is stopped.
+            if(!await Eval(core,"(()=>{state.settings.hideCompleted=false;save();return true;})()"))
+                throw new InvalidOperationException("Outgoing preference fixture write failed");
+            if(!await preferenceCheckpoint.PreserveCurrentAccountAsync())
+                throw new InvalidOperationException("Outgoing live checkpoint not acknowledged");
+            var outgoingCopy=(await preferenceStore.ListVerifiedCopiesAsync("guest")).Single(x=>x.Archive is not null);
+            using(var outgoingDoc=JsonDocument.Parse((await preferenceStore.ReadCopyAsync("guest",outgoingCopy)).Json))
+                if(outgoingDoc.RootElement.GetProperty("state").GetProperty("settings").GetProperty("hideCompleted").GetBoolean()||
+                   (await preferenceStore.ReadAsync("guest",false)).Json!=latest||(await preferenceStore.ReadAsync("guest",true)).Json!=previous)
+                    throw new InvalidOperationException("Outgoing checkpoint failed to preserve final edit and originals");
+            if(!await Eval(core,"(()=>{state.settings.hideCompleted=true;save();return true;})()"))
+                throw new InvalidOperationException("Outgoing preference fixture restoration failed");
             WriteProbeStage("preference-lineage-review");
             preferenceStore.RequireReview("guest");
             await preferenceCheckpoint.FlushAsync();

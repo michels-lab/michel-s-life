@@ -62,6 +62,33 @@ try{
  // Test fixture only: remove these temporary inputs before existing archive-count checks.
  File.Delete(stagedBoard);File.Delete(malformedStage);File.Delete(foreignStage);
  Check(await store.SaveAsync(b,Snapshot(8)),"separate account");
+ // Outgoing archive must preserve a final edit even between timer captures,
+ // and cannot rotate or replace another active generation/account.
+ string outgoingRoot=Path.Combine(root,"outgoing-accounts");
+ var outgoing=new WindowsRecoveryStore(outgoingRoot);
+ await outgoing.SaveAsync(a,Snapshot(11));
+ await outgoing.SaveAsync(b,Snapshot(91));
+ await outgoing.PreserveOutgoingAsync(a,Snapshot(12));
+ var outgoingA=(await outgoing.ListVerifiedCopiesAsync(a)).Single(x=>x.Archive is not null);
+ Check((await outgoing.ReadCopyAsync(a,outgoingA)).Json==Snapshot(12)&&
+       (await outgoing.ReadAsync(a,false)).Json==Snapshot(11)&&
+       (await outgoing.ReadAsync(b,false)).Json==Snapshot(91),"outgoing final edit independently archived without rotating either account");
+ await outgoing.PreserveOutgoingAsync(a,Snapshot(12));
+ Check((await outgoing.ListVerifiedCopiesAsync(a)).Count(x=>x.Archive is not null)==1,"unchanged outgoing checkpoint is not duplicated");
+ outgoing.RequireReview(a);
+ await outgoing.PreserveOutgoingAsync(a,Snapshot(13));
+ Check(outgoing.ReviewPending(a)&&(await outgoing.ReadAsync(a,false)).Json==Snapshot(11)&&
+       (await outgoing.ListVerifiedCopiesAsync(a)).Count(x=>x.Archive is not null)==2,"outgoing archive preserves existing recovery hold");
+ string archiveOnly="88888888-8888-8888-8888-888888888888";
+ await outgoing.PreserveOutgoingAsync(archiveOnly,Snapshot(21));
+ Check(!outgoing.Exists(archiveOnly)&&outgoing.Any()&&outgoing.ListCopies(archiveOnly).Count==1,"outgoing-only archive discovered independently of live generations");
+ Check(!await outgoing.SaveAsync(archiveOnly,Snapshot(0))&&outgoing.ReviewPending(archiveOnly),"archive-only account cannot silently seed a new live board");
+ var archiveOnlyCopy=(await outgoing.ListVerifiedCopiesAsync(archiveOnly)).Single();
+ string archiveOnlyPath=await outgoing.PreserveAndResumeAsync(archiveOnly,Snapshot(22))??throw new Exception("archive-only resume failed");
+ Check(!outgoing.ReviewPending(archiveOnly)&&(await outgoing.ReadAsync(archiveOnly,false)).Json==Snapshot(22)&&
+       (await outgoing.ReadAsync(archiveOnly,true)).Json==Snapshot(21)&&
+       (await outgoing.ReadCopyAsync(archiveOnly,archiveOnlyCopy)).Json==Snapshot(21),"archive-only explicit resume seeds verified pair and retains original");
+ await Reject(async()=>{_=await outgoing.ReadCopyAsync(b,outgoingA);},"outgoing account archive cannot be opened in another scope");
  string preferencesOwner="55555555-5555-5555-5555-555555555555";
  string Prefs(string color,string lineage="2026-01-01T00:00:00Z",int records=0,string project="preserve")
  {

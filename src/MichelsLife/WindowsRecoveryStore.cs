@@ -80,8 +80,46 @@ internal sealed class WindowsRecoveryStore
     }
     internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.checkpoint"))||
         File.Exists(Path.Combine(Folder(owner),"previous.checkpoint"));
-    private static bool HasRecoverableFiles(string folder)=>File.Exists(Path.Combine(folder,"latest.checkpoint"))||
+    private static bool HasGenerationFiles(string folder)=>File.Exists(Path.Combine(folder,"latest.checkpoint"))||
         File.Exists(Path.Combine(folder,"previous.checkpoint"))||VerifiedBackupFile.StageNames(folder).Any();
+    private static IEnumerable<string> ArchiveFolders(string folder)
+    {
+        if(!Directory.Exists(folder))yield break;
+        foreach(string archive in Directory.EnumerateDirectories(folder,"preserved-*").OrderByDescending(x=>x,StringComparer.Ordinal))
+            if(IsArchiveId(Path.GetFileName(archive))&&!File.GetAttributes(archive).HasFlag(FileAttributes.ReparsePoint))
+                yield return archive;
+    }
+    private static bool HasRecoverableFiles(string folder)=>HasGenerationFiles(folder)||ArchiveFolders(folder).Any(HasGenerationFiles);
+
+    // A synchronous browser account swap can happen between periodic native
+    // captures. Preserve the outgoing, identity-verified live board without
+    // rotating existing active generations, even during a recovery hold.
+    // No account vaults, auth tokens or provider metadata enter this store.
+    internal async Task PreserveOutgoingAsync(string owner,string json)
+    {
+        Validate(json);string scope=Scope(owner),dir=Folder(owner);
+        string packed=Pack(scope,json);
+        if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
+        // Reuse an independently verified identical generation. Corrupt bytes
+        // are retained; a read failure is not proof the outgoing state exists.
+        foreach(var copy in ListCopies(owner))
+        {
+            try
+            {
+                if((await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json==json)return;
+            }
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
+        }
+        string suffix=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
+        string staging=Path.Combine(dir,".preserving-"+suffix),archive=Path.Combine(dir,"preserved-"+suffix);
+        string candidate=Path.Combine(staging,"latest.checkpoint");
+        await VerifiedBackupFile.WriteAsync(candidate,packed,overwrite:false);
+        if(Unpack(scope,await File.ReadAllTextAsync(candidate))!=json)
+            throw new IOException("Outgoing recovery stage verification failed.");
+        Directory.Move(staging,archive);
+        if((await ReadAsync(owner,false,Path.GetFileName(archive))).Json!=json)
+            throw new IOException("Outgoing recovery archive verification failed.");
+    }
     internal bool Any()
     {
         RejectReparsePoint(_root);
@@ -178,11 +216,24 @@ internal sealed class WindowsRecoveryStore
                 catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
             }
         }
-        if(preserved==0)throw new InvalidDataException("No existing recovery generations to preserve.");
-        // Publish the archive only after all existing bytes have been checked.
-        // Keep the review marker through both verified writes. If interrupted,
-        // a subsequent review can still choose the untouched archived copies.
-        Directory.Move(staging,archive);
+        if(preserved==0)
+        {
+            // An outgoing account may have an immutable archive but no active
+            // generation yet. Do not invent an empty archive or discard it.
+            archive=ArchiveFolders(dir).FirstOrDefault(HasGenerationFiles)??
+                throw new InvalidDataException("No existing recovery generations to preserve.");
+            var copies=await ListVerifiedCopiesAsync(owner);
+            var priorCopy=copies.FirstOrDefault(x=>x.Archive is not null);
+            if(priorCopy is not null)validPrior=Pack(scope,(await ReadCopyAsync(owner,priorCopy)).Json);
+            Directory.Delete(staging); // newly created, empty staging only
+        }
+        else
+        {
+            // Publish only after checking all existing bytes.
+            Directory.Move(staging,archive);
+        }
+        // Keep review through both verified writes. Existing archives remain
+        // immutable and available even if activation is interrupted.
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
         await VerifiedBackupFile.WriteAsync(previous,validPrior??packed);
         await VerifiedBackupFile.WriteAsync(latest,packed);
@@ -464,7 +515,9 @@ internal sealed class WindowsRecoveryStore
         Validate(json);string scope=Scope(owner);if(ReviewPending(owner))return false;
         // A live browser profile is not evidence that an interrupted native
         // generation was reviewed. Do not silently rotate around that data.
-        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(Folder(owner)))
+        string folder=Folder(owner);
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(folder)||
+            (!HasGenerationFiles(folder)&&ArchiveFolders(folder).Any(HasGenerationFiles)))
         {RequireReview(owner);return false;}
         string packed=Pack(scope,json);
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");

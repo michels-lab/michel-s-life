@@ -16,8 +16,23 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private readonly System.Windows.Forms.Timer _hintTimer=new(){Interval=750};
     private bool _hintPending;
     private const string HintMessage="mlv-native-checkpoint-v1";
+    private const string AccountCheckpointChannel="mlv-native-account-checkpoint-v1";
+    private static string? AccountRequestNonce(string raw)
+    {
+        if(raw.Length>160||!raw.StartsWith('{'))return null;
+        try
+        {
+            using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
+            if(r.ValueKind!=JsonValueKind.Object||r.EnumerateObject().Count()!=2||
+               !r.TryGetProperty("channel",out var channel)||channel.ValueKind!=JsonValueKind.String||
+               channel.GetString()!=AccountCheckpointChannel||!r.TryGetProperty("nonce",out var token)||
+               token.ValueKind!=JsonValueKind.String)return null;
+            string? nonce=token.GetString();
+            return Guid.TryParseExact(nonce,"D",out _)?nonce:null;
+        }catch(JsonException){return null;}
+    }
     internal static bool IsHint(CoreWebView2WebMessageReceivedEventArgs e)
-        =>e.WebMessageAsJson==JsonSerializer.Serialize(HintMessage);
+        =>e.WebMessageAsJson==JsonSerializer.Serialize(HintMessage)||AccountRequestNonce(e.WebMessageAsJson) is not null;
     private bool _busy,_disposed,_review,_bootChecked;
     private string? _scope,_warningCode;
     private Task? _capture;
@@ -51,6 +66,20 @@ internal sealed class NativeDurableCheckpoint : IDisposable
           try{if(window.top===window&&location.origin==='https://michelslife.local'&&location.pathname==='/index.html'&&window.chrome?.webview){
             window.chrome.webview.postMessage('mlv-native-checkpoint-v1');return true;}}catch(_){}return false;
         },configurable:false,writable:false});
+        // Only a nonce crosses the bridge. Native independently reads the
+        // actual account-bound board and acknowledges verified durable bytes.
+        Object.defineProperty(window,'__MLVPreserveAccountCheckpoint',{value:()=>new Promise(resolve=>{
+          try{
+            if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html'||!window.chrome?.webview){resolve(false);return;}
+            const channel='mlv-native-account-checkpoint-v1',nonce=crypto.randomUUID(),host=window.chrome.webview;
+            let timer=0,done=false;
+            const finish=ok=>{if(done)return;done=true;clearTimeout(timer);host.removeEventListener('message',receive);resolve(ok===true);};
+            const receive=e=>{const d=e.data;if(d?.channel===channel&&d.nonce===nonce)finish(d.ok===true);};
+            host.addEventListener('message',receive);
+            timer=setTimeout(()=>finish(false),15000);
+            try{host.postMessage({channel,nonce});}catch(_){finish(false);}
+          }catch(_){resolve(false);}
+        }),configurable:false,writable:false});
         const raw=localStorage.getItem('vida_rpg_personal_progress_v2');let valid=false;
         // Inspect before migrations/defaults can erase the evidence of a corrupt
         // but parseable board. Mirror native identity and XP invariants without
@@ -136,13 +165,52 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _timer.Tick+=async (_,_)=>await CaptureAsync();
         _timer.Start();
     }
-    private void OnHint(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
+    private async void OnHint(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
     {
         if(_disposed||_navigationId.HasValue||!Local()||!LocalUri(e.Source)||!IsHint(e))return;
+        string? nonce=AccountRequestNonce(e.WebMessageAsJson);
+        if(nonce is not null)
+        {
+            long epoch=_documentEpoch;
+            bool ok=false;
+            try{ok=await PreserveCurrentAccountAsync(epoch);}catch{Warn("failed");}
+            if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local())
+                try{_web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new {channel=AccountCheckpointChannel,nonce,ok}));}catch{}
+            return;
+        }
         _hintPending=true;
         // Do not reset an already running timer: sustained writes must not
         // postpone capture indefinitely. One fixed coalesced hint per interval.
         if(!_hintTimer.Enabled)_hintTimer.Start();
+    }
+    internal async Task<bool> PreserveCurrentAccountAsync(long? confirmedEpoch=null)
+    {
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(_disposed||_selecting||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+        if(_capture is {IsCompleted:false} capture)
+            await capture.WaitAsync(TimeSpan.FromSeconds(6));
+        if(_disposed||_busy||_selecting||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+        _selecting=true;
+        try
+        {
+            string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return false;
+            using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
+            if(r.ValueKind!=JsonValueKind.Object)return false;
+            string scope=r.GetProperty("scope").GetString()??"",payload=r.GetProperty("backupJson").GetString()??"";
+            _=WindowsRecoveryStore.Scope(scope);WindowsRecoveryStore.Validate(payload);
+            // A truly unfinished first-run guest need not create an archive.
+            // Meaningful or configured preference-only boards always qualify.
+            if(r.GetProperty("meaningful").GetBoolean()||r.GetProperty("preferencesReady").GetBoolean())
+                await _store.PreserveOutgoingAsync(scope,payload);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+            string current=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+            using var liveDoc=JsonDocument.Parse(current);var live=liveDoc.RootElement;
+            return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&
+                live.ValueKind==JsonValueKind.Object&&live.GetProperty("scope").GetString()==scope&&
+                live.GetProperty("backupJson").GetString()==payload;
+        }
+        finally{_selecting=false;}
     }
     private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)
     {

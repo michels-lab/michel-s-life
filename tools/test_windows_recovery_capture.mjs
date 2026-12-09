@@ -20,6 +20,25 @@ function fixture({board={missions:[{id:'synthetic'}],xp:17},alarms=null,owner=''
  vm.runInContext(script('BootScript'),ctx);
  return {data,ctx,hints,read:()=>vm.runInContext(script('ReadScript'),ctx)};
 }
+test('native account checkpoint requests only nonce and channel; stale acknowledgement ignored',async()=>{
+ const f=fixture(),listeners=new Set(),timers=new Map();let counter=0;
+ f.ctx.crypto={randomUUID:()=>a};
+ f.ctx.setTimeout=fn=>{timers.set(++counter,fn);return counter};
+ f.ctx.clearTimeout=id=>timers.delete(id);
+ f.ctx.chrome.webview.addEventListener=(name,fn)=>listeners.add(fn);
+ f.ctx.chrome.webview.removeEventListener=(name,fn)=>listeners.delete(fn);
+ const pending=f.ctx.__MLVPreserveAccountCheckpoint();
+ assert.deepEqual(Object.keys(f.hints[0]).sort(),['channel','nonce']);
+ assert.equal(f.hints[0].channel,'mlv-native-account-checkpoint-v1');
+ assert.equal(f.hints[0].nonce,a);
+ for(const fn of listeners)fn({data:{channel:f.hints[0].channel,nonce:b,ok:true}});
+ assert.equal(listeners.size,1);
+ for(const fn of listeners)fn({data:{channel:f.hints[0].channel,nonce:a,ok:true}});
+ assert.equal(await pending,true);assert.equal(listeners.size,0);assert.equal(timers.size,0);
+ const timeout=f.ctx.__MLVPreserveAccountCheckpoint();
+ for(const fn of timers.values())fn();
+ assert.equal(await timeout,false);assert.equal(listeners.size,0);
+});
 test('existing guest checkpoint contains no device/auth storage',()=>{
  const f=fixture();const result=f.read();assert.equal(result.scope,'guest');assert.equal(result.missing,false);assert.equal(result.meaningful,true);assert.equal(typeof result.backupJson,'string');assert.deepEqual(JSON.parse(result.backupJson).state,JSON.parse(f.data.get(boardKey)));assert.doesNotMatch(JSON.stringify(result),/SECRET_SENTINEL|private.session/);
 });
