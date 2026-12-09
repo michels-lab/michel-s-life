@@ -317,7 +317,7 @@ test('large personal files are accepted without a hard size cap and without auto
 test('cancel import is available only in expanded library on desktop and Android',()=>{
  const mobile=readFileSync('android/mobile-experience.js','utf8');
  for(const [source,attr] of [[focusSource,'data-mlv-audio'],...(mobileIncluded?[[mobile,'data-mobile-focus']]:[])]){
-  assert.ok(source.includes(attr+'="cancel-import" hidden'));assert.ok(source.includes('cancelPersonalImport'));
+  assert.match(source,new RegExp(attr+'="cancel-import"[^>]*\\bhidden\\b'));assert.ok(source.includes('cancelPersonalImport'));
  }
 });
 
@@ -392,12 +392,16 @@ test('stale seek gestures cannot affect a replacement recording or generated sou
  assert.equal(f.api.seekAmbient(90,old),false);assert.equal(p.currentTime,0);
  f.api.selectScene('moonlight');assert.equal(f.api.seekAmbient(30,old),false);
 });
-test('seek control is in advanced options and not the timer controls on either platform',()=>{
+test('desktop seek is directly accessible, mobile stays in advanced and neither changes timer actions',()=>{
  const mobile=readFileSync('android/mobile-experience.js','utf8');
- for(const [src,key,drawer] of [[focusSource,'mlv','<details class="mlv-focus-sound-details"'],...(mobileIncluded?[[mobile,'mobile','<details class="mlv-android-focus-sounds"']]:[])]){
-   assert.ok(src.indexOf(drawer)<src.indexOf('data-'+key+'-ambient-seek'));
-   assert.ok(src.includes('input.dataset.audioGeneration'));
- }
+ const quick=focusSource.split('<div class="mlv-focus-quick-completion" role="group"')[1].split('<details class="mlv-focus-sound-details"')[0];
+ assert.ok(quick.includes('data-mlv-ambient-seek'));
+ assert.ok(quick.includes('data-mlv-audio="next-ambient"'));
+ assert.ok(quick.includes('data-mlv-ambient-volume'));
+ assert.ok(quick.includes('data-mlv-ambient-mode'));
+ assert.doesNotMatch(quick,/data-focus-action=/);
+ assert.ok(focusSource.includes('input.dataset.audioGeneration'));
+ if(mobileIncluded){assert.ok(mobile.indexOf('<details class="mlv-android-focus-sounds"')<mobile.indexOf('data-mobile-ambient-seek'));assert.ok(mobile.includes('input.dataset.audioGeneration'));}
 });
 
 test('seek uses native range keyboard focus and explicit hidden styles',()=>{

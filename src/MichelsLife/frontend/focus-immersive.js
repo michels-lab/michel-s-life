@@ -691,7 +691,7 @@
       #mlv-desktop-focus-stage .mlv-quick-music-settings>label{min-width:0}
       #mlv-desktop-focus-stage .mlv-quick-music-settings input[type=range]{width:100%;min-width:0}
       #mlv-desktop-focus-stage .mlv-quick-music-settings [data-mlv-seek-wrap]{grid-column:1/-1}
-      #mlv-desktop-focus-stage .mlv-quick-music-settings [hidden]{display:none!important}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings [data-mlv-seek-wrap][hidden]{display:none!important}
       @media(max-width:650px){#mlv-desktop-focus-stage .mlv-quick-music-settings{grid-template-columns:1fr}}
       .mlv-focus-quick-completion [data-mlv-now-playing]{min-width:0;overflow-wrap:anywhere;font-weight:700}
       .mlv-focus-quick-completion label{display:flex;align-items:center;gap:8px;font:700 12px system-ui,sans-serif}

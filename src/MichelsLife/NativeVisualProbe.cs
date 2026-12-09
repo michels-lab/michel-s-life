@@ -40,6 +40,16 @@ internal static class NativeVisualProbe
         catch { return false; }
     }
 
+    internal static void CaptureStartupCover(Control cover)
+    {
+        if(!Active||!cover.Visible||cover.ClientSize.Width<300||cover.ClientSize.Height<200)return;
+        var p=cover.PointToScreen(System.Drawing.Point.Empty);
+        using var bitmap=new System.Drawing.Bitmap(cover.ClientSize.Width,cover.ClientSize.Height);
+        using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
+            graphics.CopyFromScreen(p,System.Drawing.Point.Empty,bitmap.Size);
+        bitmap.Save(Path.Combine(_root!,"windows-startup-brand.png"),System.Drawing.Imaging.ImageFormat.Png);
+    }
+
     private static bool Local(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) &&
         u.Scheme == "https" && u.Host == "michelslife.local" && u.IsDefaultPort && string.IsNullOrEmpty(u.UserInfo);
 

@@ -1,0 +1,19 @@
+from pathlib import Path
+import json,re,unittest
+ROOT=Path(__file__).resolve().parents[1]
+class RecoveryContract(unittest.TestCase):
+ def test_exact_shared_policy_and_boot_guard(self):
+  html=(ROOT/'src/MichelsLife/frontend/index.html').read_text()
+  allowed=set(json.loads(re.search(r'const MLV_SHARED_STORAGE_KEYS=new Set\((\[[^\]]+\])\);',html).group(1)))
+  native=(ROOT/'src/MichelsLife/WindowsRecoveryStore.cs').read_text()
+  keys=set(re.findall(r'"([^"]+)"',native.split('HashSet<string> Shared=',1)[1].split('};',1)[0]))
+  self.assertEqual(keys,allowed)
+  bridge=(ROOT/'src/MichelsLife/NativeDurableCheckpoint.cs').read_text()
+  for marker in ('owner!==account','policy.capture()','__MLVRecoveryMissingAtBoot','_review||!r.GetProperty("meaningful")','_store.SaveAsync(scope'):
+   self.assertIn(marker,bridge)
+  for forbidden in ('localStorage.clear','localStorage.setItem','sync(\'upload','restore('):
+   self.assertNotIn(forbidden,bridge)
+  host=(ROOT/'src/MichelsLife/Program.cs').read_text()
+  self.assertLess(host.index('NativeDurableCheckpoint.BootScript'),host.index('await _startupSurface.NavigateAndRevealAsync'))
+  self.assertIn('if (!NativeVisualProbe.Active) await',host)
+if __name__=='__main__':unittest.main()

@@ -21,6 +21,7 @@ internal static class DesktopShell
     private static System.Windows.Forms.Timer? _taskbarTimer;
     private static TaskbarProgress? _taskbarProgress;
     private static NativeFocusMini? _focusMini;
+    private static NativeDurableCheckpoint? _recovery;
     private static NativeFocusCompletionNotice? _focusCompletionNotice;
     private static bool _taskbarPollBusy;
     private static bool _alarmPollBusy;
@@ -56,6 +57,15 @@ internal static class DesktopShell
         var quickCaptureItem = menu.Items.Add(spanish ? "Captura rápida" : "Quick Capture", null, async (_, _) => await ShowQuickCaptureAsync());
         var currentMissionItem = menu.Items.Add(spanish ? "Misión actual" : "Current Mission", null, async (_, _) => await OpenCurrentMissionAsync());
         var syncItem = menu.Items.Add(spanish ? "Sincronizar ahora" : "Sync Now", null, async (_, _) => await SyncNowAsync());
+        _recovery=new NativeDurableCheckpoint(webView,new WindowsRecoveryStore(WindowsRecoveryStore.DefaultRoot),code=>{
+            if(_trayIcon is null)return;
+            _trayIcon.ShowBalloonTip(10000,"Michel’s Life",code=="review"?
+                (spanish?"Hay copias locales. Revisa Recuperación antes de continuar.":"Local recovery copies found. Review Recovery before continuing."):
+                (spanish?"No se pudo guardar una copia de recuperación. Conserva un respaldo manual.":"Recovery copy could not be saved. Keep a manual backup."),ToolTipIcon.Warning);
+        });
+        var recoveryItem=menu.Items.Add(spanish?"Copias de recuperación":"Recovery copies",null,async (_,_)=>{
+            RestoreWindow();if(_recovery is not null)await _recovery.OpenCopiesAsync(form);
+        });
         var startupItem = new ToolStripMenuItem(spanish ? "Iniciar con Windows" : "Start with Windows")
         {
             CheckOnClick = true,
@@ -97,6 +107,7 @@ internal static class DesktopShell
         {
             var es = IsInstalledLanguageSpanish();
             try { es = await webView.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'") == "true"; } catch { }
+            recoveryItem.Text=es?"Copias de recuperación":"Recovery copies";
             miniItem.Text = es ? "Mini Pomodoro flotante" : "Floating mini Pomodoro";
             showMini.Text = es ? "Mostrar mini Pomodoro" : "Show mini Pomodoro";
             showMini.Enabled = miniItem.Checked;
@@ -514,8 +525,9 @@ internal static class DesktopShell
 
     private static string QuoteExecutablePath(string path) => $"\"{path}\"";
 
-    private static void ExitApplication()
+    private static async void ExitApplication()
     {
+        if(_recovery is not null)await _recovery.CaptureAsync();
         _exitRequested = true;
         Dispose();
         if (_form is { IsDisposed: false })
@@ -526,6 +538,7 @@ internal static class DesktopShell
 
     private static void Dispose()
     {
+        _recovery?.Dispose();_recovery=null;
         _focusCompletionNotice?.Dispose();
         _focusCompletionNotice = null;
         _focusMini?.Dispose();

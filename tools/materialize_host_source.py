@@ -65,7 +65,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                 // above will apply the installer language on the next navigation.
             }
 '''
-        desktop_shell='            MichelsLife.DesktopShell.Attach(this, _webView);\n'
+        desktop_shell='            MichelsLife.DesktopShell.Attach(this, _webView);\n            if (!NativeVisualProbe.Active) await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(NativeDurableCheckpoint.BootScript);\n'
         text=text.replace(webview_anchor,webview_anchor+desktop_shell+language_bridge)
         if '__MICHELSLIFE_INSTALL_LANGUAGE__' not in text:
             raise SystemExit('Program.cs installer-language bridge injection failed')

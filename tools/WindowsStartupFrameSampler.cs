@@ -14,6 +14,7 @@ public static class MlvStartupFrameSampler
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern IntPtr GetProp(IntPtr h,string name);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr h,out Rect r);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr h,ref Point p);
     [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point p);
@@ -84,7 +85,7 @@ public static class MlvStartupFrameSampler
                 colors.Add((r>>4)<<8|(g>>4)<<4|(b>>4));
             }
             if(valid<cols*rows*0.75)return null;
-            string kind=white>=valid*0.95?"white":black>=valid*0.95?"black":colors.Count>=6?"content":"cover";
+            string kind=white>=valid*0.95?"white":black>=valid*0.95?"black":GetProp(chosen,"MichelsLife.StartupCover.v1")!=IntPtr.Zero?"cover":colors.Count>=6?"content":"cover";
             return new Frame{Kind=kind,Valid=valid,Distinct=colors.Count};
         }
         finally{

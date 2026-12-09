@@ -9,6 +9,11 @@ namespace MichelsLife;
 // controller/document exists. Cover that interval in the SAME native form.
 internal sealed class StartupSurface
 {
+    private const string CoverProperty="MichelsLife.StartupCover.v1";
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)]
+    private static extern bool SetProp(IntPtr h,string name,IntPtr value);
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr RemoveProp(IntPtr h,string name);
     private readonly Form _form;
     private readonly WebView2 _web;
     private readonly Panel _cover;
@@ -78,9 +83,11 @@ internal sealed class StartupSurface
     internal void Begin()
     {
         _clock.Start();
+        if(!SetProp(_form.Handle,CoverProperty,(IntPtr)1))throw new InvalidOperationException("Cannot identify native startup cover");
         _cover.BringToFront();
         _cover.Invalidate();
         _cover.Update(); // Paint the branded surface before async initialization/extraction.
+        if(NativeVisualProbe.Active && _brandPainted)NativeVisualProbe.CaptureStartupCover(_cover);
     }
 
     internal async Task NavigateAndRevealAsync(string url)
@@ -146,6 +153,7 @@ internal sealed class StartupSurface
             _form.Controls.Remove(_cover);
             _cover.Dispose();
             _productIcon?.Dispose();_productIcon=null;_labMark.Dispose();
+            RemoveProp(_form.Handle,CoverProperty);
         }
     }
 
