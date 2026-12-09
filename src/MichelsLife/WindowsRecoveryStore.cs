@@ -69,7 +69,8 @@ internal sealed class WindowsRecoveryStore
             input.Position=0;
             byte[] expected=await SHA256.HashDataAsync(input);
             await using var check=File.OpenRead(destination);
-            if(!CryptographicOperations.FixedTimeEquals(expected,await SHA256.HashDataAsync(check)))
+            byte[] actual=await SHA256.HashDataAsync(check);
+            if(!CryptographicOperations.FixedTimeEquals(expected,actual))
                 throw new IOException("Preserved recovery copy failed verification.");
             preserved++;
         }
