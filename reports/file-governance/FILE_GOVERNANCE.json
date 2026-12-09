@@ -26,12 +26,12 @@
     "workflow": 70
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "e3df3d854ad9896808de10f4adb6d28c32f73a4990430730ed7381c44a8c29ff",
-  "evidence_fingerprint": "429952ec0116d52f86748796676d50a48f3db879c832ff559034594534c72fed",
+  "finding_total": 7,
+  "inventory_fingerprint": "cb9fa37cd3c4a706742724f319d483d61afb9a4973d9f966ac2a5dd85f87c8bc",
+  "evidence_fingerprint": "53ae2c647d0692f5366273f1ea966489b4e5a37a68f9ffb99dc33b81bd5cdf36",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "a3ff73111d4e9cff0b6a631b3c9556d07ed9602a"
+      "blob": "6c3b2a1b1dd838367551029c7a8daae0d894fd39"
     },
     {
       "path": ".michelslab/project.yml",
@@ -864,7 +864,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "8ca062f4fa07697d01a53c96789c4f97e0a2cce8"
+      "blob": "f2a9752d9c8bca4ff1866a399a581590a36c6cc9"
     },
     {
       "path": "LICENSE.txt",
@@ -1816,7 +1816,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "589f608ae7ebac5f31c20382916ffdc132f28f85"
+      "blob": "976d0e86d048977c6d5456bc3bdfe5ba533543ee"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1858,7 +1858,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e68eee85c062d5fb0a97b221ce88b23704154a21"
+      "blob": "f900203862f3f48193342d2554ff6536604a5295"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -4060,15 +4060,6 @@
     }
   ],
   "findings": [
-    {
-      "id": "ad42e725b318b188",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: tools/granada_backup_preflight.py, tools/granada_safe_backup_converter.py, tools/test_granada_backup_preflight.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
     {
       "id": "d1838ecb945c4ed6",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
