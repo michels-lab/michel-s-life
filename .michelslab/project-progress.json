@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 1597c3dc: outgoing account recovery, lineage isolation and pinned predecessor acquisition implemented; intermediate 02716fde installed upgrade 7/7 and native 45/45 PASS; 25511bf5 215 store assertions and 10 account tests PASS; final exact 3/17 workflows at observation; P0 hold remains.",
+  "current_phase": "Windows 3.0.238 #263 bb187823: outgoing account durability and lineage isolation; intermediate upgrade passed twice (02716fde and 25511bf5), native 45/45 on 02716fde; 215 store assertions and 10 account tests PASS on 25511bf5; final exact 8/17 workflows; P0 hold remains.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -61,21 +61,22 @@
     "total": 15,
     "source_status": "draft_exact_final_ci_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "candidate_sha": "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
+    "candidate_sha": "bb187823c57aae71378aa494ca73dc67eb9e878c",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
-    "source_commits": 6,
+    "source_commits": 7,
     "changed_files": 20,
-    "additions": 742,
-    "deletions": 73,
+    "additions": 751,
+    "deletions": 75,
     "commits_this_granada": [
       "05879f162d87b97bd43bea9d7b1d19d73d7a08b7",
       "02716fde46240072de95fce2824b2b1a8fc58e84",
       "0cf9773731cb166dbb2e6c0aba12b834e160a740",
       "4631cd7b1ca97065e5c9feea49fdf6093cef5a8c",
       "25511bf5c586169f64a9dd5d0967122133621bac",
-      "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8"
+      "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
+      "bb187823c57aae71378aa494ca73dc67eb9e878c"
     ],
     "issues": [
       258,
@@ -136,26 +137,26 @@
       "source_smoke_failure": "Old immediate exit-code assertion expected -OutputDir at end of command; new -PriorInputDir argument; corrected in 1597c3dc. Product unchanged by test fix."
     },
     "latest_ci_observed": {
-      "success": 3,
+      "success": 8,
       "total": 17,
-      "pending": 14,
+      "pending": 9,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48434165280,
-    "native_run": 48434165304,
-    "account_run": 48434165292,
-    "ui_run": 48434165285,
+    "source_run": 48434675462,
+    "native_run": 48434675177,
+    "account_run": 48434675154,
+    "ui_run": 48434675365,
     "native_validation": {
       "jobs": [
         {
-          "id": 148768391836,
+          "id": 148770176268,
           "name": "installed-windows / build",
           "status": "in_progress",
           "conclusion": null
         },
         {
-          "id": 148768392278,
+          "id": 148770176747,
           "name": "installed-windows / prepare-upgrade-predecessor",
           "status": "queued",
           "conclusion": null
@@ -179,11 +180,28 @@
       "new_release_published": false
     },
     "remaining": [
-      "Inspect final exact source 48434165280, installed 48434165304, account 48434165292 and UI 48434165285; verify exact artifact SHA/manifest and compare current main; do not transfer intermediate PASS. No merge until required gates pass.",
+      "Inspect final exact source 48434675462, installed 48434675177, account 48434675154 and UI 48434675365; verify exact artifact SHA/manifest and compare current main; no intermediate PASS transfer. Do not merge before required gates pass.",
       "P0 #258 old inactive account vaults not retroactively migrated, remaining device preferences, authoritative process/power/disk crash window, large audio stress, actual physical CCleaner and live provider/account verification remain open; #108 live account/provider acceptance pending. No physical owner acceptance, Android suspended."
     ],
     "private_data_used": false,
-    "physical_owner_acceptance": false
+    "physical_owner_acceptance": false,
+    "second_intermediate_upgrade": {
+      "head": "25511bf5c586169f64a9dd5d0967122133621bac",
+      "run": 48433900914,
+      "job": 148769831749,
+      "status": "PASS",
+      "checks": 7,
+      "artifact": 16348167179,
+      "zip_sha256": "c70775604be205648b97d40ba2a3e15650ec19533cacdce30b7e35456b8a0fc5",
+      "setup_sha256": "b61a60ffc7359543334fc58bc885535232682602005502fa27300f43795606e7",
+      "profile_files_verified": 3,
+      "synthetic_backup_preserved": true
+    },
+    "final_static_correction": {
+      "head": "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
+      "source_job": 148768392342,
+      "reason": "Old static assertion HasUnreviewedStagesAsync(Folder(owner)) did not match scoped folder local variable; final test asserts scoped save guard before rotate, archive-only detection, both resume evidence paths, and actual preserve-and-resume method ordering. Product unchanged."
+    }
   },
   "note": "53%=8/15; intermediate upgrade obstruction cleared by verified hosted PASS, final exact gates pending; no release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
@@ -294,21 +312,21 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Inspect final exact source 48434165280, installed 48434165304, account 48434165292 and UI 48434165285; verify exact artifact SHA/manifest and compare current main; do not transfer intermediate PASS. No merge until required gates pass.",
+  "next_audit": "Inspect final exact source 48434675462, installed 48434675177, account 48434675154 and UI 48434675365; verify exact artifact SHA/manifest and compare current main; no intermediate PASS transfer. Do not merge before required gates pass.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "head": "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
+    "head": "bb187823c57aae71378aa494ca73dc67eb9e878c",
     "status": "draft_exact_final_ci_pending",
     "progress_percent": 53,
-    "build_run": 48434165304,
+    "build_run": 48434675177,
     "remaining": [
-      "Inspect final exact source 48434165280, installed 48434165304, account 48434165292 and UI 48434165285; verify exact artifact SHA/manifest and compare current main; do not transfer intermediate PASS. No merge until required gates pass.",
+      "Inspect final exact source 48434675462, installed 48434675177, account 48434675154 and UI 48434675365; verify exact artifact SHA/manifest and compare current main; no intermediate PASS transfer. Do not merge before required gates pass.",
       "P0 #258 old inactive account vaults not retroactively migrated, remaining device preferences, authoritative process/power/disk crash window, large audio stress, actual physical CCleaner and live provider/account verification remain open; #108 live account/provider acceptance pending. No physical owner acceptance, Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 3,
+      "success": 8,
       "total": 17,
-      "pending": 14,
+      "pending": 9,
       "failed": 0,
       "cancelled": 0
     },
