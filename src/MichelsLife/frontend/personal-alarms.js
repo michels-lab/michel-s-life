@@ -219,9 +219,9 @@ async function importSound(file){
 let alarmAudioCopies=[],alarmAudioListing=false,alarmAudioRestoring=false;
 async function loadAlarmAudioCopies(){
  const native=window.MLVNativeDeviceAudio,select=screen&&q('#mlv-alarm-audio-copies',screen);
- const status=screen&&q('#mlv-alarm-audio-recovery-status',screen),button=screen&&q('#mlv-alarm-audio-restore',screen);
+ const status=screen&&q('#mlv-alarm-audio-recovery-status',screen),button=screen&&q('#mlv-alarm-audio-restore',screen),exportButton=screen&&q('#mlv-alarm-audio-export',screen);
  if(!native||!select||alarmAudioListing||alarmAudioRestoring)return false;
- alarmAudioListing=true;button.disabled=true;select.disabled=true;
+ alarmAudioListing=true;button.disabled=true;exportButton.disabled=true;select.disabled=true;
  const refresh=q('#mlv-alarm-audio-refresh',screen);refresh.disabled=true;
  try{
   alarmAudioCopies=await native.listAlarmCopies();
@@ -240,15 +240,15 @@ async function loadAlarmAudioCopies(){
    tr('No preserved audio yet.','Todavía no hay copias de audio.');
   return true;
  }catch(_){alarmAudioCopies=[];select.replaceChildren();status.textContent=tr('Audio copies unavailable. Existing files retained.','Copias de audio no disponibles. Se conservaron los archivos.');return false;}
- finally{alarmAudioListing=false;select.disabled=false;refresh.disabled=false;button.disabled=select.selectedIndex<0;}
+ finally{alarmAudioListing=false;select.disabled=false;refresh.disabled=false;button.disabled=select.selectedIndex<0;exportButton.disabled=select.selectedIndex<0;}
 }
 async function restoreAlarmAudioCopy(copy){
  const native=window.MLVNativeDeviceAudio;
  if(!native||importingAudio||alarmAudioRestoring||!copy||!/^[a-f0-9]{32}$/.test(copy.generation)||!/^[a-f0-9]{64}$/.test(copy.meta?.sha256))return false;
  alarmAudioRestoring=true;
  const input=screen&&q('#mlv-alarm-custom-file',screen),status=screen&&q('#mlv-alarm-audio-recovery-status',screen);
- const restore=screen&&q('#mlv-alarm-audio-restore',screen),select=screen&&q('#mlv-alarm-audio-copies',screen),refresh=screen&&q('#mlv-alarm-audio-refresh',screen);
- if(input)input.disabled=true;if(restore)restore.disabled=true;if(select)select.disabled=true;if(refresh)refresh.disabled=true;
+ const restore=screen&&q('#mlv-alarm-audio-restore',screen),select=screen&&q('#mlv-alarm-audio-copies',screen),refresh=screen&&q('#mlv-alarm-audio-refresh',screen),exportButton=screen&&q('#mlv-alarm-audio-export',screen);
+ if(input)input.disabled=true;if(restore)restore.disabled=true;if(select)select.disabled=true;if(refresh)refresh.disabled=true;if(exportButton)exportButton.disabled=true;
  try{
   const recovered=await native.getAlarmCopy(copy.generation,copy.meta.sha256);
   if(!recovered||recovered.meta.sha256!==copy.meta.sha256||recovered.meta.name!==copy.meta.name||
@@ -260,7 +260,20 @@ async function restoreAlarmAudioCopy(copy){
   if(status)status.textContent=tr('Sound restored. Previous files retained.','Sonido recuperado. Se conservaron los archivos anteriores.');
   return true;
  }catch(_){if(status)status.textContent=tr('Recovery failed. Existing files retained.','No se pudo recuperar el audio. Se conservaron los archivos.');return false;}
- finally{alarmAudioRestoring=false;if(input)input.disabled=false;if(select)select.disabled=false;if(refresh)refresh.disabled=false;if(restore)restore.disabled=!select||select.selectedIndex<0;}
+ finally{alarmAudioRestoring=false;if(input)input.disabled=false;if(select)select.disabled=false;if(refresh)refresh.disabled=false;if(restore)restore.disabled=!select||select.selectedIndex<0;if(exportButton)exportButton.disabled=!select||select.selectedIndex<0;}
+}
+async function exportAlarmAudioCopy(){
+ const native=window.MLVNativeDeviceAudio,select=q('#mlv-alarm-audio-copies',screen),status=q('#mlv-alarm-audio-recovery-status',screen);
+ const copy=alarmAudioCopies.find(x=>x.generation===select.value);
+ if(!native||!copy||alarmAudioRestoring||alarmAudioListing||importingAudio)return;
+ alarmAudioRestoring=true;
+ const controls=['#mlv-alarm-audio-export','#mlv-alarm-audio-restore','#mlv-alarm-audio-refresh','#mlv-alarm-audio-copies','#mlv-alarm-custom-file'].map(id=>q(id,screen));
+ for(const control of controls)control.disabled=true;
+ try{
+  const exported=await native.exportAlarmCopy(copy.generation,copy.meta.sha256);
+  if(exported)status.textContent=tr('Verified copy exported.','Copia verificada exportada.');
+ }catch(_){status.textContent=tr('Could not export. Choose a new filename; existing files are never overwritten.','No se pudo exportar. Elige un nombre nuevo; no se sobrescriben archivos existentes.');}
+ finally{alarmAudioRestoring=false;for(const control of controls)control.disabled=false;}
 }
 /* Michel's Life exclusive alarm suite v3 — six original, evolving 24s
    cinematic miniatures, NOT repeated calculator-style note pairs.
@@ -737,7 +750,7 @@ function create(){
   <summary id="mlv-alarm-audio-recovery-title">Recover previous audio</summary>
   <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-refresh">Find copies</button></div>
   <select id="mlv-alarm-audio-copies" aria-label="Preserved audio"></select>
-  <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-restore" disabled>Restore sound</button></div>
+  <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-restore" disabled>Restore sound</button><button type="button" id="mlv-alarm-audio-export" disabled>Export copy</button></div>
   <small id="mlv-alarm-audio-recovery-status" role="status" aria-live="polite"></small>
  </details>
  <div class="mlv-alarm-buttons full"><button type="submit" class="primary" id="mlv-alarm-save">Create alarm</button>
@@ -775,12 +788,17 @@ function create(){
  q('#mlv-alarm-audio-recovery',screen).addEventListener('toggle',e=>{if(e.currentTarget.open)loadAlarmAudioCopies();});
  q('#mlv-alarm-audio-copies',screen).addEventListener('change',e=>{
   q('#mlv-alarm-audio-restore',screen).disabled=alarmAudioRestoring||alarmAudioListing||e.target.selectedIndex<0;
+  q('#mlv-alarm-audio-export',screen).disabled=alarmAudioRestoring||alarmAudioListing||e.target.selectedIndex<0;
  });
+ q('#mlv-alarm-audio-export',screen).addEventListener('click',exportAlarmAudioCopy);
  q('#mlv-alarm-audio-restore',screen).addEventListener('click',async()=>{
   const generation=q('#mlv-alarm-audio-copies',screen).value,copy=alarmAudioCopies.find(x=>x.generation===generation);
   if(!copy||alarmAudioRestoring||importingAudio)return;
   if(!window.confirm(tr('Restore the selected sound? Current audio copies will be retained.','¿Recuperar el sonido seleccionado? Se conservarán las copias actuales.')))return;
-  if(await restoreAlarmAudioCopy(copy))await loadAlarmAudioCopies();
+  if(await restoreAlarmAudioCopy(copy)){
+   await loadAlarmAudioCopies();
+   q('#mlv-alarm-audio-recovery-status',screen).textContent=tr('Sound restored. Previous files retained.','Sonido recuperado. Se conservaron los archivos anteriores.');
+  }
  });
  q('#mlv-alarm-repeat',screen).addEventListener('change',updateForm);
  q('#mlv-alarm-permissions',screen).addEventListener('click',()=>{
@@ -895,6 +913,7 @@ function localize(){
   q('#mlv-alarm-audio-recovery-title',screen).textContent=tr('Recover previous audio','Recuperar sonido anterior');
   q('#mlv-alarm-audio-refresh',screen).textContent=tr('Find copies','Buscar copias');
   q('#mlv-alarm-audio-restore',screen).textContent=tr('Restore sound','Recuperar sonido');
+  q('#mlv-alarm-audio-export',screen).textContent=tr('Export copy','Exportar copia');
   q('#mlv-alarm-audio-copies',screen).setAttribute('aria-label',tr('Preserved audio','Audio preservado'));
  }
  q('#mlv-alarm-quick-title',screen).textContent=tr('Quick Alarm · ring in','Alarma rápida · sonar en');

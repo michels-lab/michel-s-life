@@ -13,6 +13,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
     private const string ResponseChannel="mlv-device-audio-result-v1";
     private static readonly JsonSerializerOptions Wire=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase};
     private readonly CoreWebView2 _core;
+    private readonly Form _form;
     private readonly DeviceAudioRecoveryStore _store;
     private readonly SemaphoreSlim _gate=new(1,1);
     private DeviceAudioRecoveryStore.Writer? _writer;
@@ -23,12 +24,12 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
     private ulong? _navigationId;
     internal static void Attach(Form form,WebView2 web,string root)
     {
-        var bridge=new NativeDeviceAudioBridge(web.CoreWebView2,new DeviceAudioRecoveryStore(root));
+        var bridge=new NativeDeviceAudioBridge(form,web.CoreWebView2,new DeviceAudioRecoveryStore(root));
         form.FormClosed+=(_,_)=>bridge.Dispose();
     }
-    private NativeDeviceAudioBridge(CoreWebView2 core,DeviceAudioRecoveryStore store)
+    private NativeDeviceAudioBridge(Form form,CoreWebView2 core,DeviceAudioRecoveryStore store)
     {
-        _core=core;_store=store;
+        _form=form;_core=core;_store=store;
         core.NavigationStarting+=OnNavigation;
         core.ContentLoading+=OnContent;
         core.NavigationCompleted+=OnCompleted;
@@ -85,6 +86,27 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             {
                 case "list":value=_store.List(Str("kind"));break;
                 case "listAlarmCopies":value=_store.ListAlarmCopies();break;
+                case "exportAlarmCopy":
+                    if(_reader is not null||_writer is not null)throw new InvalidOperationException("Audio transfer already open");
+                    string gen=Str("generation"),sha=Str("sha256");
+                    string suggested;
+                    using(var candidate=await _store.OpenAlarmCopyAsync(gen,sha))
+                        suggested=new string(candidate.Info.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c).ToArray());
+                    if(!Eligible(epoch))return;
+                    bool spanish=await _core.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'")=="true";
+                    if(!Eligible(epoch))return;
+                    using(var dialog=new SaveFileDialog
+                    {
+                        Title=spanish?"Guardar copia de sonido":"Save sound copy",
+                        FileName=suggested,Filter=spanish?"Archivos de audio (*.mp3;*.wav;*.ogg)|*.mp3;*.wav;*.ogg|Todos los archivos (*.*)|*.*":"Audio files (*.mp3;*.wav;*.ogg)|*.mp3;*.wav;*.ogg|All files (*.*)|*.*",
+                        OverwritePrompt=false,CheckPathExists=true,AddExtension=false
+                    })
+                    {
+                        if(dialog.ShowDialog(_form)!=DialogResult.OK){value=false;break;}
+                        if(!Eligible(epoch))return;
+                        await _store.ExportAlarmCopyAsync(gen,sha,dialog.FileName);value=true;
+                    }
+                    break;
                 case "beginWrite":
                     if(_writer is not null||_reader is not null)throw new InvalidOperationException("Audio transfer already open");
                     _writer=_store.Begin(Str("id"),Str("name"),Num("size"),Str("type"),p.GetProperty("replace").GetBoolean(),
@@ -197,6 +219,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
           preserveAlarm:(name,blob)=>put('selected',name,blob,false,true),
           listAlarmCopies:()=>serial(()=>rpc('listAlarmCopies')),
           getAlarmCopy:(generation,sha256)=>get('selected',{generation,sha256}),
+          exportAlarmCopy:(generation,sha256)=>serial(()=>rpc('exportAlarmCopy',{generation,sha256})),
           get:id=>get(id)}),writable:false,configurable:false});
         })()
         """;

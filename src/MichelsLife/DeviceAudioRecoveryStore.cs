@@ -107,6 +107,9 @@ internal sealed class DeviceAudioRecoveryStore
             catch(InvalidDataException){}
             catch(JsonException){}
             catch(IOException){}
+            catch(UnauthorizedAccessException){}
+            catch(InvalidOperationException){}
+            catch(KeyNotFoundException){}
         }
         return copies.OrderByDescending(x=>x.Selected).ThenByDescending(x=>x.SavedUtc).ThenBy(x=>x.Generation,StringComparer.Ordinal).ToArray();
     }
@@ -118,12 +121,50 @@ internal sealed class DeviceAudioRecoveryStore
         if(reader.Info.Sha256!=expectedHash){reader.Dispose();throw new InvalidDataException("Archived audio changed");}
         return reader;
     }
+    // Export is independent of the selected pointer and uses a path chosen
+    // by the native SaveFileDialog, never a browser-supplied destination.
+    internal async Task ExportAlarmCopyAsync(string generation,string expectedHash,string destination)
+    {
+        using var reader=await OpenAlarmCopyAsync(generation,expectedHash);
+        string path=Path.GetFullPath(destination);
+        string rootPrefix=_root.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
+        if(path.StartsWith(rootPrefix,StringComparison.OrdinalIgnoreCase)||File.Exists(path)||Directory.Exists(path))
+            throw new InvalidDataException("Audio export must create a new file outside the recovery store");
+        string parent=Path.GetDirectoryName(path)??throw new InvalidDataException("Invalid export path");
+        if(!Directory.Exists(parent))throw new InvalidDataException("Export folder unavailable");
+        RejectLink(parent);
+        string partial=Path.Combine(parent,".mlv-audio-export-"+Guid.NewGuid().ToString("N")+".part");
+        bool created=false;
+        try
+        {
+            await using(var output=new FileStream(partial,FileMode.CreateNew,FileAccess.Write,FileShare.None,ChunkBytes,FileOptions.Asynchronous))
+            {
+                created=true;
+                for(long offset=0;offset<reader.Info.Size;offset+=ChunkBytes)
+                    await output.WriteAsync(await reader.ReadAsync(offset));
+                await output.FlushAsync();output.Flush(true);
+            }
+            await using(var verify=File.OpenRead(partial))
+                if(verify.Length!=reader.Info.Size||Digest(await SHA256.HashDataAsync(verify))!=reader.Info.Sha256)
+                    throw new IOException("Audio export verification failed");
+            File.Move(partial,path,overwrite:false);
+        }
+        finally{if(created)try{File.Delete(partial);}catch{}}
+    }
     private async Task<string?> FindVerifiedAlarmAsync(Item item)
     {
         foreach(var copy in ListAlarmCopies().Where(x=>x.Meta==item))
         {
-            using var reader=await OpenAlarmCopyAsync(copy.Generation,item.Sha256);
-            if(reader.Info==item)return copy.Generation;
+            try
+            {
+                using var reader=await OpenAlarmCopyAsync(copy.Generation,item.Sha256);
+                if(reader.Info==item)return copy.Generation;
+            }
+            catch(InvalidDataException){}
+            catch(IOException){}
+            catch(JsonException){}
+            // Damaged copies stay intact, but cannot prevent preserving an
+            // independently verified local copy of the same recording.
         }
         return null;
     }

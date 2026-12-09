@@ -230,6 +230,13 @@ try{
  await Reject(()=>PutAudio("selected","New.wav",sound,true),"corrupt alarm pointer cannot be overwritten");
  Check(File.ReadAllText(pointer)==new string('z',32)&&Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()==3,"pointer failure preserves both alarm versions");
  Check(audio.ListAlarmCopies().Count==3&&audio.ListAlarmCopies().All(x=>!x.Selected),"damaged pointer does not hide valid archived copies");
+ string exported=Path.Combine(root,"exported.wav");
+ await audio.ExportAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256,exported);
+ Check(File.ReadAllBytes(exported).SequenceEqual(sound),"archive exports exact original bytes even with damaged selected pointer");
+ await Reject(()=>audio.ExportAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256,exported),"archive export refuses overwriting existing destination");
+ await Reject(()=>audio.ExportAlarmCopyAsync(oldCopy.Generation,new string('0',64),Path.Combine(root,"stale.wav")),"stale archive export rejected before writing");
+ await Reject(()=>audio.ExportAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256,Path.Combine(audioRoot,"inside.wav")),"archive export refuses own recovery store");
+ Check(File.ReadAllBytes(exported).SequenceEqual(sound)&&!File.Exists(Path.Combine(root,"stale.wav"))&&!Directory.EnumerateFiles(root,".mlv-audio-export-*").Any(),"failed export retains original and no partial file");
  using(var archived=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
   Check(archived.Info==alarmOriginal,"archived read independent of corrupt selection");
  Console.WriteLine($"Recovery store: {count} assertions passed");
