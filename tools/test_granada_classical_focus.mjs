@@ -412,3 +412,19 @@ test('seek uses native range keyboard focus and explicit hidden styles',()=>{
    assert.ok(handler.includes('seekAmbient'));assert.doesNotMatch(handler,/input\.blur\(/);
  }
 });
+
+test('one damaged native Focus identity does not hide healthy tracks or permit overwriting the damaged copy',async()=>{
+ const f=harness(),store=fakePersonalStorage(f),good='my_'+'a'.repeat(32),bad='my_'+'b'.repeat(32),hash='c'.repeat(64);
+ const item={id:good,name:'good.wav',size:200,type:'audio/wav',sha256:hash},localBad={id:bad,name:'bad.wav',size:200,type:'audio/wav'};
+ store.tracks.set(good,item);store.blobs.set(good,{size:200,type:'audio/wav'});
+ store.tracks.set(bad,localBad);store.blobs.set(bad,{size:200,type:'audio/wav'});
+ let verified=0,exports=0;
+ f.window.MLVNativeDeviceAudio={inspectFocus:async()=>({items:[item],damagedIds:[bad],unknownCount:1}),
+  verify:async(id,name,blob,sha)=>{assert.equal(id,good);assert.equal(sha,hash);verified++;return item;},
+  put:async()=>assert.fail('damaged ID must not be overwritten'),
+  exportFocusCopy:async(id,sha)=>{assert.equal(id,good);assert.equal(sha,hash);exports++;return true;}};
+ assert.equal(await f.api.loadPersonalTracks(),false);assert.equal(verified,1);assert.equal(f.api.personalLibraryFailed(),true);
+ assert.ok(f.api.sceneOptions().some(x=>x.id===good));assert.equal(store.tracks.get(bad),localBad);
+ assert.equal(await f.api.exportPersonalCopy(bad),false);assert.equal(await f.api.exportPersonalCopy(good),true);assert.equal(exports,1);
+ assert.match(f.api.personalExportStatus(),/Verified music copy exported/);assert.equal(f.api.playing(),false);
+});

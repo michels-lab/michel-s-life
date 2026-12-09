@@ -212,6 +212,20 @@ try{
   await Reject(()=>partial.FinishAsync(),"incomplete audio is not promoted");
  }
  Check(audio.List().Count==1&&!Directory.EnumerateDirectories(audioRoot,".pending-*").Any(),"cancelled audio transfer leaves no selected generation");
+ // Isolate broken metadata without hiding independent Focus tracks.
+ string damagedId="my_"+new string('b',32),damagedDir=Path.Combine(audioRoot,"focus-"+damagedId);
+ Directory.CreateDirectory(damagedDir);File.WriteAllText(Path.Combine(damagedDir,"metadata.json"),"{bad");
+ string unknownDir=Path.Combine(audioRoot,"focus-unknown");Directory.CreateDirectory(unknownDir);
+ var inventory=audio.InspectFocus();
+ Check(inventory.Items.Single()==originalTrack&&inventory.DamagedIds.Single()==damagedId&&inventory.UnknownCount==1,"Focus inventory isolates damaged and unrecognized identities");
+ string musicExport=Path.Combine(root,"focus-export.wav");
+ await audio.ExportFocusCopyAsync(track,originalTrack.Sha256,musicExport);
+ Check(File.ReadAllBytes(musicExport).SequenceEqual(sound),"independent Focus export preserves bytes even with damaged neighbor");
+ await Reject(()=>audio.ExportFocusCopyAsync(track,new string('0',64),Path.Combine(root,"focus-stale.wav")),"Focus export rejects stale digest");
+ await Reject(()=>audio.ExportFocusCopyAsync(track,originalTrack.Sha256,musicExport),"Focus export never overwrites");
+ await Reject(()=>audio.ExportFocusCopyAsync("selected",originalTrack.Sha256,Path.Combine(root,"not-focus.wav")),"Focus export rejects alarm identity");
+ Check(File.ReadAllText(Path.Combine(damagedDir,"metadata.json"))=="{bad"&&File.ReadAllBytes(musicExport).SequenceEqual(sound)&&!File.Exists(Path.Combine(root,"focus-stale.wav")),"invalid neighbor and previous export untouched");
+ Directory.Delete(damagedDir,true);Directory.Delete(unknownDir,true); // synthetic test dirs only
  var alarmOriginal=await PutAudio("selected","Original.wav",sound);
  var alarmReplacement=await PutAudio("selected","Replacement.wav",second,true);
  Check((await GetAudio(audio,"selected")).SequenceEqual(second),"new selected alarm audio verified");

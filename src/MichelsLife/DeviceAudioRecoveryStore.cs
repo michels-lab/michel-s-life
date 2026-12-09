@@ -15,6 +15,7 @@ internal sealed class DeviceAudioRecoveryStore
     internal static string DefaultRoot=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MichelsLab","MichelsLife","DeviceAudio");
     internal record Item(string Id,string Name,long Size,string Type,string Sha256);
     internal record AlarmCopy(string Generation,Item Meta,DateTime SavedUtc,bool Selected);
+    internal record FocusInventory(IReadOnlyList<Item> Items,IReadOnlyList<string> DamagedIds,int UnknownCount);
     private static bool Generation(string value)=>Regex.IsMatch(value,@"\A[a-f0-9]{32}\z");
     private static readonly JsonSerializerOptions Wire=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase};
     internal DeviceAudioRecoveryStore(string root)=>_root=Path.GetFullPath(root);
@@ -85,6 +86,27 @@ internal sealed class DeviceAudioRecoveryStore
         }
         return items;
     }
+    // A single malformed generation must not make other independent tracks
+    // inaccessible. Do not disclose local paths or repair damaged records here.
+    internal FocusInventory InspectFocus()
+    {
+        RejectLink(_root);
+        var items=new List<Item>();var damaged=new List<string>();int unknown=0;
+        if(!Directory.Exists(_root))return new FocusInventory(items,damaged,unknown);
+        foreach(string dir in Directory.EnumerateDirectories(_root,"focus-*").OrderBy(x=>x,StringComparer.Ordinal))
+        {
+            string id=Path.GetFileName(dir)[6..];
+            if(!Focus(id)){unknown++;continue;}
+            try{items.Add(ReadInfo(dir,id));}
+            catch(InvalidDataException){damaged.Add(id);}
+            catch(JsonException){damaged.Add(id);}
+            catch(IOException){damaged.Add(id);}
+            catch(UnauthorizedAccessException){damaged.Add(id);}
+            catch(InvalidOperationException){damaged.Add(id);}
+            catch(KeyNotFoundException){damaged.Add(id);}
+        }
+        return new FocusInventory(items,damaged,unknown);
+    }
     internal IReadOnlyList<AlarmCopy> ListAlarmCopies()
     {
         RejectLink(_root);
@@ -137,6 +159,17 @@ internal sealed class DeviceAudioRecoveryStore
     internal async Task ExportAlarmCopyAsync(string generation,string expectedHash,string destination)
     {
         using var reader=await OpenAlarmCopyAsync(generation,expectedHash);
+        await ExportVerifiedAsync(reader,destination);
+    }
+    internal async Task ExportFocusCopyAsync(string id,string expectedHash,string destination)
+    {
+        if(!Focus(id)||!Regex.IsMatch(expectedHash,@"\A[a-f0-9]{64}\z"))throw new InvalidDataException("Invalid Focus export identity");
+        using var reader=await OpenAsync(id)??throw new InvalidDataException("Focus audio copy missing");
+        if(reader.Info.Sha256!=expectedHash)throw new InvalidDataException("Focus audio copy changed");
+        await ExportVerifiedAsync(reader,destination);
+    }
+    private async Task ExportVerifiedAsync(Reader reader,string destination)
+    {
         string path=Path.GetFullPath(destination);
         string rootPrefix=_root.TrimEnd(Path.DirectorySeparatorChar,Path.AltDirectorySeparatorChar)+Path.DirectorySeparatorChar;
         if(path.StartsWith(rootPrefix,StringComparison.OrdinalIgnoreCase)||File.Exists(path)||Directory.Exists(path))

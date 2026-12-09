@@ -88,15 +88,22 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             {
                 case "list":value=_store.List(Str("kind"));break;
                 case "listAlarmCopies":value=_store.ListAlarmCopies();break;
+                case "inspectFocus":value=_store.InspectFocus();break;
                 case "selectAlarmCopy":
                     if(_reader is not null||_writer is not null||_verifier is not null)throw new InvalidOperationException("Audio transfer already open");
                     value=await _store.SelectAlarmCopyAsync(Str("generation"),Str("sha256"));break;
                 case "exportAlarmCopy":
+                case "exportFocusCopy":
                     if(_reader is not null||_writer is not null||_verifier is not null)throw new InvalidOperationException("Audio transfer already open");
-                    string gen=Str("generation"),sha=Str("sha256");
+                    bool focusExport=action=="exportFocusCopy";
+                    string gen=Str(focusExport?"id":"generation"),sha=Str("sha256");
+                    if(focusExport&&!Regex.IsMatch(gen,@"\Amy_[a-f0-9]{32}\z"))throw new InvalidDataException("Invalid Focus export identity");
                     string suggested;
-                    using(var candidate=await _store.OpenAlarmCopyAsync(gen,sha))
+                    using(var candidate=focusExport?await _store.OpenAsync(gen):await _store.OpenAlarmCopyAsync(gen,sha))
+                    {
+                        if(candidate is null||candidate.Info.Sha256!=sha)throw new InvalidDataException("Audio copy changed");
                         suggested=new string(candidate.Info.Name.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c).ToArray());
+                    }
                     if(!Eligible(epoch))return;
                     bool spanish=await _core.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'")=="true";
                     if(!Eligible(epoch))return;
@@ -109,7 +116,9 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
                     {
                         if(dialog.ShowDialog(_form)!=DialogResult.OK){value=false;break;}
                         if(!Eligible(epoch))return;
-                        await _store.ExportAlarmCopyAsync(gen,sha,dialog.FileName);value=true;
+                        if(focusExport)await _store.ExportFocusCopyAsync(gen,sha,dialog.FileName);
+                        else await _store.ExportAlarmCopyAsync(gen,sha,dialog.FileName);
+                        value=true;
                     }
                     break;
                 case "beginVerify":
@@ -252,6 +261,8 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
         Object.defineProperty(window,'MLVNativeDeviceAudio',{value:Object.freeze({list:(kind='all')=>serial(()=>rpc('list',{kind})),
           put:(id,name,blob,replace=false)=>put(id,name,blob,replace),
           verify,
+          inspectFocus:()=>serial(()=>rpc('inspectFocus')),
+          exportFocusCopy:(id,sha256)=>serial(()=>rpc('exportFocusCopy',{id,sha256})),
           preserveAlarm:(name,blob)=>put('selected',name,blob,false,true),
           listAlarmCopies:()=>serial(()=>rpc('listAlarmCopies')),
           getAlarmCopy:(generation,sha256)=>get('selected',{generation,sha256}),
