@@ -231,6 +231,26 @@ internal static class NativeVisualProbe
         await Require(core,"window.__mlvSyntheticAudioProof==='pass'","Native audio migration/import/recovery failed",1);
     }
 
+    private static async Task VerifyDeviceLanguageAsync(CoreWebView2 core,string root,bool seed)
+    {
+        var store=new DeviceLanguagePreferenceStore(Path.Combine(root,"synthetic-device-preferences"));
+        string baseValue=JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync("window.__MICHELSLIFE_INSTALL_LANGUAGE__"))??"";
+        if(!DeviceLanguagePreferenceStore.Valid(baseValue))throw new InvalidOperationException("Synthetic installer language missing");
+        string expected=baseValue=="en"?"es":"en";
+        if(seed)
+        {
+            await Require(core,"typeof window.__MLVDeviceLanguageChanged==='function'&&!!window.MichelsLifeI18n","Native language preference bridge missing");
+            await core.ExecuteScriptAsync("window.MichelsLifeI18n.setLanguage("+JsonSerializer.Serialize(expected)+",{userInitiated:true})");
+            var deadline=DateTime.UtcNow.AddSeconds(15);
+            while(DateTime.UtcNow<deadline&&store.Read()!=new DeviceLanguagePreferenceStore.Preference(baseValue,expected))await Task.Delay(100);
+        }
+        if(store.Read()!=new DeviceLanguagePreferenceStore.Preference(baseValue,expected))
+            throw new InvalidOperationException("Native explicit language preference missing");
+        await Require(core,"window.MichelsLifeI18n?.language==="+JsonSerializer.Serialize(expected)+
+            "&&localStorage.getItem('michelsLife.language.userOverrideBase.v1')==="+JsonSerializer.Serialize(baseValue),
+            "Device language override not applied after profile loss");
+    }
+
     private static async Task ExerciseAlarmAudioPickerAsync(CoreWebView2 core,string root,List<string> checks)
     {
         var store=new DeviceAudioRecoveryStore(Path.Combine(root,"synthetic-device-audio"));
@@ -329,6 +349,8 @@ internal static class NativeVisualProbe
         await Navigate(original);
         await AwaitCaptureReady();
         await Require(core,"window.__MLVRecoveryMissingAtBoot===false","Original synthetic board missing before cleaning");
+        await VerifyDeviceLanguageAsync(core,root,true);
+        checks.Add("native-device-language-explicit-choice-persisted");
         if(!await Eval(core,"""
             (()=>{const m=makeMission('Synthetic recovery fixture','order','daily','easy',[1,2,3,4,5]);m.id='synthetic-native-recovery';
             state.missions.push(m);state.xp=137;save();
@@ -387,6 +409,8 @@ internal static class NativeVisualProbe
             (await store.ReadAsync("guest",true)).Json!=previous)
             throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
         checks.Add("native-webview-storage-clean-freezes-recovery");
+        await VerifyDeviceLanguageAsync(core,root,false);
+        checks.Add("native-device-language-localstorage-clean-recovery");
         await ExerciseDeviceAudioAsync(core,false);
         checks.Add("native-device-audio-idb-clean-recovery");
         await Require(core,"window.MichelsLifeAlarms?.recoveryReady?.()===true&&window.__MLVAlarmMissingAtBoot===true","Alarm profile loss not detected");
@@ -535,6 +559,8 @@ internal static class NativeVisualProbe
             if(Directory.EnumerateDirectories(Path.Combine(root,"synthetic-device-audio"),"alarm-*").Count()!=2)
                 throw new InvalidOperationException("Prior alarm audio generation missing after full profile restart");
             checks.Add("native-device-audio-full-profile-restart");
+            await VerifyDeviceLanguageAsync(core,root,false);
+            checks.Add("native-device-language-full-profile-restart");
             status="PASS";Environment.ExitCode=0;
         }
         catch(Exception ex){error=ex.GetType().Name+": "+ex.Message;}

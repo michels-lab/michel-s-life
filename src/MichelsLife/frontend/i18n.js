@@ -2882,7 +2882,11 @@ function setLanguage(next,{userInitiated=false}={}){
   language=next;
   try{
     localStorage.setItem(KEY,next);
-    if(userInitiated)localStorage.setItem(USER_OVERRIDE_BASE_KEY,installedDefault());
+    if(userInitiated){
+      const base=installedDefault();
+      localStorage.setItem(USER_OVERRIDE_BASE_KEY,base);
+      window.__MLVDeviceLanguageChanged?.(next,base);
+    }
   }catch(_){}
 
   if(next==='en'){

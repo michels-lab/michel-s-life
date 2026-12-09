@@ -239,5 +239,20 @@ try{
  Check(File.ReadAllBytes(exported).SequenceEqual(sound)&&!File.Exists(Path.Combine(root,"stale.wav"))&&!Directory.EnumerateFiles(root,".mlv-audio-export-*").Any(),"failed export retains original and no partial file");
  using(var archived=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
   Check(archived.Info==alarmOriginal,"archived read independent of corrupt selection");
+ var languageRoot=Path.Combine(root,"device-language");
+ var preference=new DeviceLanguagePreferenceStore(languageRoot);
+ Check(preference.Read() is null&&await preference.ObserveInstallerAsync("en") is null,"fresh language store does not invent an explicit override");
+ Check(await preference.SaveAsync("en","es",true)==new DeviceLanguagePreferenceStore.Preference("en","es"),"legacy explicit language preference migrated");
+ Check(new DeviceLanguagePreferenceStore(languageRoot).Read()==new DeviceLanguagePreferenceStore.Preference("en","es"),"language choice survives store reopening");
+ Check(await preference.SaveAsync("en","en",true)==new DeviceLanguagePreferenceStore.Preference("en","es"),"legacy startup cannot override a previously confirmed choice");
+ Check(await preference.SaveAsync("en","en",false)==new DeviceLanguagePreferenceStore.Preference("en","en"),"explicit language change supersedes earlier choice");
+ Check(await preference.ObserveInstallerAsync("es")==new DeviceLanguagePreferenceStore.Preference("es",null),"new installer language invalidates old override");
+ Check(await preference.ObserveInstallerAsync("en")==new DeviceLanguagePreferenceStore.Preference("en",null),"returning installer base does not resurrect stale preference");
+ await Reject(()=>preference.SaveAsync("es","en",false),"stale installer base cannot save preference");
+ await Reject(()=>preference.SaveAsync("en","fr",false),"invalid preference value rejected");
+ string preferencePath=Path.Combine(languageRoot,"language.json");
+ File.WriteAllText(preferencePath,"{broken");
+ await Reject(()=>preference.SaveAsync("en","es",false),"corrupt native preference retained instead of overwritten");
+ Check(File.ReadAllText(preferencePath)=="{broken","corrupt preference bytes remain for review");
  Console.WriteLine($"Recovery store: {count} assertions passed");
 }finally{Directory.Delete(root,true);}
