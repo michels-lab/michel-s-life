@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 575,
-  "classified_files_total": 571,
-  "docs_content_inspected": 136,
+  "tracked_files_total": 579,
+  "classified_files_total": 575,
+  "docs_content_inspected": 137,
   "large_docs_skipped": 0,
   "excluded_reports": 4,
   "roles": {
@@ -13,13 +13,13 @@
     "build_script": 7,
     "config": 31,
     "database_migration": 3,
-    "document": 127,
+    "document": 128,
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
     "release_intent": 27,
-    "source": 152,
-    "test": 75,
+    "source": 154,
+    "test": 76,
     "text_metadata": 1,
     "unknown": 6,
     "web_ui": 3,
@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "1e6fe5d2ea211dd0adbac822592de8d0bb583b0077bb3a4a7e6aca5eca0cf2b0",
-  "evidence_fingerprint": "a166fa9af4f242d00a7d05967d0deee559a2f0f8bb28267cc8e36aa9cb8fca96",
+  "inventory_fingerprint": "f004239ff20063ca6bc37434cf744a369a1a18f3013f0dd6e6e7d7e81060ed7d",
+  "evidence_fingerprint": "f11d22578a526a086573dcb7a316671a0ad7d12ae5e328fb6f8d48df96819e1c",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -122,7 +122,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "458dcfa2ea304ef22af570e9c4e2a90449ba35ad"
+      "blob": "bfc1f58d483ebbdcbc31cf3b9f55d0dc6364ed13"
     },
     {
       "path": ".github/workflows/external-ui-baseline-guard.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "63bc4559569da67f8c9c3c34f16d8f23b43e6f44"
+      "blob": "eb0e66ce201579261aae5afd733eb975d2eab679"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -521,7 +521,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "bf3846b1dbe3807126bb495946e8f28d5e1c15eb"
+      "blob": "a6ebd443f96818555c6fb4a8cf4402d696bc04e3"
     },
     {
       "path": ".github/workflows/stage-life-android-direct-v023.yml",
@@ -2155,6 +2155,13 @@
       "blob": "7404784fbe06ea7e72bdec0ba851cbe4481850b7"
     },
     {
+      "path": "docs/audit/2026-12-08-windows-pomodoro-completion-notice.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "b23169fa3bf5983009a20a84495c80f16c44d921"
+    },
+    {
       "path": "docs/audit/2026-12-08-windows-startup-flash.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
@@ -2425,7 +2432,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "935a3d5c860b2090f8fe68a96b51206f4f5ae21a"
+      "blob": "a434212236ed56bc1e8a63429401a1ded4a9c60c"
     },
     {
       "path": "installer/MichelsLife.iss",
@@ -2460,7 +2467,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "cae8bf9e2d35310b1e31e4e4e5a277251434344f"
+      "blob": "9756a0dd85005660136d1da23e80e21a35ae876b"
     },
     {
       "path": "src/MichelsLife/GoogleCalendarService.cs.gz.b64",
@@ -2491,6 +2498,13 @@
       "blob": "853c598ef0c124011637273c463ed5e200325089"
     },
     {
+      "path": "src/MichelsLife/NativeFocusCompletionNotice.cs",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "b1a1e2dcc5c4158c4342c0317e3af8166c6f8d23"
+    },
+    {
       "path": "src/MichelsLife/NativeFocusMini.cs",
       "role": "source",
       "purpose": "code/test implementation",
@@ -2509,7 +2523,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0c967f0259c351368b85e246c03127b36b8a024d"
+      "blob": "43951f86c45163472eb31273dd20d56b3db11d11"
     },
     {
       "path": "src/MichelsLife/Program.cs.gz.b64",
@@ -2804,6 +2818,13 @@
       "purpose": "code/test implementation",
       "certainty": "rule",
       "blob": "00ecbbeca204b6f052e9a28667158b1131d2e072"
+    },
+    {
+      "path": "tools/StartupFrameEvidence.ps1",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "f2b375dc10aea07f1d049cc11c345826c0d732ca"
     },
     {
       "path": "tools/WindowsStartupFrameSampler.cs",
@@ -3237,7 +3258,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "51c4036e9fe7bef76915a2a7dcd4cb0e41475878"
+      "blob": "e80709e3b26734c436d3e9692d4a5d285f6eec9c"
     },
     {
       "path": "tools/test_google_calendar_capture_stability.mjs",
@@ -3594,7 +3615,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2de6c8ddd5dc7f721034e3f186b990ee702c1cfd"
+      "blob": "6fdc164ba648f2c3ea1f67cbfddd43685f0a32da"
     },
     {
       "path": "tools/test_windows_native_job_contract.py",
@@ -3618,11 +3639,18 @@
       "blob": "6e87f1636f4ce94def2c478cceed09b6e3f4986d"
     },
     {
+      "path": "tools/test_windows_startup_evidence.ps1",
+      "role": "test",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "cda209271c17850b71c49e63d6dd9cb1839b2db8"
+    },
+    {
       "path": "tools/test_windows_startup_surface.py",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "5d17820d4717356b286d45ade08279fb404b94eb"
+      "blob": "8ab9d70026ab5ede1357473b9f38eb89038f0c88"
     },
     {
       "path": "tools/ui_android_calendar_read_smoke.mjs",
@@ -4007,7 +4035,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e81a35ca489fd44e1e20f386dfb9d4b71e24394c"
+      "blob": "2c7baf102872cbccb33fa87ec6b91daa05b55263"
     },
     {
       "path": "tools/windows_native_display_prepare.ps1",
@@ -4021,7 +4049,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "1d03156e578a2f06e83c25e5d4d60f9fea45fcf1"
+      "blob": "42c8a01a7f87ee134944b7e3c07b28323e90768b"
     },
     {
       "path": "tools/windows_upgrade_smoke.ps1",
@@ -4033,20 +4061,20 @@
   ],
   "findings": [
     {
-      "id": "cfa8b75ae9e6eec2",
+      "id": "e05e9bc174ec3562",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "6 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json, docs/chatgpt-sources/v2.0/manifest.json, tools/granada_backup_preflight.py, tools/granada_safe_backup_converter.py, tools/test_granada_backup_preflight.py, tools/test_granada_safe_backup_converter.py",
+      "observation": "19 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/project-progress.json, docs/chatgpt-sources/v2.0/manifest.json, src/MichelsLife/DesktopShell.cs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "82f2bf8b8ce66a7a",
+      "id": "d1838ecb945c4ed6",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "147 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
+      "observation": "150 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
