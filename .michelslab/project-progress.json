@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #259: prior 452fa2dd 20/20 and actual installed restart/upgrade verified; same-metadata audio integrity, partial Focus recovery, independent native exports implemented. Exact a732add4 installed and distribution checks pending.",
+  "current_phase": "Windows 3.0.238 #259: a732add4 actual installed native recovery/audio and 7 PNGs verified; upgrade pending. Staged checkpoint rotation, exact digest-based recovery and private alarm schedule import/export implemented with compact native dialog. Exact final 02548526 QA pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,20 +59,21 @@
     "total": 15,
     "source_status": "draft_exact_installed_qa_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "candidate_sha": "a732add4aecb7ee63f31221fa7011ad5586cdc6e",
+    "candidate_sha": "0254852661e9fe90afe1a89cea982100bd613062",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
     "open_source_prs": 3,
     "open_issues": 15,
-    "source_commits": 41,
+    "source_commits": 45,
     "changed_files": 42,
-    "additions": 3878,
+    "additions": 4224,
     "deletions": 106,
     "commits_this_granada": [
-      "6b9ccee66ff7296671a2b57165e9f6cf28985b26",
-      "f16448d490a427e9fc13e9076d9687ba32eca480",
-      "a732add4aecb7ee63f31221fa7011ad5586cdc6e"
+      "aa1ba1474ca0c457e7621d4429b13fd6a9716102",
+      "29deed7ae510f3197984c6b9f2877a38f43cf009",
+      "a20d312980028ef6f16783209ae7ab20d3226cfd",
+      "0254852661e9fe90afe1a89cea982100bd613062"
     ],
     "issues": [
       258,
@@ -81,39 +82,39 @@
       224
     ],
     "deliverables": [
-      "Read-only, chunked full-byte comparison of local Focus and alarm audio with verified native copy and expected SHA, detects identical metadata/different bytes, rejects stale/incomplete offsets without staging or overwrite; playback remains local.",
-      "Isolate malformed Focus generations by opaque ID; keep healthy tracks available/recoverable, skip damaged ID instead of reseeding, report review in bilingual UI.",
-      "Independent Focus device-backup export in existing advanced music library; native SaveFileDialog, exact identity/SHA, readback and create-only file, no cloud or playback change; same export implementation shared with alarm.",
-      "Explicit bilingual alarm export pending/cancel/success/failure status; installed synthetic probes drive owned actual native dialogs, verify cancel and saved bytes and unchanged alarm schedules; test partial missing-track recovery beside damaged native neighbor.",
-      "Distribution #34 requires four discrete new installed proof checkpoints; rejects manifests missing any one."
+      "Stage/flush/readback new recovery checkpoint before rotating current->previous via filesystem File.Replace; verify both digests, fail on stale current. Apply to board, alarm schedules and language override; first copy create-only. Reject redirected ancestors in verified backup writes.",
+      "Verified board inventory selects valid copy with SHA and timestamp; exact same-date changed content rejected; export portable JSON only after selected digest and live account/epoch check. No capture/rotation during chosen board review.",
+      "Alarm schedule inventory verifies strict schema/digest, rejects stale same-time copy, offers independent create-only private JSON export and explicit import with count preview, reuses archive/disabled merge semantics; original alarms not replaced.",
+      "Two-by-two native alarm recovery controls for compact window; installed synthetic probe drives actual WinForms selection, save/open cancel and confirm, verifies file bytes, disabled schedules/idempotence and owned dialog PID, fixed paths. Native probe tests board export stale digest and previous generation preservation.",
+      "Source runner and destination #34 require separate board exact-export, external alarm roundtrip, compact dialog checkpoints and negative evidence fixtures. Legacy test assertion on old ListCopies replaced with stronger verified selector contract; intermediate source validation recovered."
     ],
     "latest_ci_observed": {
-      "success": 2,
+      "success": 1,
       "total": 20,
-      "pending": 18,
+      "pending": 19,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48350208134,
-    "native_run": 48350208157,
-    "ui_run": 48350208650,
+    "source_run": 48354193021,
+    "native_run": 48354193010,
+    "ui_run": 48354193064,
     "source_validation": {
       "status": "pending",
       "jobs": [
         {
-          "id": 148468328448,
-          "name": "smoke",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 148468329492,
+          "id": 148482721251,
           "name": "windows-alarm-shell",
           "status": "queued",
           "conclusion": null
         },
         {
-          "id": 148468331622,
+          "id": 148482722062,
+          "name": "smoke",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148482724414,
           "name": "windows-icon-smoke",
           "status": "completed",
           "conclusion": "skipped"
@@ -123,12 +124,67 @@
     "native_validation": {
       "jobs": [
         {
-          "id": 148468329599,
+          "id": 148482721293,
           "name": "installed-windows / build",
           "status": "queued",
           "conclusion": null
         }
       ]
+    },
+    "previous_native_evidence": {
+      "head": "a732add4aecb7ee63f31221fa7011ad5586cdc6e",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "pending": 1,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "source_run": 48350208134,
+      "native_run": 48350208157,
+      "native_jobs": [
+        {
+          "id": 148468329599,
+          "name": "installed-windows / build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148475226245,
+          "name": "installed-windows / upgrade-existing-install",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148475226298,
+          "name": "installed-windows / native-visual",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "status": "exact_native_visual_verified_upgrade_not_yet_certified",
+      "visual_artifact_id": 16309195209,
+      "visual_zip_sha256": "12caf4411e5e959e91cb191f596f706bb45ac1ffd6d2a9180abf6d4d0a2e0737",
+      "setup_sha256": "7e1c41eaaa5fdf3ae090b4c96f764591c6fd4e9721e680cb35ca86e4299c858f",
+      "installed_executable_sha256": "5354bf961d3cb837c1f80f0ddbd1341ac0769d4c76f421c6388d4cd7b26351ef",
+      "actual_pngs_reviewed": 7,
+      "actual_visual_review": "Downloaded exact native ZIP, SHA verified; all seven PNGs decoded and visually reviewed; four native captures and three composited auxiliary captures with dimensions and digests. Final manifest PASS 33 checks, restart 4484 -> 2212 after deleting entire synthetic profile; real audio export dialogs cancel/save and SHA passed. Wide dashboard still has sparse card column and compact About footer near floating buttons, not owner approval.",
+      "full_profile_restart": {
+        "first_pid": 4484,
+        "second_pid": 2212,
+        "removed": true,
+        "recreated": true,
+        "audio": "PASS",
+        "language": "PASS"
+      },
+      "startup": {
+        "samples": 215,
+        "white": 0,
+        "black": 0,
+        "content": 99,
+        "max_gap_ms": 357
+      },
+      "upgrade": "At observation, job 148475226245 running step Upgrade previous stable actual Windows installation in place; log retrieval returned BlobNotFound while running; not a failure diagnosis or PASS. 20-minute job timeout; curl max-time 180 seconds per attempt with retries; provider/network versus runtime unknown."
     },
     "previous_verified_head": {
       "head": "452fa2dd3cd913a70445baf61dc3d94f434d8c6a",
@@ -170,52 +226,70 @@
       "upgrade": "PASS from pinned stable 3.0.237, 3 profile files and synthetic backup preserved through uninstall, candidate setup matches visual manifest."
     },
     "intermediate_evidence": {
-      "heads": [
-        "6b9ccee66ff7296671a2b57165e9f6cf28985b26",
-        "f16448d490a427e9fc13e9076d9687ba32eca480"
+      "head": "aa1ba1474ca0c457e7621d4429b13fd6a9716102",
+      "source_run": 48352832719,
+      "smoke_job": 148477809563,
+      "smoke": "failure: static assertion ListCopies(chosenScope) after replacing with verified selection",
+      "native_store_job": 148477810037,
+      "recovery_store_assertions": 152,
+      "native_store": "success",
+      "corrected_head": "29deed7ae510f3197984c6b9f2877a38f43cf009",
+      "corrected_run": 48353352335,
+      "corrected_jobs": [
+        {
+          "id": 148479689430,
+          "name": "smoke",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148479690091,
+          "name": "windows-alarm-shell",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148479693176,
+          "name": "windows-icon-smoke",
+          "status": "completed",
+          "conclusion": "skipped"
+        }
       ],
-      "source_runs": [
-        48349061532,
-        48349479010
-      ],
-      "source_result": "success",
-      "native_store_job": 148465712035,
-      "recovery_store_assertions": 143,
-      "classical_run": 48349478974,
-      "classical_result": "success",
-      "limit": "Superseded intermediate heads; no transfer of CI or cancelled checks to final."
+      "limit": "Superseded intermediate heads; final installed modal and source need independent same-SHA results."
     },
-    "base_observed": "b0670cd5f07fa754a4c0ae56f2541766e6342f89",
-    "base_note": "Observed main delta ledger + File Steward reports; no product overlap, no merge.",
+    "base_observed": "54dd9af0a1539e6e45ce83d3420e002b3c4b38b5",
+    "base_note": "Observed main delta only progress/audit/hand-off/File Steward ledgers; product remains unmerged.",
     "remaining": [
-      "Exact source and installed 3.0.238 SHA a732add4: same-metadata conflict preservation, damaged-neighbor isolated recovery, real native Focus and alarm export cancel/save with file digest, complete restart and upgrade. Validate final actual ZIPs and screenshots; no prior-SHA substitution.",
-      "Native modal automation uses only hosted synthetic PID/title and fixed temp paths; not yet certified; actual personal-file export not run on owner's PC. Large-Blob restore still materializes parts; read-only verification is bounded, not a benchmark of large-library recovery.",
-      "Other device preferences, authoritative board state/crash-loss interval, real cleaner behavior and production account/provider confirmation remain pending. No guaranteed survival of deleting all copies; no real owner data or acceptance.",
-      "Destination #34 exact gates and release checks pending/applicable; no intent or release. Android suspended; preserve prior tag/feed."
+      "Exact source validation 48354193021 and installed 48354193010 on 02548526, including atomic rotation, exact digest selection, actual compact native schedule dialog cancel/export/import and disabled repeat merge, full profile restart, pinned 3.0.237 upgrade, actual ZIPs and screenshots. No prior-SHA substitution.",
+      "Previous a732add4 upgrade job 148475226245 still observed running; no accessible completed log. Inspect bounded logs on completion; if timed out or recurring, independent read-only review of upgrade workflow and runner evidence, distinguish network/runtime/installer. Do not weaken gates.",
+      "Other device preferences, authoritative board state/crash-loss interval and large-library stress still pending; File.Replace verified staging is not a guarantee against power loss or all-path removal. Physical CCleaner, real production/provider/owner acceptance and native actual board import confirmation not certified. No data/reset changes.",
+      "Destination #34 exact new proof requirements 2/2 PASS if observed, not release intent. No public release, no Android work."
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Canonical exclusive source claim, destination checked as dependent. No external agent, no local Windows; DNS blocked for local git. Prior artifact review real.",
+    "claims": "Exclusive source claim, destination dependency checked; no external agent, no real Windows PC. Actual hosted prior artifact reviewed. Local dotnet unavailable.",
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "a50982b0119c111b451560480f143149ad098531",
+      "head": "7631e6f76614a026066caed2b95a03997bb5c808",
       "status": "draft_ci_verified_no_release_intent",
       "workflows": {
         "success": 2,
         "total": 2,
         "pending": 0,
-        "failed": 0
+        "failed": 0,
+        "cancelled": 0
       },
-      "preflight_run": 48350324131,
-      "independent_verifier_run": 48350324404,
+      "preflight_run": 48354255062,
+      "independent_verifier_run": 48354255084,
       "publication_intent": false,
       "new_release_published": false,
       "commits_this_granada": [
-        "a50982b0119c111b451560480f143149ad098531"
+        "f0bdc18d8b15ded6f780e931047197ac6acecfa5",
+        "7631e6f76614a026066caed2b95a03997bb5c808"
       ]
     }
   },
-  "note": "53%=8/15 integral acceptance milestones; 452fa2dd 20/20 and installed actual proof verified, new changes candidate-only; Windows stable 3.0.237 and Android 0.2.24 preserved.",
+  "note": "53%=8/15 integral milestones. New native code and tests do not increase acceptance until exact gates pass; stable Windows 3.0.237 and Android feed 0.2.24 preserved.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
@@ -324,43 +398,45 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Exact source and installed 3.0.238 SHA a732add4: same-metadata conflict preservation, damaged-neighbor isolated recovery, real native Focus and alarm export cancel/save with file digest, complete restart and upgrade. Validate final actual ZIPs and screenshots; no prior-SHA substitution.",
+  "next_audit": "Exact source validation 48354193021 and installed 48354193010 on 02548526, including atomic rotation, exact digest selection, actual compact native schedule dialog cancel/export/import and disabled repeat merge, full profile restart, pinned 3.0.237 upgrade, actual ZIPs and screenshots. No prior-SHA substitution.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "head": "a732add4aecb7ee63f31221fa7011ad5586cdc6e",
+    "head": "0254852661e9fe90afe1a89cea982100bd613062",
     "status": "draft_exact_installed_qa_pending",
     "progress_percent": 53,
-    "build_run": 48350208157,
+    "build_run": 48354193010,
     "remaining": [
-      "Exact source and installed 3.0.238 SHA a732add4: same-metadata conflict preservation, damaged-neighbor isolated recovery, real native Focus and alarm export cancel/save with file digest, complete restart and upgrade. Validate final actual ZIPs and screenshots; no prior-SHA substitution.",
-      "Native modal automation uses only hosted synthetic PID/title and fixed temp paths; not yet certified; actual personal-file export not run on owner's PC. Large-Blob restore still materializes parts; read-only verification is bounded, not a benchmark of large-library recovery.",
-      "Other device preferences, authoritative board state/crash-loss interval, real cleaner behavior and production account/provider confirmation remain pending. No guaranteed survival of deleting all copies; no real owner data or acceptance.",
-      "Destination #34 exact gates and release checks pending/applicable; no intent or release. Android suspended; preserve prior tag/feed."
+      "Exact source validation 48354193021 and installed 48354193010 on 02548526, including atomic rotation, exact digest selection, actual compact native schedule dialog cancel/export/import and disabled repeat merge, full profile restart, pinned 3.0.237 upgrade, actual ZIPs and screenshots. No prior-SHA substitution.",
+      "Previous a732add4 upgrade job 148475226245 still observed running; no accessible completed log. Inspect bounded logs on completion; if timed out or recurring, independent read-only review of upgrade workflow and runner evidence, distinguish network/runtime/installer. Do not weaken gates.",
+      "Other device preferences, authoritative board state/crash-loss interval and large-library stress still pending; File.Replace verified staging is not a guarantee against power loss or all-path removal. Physical CCleaner, real production/provider/owner acceptance and native actual board import confirmation not certified. No data/reset changes.",
+      "Destination #34 exact new proof requirements 2/2 PASS if observed, not release intent. No public release, no Android work."
     ],
     "latest_ci_observed": {
-      "success": 2,
+      "success": 1,
       "total": 20,
-      "pending": 18,
+      "pending": 19,
       "failed": 0,
       "cancelled": 0
     },
     "new_release_published": false,
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "a50982b0119c111b451560480f143149ad098531",
+      "head": "7631e6f76614a026066caed2b95a03997bb5c808",
       "status": "draft_ci_verified_no_release_intent",
       "workflows": {
         "success": 2,
         "total": 2,
         "pending": 0,
-        "failed": 0
+        "failed": 0,
+        "cancelled": 0
       },
-      "preflight_run": 48350324131,
-      "independent_verifier_run": 48350324404,
+      "preflight_run": 48354255062,
+      "independent_verifier_run": 48354255084,
       "publication_intent": false,
       "new_release_published": false,
       "commits_this_granada": [
-        "a50982b0119c111b451560480f143149ad098531"
+        "f0bdc18d8b15ded6f780e931047197ac6acecfa5",
+        "7631e6f76614a026066caed2b95a03997bb5c808"
       ]
     },
     "previous_exact_installed_evidence": {
@@ -422,19 +498,19 @@
       "status": "pending",
       "jobs": [
         {
-          "id": 148468328448,
-          "name": "smoke",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 148468329492,
+          "id": 148482721251,
           "name": "windows-alarm-shell",
           "status": "queued",
           "conclusion": null
         },
         {
-          "id": 148468331622,
+          "id": 148482722062,
+          "name": "smoke",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148482724414,
           "name": "windows-icon-smoke",
           "status": "completed",
           "conclusion": "skipped"
@@ -483,12 +559,67 @@
     "native_validation": {
       "jobs": [
         {
-          "id": 148468329599,
+          "id": 148482721293,
           "name": "installed-windows / build",
           "status": "queued",
           "conclusion": null
         }
       ]
+    },
+    "previous_native_evidence": {
+      "head": "a732add4aecb7ee63f31221fa7011ad5586cdc6e",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "pending": 1,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "source_run": 48350208134,
+      "native_run": 48350208157,
+      "native_jobs": [
+        {
+          "id": 148468329599,
+          "name": "installed-windows / build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148475226245,
+          "name": "installed-windows / upgrade-existing-install",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148475226298,
+          "name": "installed-windows / native-visual",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "status": "exact_native_visual_verified_upgrade_not_yet_certified",
+      "visual_artifact_id": 16309195209,
+      "visual_zip_sha256": "12caf4411e5e959e91cb191f596f706bb45ac1ffd6d2a9180abf6d4d0a2e0737",
+      "setup_sha256": "7e1c41eaaa5fdf3ae090b4c96f764591c6fd4e9721e680cb35ca86e4299c858f",
+      "installed_executable_sha256": "5354bf961d3cb837c1f80f0ddbd1341ac0769d4c76f421c6388d4cd7b26351ef",
+      "actual_pngs_reviewed": 7,
+      "actual_visual_review": "Downloaded exact native ZIP, SHA verified; all seven PNGs decoded and visually reviewed; four native captures and three composited auxiliary captures with dimensions and digests. Final manifest PASS 33 checks, restart 4484 -> 2212 after deleting entire synthetic profile; real audio export dialogs cancel/save and SHA passed. Wide dashboard still has sparse card column and compact About footer near floating buttons, not owner approval.",
+      "full_profile_restart": {
+        "first_pid": 4484,
+        "second_pid": 2212,
+        "removed": true,
+        "recreated": true,
+        "audio": "PASS",
+        "language": "PASS"
+      },
+      "startup": {
+        "samples": 215,
+        "white": 0,
+        "black": 0,
+        "content": 99,
+        "max_gap_ms": 357
+      },
+      "upgrade": "At observation, job 148475226245 running step Upgrade previous stable actual Windows installation in place; log retrieval returned BlobNotFound while running; not a failure diagnosis or PASS. 20-minute job timeout; curl max-time 180 seconds per attempt with retries; provider/network versus runtime unknown."
     }
   },
   "owner_feedback_4b": {
@@ -3237,6 +3368,170 @@
       "new_release_published": false,
       "commits_this_granada": [
         "b19bdb2eee0eba45ed065138be8566c84b3dee41"
+      ]
+    }
+  },
+  "previous_granada_audio_integrity_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_installed_qa_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "a732add4aecb7ee63f31221fa7011ad5586cdc6e",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 41,
+    "changed_files": 42,
+    "additions": 3878,
+    "deletions": 106,
+    "commits_this_granada": [
+      "6b9ccee66ff7296671a2b57165e9f6cf28985b26",
+      "f16448d490a427e9fc13e9076d9687ba32eca480",
+      "a732add4aecb7ee63f31221fa7011ad5586cdc6e"
+    ],
+    "issues": [
+      258,
+      251,
+      253,
+      224
+    ],
+    "deliverables": [
+      "Read-only, chunked full-byte comparison of local Focus and alarm audio with verified native copy and expected SHA, detects identical metadata/different bytes, rejects stale/incomplete offsets without staging or overwrite; playback remains local.",
+      "Isolate malformed Focus generations by opaque ID; keep healthy tracks available/recoverable, skip damaged ID instead of reseeding, report review in bilingual UI.",
+      "Independent Focus device-backup export in existing advanced music library; native SaveFileDialog, exact identity/SHA, readback and create-only file, no cloud or playback change; same export implementation shared with alarm.",
+      "Explicit bilingual alarm export pending/cancel/success/failure status; installed synthetic probes drive owned actual native dialogs, verify cancel and saved bytes and unchanged alarm schedules; test partial missing-track recovery beside damaged native neighbor.",
+      "Distribution #34 requires four discrete new installed proof checkpoints; rejects manifests missing any one."
+    ],
+    "latest_ci_observed": {
+      "success": 2,
+      "total": 20,
+      "pending": 18,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48350208134,
+    "native_run": 48350208157,
+    "ui_run": 48350208650,
+    "source_validation": {
+      "status": "pending",
+      "jobs": [
+        {
+          "id": 148468328448,
+          "name": "smoke",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148468329492,
+          "name": "windows-alarm-shell",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 148468331622,
+          "name": "windows-icon-smoke",
+          "status": "completed",
+          "conclusion": "skipped"
+        }
+      ]
+    },
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148468329599,
+          "name": "installed-windows / build",
+          "status": "queued",
+          "conclusion": null
+        }
+      ]
+    },
+    "previous_verified_head": {
+      "head": "452fa2dd3cd913a70445baf61dc3d94f434d8c6a",
+      "workflows": {
+        "success": 20,
+        "total": 20
+      },
+      "source_run": 48339781386,
+      "native_run": 48339781346,
+      "native_jobs": {
+        "build": 148430703287,
+        "upgrade": 148435859613,
+        "visual": 148435859655
+      },
+      "status": "verified_previous_head",
+      "visual_artifact_id": 16302828195,
+      "visual_zip_sha256": "5542137bca130a3070457840ca07712bd7dd1c51f26eb286055ceabff7040a9c",
+      "upgrade_artifact_id": 16303302543,
+      "upgrade_zip_sha256": "221d9ebaefc429f6991a27bd948ffa2225714de6f523ec3606e81c87c61a8336",
+      "setup_sha256": "3aa1527ffcd41609e15a372c1552706cf341bfe55ae5dc01af84de40051cee4e",
+      "installed_executable_sha256": "70e1b7181fc95db9ba09370a8028f829d4a21061c11df4895d000bd62eb94c57",
+      "actual_pngs_hash_verified": 7,
+      "actual_visual_review": "All seven PNGs decoded, dimensions and digests match, visually reviewed montage. Native manifest final PASS (intermediate bounded report FAIL before final restart, not final verdict). Wide dashboard compact card composition and compact About footer near floating controls observed; not owner acceptance.",
+      "full_profile_restart": {
+        "first_pid": 7500,
+        "second_pid": 3284,
+        "removed": true,
+        "recreated": true,
+        "audio": "PASS",
+        "language": "PASS"
+      },
+      "startup": {
+        "samples": 241,
+        "white": 0,
+        "black": 0,
+        "content": 53,
+        "max_gap_ms": 125
+      },
+      "upgrade": "PASS from pinned stable 3.0.237, 3 profile files and synthetic backup preserved through uninstall, candidate setup matches visual manifest."
+    },
+    "intermediate_evidence": {
+      "heads": [
+        "6b9ccee66ff7296671a2b57165e9f6cf28985b26",
+        "f16448d490a427e9fc13e9076d9687ba32eca480"
+      ],
+      "source_runs": [
+        48349061532,
+        48349479010
+      ],
+      "source_result": "success",
+      "native_store_job": 148465712035,
+      "recovery_store_assertions": 143,
+      "classical_run": 48349478974,
+      "classical_result": "success",
+      "limit": "Superseded intermediate heads; no transfer of CI or cancelled checks to final."
+    },
+    "base_observed": "b0670cd5f07fa754a4c0ae56f2541766e6342f89",
+    "base_note": "Observed main delta ledger + File Steward reports; no product overlap, no merge.",
+    "remaining": [
+      "Exact source and installed 3.0.238 SHA a732add4: same-metadata conflict preservation, damaged-neighbor isolated recovery, real native Focus and alarm export cancel/save with file digest, complete restart and upgrade. Validate final actual ZIPs and screenshots; no prior-SHA substitution.",
+      "Native modal automation uses only hosted synthetic PID/title and fixed temp paths; not yet certified; actual personal-file export not run on owner's PC. Large-Blob restore still materializes parts; read-only verification is bounded, not a benchmark of large-library recovery.",
+      "Other device preferences, authoritative board state/crash-loss interval, real cleaner behavior and production account/provider confirmation remain pending. No guaranteed survival of deleting all copies; no real owner data or acceptance.",
+      "Destination #34 exact gates and release checks pending/applicable; no intent or release. Android suspended; preserve prior tag/feed."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Canonical exclusive source claim, destination checked as dependent. No external agent, no local Windows; DNS blocked for local git. Prior artifact review real.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "a50982b0119c111b451560480f143149ad098531",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2,
+        "pending": 0,
+        "failed": 0
+      },
+      "preflight_run": 48350324131,
+      "independent_verifier_run": 48350324404,
+      "publication_intent": false,
+      "new_release_published": false,
+      "commits_this_granada": [
+        "a50982b0119c111b451560480f143149ad098531"
       ]
     }
   }
