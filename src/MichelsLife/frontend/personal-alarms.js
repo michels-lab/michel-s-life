@@ -275,10 +275,12 @@ async function exportAlarmAudioCopy(){
  alarmAudioRestoring=true;
  const controls=['#mlv-alarm-audio-export','#mlv-alarm-audio-restore','#mlv-alarm-audio-refresh','#mlv-alarm-audio-copies','#mlv-alarm-custom-file'].map(id=>q(id,screen));
  for(const control of controls)control.disabled=true;
+ status.dataset.operation='export-pending';status.textContent=tr('Choose where to save the verified copy…','Elige dónde guardar la copia verificada…');
  try{
   const exported=await native.exportAlarmCopy(copy.generation,copy.meta.sha256);
-  if(exported)status.textContent=tr('Verified copy exported.','Copia verificada exportada.');
- }catch(_){status.textContent=tr('Could not export. Choose a new filename; existing files are never overwritten.','No se pudo exportar. Elige un nombre nuevo; no se sobrescriben archivos existentes.');}
+  status.dataset.operation=exported===true?'export-success':'export-canceled';
+  status.textContent=exported===true?tr('Verified copy exported.','Copia verificada exportada.'):tr('Export canceled. Files unchanged.','Exportación cancelada. Archivos sin cambios.');
+ }catch(_){status.dataset.operation='export-failed';status.textContent=tr('Could not export. Choose a new filename; existing files are never overwritten.','No se pudo exportar. Elige un nombre nuevo; no se sobrescriben archivos existentes.');}
  finally{alarmAudioRestoring=false;for(const control of controls)control.disabled=false;}
 }
 /* Michel's Life exclusive alarm suite v3 — six original, evolving 24s

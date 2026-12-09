@@ -1,6 +1,8 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Security.Cryptography;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 
 namespace MichelsLife;
@@ -276,6 +278,119 @@ internal static class NativeVisualProbe
             "Device language override not applied after profile loss");
     }
 
+    // Drive only the fixed-purpose hosted probe's own actual native file
+    // dialog. Never accept a browser-supplied path or send input to another PID.
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd,out uint processId);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd,StringBuilder value,int count);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd,StringBuilder value,int count);
+    private static IntPtr OwnedExportDialog(bool focus)
+    {
+        if(!Active||RestartRecovery)return IntPtr.Zero;
+        IntPtr h=GetForegroundWindow();
+        if(h==IntPtr.Zero||GetWindowThreadProcessId(h,out uint pid)==0||pid!=(uint)Environment.ProcessId)return IntPtr.Zero;
+        var title=new StringBuilder(128);var kind=new StringBuilder(64);
+        GetWindowText(h,title,title.Capacity);GetClassName(h,kind,kind.Capacity);
+        string en=focus?"Save music copy":"Save sound copy",es=focus?"Guardar copia de música":"Guardar copia de sonido";
+        return kind.ToString()=="#32770"&&(title.ToString()==en||title.ToString()==es)?h:IntPtr.Zero;
+    }
+    private static async Task DriveExportDialogAsync(CoreWebView2 core,string selector,bool focus,string? destination)
+    {
+        if(!Active||RestartRecovery||!Local(core.Source))throw new InvalidOperationException("Unsafe export probe context");
+        if(destination is not null)
+        {
+            string expected=Path.Combine(_root!,focus?"synthetic-focus-export.wav":"synthetic-alarm-export.wav");
+            if(!string.Equals(Path.GetFullPath(destination),expected,StringComparison.OrdinalIgnoreCase)||File.Exists(expected)||
+               !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z"))
+                throw new InvalidOperationException("Invalid synthetic export target");
+        }
+        var driven=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var deadline=DateTime.UtcNow.AddSeconds(20);
+        using var timer=new System.Windows.Forms.Timer{Interval=100};
+        timer.Tick+=(_,_)=>{
+            IntPtr h=OwnedExportDialog(focus);
+            if(h==IntPtr.Zero){if(DateTime.UtcNow>=deadline){timer.Stop();driven.TrySetResult(false);}return;}
+            timer.Stop();
+            try
+            {
+                void Send(string keys)
+                {
+                    if(OwnedExportDialog(focus)!=h)throw new InvalidOperationException("Native export dialog lost focus");
+                    SendKeys.SendWait(keys);
+                }
+                if(destination is null)Send("{ESC}");
+                else{Send("%n");Send("^a");Send(destination);Send("{ENTER}");}
+                driven.TrySetResult(true);
+            }
+            catch{driven.TrySetResult(false);}
+        };
+        timer.Start();
+        await ClickVisible(core,selector,"Native export action not clickable");
+        if(!await driven.Task)throw new InvalidOperationException("Owned native save dialog was not driven");
+    }
+    private static async Task ExerciseFocusIsolationAndExportAsync(CoreWebView2 core,string root,List<string> checks)
+    {
+        string audioRoot=Path.Combine(root,"synthetic-device-audio");
+        var store=new DeviceAudioRecoveryStore(audioRoot);
+        var inventory=store.InspectFocus();
+        if(inventory.Items.Count!=2||inventory.DamagedIds.Count!=0||inventory.UnknownCount!=0)
+            throw new InvalidOperationException("Unexpected Focus fixture inventory");
+        var healthy=inventory.Items[0];
+        string id=JsonSerializer.Serialize(healthy.Id),hash=JsonSerializer.Serialize(healthy.Sha256);
+        string damagedId="my_"+new string('f',32),damaged=Path.Combine(audioRoot,"focus-"+damagedId);
+        if(Directory.Exists(damaged)||File.Exists(damaged))throw new InvalidOperationException("Synthetic damaged fixture already exists");
+        Directory.CreateDirectory(damaged);
+        string marker=Path.Combine(damaged,"metadata.json");File.WriteAllText(marker,"{synthetic-corruption");
+        try
+        {
+            string script="""
+                (()=>{window.__mlvFocusIsolation='pending';(async()=>{
+                  const id=__ID__,sha=__HASH__,audio=window.MichelsLifeFocusAudio;
+                  const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('michelsLife.focus.personalAudio.v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+                  try{
+                    await new Promise((resolve,reject)=>{const tx=db.transaction(['tracks','blobs'],'readwrite');tx.oncomplete=resolve;tx.onabort=()=>reject(Error('fixture transaction aborted'));tx.objectStore('tracks').delete(id);tx.objectStore('blobs').delete(id);});
+                    if(await audio.loadPersonalTracks())throw Error('damaged neighbor reported healthy');
+                    const blob=await new Promise((resolve,reject)=>{const r=db.transaction('blobs').objectStore('blobs').get(id);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+                    if(!blob||Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')!==sha)throw Error('healthy missing track not recovered');
+                    if(!audio.personalBackupOptions().some(x=>x.id===id)||audio.personalBackupOptions().some(x=>x.id===__BAD__))throw Error('invalid backup inventory');
+                  }finally{db.close();}
+                  window.__mlvFocusIsolation='pass';
+                })().catch(()=>{window.__mlvFocusIsolation='fail';});return true;})()
+                """.Replace("__ID__",id).Replace("__HASH__",hash).Replace("__BAD__",JsonSerializer.Serialize(damagedId));
+            if(!await Eval(core,script))throw new InvalidOperationException("Focus isolation fixture did not start");
+            await Require(core,"window.__mlvFocusIsolation!=='pending'","Focus isolation recovery timed out",60);
+            await Require(core,"window.__mlvFocusIsolation==='pass'","Focus isolation recovery failed",1);
+            if(File.ReadAllText(marker)!="{synthetic-corruption"||!store.InspectFocus().DamagedIds.Contains(damagedId))
+                throw new InvalidOperationException("Damaged fixture overwritten");
+        }
+        finally
+        {
+            // Remove only the isolated probe's own temporary synthetic fault.
+            if(Directory.Exists(damaged)&&!File.GetAttributes(damaged).HasFlag(FileAttributes.ReparsePoint))
+                Directory.Delete(damaged,true);
+        }
+        checks.Add("native-device-focus-damaged-neighbor-isolated");
+        await core.ExecuteScriptAsync("window.MichelsLifeFocusAudio.loadPersonalTracks()");
+        await Require(core,"!window.MichelsLifeFocusAudio.personalLibraryLoading()&&!window.MichelsLifeFocusAudio.personalLibraryFailed()","Focus library did not recover after isolated fixture removal",45);
+        if(!await Eval(core,"window.MichelsLifeFocusImmersive.open()===true"))throw new InvalidOperationException("Focus export surface could not open");
+        if(!await Eval(core,"document.querySelector('.mlv-focus-sound-details')?.open===true"))
+            await ClickVisible(core,".mlv-focus-sound-details>summary","Focus advanced options unavailable");
+        await Require(core,"document.querySelector('[data-mlv-personal-backup]')?.options.length===3","Focus backup picker missing");
+        if(!await Eval(core,"(()=>{const s=document.querySelector('[data-mlv-personal-backup]');s.value="+id+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+id+";})()"))
+            throw new InvalidOperationException("Focus backup selection failed");
+        string target=Path.Combine(root,"synthetic-focus-export.wav");
+        await DriveExportDialogAsync(core,"[data-mlv-audio=export-personal]",true,null);
+        await Require(core,"!window.MichelsLifeFocusAudio.personalExporting()&&/^(Export canceled|Exportación cancelada)/.test(window.MichelsLifeFocusAudio.personalExportStatus())","Focus export cancel not confirmed",30);
+        if(File.Exists(target))throw new InvalidOperationException("Canceled Focus export created target");
+        await DriveExportDialogAsync(core,"[data-mlv-audio=export-personal]",true,target);
+        await Require(core,"!window.MichelsLifeFocusAudio.personalExporting()&&/^(Verified music copy exported|Copia de música verificada exportada)/.test(window.MichelsLifeFocusAudio.personalExportStatus())","Focus export did not complete",30);
+        if(!File.Exists(target)||new FileInfo(target).Length!=healthy.Size||
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).ToLowerInvariant()!=healthy.Sha256)
+            throw new InvalidOperationException("Exported Focus bytes mismatch");
+        checks.Add("native-device-focus-export-dialog-cancel-save-verified");
+        await core.ExecuteScriptAsync("window.MichelsLifeFocusImmersive.minimize()");
+    }
+
     private static async Task ExerciseAlarmAudioPickerAsync(CoreWebView2 core,string root,List<string> checks)
     {
         var store=new DeviceAudioRecoveryStore(Path.Combine(root,"synthetic-device-audio"));
@@ -331,6 +446,20 @@ internal static class NativeVisualProbe
         await VerifySelected(current);
         checks.Add("native-device-audio-archive-confirm-cancel-restore");
         checks.Add("native-device-audio-archive-reuses-generations-and-keeps-schedules");
+        string exportId=JsonSerializer.Serialize(old.Generation);
+        if(!await Eval(core,"(()=>{const s=document.querySelector('#mlv-alarm-audio-copies');s.value="+exportId+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+exportId+";})()"))
+            throw new InvalidOperationException("Alarm export selection failed");
+        string target=Path.Combine(root,"synthetic-alarm-export.wav");
+        await DriveExportDialogAsync(core,"#mlv-alarm-audio-export",false,null);
+        await Require(core,"document.querySelector('#mlv-alarm-audio-recovery-status')?.dataset.operation==='export-canceled'&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Alarm export cancel not confirmed",30);
+        if(File.Exists(target))throw new InvalidOperationException("Canceled alarm export created target");
+        await DriveExportDialogAsync(core,"#mlv-alarm-audio-export",false,target);
+        await Require(core,"document.querySelector('#mlv-alarm-audio-recovery-status')?.dataset.operation==='export-success'&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Alarm export not confirmed",30);
+        if(!File.Exists(target)||new FileInfo(target).Length!=old.Meta.Size||
+            Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).ToLowerInvariant()!=old.Meta.Sha256)
+            throw new InvalidOperationException("Exported alarm bytes mismatch");
+        await VerifySelected(current);
+        checks.Add("native-device-alarm-export-dialog-cancel-save-verified");
         await core.ExecuteScriptAsync("window.MichelsLifeAlarms.close()");
     }
 
@@ -420,6 +549,7 @@ internal static class NativeVisualProbe
         string audioRoot=Path.Combine(root,"synthetic-device-audio");
         if(Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()!=2)throw new InvalidOperationException("Old alarm sound was not retained");
         await ExerciseAlarmAudioPickerAsync(core,root,checks);
+        await ExerciseFocusIsolationAndExportAsync(core,root,checks);
         string alarmsBefore=await alarmStore.ReadAsync();
         using var originalAlarms=JsonDocument.Parse(alarmsBefore);
         if(originalAlarms.RootElement.GetArrayLength()==0)throw new InvalidOperationException("Device alarm fixture missing");

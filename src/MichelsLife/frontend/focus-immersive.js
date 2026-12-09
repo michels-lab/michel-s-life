@@ -931,7 +931,7 @@
              
              
           </div>
-          <div class="mlv-audio-library"><h3 class="mlv-audio-heading" data-mlv-library-heading>Music library</h3><label><span data-mlv-personal-label>Import my music</span><input type="file" multiple accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" data-mlv-personal-files /></label><small data-mlv-personal-status role="status"></small><button type="button" class="mlv-focus-btn" data-mlv-audio="cancel-import" hidden>Cancel import</button><button type="button" class="mlv-focus-btn" data-mlv-audio="retry-library" hidden>Retry library</button><div data-mlv-personal-export hidden><label><span data-mlv-personal-export-label>Verified device backup</span><select data-mlv-personal-backup aria-label="Verified device backup"></select></label><button type="button" class="mlv-focus-btn" data-mlv-audio="export-personal">Export backup copy</button><small data-mlv-personal-export-status role="status"></small></div><div class="mlv-audio-archive"><button type="button" class="mlv-focus-btn" data-mlv-audio="archive-ambient">Archive track</button><select data-mlv-archived-track aria-label="Archived tracks"></select><button type="button" class="mlv-focus-btn" data-mlv-audio="restore-ambient">Restore</button></div></div>
+          <div class="mlv-audio-library"><h3 class="mlv-audio-heading" data-mlv-library-heading>Music library</h3><label><span data-mlv-personal-label>Import my music</span><input type="file" multiple accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" data-mlv-personal-files /></label><small data-mlv-personal-status role="status"></small><button type="button" class="mlv-focus-btn" data-mlv-audio="cancel-import" hidden>Cancel import</button><button type="button" class="mlv-focus-btn" data-mlv-audio="retry-library" hidden>Retry library</button><div data-mlv-personal-export hidden><label><span data-mlv-personal-export-label>Device backup (verified on export)</span><select data-mlv-personal-backup aria-label="Device backup (verified on export)"></select></label><button type="button" class="mlv-focus-btn" data-mlv-audio="export-personal">Export backup copy</button><small data-mlv-personal-export-status role="status"></small></div><div class="mlv-audio-archive"><button type="button" class="mlv-focus-btn" data-mlv-audio="archive-ambient">Archive track</button><select data-mlv-archived-track aria-label="Archived tracks"></select><button type="button" class="mlv-focus-btn" data-mlv-audio="restore-ambient">Restore</button></div></div>
         </div></details>
 
       </section>`;
@@ -1159,7 +1159,7 @@
       if(exportSelect.options.length!==opts.length||opts.some((x,i)=>exportSelect.options[i]?.value!==x.id||exportSelect.options[i]?.textContent!==x.label)){
         exportSelect.replaceChildren(...opts.map(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.label;return o;}));exportSelect.value=opts.some(x=>x.id===selected)?selected:'';
       }
-      exportLabel.textContent=lang('Verified device backup','Respaldo verificado del dispositivo');exportSelect.setAttribute('aria-label',exportLabel.textContent);
+      exportLabel.textContent=lang('Device backup (verified on export)','Respaldo del dispositivo (se verifica al exportar)');exportSelect.setAttribute('aria-label',exportLabel.textContent);
       exportSelect.disabled=busy||opts.length<2;exportButton.disabled=busy||!exportSelect.value;
       exportButton.textContent=lang('Export backup copy','Exportar copia de respaldo');exportStatus.textContent=audio?.personalExportStatus?.()||'';
     }
