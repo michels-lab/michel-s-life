@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #259: previous 76c0e50e 20/20 installed audio/upgrade and seven actual PNGs verified; new archived sound selector, conflict preservation, verified export, and explicit EN/ES device preference recovery. Destination #34 2/2 PASS; final source/installed QA pending after C# test shadowing correction.",
+  "current_phase": "Windows 3.0.238 #259: exact ecb6c5b2 19/20, installed archive selection FAIL; fix stale UI completion and promote exact archive identity without retransfer. Distribution #34 b19bdb2 2/2 PASS; exact source/installer 452fa2dd pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,23 +59,19 @@
     "total": 15,
     "source_status": "draft_exact_installed_qa_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "candidate_sha": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
+    "candidate_sha": "452fa2dd3cd913a70445baf61dc3d94f434d8c6a",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
     "open_source_prs": 3,
     "open_issues": 15,
-    "source_commits": 36,
+    "source_commits": 38,
     "changed_files": 42,
-    "additions": 3439,
-    "deletions": 98,
+    "additions": 3515,
+    "deletions": 101,
     "commits_this_granada": [
-      "644e2e5eb7a1645195de2848ff0abef44ebee9e1",
-      "7c5ef55bb29b2cd0b3d9a716f24c941f5d9d8c28",
-      "695f49932939f161365268504deed6dac817436e",
-      "36dadeb466ea23397f506b9d9a147ddb70f28e6e",
-      "1d743458d788a3e8dea81a39667899b555364cb6",
-      "ecb6c5b28252c0efeec478c27e837d2cf0b07a10"
+      "12534341f5dbe21e047e92b92132217ae25bacc8",
+      "452fa2dd3cd913a70445baf61dc3d94f434d8c6a"
     ],
     "issues": [
       258,
@@ -84,51 +80,49 @@
       224
     ],
     "deliverables": [
-      "Archived alarm sound identities, date/current labels, verified read by opaque generation+SHA, actual EN/ES UI picker and explicit confirmation, no schedule mutations.",
-      "Preserve local-only/conflicting current alarm audio before replacement; archive-only transfer does not change pointer. Reuse verified matching immutable generation, no duplicate durable files on repeated selections.",
-      "Native SaveFileDialog export independent of selected pointer; stream with exact offsets and hash readback, no browser-provided destination and never overwrite existing file.",
-      "Installed real UI cancellation/confirmation probe, exact native generation and browser digest, no duplicate files and unchanged schedules; native/JS negative cases. Intermediate C# test shadowing corrected on final head.",
-      "Device-local explicit EN/ES preference persists outside WebView2, guarded missing-only bootstrap, legacy migration without native override, new installer base invalidates old choice; installed cleanup/restart tests added.",
-      "Distribution #34 enforces five new archive/language checkpoints with exact restart schema and negative older manifests; final 2/2 workflows passed."
+      "Clear stale recovery success synchronously, report pending/failure, and publish success only after refreshed list confirms the requested exact generation and SHA.",
+      "Native store and bridge select the exact verified archive generation, including duplicate-content historical identities, without reuploading audio bytes or rewriting immutable files; reject corrupt selected pointer/stale digest.",
+      "Preserve previous local bytes before selection, roll back IDB on failed promotion; validate file metadata and avoid truncating historical names on restore.",
+      "Native probe verifies per-request completion with current generation, and records separate cancellation/first restore checkpoints; deferred JS negative, stale digest, duplicate content, and rollback tests added.",
+      "Distribution preflight and independent verifier require the two separate checkpoints and reject aggregate-only proof; final 2/2 workflows PASS."
     ],
     "latest_ci_observed": {
-      "success": 9,
+      "success": 6,
       "total": 20,
-      "pending": 11,
+      "pending": 14,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48335618987,
-    "native_run": 48335619033,
-    "ui_run": 48335619028,
+    "source_run": 48339781386,
+    "native_run": 48339781346,
+    "ui_run": 48339781172,
     "source_validation": {
-      "status": "pending",
+      "status": "success",
       "jobs": [
         {
-          "id": 148415724047,
+          "id": 148430702298,
           "name": "smoke",
           "status": "completed",
           "conclusion": "success"
         },
         {
-          "id": 148415724963,
+          "id": 148430703025,
           "name": "windows-alarm-shell",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
-          "id": 148415727762,
+          "id": 148430706122,
           "name": "windows-icon-smoke",
           "status": "completed",
           "conclusion": "skipped"
         }
-      ],
-      "prior_recovery_store_assertions": 98
+      ]
     },
     "native_validation": {
       "jobs": [
         {
-          "id": 148415723087,
+          "id": 148430703287,
           "name": "installed-windows / build",
           "status": "in_progress",
           "conclusion": null
@@ -167,50 +161,68 @@
       "upgrade": "PASS from actual pinned public 3.0.237 Setup; profile files verified=3, backup survives upgrade and uninstall; candidate setup digest matches visual manifest.",
       "limit": "Prior SHA only; new archive picker and device language not certified."
     },
-    "intermediate_failures": {
-      "heads": [
-        "36dadeb466ea23397f506b9d9a147ddb70f28e6e",
-        "1d743458d788a3e8dea81a39667899b555364cb6"
-      ],
-      "runs": [
-        48333636689,
-        48335285991
-      ],
-      "reason": "Native C# regression test declared archived inside outer scope already containing archived (CS0136). Smoke passed in both intermediate runs. Renamed both inner locals and references in ecb6c5b2; final exact rerun required.",
-      "fixed_by": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10"
+    "previous_failed_head": {
+      "head": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "failed": 1
+      },
+      "native_run": 48335619033,
+      "build_job": 148415723087,
+      "upgrade_job": 148419125919,
+      "native_visual_job": 148419126270,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "failure": "native-recovery-storage-clean: Archive selection changed unexpectedly or duplicated generations",
+      "artifact": 16301356221,
+      "startup": {
+        "samples": 220,
+        "white": 0,
+        "black": 0,
+        "content": 39,
+        "max_gap_ms": 188
+      },
+      "captures": 4,
+      "limit": "Log proves failure and four captures, not completed visual review or root cause. Stale success race and metadata-based promotion are concrete source defects; exact installed correction unverified."
     },
-    "base_observed": "208ca96484f346c5f1ff213bc9dd1a437ee1dac1",
-    "base_note": "Latest main only four ledger/documentation paths since merge base; no product overlap. No CI reset for ledger-only merge.",
+    "intermediate_evidence": {
+      "head": "12534341f5dbe21e047e92b92132217ae25bacc8",
+      "source_run": 48339225769,
+      "source_result": "success",
+      "native_run": 48339225806,
+      "limit": "superseded by 452fa2dd; cancelled workflows not transferred"
+    },
+    "base_observed": "0580c3bd4ee59f5620724e1e94ef6a560c5141bf",
+    "base_note": "Previous main delta ledger-only; no product merge, no new branch.",
     "remaining": [
-      "Final exact source and hosted installed QA, including actual archive picker cancel/confirm, schedule invariance, language override after cleanup/restart, update from stable, exact visual artifacts. Do not promote earlier SHA evidence.",
-      "Actual native export SaveFileDialog automation is not implemented; standalone export bytes, stale digest and no-overwrite regression added. A corrupt selected pointer remains fail-closed for restore; export available independent of pointer.",
-      "Other device-only preferences (beyond explicit language choice), same-metadata divergent audio detected only at explicit replacement, large-library memory stress and authoritative persistence/crash-loss window remain unresolved. Production board restore confirmation, physical CCleaner, real providers and owner acceptance pending.",
-      "Destination #34 final exact 2/2 PASS; no publication intent. Source remains draft, Android suspended."
+      "Final exact source/installed QA for 452fa2dd, especially cancellation, first restore and second restore by exact opaque generation, no schedule mutation, language recovery after profile cleanup/restart, actual upgrade and visual artifacts. Do not use intermediate evidence as final.",
+      "Native export SaveFileDialog real interactive automation remains pending; prior method unit coverage only. Corrupt selected pointer remains fail-closed, named export independent.",
+      "Other device preferences, same-metadata divergent local/native audio before replacement, large-library memory pressure and authoritative persistence/crash loss still pending. Production board restore confirmation, physical CCleaner, real providers and owner acceptance not certified.",
+      "Destination #34 exact b19bdb2 2/2 PASS; no publication intent. Source draft, no release, Android suspended."
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Exclusive canonical source claim. Destination dependency checked for conflicts; no separate tracked destination audio/language recovery task. No local Windows or external agents. No analyst/Claude log found in exact tree at intake.",
+    "claims": "Canonical exclusive claim, destination checked for conflict and dependent gate only. No external agent or physical Windows; DNS unavailable in local container.",
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "5a17fbc03ec9f1160b09193a3ddc83530ead2384",
+      "head": "b19bdb2eee0eba45ed065138be8566c84b3dee41",
       "status": "draft_ci_verified_no_release_intent",
       "workflows": {
         "success": 2,
         "total": 2
       },
-      "preflight_run": 48335445934,
-      "independent_verifier_run": 48335445892,
-      "preflight_test_executions": 88,
-      "independent_test_executions": 24,
+      "preflight_run": 48339498313,
+      "independent_verifier_run": 48339498217,
       "publication_intent": false,
       "new_release_published": false,
       "commits_this_granada": [
-        "e60a75eebfd100a4983a003200fa84920029efd8",
-        "5a17fbc03ec9f1160b09193a3ddc83530ead2384"
+        "b19bdb2eee0eba45ed065138be8566c84b3dee41"
       ]
     }
   },
-  "note": "53%=8/15 integral acceptance milestones; previous installed proof and candidate-only archive/language implementation do not promote milestones. Windows stable 3.0.237, Android preserved.",
+  "note": "53%=8/15 integral acceptance milestones. Exact prior installed archive selection failed; new source and installed gates remain separate. Windows stable 3.0.237 and Android 0.2.24 preserved.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
@@ -319,83 +331,68 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Final exact source and hosted installed QA, including actual archive picker cancel/confirm, schedule invariance, language override after cleanup/restart, update from stable, exact visual artifacts. Do not promote earlier SHA evidence.",
+  "next_audit": "Final exact source/installed QA for 452fa2dd, especially cancellation, first restore and second restore by exact opaque generation, no schedule mutation, language recovery after profile cleanup/restart, actual upgrade and visual artifacts. Do not use intermediate evidence as final.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "head": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
+    "head": "452fa2dd3cd913a70445baf61dc3d94f434d8c6a",
     "status": "draft_exact_installed_qa_pending",
     "progress_percent": 53,
-    "build_run": 48335619033,
+    "build_run": 48339781346,
     "remaining": [
-      "Final exact source and hosted installed QA, including actual archive picker cancel/confirm, schedule invariance, language override after cleanup/restart, update from stable, exact visual artifacts. Do not promote earlier SHA evidence.",
-      "Actual native export SaveFileDialog automation is not implemented; standalone export bytes, stale digest and no-overwrite regression added. A corrupt selected pointer remains fail-closed for restore; export available independent of pointer.",
-      "Other device-only preferences (beyond explicit language choice), same-metadata divergent audio detected only at explicit replacement, large-library memory stress and authoritative persistence/crash-loss window remain unresolved. Production board restore confirmation, physical CCleaner, real providers and owner acceptance pending.",
-      "Destination #34 final exact 2/2 PASS; no publication intent. Source remains draft, Android suspended."
+      "Final exact source/installed QA for 452fa2dd, especially cancellation, first restore and second restore by exact opaque generation, no schedule mutation, language recovery after profile cleanup/restart, actual upgrade and visual artifacts. Do not use intermediate evidence as final.",
+      "Native export SaveFileDialog real interactive automation remains pending; prior method unit coverage only. Corrupt selected pointer remains fail-closed, named export independent.",
+      "Other device preferences, same-metadata divergent local/native audio before replacement, large-library memory pressure and authoritative persistence/crash loss still pending. Production board restore confirmation, physical CCleaner, real providers and owner acceptance not certified.",
+      "Destination #34 exact b19bdb2 2/2 PASS; no publication intent. Source draft, no release, Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 9,
+      "success": 6,
       "total": 20,
-      "pending": 11,
+      "pending": 14,
       "failed": 0,
       "cancelled": 0
     },
     "new_release_published": false,
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "5a17fbc03ec9f1160b09193a3ddc83530ead2384",
+      "head": "b19bdb2eee0eba45ed065138be8566c84b3dee41",
       "status": "draft_ci_verified_no_release_intent",
       "workflows": {
         "success": 2,
         "total": 2
       },
-      "preflight_run": 48335445934,
-      "independent_verifier_run": 48335445892,
-      "preflight_test_executions": 88,
-      "independent_test_executions": 24,
+      "preflight_run": 48339498313,
+      "independent_verifier_run": 48339498217,
       "publication_intent": false,
       "new_release_published": false,
       "commits_this_granada": [
-        "e60a75eebfd100a4983a003200fa84920029efd8",
-        "5a17fbc03ec9f1160b09193a3ddc83530ead2384"
+        "b19bdb2eee0eba45ed065138be8566c84b3dee41"
       ]
     },
     "previous_exact_installed_evidence": {
-      "head": "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
+      "head": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
       "workflows": {
         "success": 19,
         "total": 20,
         "failed": 1
       },
-      "native_run": 48300043374,
-      "build_job": 148289587990,
-      "upgrade_job": 148293699423,
-      "native_visual_job": 148293699372,
+      "native_run": 48335619033,
+      "build_job": 148415723087,
+      "upgrade_job": 148419125919,
+      "native_visual_job": 148419126270,
       "build": "success",
       "upgrade": "success",
       "visual": "failure",
-      "cold_start": {
-        "samples": 238,
+      "failure": "native-recovery-storage-clean: Archive selection changed unexpectedly or duplicated generations",
+      "artifact": 16301356221,
+      "startup": {
+        "samples": 220,
         "white": 0,
         "black": 0,
-        "content": 123,
-        "max_gap_ms": 111
+        "content": 39,
+        "max_gap_ms": 188
       },
-      "prior_start": {
-        "samples": 222,
-        "white": 0,
-        "black": 0,
-        "content": 81,
-        "max_gap_ms": 146
-      },
-      "upgraded": {
-        "samples": 222,
-        "white": 0,
-        "black": 0,
-        "content": 165,
-        "max_gap_ms": 243
-      },
-      "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
-      "visual_checks_passed": 9
+      "captures": 4,
+      "limit": "Log proves failure and four captures, not completed visual review or root cause. Stale success race and metadata-based promotion are concrete source defects; exact installed correction unverified."
     },
     "prior_diagnostic": {
       "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
@@ -427,28 +424,27 @@
       "limit": "Before semantic boot guard; not proof of final installed restart"
     },
     "source_validation": {
-      "status": "pending",
+      "status": "success",
       "jobs": [
         {
-          "id": 148415724047,
+          "id": 148430702298,
           "name": "smoke",
           "status": "completed",
           "conclusion": "success"
         },
         {
-          "id": 148415724963,
+          "id": 148430703025,
           "name": "windows-alarm-shell",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
         },
         {
-          "id": 148415727762,
+          "id": 148430706122,
           "name": "windows-icon-smoke",
           "status": "completed",
           "conclusion": "skipped"
         }
-      ],
-      "prior_recovery_store_assertions": 98
+      ]
     },
     "previous_verified_head": {
       "head": "76c0e50e02adc05d9a982a3c5f7747505542c3c4",
@@ -485,7 +481,7 @@
     "native_validation": {
       "jobs": [
         {
-          "id": 148415723087,
+          "id": 148430703287,
           "name": "installed-windows / build",
           "status": "in_progress",
           "conclusion": null
@@ -2909,6 +2905,165 @@
       "new_release_published": false,
       "commits_this_granada": [
         "4b9bdd1f6ab7ded2f1c9f68ad135435c1eee1207"
+      ]
+    }
+  },
+  "previous_granada_archive_language_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_installed_qa_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 36,
+    "changed_files": 42,
+    "additions": 3439,
+    "deletions": 98,
+    "commits_this_granada": [
+      "644e2e5eb7a1645195de2848ff0abef44ebee9e1",
+      "7c5ef55bb29b2cd0b3d9a716f24c941f5d9d8c28",
+      "695f49932939f161365268504deed6dac817436e",
+      "36dadeb466ea23397f506b9d9a147ddb70f28e6e",
+      "1d743458d788a3e8dea81a39667899b555364cb6",
+      "ecb6c5b28252c0efeec478c27e837d2cf0b07a10"
+    ],
+    "issues": [
+      258,
+      251,
+      253,
+      224
+    ],
+    "deliverables": [
+      "Archived alarm sound identities, date/current labels, verified read by opaque generation+SHA, actual EN/ES UI picker and explicit confirmation, no schedule mutations.",
+      "Preserve local-only/conflicting current alarm audio before replacement; archive-only transfer does not change pointer. Reuse verified matching immutable generation, no duplicate durable files on repeated selections.",
+      "Native SaveFileDialog export independent of selected pointer; stream with exact offsets and hash readback, no browser-provided destination and never overwrite existing file.",
+      "Installed real UI cancellation/confirmation probe, exact native generation and browser digest, no duplicate files and unchanged schedules; native/JS negative cases. Intermediate C# test shadowing corrected on final head.",
+      "Device-local explicit EN/ES preference persists outside WebView2, guarded missing-only bootstrap, legacy migration without native override, new installer base invalidates old choice; installed cleanup/restart tests added.",
+      "Distribution #34 enforces five new archive/language checkpoints with exact restart schema and negative older manifests; final 2/2 workflows passed."
+    ],
+    "latest_ci_observed": {
+      "success": 9,
+      "total": 20,
+      "pending": 11,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48335618987,
+    "native_run": 48335619033,
+    "ui_run": 48335619028,
+    "source_validation": {
+      "status": "pending",
+      "jobs": [
+        {
+          "id": 148415724047,
+          "name": "smoke",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148415724963,
+          "name": "windows-alarm-shell",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148415727762,
+          "name": "windows-icon-smoke",
+          "status": "completed",
+          "conclusion": "skipped"
+        }
+      ],
+      "prior_recovery_store_assertions": 98
+    },
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148415723087,
+          "name": "installed-windows / build",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    },
+    "previous_verified_head": {
+      "head": "76c0e50e02adc05d9a982a3c5f7747505542c3c4",
+      "workflows": {
+        "success": 20,
+        "total": 20
+      },
+      "source_run": 48327512767,
+      "native_run": 48327512667,
+      "native_jobs": {
+        "build": 148386573340,
+        "visual": 148391675172,
+        "upgrade": 148391675350
+      },
+      "status": "verified_previous_head",
+      "visual_artifact_id": 16297772510,
+      "visual_zip_sha256": "615d19e83a54e03d26e02525449f34463e1ed168be271c4a0b4c298a6d944338",
+      "upgrade_artifact_id": 16297792672,
+      "upgrade_zip_sha256": "cc8268d436e30dad1a1b5949bd5dde65573e7ea020dbe43b994dc5b3574cbf60",
+      "setup_sha256": "6096df261eaacfe886983e9e5b8274bd893fdd85bb62341bf69ce0b0f7e5bc03",
+      "installed_executable_sha256": "ad9de5e1239bb7686967a4045521abb1f2b0afd0a39e192f22e6ed6374599e10",
+      "actual_pngs_hash_verified": 7,
+      "actual_visual_review": "Downloaded both ZIPs, decoded and inspected actual 4 WebView2 renders + startup brand + mini timer + completion notice; wide 1484x911 compact 1184x761; English synthetic fixture, not owner visual acceptance.",
+      "full_profile_restart": {
+        "first_pid": 5392,
+        "second_pid": 7768,
+        "removed": true,
+        "recreated": true,
+        "audio": "PASS"
+      },
+      "upgrade": "PASS from actual pinned public 3.0.237 Setup; profile files verified=3, backup survives upgrade and uninstall; candidate setup digest matches visual manifest.",
+      "limit": "Prior SHA only; new archive picker and device language not certified."
+    },
+    "intermediate_failures": {
+      "heads": [
+        "36dadeb466ea23397f506b9d9a147ddb70f28e6e",
+        "1d743458d788a3e8dea81a39667899b555364cb6"
+      ],
+      "runs": [
+        48333636689,
+        48335285991
+      ],
+      "reason": "Native C# regression test declared archived inside outer scope already containing archived (CS0136). Smoke passed in both intermediate runs. Renamed both inner locals and references in ecb6c5b2; final exact rerun required.",
+      "fixed_by": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10"
+    },
+    "base_observed": "208ca96484f346c5f1ff213bc9dd1a437ee1dac1",
+    "base_note": "Latest main only four ledger/documentation paths since merge base; no product overlap. No CI reset for ledger-only merge.",
+    "remaining": [
+      "Final exact source and hosted installed QA, including actual archive picker cancel/confirm, schedule invariance, language override after cleanup/restart, update from stable, exact visual artifacts. Do not promote earlier SHA evidence.",
+      "Actual native export SaveFileDialog automation is not implemented; standalone export bytes, stale digest and no-overwrite regression added. A corrupt selected pointer remains fail-closed for restore; export available independent of pointer.",
+      "Other device-only preferences (beyond explicit language choice), same-metadata divergent audio detected only at explicit replacement, large-library memory stress and authoritative persistence/crash-loss window remain unresolved. Production board restore confirmation, physical CCleaner, real providers and owner acceptance pending.",
+      "Destination #34 final exact 2/2 PASS; no publication intent. Source remains draft, Android suspended."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Exclusive canonical source claim. Destination dependency checked for conflicts; no separate tracked destination audio/language recovery task. No local Windows or external agents. No analyst/Claude log found in exact tree at intake.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "5a17fbc03ec9f1160b09193a3ddc83530ead2384",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
+      },
+      "preflight_run": 48335445934,
+      "independent_verifier_run": 48335445892,
+      "preflight_test_executions": 88,
+      "independent_test_executions": 24,
+      "publication_intent": false,
+      "new_release_published": false,
+      "commits_this_granada": [
+        "e60a75eebfd100a4983a003200fa84920029efd8",
+        "5a17fbc03ec9f1160b09193a3ddc83530ead2384"
       ]
     }
   }
