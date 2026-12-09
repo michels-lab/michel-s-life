@@ -399,9 +399,16 @@ internal sealed class WindowsRecoveryStore
             using var old=JsonDocument.Parse(prior);
             if(!RetainsProtectedFields(old.RootElement.GetProperty("state"),next))return false;
             var priorStorage=old.RootElement.GetProperty("localStorage");
-            // Journal is domain data, never a preference.
-            if(priorStorage.TryGetProperty("michelsLife.journal.v30184",out var journal)&&
-               (!storage.TryGetProperty("michelsLife.journal.v30184",out var current)||!Equivalent(journal,current)))return false;
+            // A preference-only capture must not silently drop any existing
+            // shared key. Journal and user background collections are domain
+            // records, not mutable color/theme selection.
+            foreach(var field in priorStorage.EnumerateObject())
+            {
+                if(field.Name=="vida_rpg_personal_progress_v2")continue;
+                if(!storage.TryGetProperty(field.Name,out var current))return false;
+                if((field.Name is "michelsLife.journal.v30184" or "michelsLifeBackgroundSetsV3088")&&
+                   !Equivalent(field.Value,current))return false;
+            }
         }
         return true;
     }

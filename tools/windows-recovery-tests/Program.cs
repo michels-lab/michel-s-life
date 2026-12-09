@@ -63,6 +63,9 @@ try{
  Check((await store.ReadAsync(preferencesOwner,true)).Json==Prefs("#112233"),"earlier preferences retained");
  Check(!await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#778899","2026-02-01T00:00:00Z")),"different empty board lineage cannot replace preferences");
  Check(!await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#778899",project:"changed")),"unknown protected project data cannot be replaced by preference-only capture");
+ var dropped=System.Text.Json.Nodes.JsonNode.Parse(Prefs("#778899"))!;
+ dropped["localStorage"]!.AsObject().Remove("michelsLife.textColor.v3042");
+ Check(!await store.CanCapturePreferencesAsync(preferencesOwner,dropped.ToJsonString()),"preference-only capture cannot drop existing shared key");
  await store.SaveAsync(preferencesOwner,Prefs("#445566",records:1));
  Check(!await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#778899")),"empty board cannot replace prior mission records");
  string onlyStageOwner="44444444-4444-4444-4444-444444444444";

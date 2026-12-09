@@ -554,7 +554,7 @@ internal static class DesktopShell
                         "No se pudo confirmar una copia local actual del tablero o de las alarmas. Las copias anteriores se conservan. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
                         "A current local board or alarm backup could not be confirmed. Previous copies are retained. Exit anyway? Choose No to stay in the app and review Recovery.",
                         "Michel’s Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
-                    if(answer!=DialogResult.Yes){_recovery.ResumeAfterExitCanceled();return;}
+                    if(answer!=DialogResult.Yes){_recovery?.ResumeAfterExitCanceled();return;}
                 }
             }
             _exitRequested=true;
