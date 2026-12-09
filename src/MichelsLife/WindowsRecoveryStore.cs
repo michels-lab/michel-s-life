@@ -186,8 +186,11 @@ internal sealed class WindowsRecoveryStore
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
         await VerifiedBackupFile.WriteAsync(previous,validPrior??packed);
         await VerifiedBackupFile.WriteAsync(latest,packed);
-        Unpack(scope,await File.ReadAllTextAsync(previous));
-        Unpack(scope,await File.ReadAllTextAsync(latest));
+        if(Unpack(scope,await File.ReadAllTextAsync(previous))!=Unpack(scope,validPrior??packed)||
+           Unpack(scope,await File.ReadAllTextAsync(latest))!=replacement)
+            throw new IOException("Confirmed recovery generation readback failed.");
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(dir))
+            throw new IOException("A new interrupted write requires review.");
         File.Delete(marker);
         return archive;
     }
@@ -446,7 +449,7 @@ internal sealed class WindowsRecoveryStore
         if(ReviewPending(owner))return false;
         if(!HasRecoverableFiles(folder))return true;
         // An unpublished generation may be newer. Never infer its consent.
-        if(VerifiedBackupFile.StageNames(folder).Any()||!File.Exists(GenerationPath(owner,false)))return false;
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(folder)||!File.Exists(GenerationPath(owner,false)))return false;
         foreach(bool previous in new[]{false,true})
         {
             if(!File.Exists(GenerationPath(owner,previous)))continue;
@@ -459,6 +462,10 @@ internal sealed class WindowsRecoveryStore
     internal async Task<bool> SaveAsync(string owner,string json)
     {
         Validate(json);string scope=Scope(owner);if(ReviewPending(owner))return false;
+        // A live browser profile is not evidence that an interrupted native
+        // generation was reviewed. Do not silently rotate around that data.
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(Folder(owner)))
+        {RequireReview(owner);return false;}
         string packed=Pack(scope,json);
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);

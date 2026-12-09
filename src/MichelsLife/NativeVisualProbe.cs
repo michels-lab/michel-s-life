@@ -1182,6 +1182,16 @@ internal static class NativeVisualProbe
         nextAlarms.Add(newAlarm);
         string nextAlarmPayload=nextAlarms.ToJsonString();DeviceAlarmRecoveryStore.Validate(nextAlarmPayload);
         await VerifiedBackupFile.StageRotationAsync(Path.Combine(root,"synthetic-alarm-recovery","latest.json"),DeviceAlarmRecoveryStore.Pack(nextAlarmPayload));
+        // Prove that unresolved stages freeze the actual live-profile bridge,
+        // not only a later startup after WebView storage has been removed.
+        string heldLatest=(await store.ReadAsync("guest",false)).Json,heldPrevious=(await store.ReadAsync("guest",true)).Json;
+        string heldAlarms=await alarmStore.ReadAsync(),heldPriorAlarms=await alarmStore.ReadAsync(true);
+        await checkpoint.FlushAsync();
+        if(!store.ReviewPending("guest")||!alarmStore.ReviewPending||
+            checkpoint.LastCaptureOutcome!="review-pending"||checkpoint.LastAlarmCaptureOutcome!="review-pending"||
+            (await store.ReadAsync("guest",false)).Json!=heldLatest||(await store.ReadAsync("guest",true)).Json!=heldPrevious||
+            await alarmStore.ReadAsync()!=heldAlarms||await alarmStore.ReadAsync(true)!=heldPriorAlarms)
+            throw new InvalidOperationException("Unreviewed stage did not hold live capture");
         var available=(await store.ListVerifiedCopiesAsync("guest")).Where(c=>c.Interrupted is not null).ToArray();
         if(available.Length!=1||(await store.ReadCopyAsync("guest",available[0])).Json!=next||
             (await store.ReadAsync("guest",false)).Json==next||alarmStore.ListCopies().Count(c=>VerifiedBackupFile.IsStageName(c.Generation))!=1)

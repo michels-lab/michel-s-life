@@ -167,6 +167,7 @@ internal sealed class DeviceAlarmRecoveryStore
         bool existing=Exists()||Exists(true)||VerifiedBackupFile.StageNames(_root).Any();
         if((missingAtBoot||raw is null)&&existing)Hold();
         if(raw is null||ReviewPending)return;
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root)){Hold();return;}
         Validate(raw);
         if(!existing&&raw=="[]")return;
         string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null;
@@ -265,6 +266,8 @@ internal sealed class DeviceAlarmRecoveryStore
         await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),Pack(selected));
         await VerifiedBackupFile.WriteAsync(PathFor("latest.json"),Pack(merged));
         if(await ReadAsync()!=merged||await ReadAsync(true)!=selected)throw new IOException("Alarm merge verification failed");
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root))
+            throw new IOException("A new interrupted alarm write requires review.");
         File.Delete(PathFor("review.pending"));
     }
 }

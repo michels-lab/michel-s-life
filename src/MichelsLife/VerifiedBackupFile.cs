@@ -34,6 +34,34 @@ internal static class VerifiedBackupFile
             if(IsStageName(name)&&!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))yield return name;
         }
     }
+    // A stage is unresolved until its exact bytes are in an explicitly
+    // published recovery archive. The original stage is never deleted here.
+    // A matching name/timestamp alone is not proof of preservation.
+    internal static async Task<bool> HasUnreviewedStagesAsync(string folder)
+    {
+        var names=StageNames(folder).ToArray();
+        if(names.Length==0)return false;
+        var archives=Directory.EnumerateDirectories(folder,"preserved-*")
+            .Where(d=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(d),@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z")&&
+                !File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint)).ToArray();
+        foreach(string name in names)
+        {
+            string stage=Path.Combine(folder,name);
+            long length=new FileInfo(stage).Length;
+            byte[]? digest=null;
+            bool preserved=false;
+            foreach(string archive in archives)
+            {
+                string copy=Path.Combine(archive,name);
+                if(!File.Exists(copy)||File.GetAttributes(copy).HasFlag(FileAttributes.ReparsePoint)||new FileInfo(copy).Length!=length)continue;
+                digest??=await DigestFileAsync(stage);
+                if(CryptographicOperations.FixedTimeEquals(digest,await DigestFileAsync(copy)))
+                {preserved=true;break;}
+            }
+            if(!preserved)return true;
+        }
+        return false;
+    }
     internal static async Task<string> StageRotationAsync(string destination,string json)
     {
         Validate(json);
@@ -53,25 +81,20 @@ internal static class VerifiedBackupFile
            string.Equals(path,prior,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Recovery rotation requires distinct files in one directory.");
         RejectRedirect(path);RejectRedirect(prior);
-        string? staged=null;
         byte[] expected=SHA256.HashData(new UTF8Encoding(false,true).GetBytes(expectedCurrent));
         byte[] next=SHA256.HashData(new UTF8Encoding(false,true).GetBytes(json));
-        try
-        {
-            // WriteAsync flushes to disk and verifies staging before touching
-            // either active generation. A changed current file is not rotated.
-            staged=await StageRotationAsync(path,json);
-            RejectRedirect(path);RejectRedirect(prior);
-            if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),expected))
-                throw new IOException("Recovery changed before rotation.");
-            // Single filesystem replace: current is backed up to previous
-            // as the already verified staged file becomes current.
-            File.Replace(staged,path,prior,ignoreMetadataErrors:false);
-            if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),next)||
-               !CryptographicOperations.FixedTimeEquals(await DigestFileAsync(prior),expected))
-                throw new IOException("Recovery rotation readback failed.");
-        }
-        finally{try{if(staged is not null)File.Delete(staged);}catch{}}
+        // WriteAsync flushes and verifies staging before touching either active
+        // generation. If the replace fails, retain the independently recoverable
+        // stage rather than deleting the only verified copy of the new board.
+        string staged=await StageRotationAsync(path,json);
+        RejectRedirect(path);RejectRedirect(prior);
+        if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),expected))
+            throw new IOException("Recovery changed before rotation.");
+        // Success consumes the stage. Failure does not authorize its deletion.
+        File.Replace(staged,path,prior,ignoreMetadataErrors:false);
+        if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),next)||
+           !CryptographicOperations.FixedTimeEquals(await DigestFileAsync(prior),expected))
+            throw new IOException("Recovery rotation readback failed.");
     }
     private static async Task<byte[]> DigestFileAsync(string path)
     {

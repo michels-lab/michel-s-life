@@ -28,7 +28,10 @@ try{
  await Reject(()=>VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,"{broken",beforeLatest),"malformed staged replacement rejected before rotation");
  try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious);throw new Exception("stale expected current accepted");}
  catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"stale current cannot rotate either generation");}
- Check(!Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Any(),"failed stage cleaned without touching recovery generations");
+ string retainedStale=Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Single();
+ Check(File.ReadAllText(retainedStale)==beforeLatest,"stale replace retains exact verified staged bytes");
+ Check(await VerifiedBackupFile.HasUnreviewedStagesAsync(store.Folder(a)),"failed verified stage detected for review");
+ File.Delete(retainedStale); // dispose this isolated fixture before later archive assertions
  if(OperatingSystem.IsWindows())
  {
   using(var locked=new FileStream(rotateLatest,FileMode.Open,FileAccess.Read,FileShare.Read))
@@ -36,6 +39,9 @@ try{
    try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),beforeLatest);throw new Exception("locked active generation replaced");}
    catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"Windows sharing denial preserves both verified generations");}
   }
+  string retainedLocked=Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Single();
+  Check(File.ReadAllText(retainedLocked)==WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),"sharing denial retains new verified stage");
+  File.Delete(retainedLocked); // synthetic fixture only
  }
  Check(RecoveryExitPolicy.Verified("saved","verified")&&RecoveryExitPolicy.Verified("unchanged","verified"),"normal exit requires verified board and alarms");
  foreach(var outcome in new[]{"review-pending","review-held","io-failed","not-ready","navigation-or-size","no-eligible-snapshot"})
@@ -94,14 +100,22 @@ try{
        (await store.ReadAsync(emptyOwner,true)).Json==Prefs("#445566"),"confirmed preference-only resume keeps earlier generation");
  string onlyStageOwner="44444444-4444-4444-4444-444444444444";
  string onlyStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(store.Folder(onlyStageOwner),"latest.checkpoint"),WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(onlyStageOwner),Snapshot(20)));
- store.RequireReview(onlyStageOwner);
- Check(store.ReviewPending(onlyStageOwner)&&!await store.SaveAsync(onlyStageOwner,Snapshot(0)),"sole interrupted board freezes on recovery review");
+ Check(!await store.SaveAsync(onlyStageOwner,Snapshot(0))&&store.ReviewPending(onlyStageOwner),"sole interrupted board automatically holds live capture");
  var onlyChoice=(await store.ListVerifiedCopiesAsync(onlyStageOwner)).Single();
  Check((await store.ReadCopyAsync(onlyStageOwner,onlyChoice)).Json==Snapshot(20),"sole interrupted generation readable without current");
  Check(await store.CanResumeMeaningfulAsync(onlyStageOwner,Snapshot(21)),"verified legacy generation without lineage retains explicit repair path");
  var onlyArchive=await store.PreserveAndResumeAsync(onlyStageOwner,Snapshot(21));
  Check(onlyArchive is not null&&File.Exists(onlyStage)&&File.Exists(Path.Combine(onlyArchive,Path.GetFileName(onlyStage)))&&
        (await store.ReadAsync(onlyStageOwner,true)).Json==Snapshot(20),"resume preserves interrupted original and verified previous");
+ Check(!await VerifiedBackupFile.HasUnreviewedStagesAsync(store.Folder(onlyStageOwner)),"exact archived stage is acknowledged without deletion");
+ Check(await store.SaveAsync(onlyStageOwner,Snapshot(22))&&!store.ReviewPending(onlyStageOwner),"reviewed stage does not block subsequent board saving");
+ string archivedStage=Path.Combine(onlyArchive!,Path.GetFileName(onlyStage));
+ string archivedStageRaw=File.ReadAllText(archivedStage);
+ File.WriteAllText(archivedStage,archivedStageRaw.Replace("20","29"));
+ Check(await VerifiedBackupFile.HasUnreviewedStagesAsync(store.Folder(onlyStageOwner)),"same-name changed archive cannot acknowledge a stage");
+ Check(!await store.SaveAsync(onlyStageOwner,Snapshot(23))&&store.ReviewPending(onlyStageOwner)&&
+       (await store.ReadAsync(onlyStageOwner,false)).Json==Snapshot(22),"archive mismatch holds without rotating");
+ File.WriteAllText(archivedStage,archivedStageRaw); // restore synthetic fixture
  Check(await store.SaveAsync("guest",Snapshot(3)),"separate guest");
  Check(store.Folder(a)!=store.Folder(b)&&!store.Folder(a).Contains(a)&&store.Exists("guest"),"scopes isolated and pseudonymous");
  store.FreezeExisting();
@@ -222,7 +236,9 @@ try{
  string partialAlarm=Path.Combine(alarmRoot,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
  File.WriteAllText(partialAlarm,"{bad");
  Check(!device.ListCopies().Any(x=>x.Generation==Path.GetFileName(partialAlarm))&&File.Exists(partialAlarm),"incomplete alarm write retained and excluded");
- File.Delete(alarmStage);File.Delete(partialAlarm);
+ await device.CaptureAsync(Alarm("fresh"),false);
+ Check(device.ReviewPending&&await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"unreviewed stage holds live alarm capture without profile loss");
+ // Keep both synthetic stages through the actual archive/merge flow.
  await device.CaptureAsync("[]",true);
  var alarmRestart=new DeviceAlarmRecoveryStore(Path.Combine(root,"device-alarms"));
  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two"),"profile loss freezes device alarm copies across restart");
@@ -274,6 +290,10 @@ try{
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(Alarm("new",false),before))),"merge cannot reorder existing alarm");
  await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false));
  Check(!alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false),"verified alarm merge activates new copy only after archive");
+ Check(File.Exists(alarmStage)&&File.Exists(partialAlarm)&&!await VerifiedBackupFile.HasUnreviewedStagesAsync(alarmRoot),"alarm stages preserved and exact archive acknowledged");
+ await alarmRestart.CaptureAsync(Alarm("next"),false);
+ Check(!alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("next"),"reviewed alarm stage does not block later save");
+ await alarmRestart.CaptureAsync(Alarm("two",false),false);
  Check(await alarmRestart.ReadCopyAsync(priorAlarm)==Alarm("one"),"unselected prior archive still recoverable after active generations replaced");
  await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"label\"","\"accessToken\""),false),"alarm recovery rejects arbitrary credential field");
  await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"09:00\"","\"99:99\""),false),"alarm recovery rejects invalid time");

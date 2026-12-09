@@ -256,6 +256,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
             bool saved=await _store.SaveAsync(scope,payload);
             LastCaptureOutcome=saved?"saved":_store.ReviewPending(scope)?"review-pending":"unchanged";
+            if(LastCaptureOutcome=="review-pending"){Warn("review");return;}
             _warningCode=null;
         }
         catch(Exception ex)
