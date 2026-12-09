@@ -3,13 +3,18 @@
   "request": "operacion-granada-stable-release",
   "product": "Michel's Life",
   "windows_version": "3.0.237",
-  "source_base_sha": "1b14c075641890806f362692b66aa5b4f5e9945f",
-  "integrated_pr": 252,
-  "validated_pr_sha": "f84afd216800d20acbe649c2cf76c95fd42b184c",
-  "validated_pr_run": 48196164537,
+  "source_base_sha": "363ef2bd4c385ccf5746bf62e0a7e6e3022ebdcc",
+  "integrated_pr": 255,
+  "validated_pr_sha": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+  "validated_pr_run": 48201812808,
   "preserve_android_latest": "v3.0.235-android-v0.2.24",
   "stable_only": true,
   "publication": "none in source; destination-owned, only after exact main gates and applicable holds are satisfied",
   "native_visual": true,
-  "require_installed_upgrade": true
+  "require_installed_upgrade": true,
+  "validated_visual_artifact": 16236662877,
+  "validated_upgrade_artifact": 16270959017,
+  "previous_rejected_source_intent": "32f00fafb31fa62254e924db95cd180748985aff",
+  "previous_rejected_source_run": 48197493996,
+  "reason": "supersede cold startup false-green with verified actual completion notice, clean startup, in-place upgrade and independent destination validation"
 }
