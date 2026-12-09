@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238: #259 and distribution #34/#37 integrated; #262 real board confirmation, verified pre-restore safety point and safe resume/exit dialogs implemented, exact installed QA pending.",
+  "current_phase": "Windows 3.0.238: #259/#262 and distribution #34/#37 merged; exact #262 6/6, native 42/42, upgrade 7/7, seven PNGs checked; exact main gate and applicable P0 holds remain.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -58,13 +58,13 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "draft_exact_installed_qa_pending",
+    "source_status": "merged_exact_pr_installed_verified",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/262",
     "candidate_sha": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
-    "open_source_prs": 3,
+    "open_source_prs": 2,
     "open_issues": 15,
     "source_commits": 1,
     "changed_files": 9,
@@ -75,7 +75,8 @@
       "94e8126cc44607a8ca48d3922206104bdca7367c",
       "95ba30bdf3362a45d2ee9b80e95297d67d572841",
       "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
-      "e1ec57ae4df30cd7a7eea91136398ff7f0736b18"
+      "e1ec57ae4df30cd7a7eea91136398ff7f0736b18",
+      "3f682063b7e379be20e82fcf7b602e7865930b40"
     ],
     "issues": [
       258,
@@ -117,7 +118,7 @@
         "pending": 0,
         "failed": 0
       },
-      "status": "merged_gate_source_native_pending",
+      "status": "merged_gate_exact_pr_native_verified",
       "previous": {
         "pr": 34,
         "head": "19428f418a13560d76d2b213ed43054af472fca1",
@@ -141,9 +142,9 @@
       "Integrated #34 and #37 exact 2/2 each; require three new specific recovery checks, reject earlier all-green manifest and missing checkpoints; legacy releases unchanged."
     ],
     "latest_ci_observed": {
-      "success": 3,
+      "success": 6,
       "total": 6,
-      "pending": 3,
+      "pending": 0,
       "failed": 0,
       "cancelled": 0
     },
@@ -158,28 +159,66 @@
         {
           "id": 148548085419,
           "name": "installed-windows / build",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148551126694,
+          "name": "installed-windows / native-visual",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148551126706,
+          "name": "installed-windows / upgrade-existing-install",
+          "status": "completed",
+          "conclusion": "success"
         }
       ]
     },
     "remaining": [
-      "Exact #262 source 95ba30bd: finish 48372459456 actual installer/visual/upgrade; review new real board restore safety-point and exit/resume modal checkpoints and inspect ZIP/PNG/upgrade hashes. Source 48372459263 and two other workflows passed; do not transfer prior PASS.",
-      "Integrate #262 only after exact applicable CI and evidence, then exact main Windows source validation intent (not publication) and all current data/release gates; #258 remains open. Distribution #34 and #37 merged; no destination release intent.",
-      "Remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, real accounts/providers and owner acceptance separate. No guarantee of drive failure or all-copy deletion."
+      "Exact main Windows source validation; source intent only, no destination publication.",
+      "P0 #258 remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, and real accounts/providers remain unverified. No guarantee of drive loss or all-copy deletion. Owner visual acceptance separate."
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Exclusive source/destination; no independent reviewer or live PC. Current exact GitHub CI observed."
+    "claims": "Exclusive source/destination; no independent reviewer or live PC. Current exact GitHub CI observed.",
+    "exact_installed_evidence": {
+      "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+      "merge_sha": "3f682063b7e379be20e82fcf7b602e7865930b40",
+      "workflows": {
+        "success": 6,
+        "total": 6,
+        "pending": 0,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "native_run": 48372459456,
+      "build_job": 148548085419,
+      "visual_job": 148551126694,
+      "upgrade_job": 148551126706,
+      "native_checks": 42,
+      "upgrade_checks": 7,
+      "pngs_verified": 7,
+      "visual_artifact": 16318598329,
+      "visual_zip_sha256": "03aa273fc701f6fb43f47f4365dab8271559ba7ffe2820ada8ab2f75b01d1d89",
+      "upgrade_artifact": 16316499135,
+      "upgrade_zip_sha256": "d70cdc7f76f896be1d886e6c4fac480b0d914674abd30cc24736dc6ef1b51b7b",
+      "setup_sha256": "3f51bc56972cf74968db641e4258ed871b15cdaf3bd8f12548e07eacacb60f71",
+      "installed_executable_sha256": "1b8a96bf684af2a14b3b77d8f108036dca58efefac7768ea94733de8c2c86276",
+      "merge_delta": "five documentation/progress files only",
+      "status": "merged_exact_pr_installed_verified",
+      "physical_owner_acceptance": false
+    }
   },
-  "note": "53%=8/15 integral milestones; prior exact 02548526 CI/installed 20/20 and real artifacts verified; final interruption changes still pending. No release/Android change.",
+  "note": "53%=8/15 integral milestones; exact #262 installed evidence independently checked and merged; no public release or Android change.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "draft_exact_installed_qa_pending",
+    "status": "merged_exact_pr_installed_verified",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/262"
     ],
@@ -285,18 +324,17 @@
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/262",
     "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
-    "status": "draft_exact_installed_qa_pending",
+    "status": "merged_exact_pr_installed_verified",
     "progress_percent": 53,
     "build_run": 48372459456,
     "remaining": [
-      "Exact #262 source 95ba30bd: finish 48372459456 actual installer/visual/upgrade; review new real board restore safety-point and exit/resume modal checkpoints and inspect ZIP/PNG/upgrade hashes. Source 48372459263 and two other workflows passed; do not transfer prior PASS.",
-      "Integrate #262 only after exact applicable CI and evidence, then exact main Windows source validation intent (not publication) and all current data/release gates; #258 remains open. Distribution #34 and #37 merged; no destination release intent.",
-      "Remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, real accounts/providers and owner acceptance separate. No guarantee of drive failure or all-copy deletion."
+      "Exact main Windows source validation; source intent only, no destination publication.",
+      "P0 #258 remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, and real accounts/providers remain unverified. No guarantee of drive loss or all-copy deletion. Owner visual acceptance separate."
     ],
     "latest_ci_observed": {
-      "success": 3,
+      "success": 6,
       "total": 6,
-      "pending": 3,
+      "pending": 0,
       "failed": 0,
       "cancelled": 0
     },
@@ -313,7 +351,7 @@
         "pending": 0,
         "failed": 0
       },
-      "status": "merged_gate_source_native_pending",
+      "status": "merged_gate_exact_pr_native_verified",
       "previous": {
         "pr": 34,
         "head": "19428f418a13560d76d2b213ed43054af472fca1",
@@ -415,8 +453,20 @@
         {
           "id": 148548085419,
           "name": "installed-windows / build",
-          "status": "in_progress",
-          "conclusion": null
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148551126694,
+          "name": "installed-windows / native-visual",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148551126706,
+          "name": "installed-windows / upgrade-existing-install",
+          "status": "completed",
+          "conclusion": "success"
         }
       ]
     },
@@ -480,6 +530,33 @@
       "native_run": 48360440923,
       "job": 148517564936,
       "reason": "Windows PowerShell 5.1 Process.Kill(bool) overload unavailable; prior build succeeded, native visual failed; prior upgrade still in progress at last observation."
+    },
+    "exact_installed_evidence": {
+      "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+      "merge_sha": "3f682063b7e379be20e82fcf7b602e7865930b40",
+      "workflows": {
+        "success": 6,
+        "total": 6,
+        "pending": 0,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "native_run": 48372459456,
+      "build_job": 148548085419,
+      "visual_job": 148551126694,
+      "upgrade_job": 148551126706,
+      "native_checks": 42,
+      "upgrade_checks": 7,
+      "pngs_verified": 7,
+      "visual_artifact": 16318598329,
+      "visual_zip_sha256": "03aa273fc701f6fb43f47f4365dab8271559ba7ffe2820ada8ab2f75b01d1d89",
+      "upgrade_artifact": 16316499135,
+      "upgrade_zip_sha256": "d70cdc7f76f896be1d886e6c4fac480b0d914674abd30cc24736dc6ef1b51b7b",
+      "setup_sha256": "3f51bc56972cf74968db641e4258ed871b15cdaf3bd8f12548e07eacacb60f71",
+      "installed_executable_sha256": "1b8a96bf684af2a14b3b77d8f108036dca58efefac7768ea94733de8c2c86276",
+      "merge_delta": "five documentation/progress files only",
+      "status": "merged_exact_pr_installed_verified",
+      "physical_owner_acceptance": false
     }
   },
   "owner_feedback_4b": {
