@@ -328,6 +328,34 @@ class SafeBackupConversionTests(unittest.TestCase):
                 convert(src, dst, ROOT)
             self.assertFalse(dst.exists())
 
+    def test_private_structured_preference_never_creates_output(self):
+        for key in ('michelsLife.journal.v30184', 'michelsLife.theme.v342'):
+            src = self.write_input({"state": self.state, "localStorage": {
+                key: json.dumps({"nested": {"providerIdToken": "PRIVATE_FIXTURE"}})}})
+            dst = self.folder / "never.json"
+            before = src.read_bytes()
+            with self.assertRaisesRegex(ConversionError, "unverified_progress_integrity"):
+                convert(src, dst, ROOT)
+            self.assertFalse(dst.exists())
+            self.assertEqual(src.read_bytes(), before)
+
+    def test_version_metadata_cannot_copy_arbitrary_secret_text(self):
+        for version in ("PRIVATE_FIXTURE", "https://example.invalid/token",
+                        "3.0.237", "v3.0.236", 237, True):
+            safe, _ = snapshot_to_safe({"state": self.state, "version": version},
+                                       source_allowlist(ROOT))
+            if version in ("3.0.237", "v3.0.236", 237):
+                self.assertEqual(safe["version"], version)
+            else:
+                self.assertNotIn("version", safe)
+
+    def test_huge_xp_conversion_is_blocked_without_output(self):
+        src = self.write_input({"state": {**self.state, "xp": 10**400}})
+        dst = self.folder / "never.json"
+        with self.assertRaisesRegex(ConversionError, "unverified_progress_integrity"):
+            convert(src, dst, ROOT)
+        self.assertFalse(dst.exists())
+
     def test_embedded_exponent_overflow_fails_closed(self):
         src = self.write_input({"localStorage": {"vida_rpg_personal_progress_v2":
                                 '{"missions":[],"xp":1e999}'}})
