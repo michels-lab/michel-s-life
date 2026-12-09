@@ -13,6 +13,8 @@ internal static class NativeVisualProbe
     private static bool _started;
     internal static bool RestartRecovery {get;private set;}
     private static readonly NativeOnboardingConfirmation Onboarding = new();
+    private static bool? _archiveAnswer;
+    private static bool _archiveDialogObserved;
     internal static bool Active => _root is not null;
     internal static string? DataDirectory => _root is null ? null : Path.Combine(_root, "synthetic-profile");
 
@@ -85,6 +87,16 @@ internal static class NativeVisualProbe
         core.Settings.AreDefaultScriptDialogsEnabled = false;
         core.ScriptDialogOpening += (_, e) =>
         {
+            if(_archiveAnswer.HasValue&&!_archiveDialogObserved&&
+                e.Kind==CoreWebView2ScriptDialogKind.Confirm&&
+                (e.Message=="Restore the selected sound? Current audio copies will be retained."||
+                 e.Message=="¿Recuperar el sonido seleccionado? Se conservarán las copias actuales."))
+            {
+                _archiveDialogObserved=true;
+                bool accept=_archiveAnswer.Value;_archiveAnswer=null;
+                if(accept)e.Accept();
+                return;
+            }
             if (Onboarding.Observe(e.Kind == CoreWebView2ScriptDialogKind.Confirm, e.Message))
                 e.Accept();
         };
@@ -219,6 +231,62 @@ internal static class NativeVisualProbe
         await Require(core,"window.__mlvSyntheticAudioProof==='pass'","Native audio migration/import/recovery failed",1);
     }
 
+    private static async Task ExerciseAlarmAudioPickerAsync(CoreWebView2 core,string root,List<string> checks)
+    {
+        var store=new DeviceAudioRecoveryStore(Path.Combine(root,"synthetic-device-audio"));
+        var copies=store.ListAlarmCopies();
+        if(copies.Count!=2||copies.Count(x=>x.Selected)!=1)throw new InvalidOperationException("Expected two synthetic archived sounds");
+        var current=copies.Single(x=>x.Selected);
+        var old=copies.Single(x=>!x.Selected);
+        string before=await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()");
+        if(before=="null")throw new InvalidOperationException("Alarm picker fixture missing schedule");
+        if(!await Eval(core,"window.MichelsLifeAlarms.open()===true"))throw new InvalidOperationException("Alarm picker open failed");
+        await ClickVisible(core,"#mlv-alarm-audio-recovery-title","Archive picker not visible");
+        await Require(core,"document.querySelector('#mlv-alarm-audio-recovery')?.open===true&&document.querySelector('#mlv-alarm-audio-copies')?.options.length===2","Archive picker list missing");
+        async Task Choose(DeviceAudioRecoveryStore.AlarmCopy copy,bool accept)
+        {
+            string id=JsonSerializer.Serialize(copy.Generation);
+            if(!await Eval(core,"(()=>{const s=document.querySelector('#mlv-alarm-audio-copies');s.value="+id+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+id+";})()"))
+                throw new InvalidOperationException("Archive picker cannot select original generation");
+            await Require(core,"!document.querySelector('#mlv-alarm-audio-restore')?.disabled&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Archive controls unavailable");
+            _archiveDialogObserved=false;_archiveAnswer=accept;
+            try
+            {
+                await ClickVisible(core,"#mlv-alarm-audio-restore","Restore archived sound not clickable");
+                var deadline=DateTime.UtcNow.AddSeconds(15);
+                while(!_archiveDialogObserved&&!Onboarding.Unexpected&&DateTime.UtcNow<deadline)await Task.Delay(100);
+                if(!_archiveDialogObserved||Onboarding.Unexpected)throw new InvalidOperationException("Archive confirmation not observed");
+            }
+            finally{_archiveAnswer=null;}
+            if(accept)
+                await Require(core,"(()=>{const t=document.querySelector('#mlv-alarm-audio-recovery-status')?.textContent||'';return t==='Sound restored. Previous files retained.'||t==='Sonido recuperado. Se conservaron los archivos anteriores.';})()","Archive restore did not complete",60);
+            else await Task.Delay(300);
+        }
+        async Task VerifySelected(DeviceAudioRecoveryStore.AlarmCopy expected)
+        {
+            var all=store.ListAlarmCopies();
+            if(all.Count!=2||all.Count(x=>x.Selected)!=1||all.Single(x=>x.Selected).Generation!=expected.Generation)
+                throw new InvalidOperationException("Archive selection changed unexpectedly or duplicated generations");
+            string name=JsonSerializer.Serialize(expected.Meta.Name),sha=JsonSerializer.Serialize(expected.Meta.Sha256);
+            await core.ExecuteScriptAsync("(()=>{window.__mlvArchiveProof='pending';(async()=>{const row=await window.MichelsLifeAlarms.readCustomAudio();const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await row.blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');window.__mlvArchiveProof=row.name==="+name+"&&digest==="+sha+"?'pass':'fail';})().catch(()=>{window.__mlvArchiveProof='fail';});return true;})()");
+            await Require(core,"window.__mlvArchiveProof!=='pending'","Archive local verification timed out");
+            await Require(core,"window.__mlvArchiveProof==='pass'","Archive local bytes differ from selected generation",1);
+            if(await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=before)
+                throw new InvalidOperationException("Archive restore modified the alarm schedule");
+        }
+        await Choose(old,false);
+        await VerifySelected(current);
+        await Choose(old,true);
+        await VerifySelected(old);
+        // Restore the fixture's second selected sound; the later complete
+        // profile restart expects that same tone and exactly two generations.
+        await Choose(current,true);
+        await VerifySelected(current);
+        checks.Add("native-device-audio-archive-confirm-cancel-restore");
+        checks.Add("native-device-audio-archive-reuses-generations-and-keeps-schedules");
+        await core.ExecuteScriptAsync("window.MichelsLifeAlarms.close()");
+    }
+
     private static async Task ExerciseRecoveryAsync(CoreWebView2 core,WebView2 web,string root,List<string> checks)
     {
         string allowed=Path.GetFullPath(DataDirectory!);
@@ -301,6 +369,7 @@ internal static class NativeVisualProbe
         checks.Add("native-device-audio-import-and-legacy-migration");
         string audioRoot=Path.Combine(root,"synthetic-device-audio");
         if(Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()!=2)throw new InvalidOperationException("Old alarm sound was not retained");
+        await ExerciseAlarmAudioPickerAsync(core,root,checks);
         string alarmsBefore=await alarmStore.ReadAsync();
         using var originalAlarms=JsonDocument.Parse(alarmsBefore);
         if(originalAlarms.RootElement.GetArrayLength()==0)throw new InvalidOperationException("Device alarm fixture missing");
