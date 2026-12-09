@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #259: repair of PowerShell 5.1 forced-process tree test, real parent/child regression and exact distribution step gate implemented; 17/20 source workflows, destination 2/2; final installed and upgrade pending.",
+  "current_phase": "Windows 3.0.238: #259 and distribution #34/#37 integrated; #262 real board confirmation, verified pre-restore safety point and safe resume/exit dialogs implemented, exact installed QA pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -44,7 +44,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/256",
     "https://github.com/michels-lab/michel-s-life/pull/250",
     "https://github.com/michels-lab/michel-s-life/pull/257",
-    "https://github.com/michels-lab/michel-s-life/pull/259"
+    "https://github.com/michels-lab/michel-s-life/pull/259",
+    "https://github.com/michels-lab/michel-s-life/pull/262"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -58,20 +59,23 @@
     "verified": 8,
     "total": 15,
     "source_status": "draft_exact_installed_qa_pending",
-    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "candidate_sha": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/262",
+    "candidate_sha": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
     "open_source_prs": 3,
     "open_issues": 15,
-    "source_commits": 50,
-    "changed_files": 45,
-    "additions": 4661,
-    "deletions": 119,
+    "source_commits": 1,
+    "changed_files": 9,
+    "additions": 212,
+    "deletions": 31,
     "commits_this_granada": [
-      "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
-      "19428f418a13560d76d2b213ed43054af472fca1"
+      "3a8cef303ac1fe8c770729bb31b948073f268163",
+      "94e8126cc44607a8ca48d3922206104bdca7367c",
+      "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+      "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
+      "e1ec57ae4df30cd7a7eea91136398ff7f0736b18"
     ],
     "issues": [
       258,
@@ -79,149 +83,94 @@
       253,
       224
     ],
+    "integrated_prior": {
+      "head": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
+      "pr": 259,
+      "merge_sha": "3a8cef303ac1fe8c770729bb31b948073f268163",
+      "workflows": {
+        "success": 20,
+        "total": 20
+      },
+      "native_run": 48367212059,
+      "build_job": 148529309371,
+      "visual_job": 148532695445,
+      "upgrade_job": 148532695259,
+      "native_checks": 39,
+      "upgrade_checks": 7,
+      "pngs_verified": 7,
+      "visual_artifact": 16315183392,
+      "visual_zip_sha256": "ba41977f89f14c1e1e085f305d83634aaf15a08d447a6e1739b48c21fd2fab2e",
+      "upgrade_artifact": 16313919612,
+      "upgrade_zip_sha256": "c7ddf1c07a96a2b840da4fe5fa2616126ee2fb099ce632402a2b4cff49335910",
+      "receipt": "https://github.com/michels-lab/michel-s-life/pull/259#issuecomment-7560934993",
+      "merge_delta": "only four progress/log docs; actual source unchanged from tested candidate"
+    },
+    "destination_candidate": {
+      "pr": 37,
+      "head": "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
+      "merge_sha": "e1ec57ae4df30cd7a7eea91136398ff7f0736b18",
+      "preflight_run": 48372696471,
+      "independent_verifier_run": 48372696524,
+      "workflows": {
+        "success": 2,
+        "total": 2,
+        "pending": 0,
+        "failed": 0
+      },
+      "status": "merged_gate_source_native_pending",
+      "previous": {
+        "pr": 34,
+        "head": "19428f418a13560d76d2b213ed43054af472fca1",
+        "merge_sha": "94e8126cc44607a8ca48d3922206104bdca7367c",
+        "workflows": {
+          "success": 2,
+          "total": 2
+        },
+        "runs": [
+          48367765930,
+          48367765973
+        ]
+      },
+      "publication_intent": false,
+      "new_release_published": false
+    },
     "deliverables": [
-      "Fix native forced-stop runner for Windows PowerShell 5.1 using PID/path-bound taskkill /T /F and verify exit of observed same-identity descendants before removing only the synthetic WebView2 profile. Preserve interruption manifest contract.",
-      "Executable synthetic parent/child process fixture rejects mismatched PID/path and exited root; same Windows PowerShell process test added as mandatory exact native job step; source static assertions reject obsolete Kill(bool) API.",
-      "Distribution source_gates for 3.0.238 requires exactly one completed successful named process-tree regression step; seven negative cases and backward-compatible 3.0.236/237 fixtures.",
-      "Reconcile both draft PRs against nonoverlapping current main governance-only deltas without overwriting other agents."
+      "Integrated #259 exact 20/20 plus installed build/visual/upgrade 3/3, 39 native/7 upgrade checks and seven verified PNGs; preserved documentation-only main changes.",
+      "Board recovery selector compact 2-row layout, no overwrite prompt, explicit selection; actual hosted selector and frontend confirmation through production host restore point writer; scoped synthetic single request, verify written bytes and canceled state/copies.",
+      "Production restore point exclusive write and final readback, resume and exit warning default No; executable native probe drives No/Yes on real dialogs. Exit helper does not actually terminate process; second process restore remains direct synthetic.",
+      "Integrated #34 and #37 exact 2/2 each; require three new specific recovery checks, reject earlier all-green manifest and missing checkpoints; legacy releases unchanged."
     ],
     "latest_ci_observed": {
-      "success": 17,
-      "total": 20,
+      "success": 3,
+      "total": 6,
       "pending": 3,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48367212030,
-    "native_run": 48367212059,
-    "ui_run": 48367211982,
+    "source_run": 48372459263,
+    "native_run": 48372459456,
+    "ui_run": 48372459280,
     "source_validation": {
-      "status": "success",
-      "jobs": [
-        {
-          "id": 148529309454,
-          "name": "smoke",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148529310040,
-          "name": "windows-alarm-shell",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148529312985,
-          "name": "windows-icon-smoke",
-          "status": "completed",
-          "conclusion": "skipped"
-        }
-      ]
+      "status": "success"
     },
     "native_validation": {
       "jobs": [
         {
-          "id": 148529309371,
+          "id": 148548085419,
           "name": "installed-windows / build",
           "status": "in_progress",
           "conclusion": null
         }
       ]
     },
-    "previous_verified_head": {
-      "head": "0254852661e9fe90afe1a89cea982100bd613062",
-      "workflows": {
-        "success": 20,
-        "total": 20,
-        "pending": 0,
-        "failed": 0,
-        "cancelled": 0
-      },
-      "source_run": 48354193021,
-      "native_run": 48354193010,
-      "native_jobs": [
-        {
-          "id": 148482721293,
-          "name": "installed-windows / build",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148489271048,
-          "name": "installed-windows / native-visual",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148489271151,
-          "name": "installed-windows / upgrade-existing-install",
-          "status": "completed",
-          "conclusion": "success"
-        }
-      ],
-      "status": "exact_source_native_visual_upgrade_verified",
-      "visual_artifact_id": 16311281758,
-      "visual_zip_sha256": "3a9077cdb3aa2282d07d8cd3a14bc66e9d6e9befba339385c4b40bc60fe86aef",
-      "upgrade_artifact_id": 16311736180,
-      "upgrade_zip_sha256": "d50c35afeb1d33d5b82d3e9a004e26a3f8c1594d527f0f1799555b08c29a7072",
-      "setup_sha256": "28938dbe92b81903c29f33d406ed967168f715c261f82f30e61407ddc8a1652a",
-      "installed_executable_sha256": "49aa3d448cbd3b6be24b2c43e23551e2b4946aa2bdc79cc11e0bc74db85ab0b6",
-      "actual_pngs_hash_verified": 7,
-      "actual_visual_review": "Downloaded both exact ZIPs, SHA verified; seven PNGs decoded and visually reviewed; manifest PASS with 36 checkpoints, including real compact alarm schedule dialogs, audio export and conflict preservation, board exact export; auxiliary actual composed captures. Wide dashboard sparse narrow first/affirmation cards, compact About footer near floating controls; not owner acceptance.",
-      "full_profile_restart": {
-        "first_pid": 6140,
-        "second_pid": 7464,
-        "removed": true,
-        "recreated": true,
-        "audio": "PASS",
-        "language": "PASS"
-      },
-      "startup": {
-        "samples": 241,
-        "white": 0,
-        "black": 0,
-        "content": 25,
-        "max_gap_ms": 167
-      },
-      "upgrade": "PASS from stable pinned 3.0.237; 3 existing WebView files byte-preserved before launch, synthetic backup through uninstall. Same Setup hash both manifests.",
-      "recovery_store_assertions": 152,
-      "prior_upgrade_obstruction": "a732add4 upgrade job 148475226245 eventually cancelled, not diagnosed; new exact 02548526 upgrade job 148489271151 SUCCESS. No longer a blocker for that SHA."
-    },
-    "previous_failure": {
-      "head": "b0108e89c351ba551bf64aa7ab4e173c2d410630",
-      "native_run": 48360440923,
-      "job": 148517564936,
-      "reason": "Windows PowerShell 5.1 Process.Kill(bool) overload unavailable; prior build succeeded, native visual failed; prior upgrade still in progress at last observation."
-    },
-    "base_observed": "64ab3722131f0a4e1da10c3241dfbdcdea82799f",
     "remaining": [
-      "Exact 235a35cd installed 48367212059: finish actual PowerShell parent/child regression, installed forced-stop recovery, native visual and pinned 3.0.237 upgrade; inspect actual artifacts and hashes. Source and destination preflight successes do not certify this run.",
-      "New preference-only capture uses conservative same-lineage/protected-field comparisons; verify actual default onboarding/settings flow, all remaining device prefs and physical process interruption. Stages preserved without auto-pruning; duplicate archived stage metadata possible after explicit resume. Actual production board confirmation and exit warning dialog not installed-interaction tested.",
-      "CCleaner physical/version/options, actual disk/power loss and authoritative primary/crash interval (save hint is not an acknowledgement), large audio stress, real providers and owner acceptance remain separate. No guarantee for deleting all copies. No release while applicable data gates pending.",
-      "Destination #34 exact 19428f41 2/2 PASS; still draft pending source native and release gates; no publication intent. Preserve Android 0.2.24 and Windows 3.0.237."
+      "Exact #262 source 95ba30bd: finish 48372459456 actual installer/visual/upgrade; review new real board restore safety-point and exit/resume modal checkpoints and inspect ZIP/PNG/upgrade hashes. Source 48372459263 and two other workflows passed; do not transfer prior PASS.",
+      "Integrate #262 only after exact applicable CI and evidence, then exact main Windows source validation intent (not publication) and all current data/release gates; #258 remains open. Distribution #34 and #37 merged; no destination release intent.",
+      "Remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, real accounts/providers and owner acceptance separate. No guarantee of drive failure or all-copy deletion."
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Exclusive source and distribution claims; no external agent or real Windows PC. Current exact source and destination CI observed.",
-    "destination_candidate": {
-      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "19428f418a13560d76d2b213ed43054af472fca1",
-      "status": "draft_preflight_verified_source_native_pending",
-      "workflows": {
-        "success": 2,
-        "total": 2,
-        "pending": 0,
-        "failed": 0,
-        "cancelled": 0
-      },
-      "preflight_run": 48367765930,
-      "independent_verifier_run": 48367765973,
-      "publication_intent": false,
-      "new_release_published": false,
-      "commits_this_granada": [
-        "19428f418a13560d76d2b213ed43054af472fca1"
-      ]
-    }
+    "claims": "Exclusive source/destination; no independent reviewer or live PC. Current exact GitHub CI observed."
   },
   "note": "53%=8/15 integral milestones; prior exact 02548526 CI/installed 20/20 and real artifacts verified; final interruption changes still pending. No release/Android change.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
@@ -232,7 +181,7 @@
   "active_development": {
     "status": "draft_exact_installed_qa_pending",
     "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/259"
+      "https://github.com/michels-lab/michel-s-life/pull/262"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
     "runtime_issue_state": "closed",
@@ -332,45 +281,54 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Exact 235a35cd installed 48367212059: finish actual PowerShell parent/child regression, installed forced-stop recovery, native visual and pinned 3.0.237 upgrade; inspect actual artifacts and hashes. Source and destination preflight successes do not certify this run.",
+  "next_audit": "Exact #262 source 95ba30bd: finish 48372459456 actual installer/visual/upgrade; review new real board restore safety-point and exit/resume modal checkpoints and inspect ZIP/PNG/upgrade hashes. Source 48372459263 and two other workflows passed; do not transfer prior PASS.",
   "active_candidate": {
-    "pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "head": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
+    "pr": "https://github.com/michels-lab/michel-s-life/pull/262",
+    "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
     "status": "draft_exact_installed_qa_pending",
     "progress_percent": 53,
-    "build_run": 48367212059,
+    "build_run": 48372459456,
     "remaining": [
-      "Exact 235a35cd installed 48367212059: finish actual PowerShell parent/child regression, installed forced-stop recovery, native visual and pinned 3.0.237 upgrade; inspect actual artifacts and hashes. Source and destination preflight successes do not certify this run.",
-      "New preference-only capture uses conservative same-lineage/protected-field comparisons; verify actual default onboarding/settings flow, all remaining device prefs and physical process interruption. Stages preserved without auto-pruning; duplicate archived stage metadata possible after explicit resume. Actual production board confirmation and exit warning dialog not installed-interaction tested.",
-      "CCleaner physical/version/options, actual disk/power loss and authoritative primary/crash interval (save hint is not an acknowledgement), large audio stress, real providers and owner acceptance remain separate. No guarantee for deleting all copies. No release while applicable data gates pending.",
-      "Destination #34 exact 19428f41 2/2 PASS; still draft pending source native and release gates; no publication intent. Preserve Android 0.2.24 and Windows 3.0.237."
+      "Exact #262 source 95ba30bd: finish 48372459456 actual installer/visual/upgrade; review new real board restore safety-point and exit/resume modal checkpoints and inspect ZIP/PNG/upgrade hashes. Source 48372459263 and two other workflows passed; do not transfer prior PASS.",
+      "Integrate #262 only after exact applicable CI and evidence, then exact main Windows source validation intent (not publication) and all current data/release gates; #258 remains open. Distribution #34 and #37 merged; no destination release intent.",
+      "Remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, real accounts/providers and owner acceptance separate. No guarantee of drive failure or all-copy deletion."
     ],
     "latest_ci_observed": {
-      "success": 17,
-      "total": 20,
+      "success": 3,
+      "total": 6,
       "pending": 3,
       "failed": 0,
       "cancelled": 0
     },
     "new_release_published": false,
     "destination_candidate": {
-      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "19428f418a13560d76d2b213ed43054af472fca1",
-      "status": "draft_preflight_verified_source_native_pending",
+      "pr": 37,
+      "head": "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
+      "merge_sha": "e1ec57ae4df30cd7a7eea91136398ff7f0736b18",
+      "preflight_run": 48372696471,
+      "independent_verifier_run": 48372696524,
       "workflows": {
         "success": 2,
         "total": 2,
         "pending": 0,
-        "failed": 0,
-        "cancelled": 0
+        "failed": 0
       },
-      "preflight_run": 48367765930,
-      "independent_verifier_run": 48367765973,
+      "status": "merged_gate_source_native_pending",
+      "previous": {
+        "pr": 34,
+        "head": "19428f418a13560d76d2b213ed43054af472fca1",
+        "merge_sha": "94e8126cc44607a8ca48d3922206104bdca7367c",
+        "workflows": {
+          "success": 2,
+          "total": 2
+        },
+        "runs": [
+          48367765930,
+          48367765973
+        ]
+      },
       "publication_intent": false,
-      "new_release_published": false,
-      "commits_this_granada": [
-        "19428f418a13560d76d2b213ed43054af472fca1"
-      ]
+      "new_release_published": false
     },
     "previous_exact_installed_evidence": {
       "head": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
@@ -428,91 +386,34 @@
       "limit": "Before semantic boot guard; not proof of final installed restart"
     },
     "source_validation": {
-      "status": "success",
-      "jobs": [
-        {
-          "id": 148529309454,
-          "name": "smoke",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148529310040,
-          "name": "windows-alarm-shell",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148529312985,
-          "name": "windows-icon-smoke",
-          "status": "completed",
-          "conclusion": "skipped"
-        }
-      ]
+      "status": "success"
     },
     "previous_verified_head": {
-      "head": "0254852661e9fe90afe1a89cea982100bd613062",
+      "head": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
+      "pr": 259,
+      "merge_sha": "3a8cef303ac1fe8c770729bb31b948073f268163",
       "workflows": {
         "success": 20,
-        "total": 20,
-        "pending": 0,
-        "failed": 0,
-        "cancelled": 0
+        "total": 20
       },
-      "source_run": 48354193021,
-      "native_run": 48354193010,
-      "native_jobs": [
-        {
-          "id": 148482721293,
-          "name": "installed-windows / build",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148489271048,
-          "name": "installed-windows / native-visual",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148489271151,
-          "name": "installed-windows / upgrade-existing-install",
-          "status": "completed",
-          "conclusion": "success"
-        }
-      ],
-      "status": "exact_source_native_visual_upgrade_verified",
-      "visual_artifact_id": 16311281758,
-      "visual_zip_sha256": "3a9077cdb3aa2282d07d8cd3a14bc66e9d6e9befba339385c4b40bc60fe86aef",
-      "upgrade_artifact_id": 16311736180,
-      "upgrade_zip_sha256": "d50c35afeb1d33d5b82d3e9a004e26a3f8c1594d527f0f1799555b08c29a7072",
-      "setup_sha256": "28938dbe92b81903c29f33d406ed967168f715c261f82f30e61407ddc8a1652a",
-      "installed_executable_sha256": "49aa3d448cbd3b6be24b2c43e23551e2b4946aa2bdc79cc11e0bc74db85ab0b6",
-      "actual_pngs_hash_verified": 7,
-      "actual_visual_review": "Downloaded both exact ZIPs, SHA verified; seven PNGs decoded and visually reviewed; manifest PASS with 36 checkpoints, including real compact alarm schedule dialogs, audio export and conflict preservation, board exact export; auxiliary actual composed captures. Wide dashboard sparse narrow first/affirmation cards, compact About footer near floating controls; not owner acceptance.",
-      "full_profile_restart": {
-        "first_pid": 6140,
-        "second_pid": 7464,
-        "removed": true,
-        "recreated": true,
-        "audio": "PASS",
-        "language": "PASS"
-      },
-      "startup": {
-        "samples": 241,
-        "white": 0,
-        "black": 0,
-        "content": 25,
-        "max_gap_ms": 167
-      },
-      "upgrade": "PASS from stable pinned 3.0.237; 3 existing WebView files byte-preserved before launch, synthetic backup through uninstall. Same Setup hash both manifests.",
-      "recovery_store_assertions": 152,
-      "prior_upgrade_obstruction": "a732add4 upgrade job 148475226245 eventually cancelled, not diagnosed; new exact 02548526 upgrade job 148489271151 SUCCESS. No longer a blocker for that SHA."
+      "native_run": 48367212059,
+      "build_job": 148529309371,
+      "visual_job": 148532695445,
+      "upgrade_job": 148532695259,
+      "native_checks": 39,
+      "upgrade_checks": 7,
+      "pngs_verified": 7,
+      "visual_artifact": 16315183392,
+      "visual_zip_sha256": "ba41977f89f14c1e1e085f305d83634aaf15a08d447a6e1739b48c21fd2fab2e",
+      "upgrade_artifact": 16313919612,
+      "upgrade_zip_sha256": "c7ddf1c07a96a2b840da4fe5fa2616126ee2fb099ce632402a2b4cff49335910",
+      "receipt": "https://github.com/michels-lab/michel-s-life/pull/259#issuecomment-7560934993",
+      "merge_delta": "only four progress/log docs; actual source unchanged from tested candidate"
     },
     "native_validation": {
       "jobs": [
         {
-          "id": 148529309371,
+          "id": 148548085419,
           "name": "installed-windows / build",
           "status": "in_progress",
           "conclusion": null
@@ -3913,6 +3814,178 @@
       "new_release_published": false,
       "commits_this_granada": [
         "18a0e4dd3b3736cb579244391b091efae809afc6"
+      ]
+    }
+  },
+  "previous_granada_powershell_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_installed_qa_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 50,
+    "changed_files": 45,
+    "additions": 4661,
+    "deletions": 119,
+    "commits_this_granada": [
+      "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
+      "19428f418a13560d76d2b213ed43054af472fca1"
+    ],
+    "issues": [
+      258,
+      251,
+      253,
+      224
+    ],
+    "deliverables": [
+      "Fix native forced-stop runner for Windows PowerShell 5.1 using PID/path-bound taskkill /T /F and verify exit of observed same-identity descendants before removing only the synthetic WebView2 profile. Preserve interruption manifest contract.",
+      "Executable synthetic parent/child process fixture rejects mismatched PID/path and exited root; same Windows PowerShell process test added as mandatory exact native job step; source static assertions reject obsolete Kill(bool) API.",
+      "Distribution source_gates for 3.0.238 requires exactly one completed successful named process-tree regression step; seven negative cases and backward-compatible 3.0.236/237 fixtures.",
+      "Reconcile both draft PRs against nonoverlapping current main governance-only deltas without overwriting other agents."
+    ],
+    "latest_ci_observed": {
+      "success": 17,
+      "total": 20,
+      "pending": 3,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48367212030,
+    "native_run": 48367212059,
+    "ui_run": 48367211982,
+    "source_validation": {
+      "status": "success",
+      "jobs": [
+        {
+          "id": 148529309454,
+          "name": "smoke",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148529310040,
+          "name": "windows-alarm-shell",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148529312985,
+          "name": "windows-icon-smoke",
+          "status": "completed",
+          "conclusion": "skipped"
+        }
+      ]
+    },
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148529309371,
+          "name": "installed-windows / build",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
+    },
+    "previous_verified_head": {
+      "head": "0254852661e9fe90afe1a89cea982100bd613062",
+      "workflows": {
+        "success": 20,
+        "total": 20,
+        "pending": 0,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "source_run": 48354193021,
+      "native_run": 48354193010,
+      "native_jobs": [
+        {
+          "id": 148482721293,
+          "name": "installed-windows / build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148489271048,
+          "name": "installed-windows / native-visual",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148489271151,
+          "name": "installed-windows / upgrade-existing-install",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "status": "exact_source_native_visual_upgrade_verified",
+      "visual_artifact_id": 16311281758,
+      "visual_zip_sha256": "3a9077cdb3aa2282d07d8cd3a14bc66e9d6e9befba339385c4b40bc60fe86aef",
+      "upgrade_artifact_id": 16311736180,
+      "upgrade_zip_sha256": "d50c35afeb1d33d5b82d3e9a004e26a3f8c1594d527f0f1799555b08c29a7072",
+      "setup_sha256": "28938dbe92b81903c29f33d406ed967168f715c261f82f30e61407ddc8a1652a",
+      "installed_executable_sha256": "49aa3d448cbd3b6be24b2c43e23551e2b4946aa2bdc79cc11e0bc74db85ab0b6",
+      "actual_pngs_hash_verified": 7,
+      "actual_visual_review": "Downloaded both exact ZIPs, SHA verified; seven PNGs decoded and visually reviewed; manifest PASS with 36 checkpoints, including real compact alarm schedule dialogs, audio export and conflict preservation, board exact export; auxiliary actual composed captures. Wide dashboard sparse narrow first/affirmation cards, compact About footer near floating controls; not owner acceptance.",
+      "full_profile_restart": {
+        "first_pid": 6140,
+        "second_pid": 7464,
+        "removed": true,
+        "recreated": true,
+        "audio": "PASS",
+        "language": "PASS"
+      },
+      "startup": {
+        "samples": 241,
+        "white": 0,
+        "black": 0,
+        "content": 25,
+        "max_gap_ms": 167
+      },
+      "upgrade": "PASS from stable pinned 3.0.237; 3 existing WebView files byte-preserved before launch, synthetic backup through uninstall. Same Setup hash both manifests.",
+      "recovery_store_assertions": 152,
+      "prior_upgrade_obstruction": "a732add4 upgrade job 148475226245 eventually cancelled, not diagnosed; new exact 02548526 upgrade job 148489271151 SUCCESS. No longer a blocker for that SHA."
+    },
+    "previous_failure": {
+      "head": "b0108e89c351ba551bf64aa7ab4e173c2d410630",
+      "native_run": 48360440923,
+      "job": 148517564936,
+      "reason": "Windows PowerShell 5.1 Process.Kill(bool) overload unavailable; prior build succeeded, native visual failed; prior upgrade still in progress at last observation."
+    },
+    "base_observed": "64ab3722131f0a4e1da10c3241dfbdcdea82799f",
+    "remaining": [
+      "Exact 235a35cd installed 48367212059: finish actual PowerShell parent/child regression, installed forced-stop recovery, native visual and pinned 3.0.237 upgrade; inspect actual artifacts and hashes. Source and destination preflight successes do not certify this run.",
+      "New preference-only capture uses conservative same-lineage/protected-field comparisons; verify actual default onboarding/settings flow, all remaining device prefs and physical process interruption. Stages preserved without auto-pruning; duplicate archived stage metadata possible after explicit resume. Actual production board confirmation and exit warning dialog not installed-interaction tested.",
+      "CCleaner physical/version/options, actual disk/power loss and authoritative primary/crash interval (save hint is not an acknowledgement), large audio stress, real providers and owner acceptance remain separate. No guarantee for deleting all copies. No release while applicable data gates pending.",
+      "Destination #34 exact 19428f41 2/2 PASS; still draft pending source native and release gates; no publication intent. Preserve Android 0.2.24 and Windows 3.0.237."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Exclusive source and distribution claims; no external agent or real Windows PC. Current exact source and destination CI observed.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "19428f418a13560d76d2b213ed43054af472fca1",
+      "status": "draft_preflight_verified_source_native_pending",
+      "workflows": {
+        "success": 2,
+        "total": 2,
+        "pending": 0,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "preflight_run": 48367765930,
+      "independent_verifier_run": 48367765973,
+      "publication_intent": false,
+      "new_release_published": false,
+      "commits_this_granada": [
+        "19428f418a13560d76d2b213ed43054af472fca1"
       ]
     }
   }

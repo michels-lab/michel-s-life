@@ -27,6 +27,10 @@ Michel explicitly prioritizes a dependable Windows desktop release before furthe
 
 ---
 
+## Desarrollo Windows 3.0.238 — integrado parcialmente, no publicado (9-dic-2026)
+
+[#259](https://github.com/michels-lab/michel-s-life/pull/259) integrado después de 20/20 workflows exactos y tres jobs instalados PASS. Incluye arranque/marca, mini Focus y recuperación local independiente del perfil. [Auditoría P0 #258](docs/audit/2026-12-09-windows-durable-recovery.md). [#262](https://github.com/michels-lab/michel-s-life/pull/262) amplía QA de confirmaciones y respaldo previo real; instalador exacto pendiente. Los gates de destino #34/#37 se integraron; no existe nueva release. La estable Windows sigue siendo 3.0.237 y Android 0.2.24 permanece suspendido.
+
 ## Desarrollo activo — Granada 24-nov-2026 (NO publicado)
 
 **24-nov: causa raíz reproducida y corregida en candidato.** El limpiador histórico `v153-no-coins-english-cleanup-script` reescribía todas las hojas DOM, incluso scripts, eliminando espacios/monedas. Reproduce exactamente 4 tamaños de código alterado del CI de #168. Se limita a UI de badges, excluye fuente, estilos y contenido editable y conserva XP; se agrega regresión de ejecución. También se incorpora [PR #234](https://github.com/michels-lab/michel-s-life/pull/234) (diez nuevos tonos de alarma), se corrige preflight `versionCode 23` y se mantienen gates exactos. Ningún nuevo release hasta CI y firma/publicación verificadas.
