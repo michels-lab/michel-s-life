@@ -78,7 +78,10 @@ class RecoveryContract(unittest.TestCase):
   self.assertGreaterEqual(alarm_restore.count('epoch!=_documentEpoch'),5)
   resume=bridge.split('internal async Task ResumeCopiesAsync',1)[1]
   self.assertIn('confirmedEpoch!=_documentEpoch',resume)
-  for cp in ('native-device-alarm-recovery-disabled-and-reloaded',):
+  self.assertIn('_alarms.ReadCopyAsync(copy)',alarm_restore)
+  self.assertIn('RestoreAlarmCopyAsync(copies[list.SelectedIndex],epoch)',bridge)
+  self.assertIn('Directory.Move(dir,archive)',(ROOT/'src/MichelsLife/DeviceAlarmRecoveryStore.cs').read_text())
+  for cp in ('native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent'):
    self.assertIn(cp,probe)
    self.assertIn(cp,runner)
 if __name__=='__main__':unittest.main()

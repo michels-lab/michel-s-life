@@ -85,6 +85,50 @@ internal sealed class DeviceAlarmRecoveryStore
         return await File.ReadAllTextAsync(path);
     }
     internal async Task<string> ReadAsync(bool previous=false)=>Unpack(await ReadPacked(PathFor(previous?"previous.json":"latest.json")));
+    internal sealed record Copy(string? Archive,string Generation,DateTime Saved);
+    private string CopyPath(string? archive,string generation)
+    {
+        if(generation is not ("latest.json" or "previous.json" or "before-merge.json")||
+            (archive is null&&generation=="before-merge.json"))throw new InvalidDataException("Alarm copy generation");
+        if(archive is null)return PathFor(generation);
+        if(!Regex.IsMatch(archive,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z"))
+            throw new InvalidDataException("Alarm archive identity");
+        string directory=PathFor(archive);
+        string path=Path.Combine(directory,generation);
+        if((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Alarm archive file redirected");
+        return path;
+    }
+    internal IReadOnlyList<Copy> ListCopies()
+    {
+        var copies=new List<Copy>();
+        void Add(string? archive,string name)
+        {
+            string path=CopyPath(archive,name);
+            if(File.Exists(path))copies.Add(new Copy(archive,name,File.GetLastWriteTimeUtc(path)));
+        }
+        Add(null,"latest.json");Add(null,"previous.json");
+        if(Directory.Exists(_root))
+            foreach(string directory in Directory.EnumerateDirectories(_root,"preserved-*").OrderByDescending(x=>x,StringComparer.Ordinal))
+            {
+                string archive=Path.GetFileName(directory);
+                if(!Regex.IsMatch(archive,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z")||
+                    File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))continue;
+                foreach(string name in new[]{"latest.json","previous.json","before-merge.json"})
+                {
+                    try{Add(archive,name);}catch(InvalidDataException){/* redirected entry is never offered */}
+                }
+            }
+        return copies;
+    }
+    internal async Task<string> ReadCopyAsync(Copy copy)
+    {
+        string path=CopyPath(copy.Archive,copy.Generation);
+        if(!File.Exists(path)||File.GetLastWriteTimeUtc(path)!=copy.Saved)throw new IOException("Alarm copy changed");
+        string payload=Unpack(await ReadPacked(path));
+        if(File.GetLastWriteTimeUtc(path)!=copy.Saved)throw new IOException("Alarm copy changed during read");
+        return payload;
+    }
     internal async Task CaptureAsync(string? raw,bool missingAtBoot)
     {
         bool existing=Exists()||Exists(true);
@@ -108,7 +152,9 @@ internal sealed class DeviceAlarmRecoveryStore
     internal async Task<string> PreserveAsync(string current)
     {
         Validate(current);Hold();
-        string dir=PathFor("preserved-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N"));
+        string suffix=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
+        string archive=PathFor("preserved-"+suffix);
+        string dir=PathFor(".preserving-"+suffix);
         Directory.CreateDirectory(dir);
         await VerifiedBackupFile.WriteAsync(Path.Combine(dir,"before-merge.json"),Pack(current),overwrite:false);
         foreach(string name in new[]{"latest.json","previous.json"})
@@ -116,14 +162,19 @@ internal sealed class DeviceAlarmRecoveryStore
             string source=PathFor(name);
             if(!File.Exists(source))continue;
             string destination=Path.Combine(dir,name);
+            DateTime originalSaved=File.GetLastWriteTimeUtc(source);
             await using var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read);
             await using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {await input.CopyToAsync(output);await output.FlushAsync();output.Flush(true);}
             input.Position=0;byte[] expected=await SHA256.HashDataAsync(input);
             byte[] actual;await using(var output=File.OpenRead(destination))actual=await SHA256.HashDataAsync(output);
             if(!CryptographicOperations.FixedTimeEquals(expected,actual))throw new IOException("Alarm archive verification failed");
+            File.SetLastWriteTimeUtc(destination,originalSaved);
         }
-        return dir;
+        // Publish only complete, verified archives. An interrupted staging
+        // directory is retained but cannot be selected as a completed backup.
+        Directory.Move(dir,archive);
+        return archive;
     }
     // The WebView result is not the authority for what a restore may change.
     // Verify the exact ordered union: existing records unchanged, only missing

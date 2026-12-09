@@ -180,6 +180,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             return;
         }
         string chosenScope=_scope;
+        long confirmedEpoch=_documentEpoch;
         _selecting=true;
         try
         {
@@ -212,7 +213,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             var action=dialog.ShowDialog(owner);
             if(action is not (DialogResult.OK or DialogResult.Retry)||list.SelectedIndex<0)return;
             var selected=copies[list.SelectedIndex];
-            long confirmedEpoch=_documentEpoch;
+            if(confirmedEpoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
             if(action==DialogResult.Retry)
             {
                 using var save=new SaveFileDialog {Title="Exportar copia personal / Export personal backup",
@@ -250,14 +251,30 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _selecting=true;long epoch=_documentEpoch;
         try
         {
-            bool latest=_alarms.Exists(),previous=_alarms.Exists(true);
-            if(!latest&&!previous)
+            var copies=_alarms.ListCopies();
+            if(copies.Count==0)
             {MessageBox.Show(owner,"No hay copias de alarmas locales. / No local alarm copies.","Michel’s Life");return;}
-            var choice=MessageBox.Show(owner,
-                "Recuperar alarmas del dispositivo sin reemplazar las actuales. Las importadas estarán desactivadas. Sí: última; No: anterior. / Restore missing device alarms disabled. Yes: latest; No: previous.",
-                "Michel’s Life · Alarmas / Alarms",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Warning);
-            if(choice==DialogResult.Cancel)return;
-            if(!await RestoreAlarmCopyAsync(choice==DialogResult.No,epoch))
+            using var dialog=new Form {Text="Michel’s Life · Alarmas / Alarms",StartPosition=FormStartPosition.CenterParent,
+                ClientSize=new System.Drawing.Size(570,330),MinimumSize=new System.Drawing.Size(420,250),
+                AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
+            var label=new Label {Text="Elige una copia de este dispositivo. Las alarmas actuales no se reemplazan; las recuperadas estarán desactivadas. / Choose a device copy. Existing alarms stay unchanged; recovered alarms are disabled.",
+                Dock=DockStyle.Top,Height=65,Padding=new Padding(8)};
+            var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
+            foreach(var copy in copies)
+            {
+                string kind=copy.Archive is null?"Actual / Current":"Preservada / Preserved";
+                string generation=copy.Generation switch {"latest.json"=>"Última / Latest","previous.json"=>"Anterior / Previous",_=>"Antes de combinar / Before merge"};
+                list.Items.Add($"{kind} · {generation} · {copy.Saved.ToLocalTime():g}");
+            }
+            var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4)};
+            var cancel=new Button {Text="Cancelar / Cancel",AutoSize=true,DialogResult=DialogResult.Cancel};
+            var select=new Button {Text="Recuperar / Recover",AutoSize=true,DialogResult=DialogResult.OK,Enabled=false};
+            list.SelectedIndexChanged+=(_,_)=>select.Enabled=list.SelectedIndex>=0;
+            buttons.Controls.Add(cancel);buttons.Controls.Add(select);
+            dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
+            dialog.AcceptButton=select;dialog.CancelButton=cancel;
+            if(dialog.ShowDialog(owner)!=DialogResult.OK||list.SelectedIndex<0)return;
+            if(!await RestoreAlarmCopyAsync(copies[list.SelectedIndex],epoch))
                 throw new InvalidOperationException("Alarm merge not confirmed");
             MessageBox.Show(owner,"Copias preservadas. Revisa las alarmas recuperadas antes de activarlas. / Copies preserved. Review restored alarms before enabling.","Michel’s Life");
         }
@@ -266,7 +283,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     }
     // UI calls this only after explicit confirmation. The installed synthetic
     // probe exercises exactly this method without approving a real user dialog.
-    internal async Task<bool> RestoreAlarmCopyAsync(bool previous,long? confirmedEpoch=null)
+    internal Task<bool> RestoreAlarmCopyAsync(bool previous,long? confirmedEpoch=null)
+    {
+        if(_alarms is null)return Task.FromResult(false);
+        var copy=_alarms.ListCopies().FirstOrDefault(x=>x.Archive is null&&x.Generation==(previous?"previous.json":"latest.json"));
+        return copy is null?Task.FromResult(false):RestoreAlarmCopyAsync(copy,confirmedEpoch);
+    }
+    internal async Task<bool> RestoreAlarmCopyAsync(DeviceAlarmRecoveryStore.Copy copy,long? confirmedEpoch=null)
     {
         if(_alarms is null||_busy||_disposed||_navigationId.HasValue||!Local())return false;
         long epoch=confirmedEpoch??_documentEpoch;
@@ -274,7 +297,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         bool wasSelecting=_selecting;_selecting=true;
         try
         {
-            string selected=await _alarms.ReadAsync(previous);
+            string selected=await _alarms.ReadCopyAsync(copy);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             string raw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
             using var doc=JsonDocument.Parse(raw);

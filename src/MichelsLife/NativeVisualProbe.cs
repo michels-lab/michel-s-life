@@ -235,6 +235,12 @@ internal static class NativeVisualProbe
         string ids=JsonSerializer.Serialize(originalAlarms.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()));
         string alarmProof="(()=>{const expected="+ids+";const rows=window.MichelsLifeAlarms?.records?.()||[];return rows.length===expected.length&&expected.every(id=>rows.some(x=>x.id===id&&!x.enabled));})()";
         await Require(core,alarmProof,"Recovered alarm schedule not applied");
+        var preservedAlarm=alarmStore.ListCopies().FirstOrDefault(x=>x.Archive is not null&&x.Generation=="latest.json");
+        if(preservedAlarm is null||await alarmStore.ReadCopyAsync(preservedAlarm)!=alarmsBefore||
+            !await checkpoint.RestoreAlarmCopyAsync(preservedAlarm))
+            throw new InvalidOperationException("Preserved alarm generation not recoverable");
+        await Require(core,alarmProof,"Repeated archived alarm recovery duplicated or enabled a schedule");
+        checks.Add("native-device-alarm-archive-recovery-idempotent");
         // The real shared-storage policy restores only the isolated fixture.
         // Do not claim the production confirmation/backup bridge was exercised.
         string payload=JsonSerializer.Serialize(latest);

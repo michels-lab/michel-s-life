@@ -121,6 +121,17 @@ try{
  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two"),"profile loss freezes device alarm copies across restart");
  var archive=await alarmRestart.PreserveAsync("[]");
  Check(File.Exists(Path.Combine(archive,"before-merge.json"))&&File.Exists(Path.Combine(archive,"latest.json"))&&File.Exists(Path.Combine(archive,"previous.json")),"alarm merge archives both copies and current schedule");
+ var alarmCopies=alarmRestart.ListCopies();
+ var priorAlarm=alarmCopies.Single(x=>x.Archive==Path.GetFileName(archive)&&x.Generation=="previous.json");
+ var preMerge=alarmCopies.Single(x=>x.Archive==Path.GetFileName(archive)&&x.Generation=="before-merge.json");
+ Check(await alarmRestart.ReadCopyAsync(priorAlarm)==Alarm("one")&&await alarmRestart.ReadCopyAsync(preMerge)=="[]","archived alarms and pre-merge schedule selectable");
+ await Reject(async()=>{_=await alarmRestart.ReadCopyAsync(priorAlarm with {Archive="../outside"});},"alarm archive traversal rejected");
+ await Reject(async()=>{_=await alarmRestart.ReadCopyAsync(priorAlarm with {Generation="../outside.json"});},"alarm generation traversal rejected");
+ try{_=await alarmRestart.ReadCopyAsync(priorAlarm with {Saved=priorAlarm.Saved.AddSeconds(1)});throw new Exception("stale alarm copy accepted");}
+ catch(IOException){Check(true,"alarm selection rejects stale timestamp");}
+ string incomplete=Path.Combine(root,"device-alarms",".preserving-20261209000000-"+Guid.NewGuid().ToString("N"));
+ Directory.CreateDirectory(incomplete);File.Copy(Path.Combine(archive,"latest.json"),Path.Combine(incomplete,"latest.json"));
+ Check(alarmRestart.ListCopies().Count==alarmCopies.Count,"incomplete alarm archive not selectable");
  await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two")),"recovery cannot rearm imported alarm");
  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two"),"unsafe merge retains hold and generation");
  string Union(string left,string right)=>left[..^1]+","+right[1..];
@@ -136,6 +147,7 @@ try{
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(Alarm("new",false),before))),"merge cannot reorder existing alarm");
  await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false));
  Check(!alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false),"verified alarm merge activates new copy only after archive");
+ Check(await alarmRestart.ReadCopyAsync(priorAlarm)==Alarm("one"),"unselected prior archive still recoverable after active generations replaced");
  await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"label\"","\"accessToken\""),false),"alarm recovery rejects arbitrary credential field");
  await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"09:00\"","\"99:99\""),false),"alarm recovery rejects invalid time");
  Check(await alarmRestart.ReadAsync()==Alarm("two",false),"rejected alarms retain prior verified schedule");
