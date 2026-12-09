@@ -1,4 +1,4 @@
-import re,unittest,subprocess,tempfile,sys
+import re,unittest,subprocess,tempfile,sys,json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
@@ -13,7 +13,9 @@ class WindowsVersion(unittest.TestCase):
         self.assertIn('PREVIOUS_VERSIONS = ("3.0.237"',read("tools/bump_frontend_version.py"))
         self.assertIn("LEGACY_APP_VERSIONS=('3.0.237'",read("tools/materialize_host_source.py"))
         upgrade=read("tools/windows_upgrade_smoke.ps1")
-        self.assertIn("'3.0.238'=@{version='3.0.237';tag='v3.0.237';setup='3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0';sidecar='59db6eec47164eb9333b64aece5d88c4173d5ee22e089419f254155f1db57583'}",upgrade)
+        pins=json.loads(read("tools/windows_upgrade_predecessors.json"))
+        self.assertEqual(pins[VERSION],{"version":"3.0.237","tag":"v3.0.237","setup":"3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0","sidecar":"59db6eec47164eb9333b64aece5d88c4173d5ee22e089419f254155f1db57583"})
+        self.assertIn("windows_upgrade_predecessors.json",upgrade)
         self.assertIn("if(-not $priorPins.ContainsKey($Version)){throw",upgrade)
     def test_previous_frontend_transforms_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:

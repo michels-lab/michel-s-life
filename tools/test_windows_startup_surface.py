@@ -48,6 +48,12 @@ class StartupTests(unittest.TestCase):
         self.assertIn("$StartupContentTimeoutSeconds*1000",launch)
         self.assertIn("Test-StartupContentTail -Frames $frames",launch)
         self.assertIn("Get-StartupFrameVerdict -Frames $frames",launch)
+    def test_minimize_is_nonblocking_and_verified(self):
+        launch=read("tools/windows_launch_smoke.ps1")
+        self.assertIn("ShowWindowAsync($originalHandle, 6)",launch)
+        self.assertNotIn("::ShowWindow(",launch)
+        self.assertIn("$minimizeDeadline",launch)
+        self.assertIn("[MlvWindowSmoke]::IsIconic($originalHandle)",launch)
     def test_launch_failures_are_not_overwritten_by_later_success(self):
         wf=read(".github/workflows/release-windows.yml")
         for marker in ("-EvidencePath artifacts/MichelsLife-Portable-launch.txt",

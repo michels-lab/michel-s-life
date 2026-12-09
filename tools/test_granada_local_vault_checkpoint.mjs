@@ -73,11 +73,23 @@ test('native negative acknowledgement and concurrent edit both cancel switch',as
 });
 test('native acknowledgement before actual session swap retains A and no credential inheritance',async()=>{
  const x=fixture();const pending=x.api.preserveBeforeAccountChange(B);x.ack(true);await pending;
+ const assertFresh=await pending;assertFresh();
  x.api.storeSession({access_token:'B-token',user:{id:B}});
  assert.equal(x.data.get(OWNER),B);assert.equal(x.data.has(JOURNAL),false);
  assert.equal(JSON.parse(x.data.get(VAULT+A)).snapshot.state.missions[0].id,'A-only');
  assert.equal(JSON.parse(x.data.get(SESSION)).refresh_token,'');
  assert.doesNotMatch(x.data.get(VAULT+A),/A-token|A-refresh/);
+});
+test('post-ack microtask edits and unpersisted live state prevent switching',async()=>{
+ const x=fixture();const pending=x.api.preserveBeforeAccountChange(B);x.ack(true);
+ const assertFresh=await pending;
+ x.data.set(JOURNAL,'{"private":"late edit"}');
+ assert.throws(()=>assertFresh(),/Account or progress changed/);
+ x.ctx.state.xp=19;
+ await assert.rejects(x.api.preserveBeforeAccountChange(B),/live board has not been persisted/);
+ x.ctx.save=()=>x.data.set(BOARD,JSON.stringify(x.ctx.state));
+ const saved=x.api.preserveBeforeAccountChange(B);
+ assert.equal(JSON.parse(x.data.get(BOARD)).xp,19);x.ack(true);(await saved)();
 });
 test('signout without native acknowledgement preserves data and inconsistent ownership cannot become guest',async()=>{
  const x=fixture();const pending=x.api.signOutLocal();x.ack(false);await assert.rejects(pending,/Local recovery could not be verified/);
