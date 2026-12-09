@@ -59,7 +59,7 @@ class StartupTests(unittest.TestCase):
         for marker in ("-EvidencePath artifacts/MichelsLife-Portable-launch.txt",
                        "-EvidencePath artifacts/MichelsLife-Installed-launch.txt",
                        "-RequireCleanStartup",
-                       '-OutputDir artifacts/windows-upgrade'):
+                       '-OutputDir artifacts/windows-upgrade -PriorInputDir prior-package'):
             end=wf.index(marker)+len(marker)
             self.assertTrue(wf[end:].lstrip().startswith("if ($LASTEXITCODE -ne 0)"), marker)
         old=wf.replace("if ($LASTEXITCODE -ne 0) { throw 'Cold installed startup sampling failed; native visual probe cannot override it.' }","")
