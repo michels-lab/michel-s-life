@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #259: repaired WebView serialization integrity, explicit corrupt-generation resume, verified scoped export; 55/55 native store assertions. Installed exact gate pending; release held.",
+  "current_phase": "Windows 3.0.238 #259: verified archive selection, fail-closed alarm merge, exact board resume; 77 native store assertions and Windows host build PASS on f23345e0, #34 2/2 PASS. Final reconciled SHA installed QA pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,20 +59,21 @@
     "total": 15,
     "source_status": "draft_exact_ci_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "candidate_sha": "7a7df3f7e822c8a2828c61e376c36007ddb2b006",
+    "candidate_sha": "69e232a96ff47debc4a802b42f7c2987f1ad6fe9",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
     "open_source_prs": 3,
     "open_issues": 15,
-    "source_commits": 16,
-    "changed_files": 33,
-    "additions": 1279,
-    "deletions": 67,
+    "source_commits": 23,
+    "changed_files": 37,
+    "additions": 1867,
+    "deletions": 76,
     "commits_this_granada": [
-      "5fe983a2998aef930e2b42bd591b3d72afbca8f2",
-      "341f661fac432566704fcf9d491c30bd9bf625d9",
-      "7a7df3f7e822c8a2828c61e376c36007ddb2b006"
+      "fce19270c9498eef8696b10f13ef1e4b9d74b164",
+      "327160771eba6e795e06e8473717a12c56362e3c",
+      "f23345e0864a8443241eeb3fb4c190e0de1d607e",
+      "69e232a96ff47debc4a802b42f7c2987f1ad6fe9"
     ],
     "issues": [
       258,
@@ -81,100 +82,68 @@
       224
     ],
     "deliverables": [
-      "Serialize checkpoint once in JavaScript and validate exact structural equality independent of property order and numeric representation, retaining conflict and credential rejection",
-      "Explicit resume verifies and archives all old bytes, then promotes current validated board and retains valid prior generation; review marker survives incomplete promotion",
-      "Mark corruption for review without profile loss; scoped verified portable export of archived or active generations to user-chosen new file, no overwrite"
+      "Independent native validation of disabled-only alarm union, preserved existing IDs and exact persisted schedule; reject stale document.",
+      "Expose verified archived alarm generations and pre-merge copies in selector, exclude incomplete staging, preserve file timestamps, repeat recovery without duplicate/active alarms.",
+      "Bind board resume to exact confirmed live snapshot and document epoch, reject changed board; installed probe for archive survival and next generation rotation/reload.",
+      "Destination #34 requires three new exact native checkpoints and rejects prior manifests; current main governance reconciled into #259."
     ],
     "latest_ci_observed": {
-      "success": 10,
-      "total": 18,
-      "pending": 8,
+      "success": 2,
+      "total": 20,
+      "pending": 18,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48305608763,
-    "native_run": 48305608767,
-    "ui_run": 48305608841,
-    "restore_run": 48305609121,
-    "recovery_store_assertions": 55,
-    "prior_diagnostic": {
-      "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
-      "workflows": {
-        "success": 19,
-        "total": 20,
-        "failed": 1
-      },
-      "native_run": 48302105031,
-      "native_visual_job": 148299474412,
-      "build": "success",
-      "upgrade": "success",
-      "visual": "failure",
-      "failure": "Native checkpoint flush: conflicting-board",
-      "assertions": 36
+    "source_run": 48314966802,
+    "native_run": 48314966733,
+    "ui_run": 48314966533,
+    "base_reconciled": "4cffb467217b11d43a153e8ae2553b65d2d05c3a",
+    "intermediate_evidence": {
+      "head": "f23345e0864a8443241eeb3fb4c190e0de1d607e",
+      "source_run": 48314315370,
+      "smoke_job": 148339498229,
+      "native_store_job": 148339499032,
+      "recovery_store_assertions": 77,
+      "host_build": "success",
+      "source_result": "success",
+      "limit": "prior to nonoverlapping main merge; not exact final installed evidence"
     },
-    "intermediate_evidence": [
-      {
-        "head": "5fe983a2998aef930e2b42bd591b3d72afbca8f2",
-        "source_run": 48305234152,
-        "assertions": 42,
-        "native_run": 48305234601,
-        "jobs": [
-          {
-            "name": "installed-windows / build",
-            "id": 148307778893,
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "name": "installed-windows / upgrade-existing-install",
-            "id": 148309934267,
-            "status": "in_progress",
-            "conclusion": null
-          },
-          {
-            "name": "installed-windows / native-visual",
-            "id": 148309934274,
-            "status": "queued",
-            "conclusion": null
-          }
-        ]
-      },
-      {
-        "head": "341f661fac432566704fcf9d491c30bd9bf625d9",
-        "source_run": 48305350550,
-        "assertions": 50
-      }
-    ],
+    "prior_native": {
+      "head": "1f9df81b1d5f1e4ab4849dfcaaa9091bba75bb77",
+      "run": 48308279909,
+      "build": "success",
+      "visual": "success",
+      "upgrade": "cancelled"
+    },
     "remaining": [
-      "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
-      "Full profile deletion and process restart, confirmed native restore UI and explicit resume across restart; real CCleaner not tested",
-      "Authoritative durable storage, device-local alarms/preferences and personal IndexedDB audio not migrated; periodic crash window remains",
-      "Destination #34 exact draft CI 2/2 PASS; no intent; integrate only after applicable source/P0 gates",
-      "Physical Windows, live provider acceptance; Android suspended"
+      "Verify final exact source, installed visual/upgrade and archive/resume checkpoints; inspect actual native screenshots and exact artifact digests before integration.",
+      "Full WebView2 profile folder removal plus process restart, production confirmation UI, real CCleaner and physical Windows remain unverified.",
+      "Personal IndexedDB audio, other device-local preferences, authoritative independent state and periodic crash window remain unresolved; live provider/owner acceptance pending.",
+      "Destination #34 exact 2/2 PASS; integrate only after applicable source/P0 gates. No release intent. Android suspended."
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Checked live central ledger; no active Life claim. No local git/claim CLI due DNS and no checkout; no independent analyst log found in live target tree. No external agents.",
+    "claims": "Exclusive source claim acquired via canonical ledger, no destination collision checked; dependency updated in existing #34; no separate tracked destination recovery task. Claim will be released with structured handoff. Git DNS unavailable, no local .NET/Windows; no external agents.",
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "head": "a22fae1d785ae1b5987cdae1bd574f31c5e91fee",
       "status": "draft_ci_verified_no_release_intent",
       "workflows": {
         "success": 2,
         "total": 2
       },
-      "preflight_run": 48301344034,
-      "independent_verifier_run": 48301344033,
-      "commits": [
-        "3b79de579abcd1a99c013b630709a4e2e97623f9",
-        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
-      ],
-      "files": 5,
+      "preflight_run": 48314753885,
+      "independent_verifier_run": 48314753937,
+      "preflight_test_executions": 82,
+      "independent_test_executions": 24,
       "publication_intent": false,
-      "new_release_published": false
+      "new_release_published": false,
+      "commits_this_granada": [
+        "a22fae1d785ae1b5987cdae1bd574f31c5e91fee"
+      ]
     }
   },
-  "note": "53%=8/15 integral acceptance milestones, no increment for candidate-only work. Windows stable 3.0.237, Android preserved.",
+  "note": "53%=8/15 integral acceptance milestones; candidate-only changes and earlier-SHA tests do not promote milestones. Windows stable 3.0.237, Android preserved.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
@@ -283,45 +252,44 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
+  "next_audit": "Verify final exact source, installed visual/upgrade and archive/resume checkpoints; inspect actual native screenshots and exact artifact digests before integration.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "head": "7a7df3f7e822c8a2828c61e376c36007ddb2b006",
+    "head": "69e232a96ff47debc4a802b42f7c2987f1ad6fe9",
     "status": "draft_exact_ci_pending",
     "progress_percent": 53,
-    "build_run": 48305608767,
+    "build_run": 48314966733,
     "remaining": [
-      "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
-      "Full profile deletion and process restart, confirmed native restore UI and explicit resume across restart; real CCleaner not tested",
-      "Authoritative durable storage, device-local alarms/preferences and personal IndexedDB audio not migrated; periodic crash window remains",
-      "Destination #34 exact draft CI 2/2 PASS; no intent; integrate only after applicable source/P0 gates",
-      "Physical Windows, live provider acceptance; Android suspended"
+      "Verify final exact source, installed visual/upgrade and archive/resume checkpoints; inspect actual native screenshots and exact artifact digests before integration.",
+      "Full WebView2 profile folder removal plus process restart, production confirmation UI, real CCleaner and physical Windows remain unverified.",
+      "Personal IndexedDB audio, other device-local preferences, authoritative independent state and periodic crash window remain unresolved; live provider/owner acceptance pending.",
+      "Destination #34 exact 2/2 PASS; integrate only after applicable source/P0 gates. No release intent. Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 10,
-      "total": 18,
-      "pending": 8,
+      "success": 2,
+      "total": 20,
+      "pending": 18,
       "failed": 0,
       "cancelled": 0
     },
     "new_release_published": false,
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "head": "a22fae1d785ae1b5987cdae1bd574f31c5e91fee",
       "status": "draft_ci_verified_no_release_intent",
       "workflows": {
         "success": 2,
         "total": 2
       },
-      "preflight_run": 48301344034,
-      "independent_verifier_run": 48301344033,
-      "commits": [
-        "3b79de579abcd1a99c013b630709a4e2e97623f9",
-        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
-      ],
-      "files": 5,
+      "preflight_run": 48314753885,
+      "independent_verifier_run": 48314753937,
+      "preflight_test_executions": 82,
+      "independent_test_executions": 24,
       "publication_intent": false,
-      "new_release_published": false
+      "new_release_published": false,
+      "commits_this_granada": [
+        "a22fae1d785ae1b5987cdae1bd574f31c5e91fee"
+      ]
     },
     "previous_exact_installed_evidence": {
       "head": "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
@@ -361,7 +329,7 @@
       "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
       "visual_checks_passed": 9
     },
-    "recovery_store_assertions": 55,
+    "recovery_store_assertions": 77,
     "prior_diagnostic": {
       "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
       "workflows": {
@@ -376,6 +344,16 @@
       "visual": "failure",
       "failure": "Native checkpoint flush: conflicting-board",
       "assertions": 36
+    },
+    "intermediate_evidence": {
+      "head": "f23345e0864a8443241eeb3fb4c190e0de1d607e",
+      "source_run": 48314315370,
+      "smoke_job": 148339498229,
+      "native_store_job": 148339499032,
+      "recovery_store_assertions": 77,
+      "host_build": "success",
+      "source_result": "success",
+      "limit": "prior to nonoverlapping main merge; not exact final installed evidence"
     }
   },
   "owner_feedback_4b": {
@@ -2357,6 +2335,129 @@
       },
       "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
       "visual_checks_passed": 9
+    }
+  },
+  "previous_granada_recovery_export_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "7a7df3f7e822c8a2828c61e376c36007ddb2b006",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 16,
+    "changed_files": 33,
+    "additions": 1279,
+    "deletions": 67,
+    "commits_this_granada": [
+      "5fe983a2998aef930e2b42bd591b3d72afbca8f2",
+      "341f661fac432566704fcf9d491c30bd9bf625d9",
+      "7a7df3f7e822c8a2828c61e376c36007ddb2b006"
+    ],
+    "issues": [
+      258,
+      251,
+      253,
+      224
+    ],
+    "deliverables": [
+      "Serialize checkpoint once in JavaScript and validate exact structural equality independent of property order and numeric representation, retaining conflict and credential rejection",
+      "Explicit resume verifies and archives all old bytes, then promotes current validated board and retains valid prior generation; review marker survives incomplete promotion",
+      "Mark corruption for review without profile loss; scoped verified portable export of archived or active generations to user-chosen new file, no overwrite"
+    ],
+    "latest_ci_observed": {
+      "success": 10,
+      "total": 18,
+      "pending": 8,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48305608763,
+    "native_run": 48305608767,
+    "ui_run": 48305608841,
+    "restore_run": 48305609121,
+    "recovery_store_assertions": 55,
+    "prior_diagnostic": {
+      "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "failed": 1
+      },
+      "native_run": 48302105031,
+      "native_visual_job": 148299474412,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "failure": "Native checkpoint flush: conflicting-board",
+      "assertions": 36
+    },
+    "intermediate_evidence": [
+      {
+        "head": "5fe983a2998aef930e2b42bd591b3d72afbca8f2",
+        "source_run": 48305234152,
+        "assertions": 42,
+        "native_run": 48305234601,
+        "jobs": [
+          {
+            "name": "installed-windows / build",
+            "id": 148307778893,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "installed-windows / upgrade-existing-install",
+            "id": 148309934267,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "installed-windows / native-visual",
+            "id": 148309934274,
+            "status": "queued",
+            "conclusion": null
+          }
+        ]
+      },
+      {
+        "head": "341f661fac432566704fcf9d491c30bd9bf625d9",
+        "source_run": 48305350550,
+        "assertions": 50
+      }
+    ],
+    "remaining": [
+      "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
+      "Full profile deletion and process restart, confirmed native restore UI and explicit resume across restart; real CCleaner not tested",
+      "Authoritative durable storage, device-local alarms/preferences and personal IndexedDB audio not migrated; periodic crash window remains",
+      "Destination #34 exact draft CI 2/2 PASS; no intent; integrate only after applicable source/P0 gates",
+      "Physical Windows, live provider acceptance; Android suspended"
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Checked live central ledger; no active Life claim. No local git/claim CLI due DNS and no checkout; no independent analyst log found in live target tree. No external agents.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
+      },
+      "preflight_run": 48301344034,
+      "independent_verifier_run": 48301344033,
+      "commits": [
+        "3b79de579abcd1a99c013b630709a4e2e97623f9",
+        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
+      ],
+      "files": 5,
+      "publication_intent": false,
+      "new_release_published": false
     }
   }
 }
