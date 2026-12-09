@@ -13,6 +13,12 @@ string Snapshot(int xp,string journal="fixture")
 try{
  var store=new WindowsRecoveryStore(root);string a="11111111-1111-1111-1111-111111111111",b="22222222-2222-2222-2222-222222222222";
  Check(await store.SaveAsync(a,Snapshot(1)),"initial account checkpoint");
+ Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"first board write seeds two verified generations");
+ string initialLatest=Path.Combine(store.Folder(a),"latest.checkpoint"),initialPrevious=Path.Combine(store.Folder(a),"previous.checkpoint");
+ DateTime initialSaved=File.GetLastWriteTimeUtc(initialLatest);
+ File.Delete(initialPrevious); // isolated interrupted seed
+ Check(await store.SaveAsync(a,Snapshot(1))&&(await store.ReadAsync(a,true)).Json==Snapshot(1)&&File.GetLastWriteTimeUtc(initialLatest)==initialSaved,
+       "unchanged board heals missing second generation without rotating latest");
  Check(!await store.SaveAsync(a,Snapshot(1)),"unchanged data does not rotate");
  Check(await store.SaveAsync(a,Snapshot(2)),"changed account checkpoint");
  Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"prior generation preserved");
@@ -68,6 +74,20 @@ try{
  Check(!await store.CanCapturePreferencesAsync(preferencesOwner,dropped.ToJsonString()),"preference-only capture cannot drop existing shared key");
  await store.SaveAsync(preferencesOwner,Prefs("#445566",records:1));
  Check(!await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#778899")),"empty board cannot replace prior mission records");
+ string emptyOwner="66666666-6666-6666-6666-666666666666";
+ await store.SaveAsync(emptyOwner,Prefs("#112233"));
+ await store.SaveAsync(emptyOwner,Prefs("#445566"));
+ Check(!await store.CanResumePreferencesAsync(emptyOwner,Prefs("#445566")),"preference resume requires review hold");
+ store.RequireReview(emptyOwner);
+ Check(await store.CanResumePreferencesAsync(emptyOwner,Prefs("#445566"))&&await store.CanResumePreferencesAsync(emptyOwner,Prefs("#778899")),
+       "explicit resume eligible for same verified empty board lineage");
+ Check(!await store.CanResumePreferencesAsync(emptyOwner,Prefs("#778899","2026-03-01T00:00:00Z")),"fresh default lineage cannot unlock held preferences");
+ Check(!await store.CanResumePreferencesAsync(emptyOwner,Prefs("#778899",project:"foreign")),"changed protected record cannot unlock held preferences");
+ Check(!await store.CanResumePreferencesAsync(emptyOwner,dropped.ToJsonString()),"missing shared preference cannot unlock hold");
+ Check(store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#445566"),"eligibility alone does not change review or copies");
+ var emptyArchive=await store.PreserveAndResumeAsync(emptyOwner,Prefs("#778899"));
+ Check(emptyArchive is not null&&!store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#778899")&&
+       (await store.ReadAsync(emptyOwner,true)).Json==Prefs("#445566"),"confirmed preference-only resume keeps earlier generation");
  string onlyStageOwner="44444444-4444-4444-4444-444444444444";
  string onlyStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(store.Folder(onlyStageOwner),"latest.checkpoint"),WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(onlyStageOwner),Snapshot(20)));
  store.RequireReview(onlyStageOwner);
@@ -183,7 +203,13 @@ try{
  string alarmRoot=Path.Combine(root,"device-alarms");
  var device=new DeviceAlarmRecoveryStore(alarmRoot);
  string Alarm(string id,bool enabled=true)=>JsonSerializer.Serialize(new[]{new{id,label="Synthetic alarm",time="09:00",repeat="daily",date="",days=Array.Empty<int>(),sound="gentle",dueAt=0,enabled}});
- await device.CaptureAsync(Alarm("one"),false);await device.CaptureAsync(Alarm("two"),false);
+ await device.CaptureAsync(Alarm("one"),false);
+ Check(await device.ReadAsync(true)==Alarm("one"),"first alarm write seeds two verified generations");
+ string alarmLatest=Path.Combine(alarmRoot,"latest.json");DateTime firstAlarmSaved=File.GetLastWriteTimeUtc(alarmLatest);
+ File.Delete(Path.Combine(alarmRoot,"previous.json")); // isolated interrupted seed
+ await device.CaptureAsync(Alarm("one"),false);
+ Check(await device.ReadAsync(true)==Alarm("one")&&File.GetLastWriteTimeUtc(alarmLatest)==firstAlarmSaved,"unchanged alarms heal second copy without rotating latest");
+ await device.CaptureAsync(Alarm("two"),false);
  Check(await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"device alarm generations verified");
  string alarmStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(alarmRoot,"latest.json"),DeviceAlarmRecoveryStore.Pack(Alarm("three")));
  var interruptedAlarm=device.ListCopies().Single(x=>x.Generation==Path.GetFileName(alarmStage));

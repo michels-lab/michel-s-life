@@ -33,3 +33,22 @@ Exact b0108e89 native-visual job 148517564936 failed after the installed probe b
 ## Phase 9 — real confirmation and verified safety point path
 
 Integrated prior #259 after exact 20/20 and hosted build/visual/upgrade 3/3; 39 native and 7 upgrade checks, two ZIP hashes and seven PNGs reviewed. Source branch now tests actual WinForms board selector at minimum size, cancel and accept the real frontend confirm, and the production createRestorePoint host handler restricted to one armed synthetic local request, exact disposable profile and Backups path. Verify actual written bytes and earlier copies, not a mocked ACK. Production restore point fails on existing destination and verifies final readback. Compact board picker uses two rows; resume and exit warnings default No, and hosted tests drive default No and explicit Yes (exit helper only, not actual exit). Existing second-process canonical synthetic restore remains distinct. New exact source/installed and distribution gates pending; no external/cloud bridge enabled, no real data, no Android or release. Physical cleaner, remaining device preferences, authoritative crash window and provider/owner evidence remain separate.
+
+## Phase 10 — account-safe markers and first-generation resilience
+
+Root cause: v260 read device-wide legacy deletion mirrors after applySnapshot replaced the board; purgeDeletedMissions ran on save/render and could remove a different account's matching mission. v264 carryover dismissal likewise read a global date. These are now canonical board fields only. Original unscoped mirrors remain byte-for-byte, never auto-applied because ownership cannot be established. Canonical v259/v260 state migrates; legacy-only markers may require explicit human reconciliation. Guest stashing and native capture recognize real v30106Projects, v30162StoryChapters, v30162FocusSessions, canonical deletion history and achievements. First board/nonempty alarm checkpoint seeds both copies; unchanged capture heals missing previous without rotating latest or overwriting a valid survivor. Preference-only resume requires reviewed same-scope verified lineage/protected fields. No automatic resume or upload. No Android build requested. Exact QA pending.
+
+### Storage inventory — Windows
+
+| Class | Current writer / location | Recovery and boundary |
+|---|---|---|
+| Board, missions, habits, XP, projects, chapters, Focus history | frontend save / WebView2 LocalStorage vida_rpg_personal_progress_v2 | WindowsRecoveryStore, LocalAppData/MichelsLab/MichelsLife/Recovery, per guest/hashed account; two verified active copies, explicitly reviewed archives and export. Archive retention still pending. |
+| Journal, approved appearance and background collection metadata | shared storage policy / LocalStorage | Same account-scoped native store; approved keys only. |
+| Alarms | personal-alarms.js / LocalStorage michelsLife.alarms.v1 | DeviceAlarmRecoveryStore, two verified active copies, archive/export; restored missing entries disabled. |
+| Imported Focus audio and alarm sound | IndexedDB | DeviceAudioRecoveryStore, verified immutable device-private blobs / alarm generations; never shared/cloud. |
+| Explicit language | i18n.js and NativeDeviceLanguagePreference | DevicePreferences language.json and previous; installer base bound. Corrupt-current recovery remains open. |
+| Account vaults, ownership, review and provider sessions | Supabase LocalStorage, native Google service | Vaults browser-only; tokens excluded from native/shared snapshots; full inactive vault durability pending. |
+| Legacy global deletion/dismissal mirrors | old frontend | Original bytes retained, no auto-read/write; owner unproven. |
+| Derived views/session UI, downloaded updates/runtime | WebView2 cache/session and AppData/MichelsLife/Runtime/Updates | Regenerable; other legacy keys require classification. |
+
+Synthetic tests only; no actual CCleaner, power failure, account/provider or authoritative zero-loss proof.

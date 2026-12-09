@@ -105,7 +105,8 @@ internal sealed class NativeDurableCheckpoint : IDisposable
           // An empty guest or newly created account must not replace a
           // previously nonempty checkpoint after cleaning or sign-out.
           const meaningful=Number(board.xp||0)>0||Number(board.coins||0)>0||
-            ['missions','goals','history','owned','projects','chapters','premiumContracts','contracts'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
+            ['missions','goals','history','owned','achievements','projects','chapters','premiumContracts','contracts','v30162StoryChapters','v30162FocusSessions'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
+            ['v30106Projects','v260DeletedMissionIds','v260DeletedMissionKeys','v259DeletedMissionIds','v259DeletedMissionKeys','deletedMissionIds','deletedMissionKeys'].some(k=>Array.isArray(board.settings?.[k])&&board.settings[k].length>0)||
             (typeof board.settings?.characterName==='string'&&!['','Player'].includes(board.settings.characterName))||
             (!!local['michelsLife.journal.v30184']&&!['{}','[]','null'].includes(local['michelsLife.journal.v30184']));
           const preferencesReady=localStorage.getItem('michelsLife.onboarding.v30200')==='done'||board.settings?.onboardingRequired===false;
@@ -469,10 +470,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         using var doc=JsonDocument.Parse(raw);
         var snapshot=doc.RootElement;
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope||
-            snapshot.ValueKind!=JsonValueKind.Object||snapshot.GetProperty("scope").GetString()!=chosenScope||
-            !snapshot.GetProperty("meaningful").GetBoolean())return null;
+            snapshot.ValueKind!=JsonValueKind.Object||snapshot.GetProperty("scope").GetString()!=chosenScope)return null;
         string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
         WindowsRecoveryStore.Validate(replacement);
+        if(!snapshot.GetProperty("meaningful").GetBoolean()&&
+           (!snapshot.GetProperty("preferencesReady").GetBoolean()||!await _store.CanResumePreferencesAsync(chosenScope,replacement)))return null;
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
         return replacement;
     }
     internal async Task<bool> ResumeConfirmedCopiesAsync(string chosenScope,string expected,long? confirmedEpoch=null)
@@ -503,7 +506,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         try
         {
             string? expected=await ReadResumeSnapshotAsync(chosenScope,confirmedEpoch);
-            if(expected is null||confirmedEpoch!=_documentEpoch)return;
+            if(confirmedEpoch!=_documentEpoch)return;
+            if(expected is null)
+            {
+                MessageBox.Show(owner,"El tablero actual todavía no coincide con una copia verificada. Recupera y revisa tus datos antes de reanudar. / The current board is not ready to resume. Restore and review your data first.",
+                    "Michel’s Life · Recuperación",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
             if(MessageBox.Show(owner,
                 "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
                 "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;

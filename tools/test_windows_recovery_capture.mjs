@@ -132,3 +132,11 @@ test('completed empty board can request preference-only capture without falsely 
  assert.equal(f.read().meaningful,false);assert.equal(f.read().preferencesReady,true);
  assert.equal(fixture({board:{missions:[],xp:0,settings:{onboardingRequired:true}}}).read().preferencesReady,false);
 });
+
+for(const [name,board] of [
+ ['projects',{missions:[],xp:0,settings:{v30106Projects:[{id:'project'}]}}],
+ ['Story',{missions:[],xp:0,v30162StoryChapters:[{id:'chapter'}]}],
+ ['Focus history',{missions:[],xp:0,v30162FocusSessions:[{id:'focus'}]}],
+ ['deletion history',{missions:[],xp:0,settings:{v260DeletedMissionIds:['deleted']}}],
+ ['achievements',{missions:[],xp:0,achievements:[{id:'achievement'}]}]
+])test(name+' alone is meaningful durable board data',()=>assert.equal(fixture({board}).read().meaningful,true));

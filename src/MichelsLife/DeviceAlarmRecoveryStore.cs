@@ -173,12 +173,33 @@ internal sealed class DeviceAlarmRecoveryStore
         try
         {
             if(File.Exists(previous))Unpack(await ReadPacked(previous));
-            if(File.Exists(latest)){old=await ReadPacked(latest);if(Unpack(old)==raw)return;}
+            if(File.Exists(latest))
+            {
+                old=await ReadPacked(latest);
+                if(Unpack(old)==raw)
+                {
+                    if(!File.Exists(previous))
+                    {
+                        await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false);
+                        if(await ReadAsync(true)!=raw)throw new IOException("Seeded alarm copy readback failed");
+                    }
+                    return;
+                }
+            }
         }
         catch(Exception ex) when(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {Hold();throw;}
         if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,Pack(raw),old);
-        else await VerifiedBackupFile.WriteAsync(latest,Pack(raw),overwrite:false);
+        else
+        {
+            string packed=Pack(raw);
+            await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false);
+            if(!File.Exists(previous))
+            {
+                await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false);
+                if(await ReadAsync(true)!=raw)throw new IOException("Initial alarm copy readback failed");
+            }
+        }
     }
     // Save the pre-merge schedule and both original generations before changing
     // the browser schedule. A failed/aborted merge leaves the hold and originals.

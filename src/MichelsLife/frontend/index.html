@@ -13571,7 +13571,7 @@ body.v255-render-lock #tab-missions{
 
 <script id="v260-persistent-delete-fixed-top-script">
 (function(){
-  const DELETE_KEY='michelsLifeDeletedMissions.v260';
+  // Deletion markers belong exclusively to the current canonical board.
 
   function norm(s){
     return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
@@ -13587,19 +13587,16 @@ body.v255-render-lock #tab-missions{
     const s=settings(), ids=new Set(), keys=new Set();
     [s.v260DeletedMissionIds,s.v259DeletedMissionIds,s.deletedMissionIds].forEach(arr=>{ if(Array.isArray(arr)) arr.forEach(x=>ids.add(String(x))); });
     [s.v260DeletedMissionKeys,s.v259DeletedMissionKeys,s.deletedMissionKeys].forEach(arr=>{ if(Array.isArray(arr)) arr.forEach(x=>keys.add(String(x))); });
-    ['michelsLifeDeletedMissions.v260','michelsLifeDeletedMissions.v259'].forEach(k=>{
-      try{ const raw=JSON.parse(localStorage.getItem(k)||'{}')||{}; (raw.ids||[]).forEach(x=>ids.add(String(x))); (raw.keys||[]).forEach(x=>keys.add(String(x))); }catch(e){}
-    });
+    // Old unscoped mirrors cannot prove which account or restored board
+    // owns their contents. Preserve original bytes, but never apply them
+    // automatically. Canonical v259/v260 fields still migrate.
     s.v260DeletedMissionIds=Array.from(ids);
     s.v260DeletedMissionKeys=Array.from(keys);
     return {ids,keys};
   }
   function saveDeleted(){
-    const s=settings();
-    const data={ids:Array.from(new Set((s.v260DeletedMissionIds||[]).map(String))),keys:Array.from(new Set((s.v260DeletedMissionKeys||[]).map(String)))};
-    s.v260DeletedMissionIds=data.ids; s.v260DeletedMissionKeys=data.keys;
-    try{ localStorage.setItem(DELETE_KEY,JSON.stringify(data)); }catch(e){}
-    try{ localStorage.setItem('michelsLifeDeletedMissions.v259',JSON.stringify(data)); }catch(e){}
+    // The normal board save persists these fields with missions.
+    loadDeleted();
   }
   function rememberDeleted(m){
     const s=settings(), store=loadDeleted();
@@ -13886,7 +13883,7 @@ body.v255-render-lock #tab-missions{
 
 <script id="v264-clean-no-move-status-week-script">
 (function(){
-  const DISMISS_KEY='michelsLifeMissedCarryDismissed.v264';
+  // Carryover dismissal belongs to the current board.
   const PALETTE_KEY='michelsLifePalette.v264';
 
   function norm(s){
@@ -13974,13 +13971,10 @@ body.v255-render-lock #tab-missions{
   // ---- Missed/pending panel detection + close ----
   function markDismissed(){
     settings().v264MissedCarryDismissedDate=todayKey();
-    try{ localStorage.setItem(DISMISS_KEY,JSON.stringify({date:todayKey()})); }catch(e){}
     try{ if(typeof save==='function') save(); }catch(e){}
   }
   function dismissedToday(){
-    if(settings().v264MissedCarryDismissedDate===todayKey()) return true;
-    try{ return JSON.parse(localStorage.getItem(DISMISS_KEY)||'{}')?.date===todayKey(); }catch(e){}
-    return false;
+    return settings().v264MissedCarryDismissedDate===todayKey();
   }
   function isPanelText(txt){
     txt=norm(txt);
@@ -31125,7 +31119,8 @@ function hasPersonalBoard(){
  const b=safeJson(localStorage.getItem('vida_rpg_personal_progress_v2')||'',null);
  if(!b)return false;
  return Number(b.xp||0)>0||Number(b.coins||0)>0||
-   ['missions','goals','history','owned'].some(k=>Array.isArray(b[k])&&b[k].length>0)||
+   ['missions','goals','history','owned','achievements','projects','chapters','v30162StoryChapters','v30162FocusSessions'].some(k=>Array.isArray(b[k])&&b[k].length>0)||
+   ['v30106Projects','v260DeletedMissionIds','v260DeletedMissionKeys','v259DeletedMissionIds','v259DeletedMissionKeys','deletedMissionIds','deletedMissionKeys'].some(k=>Array.isArray(b.settings?.[k])&&b.settings[k].length>0)||
    (typeof b.settings?.characterName==='string'&&
     !['','Player'].includes(b.settings.characterName))||
    (()=>{
