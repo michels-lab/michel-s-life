@@ -8,7 +8,7 @@ const source=html.slice(a,b);
 function fixture(){
  let owner='A',account='A',board='original',confirmed=true,restore=0,notification=0,save={created:true},file={backupJson:'fixture'};
  let resolveDialog=null,resolveSave=null;
- const ctx={window:{MichelsLifeI18n:{getLanguage:()=> 'es'},SupabaseSyncV30216:{session:()=>({user:{id:account}})}},
+ const ctx={location:{origin:'https://michelslife.local'},window:{chrome:{webview:{}},MichelsLifeI18n:{getLanguage:()=> 'es'},SupabaseSyncV30216:{session:()=>({user:{id:account}})}},
  localStorage:{getItem:()=>owner},capture:()=>board,confirm:()=>confirmed,notify:()=>notification++,
  applyBackupJson:()=>restore++,bridge:async(action)=>{
   if(action==='importPortable')return resolveDialog?await new Promise(r=>resolveDialog=r):file;
@@ -28,6 +28,15 @@ x=fixture();x.setFile({cancelled:true});assert.equal(await x.run(),false);assert
 x=fixture();x.holdSave();let p=x.run();await tick();x.switchAccount();x.finishSave({created:true});assert.equal(await p,false);assert.equal(x.restored,0);
 x=fixture();x.holdSave();p=x.run();await tick();x.setBoard('changed');x.finishSave({created:true});assert.equal(await p,false);assert.equal(x.restored,0);
 x=fixture();x.holdSave();p=x.run();await tick();assert.equal(await x.run(),false);x.finishSave({created:true});assert.equal(await p,true);assert.equal(x.restored,1);
+// Native recovery uses the same confirmation and backup-before-write transaction.
+const candidate={scope:'A',backupJson:'verified fixture',fileName:'latest recovery'};
+x=fixture();assert.equal(await x.run(candidate),true);assert.equal(x.restored,1);
+x=fixture();assert.equal(await x.run({...candidate,scope:'B'}),false);assert.equal(x.restored,0);
+x=fixture();x.setSave({created:false});assert.equal(await x.run(candidate),false);assert.equal(x.restored,0);
+x=fixture();x.deny();assert.equal(await x.run(candidate),false);assert.equal(x.restored,0);
+x=fixture();x.holdSave();p=x.run(candidate);await tick();x.switchAccount();x.finishSave({created:true});assert.equal(await p,false);assert.equal(x.restored,0);
+x=fixture();x.holdSave();p=x.run(candidate);await tick();x.setBoard('changed');x.finishSave({created:true});assert.equal(await p,false);assert.equal(x.restored,0);
+console.log('PASS: six native recovery import safety cases');
 const host=readFileSync('src/MichelsLife/Program.cs','utf8');
 assert.ok(host.includes('void window.MLV202ReleaseReadiness.importPortable()'));
 assert.ok(!host.includes('localStorage.clear();'),'legacy native destructive storage clear must not survive');
