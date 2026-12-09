@@ -37,8 +37,25 @@ class StartupTests(unittest.TestCase):
         self.assertIn("GetAncestor(at,2)!=chosen",source)
         self.assertIn("DeleteObject(bitmap)",source)
         launch=read("tools/windows_launch_smoke.ps1")
-        self.assertIn("$maxGap -le 1500",launch)
-        self.assertIn("$frames.Count -ge 12",launch)
+        verdict=read("tools/StartupFrameEvidence.ps1")
+        self.assertIn("$maxGap -le 1500",verdict)
+        self.assertIn("$Frames.Count -ge 12",verdict)
+        self.assertIn("$StartupContentTimeoutSeconds*1000",launch)
+        self.assertIn("Test-StartupContentTail -Frames $frames",launch)
+        self.assertIn("Get-StartupFrameVerdict -Frames $frames",launch)
+    def test_launch_failures_are_not_overwritten_by_later_success(self):
+        wf=read(".github/workflows/release-windows.yml")
+        for marker in ("-EvidencePath artifacts/MichelsLife-Portable-launch.txt",
+                       "-EvidencePath artifacts/MichelsLife-Installed-launch.txt",
+                       "-RequireCleanStartup",
+                       '-OutputDir artifacts/windows-upgrade'):
+            end=wf.index(marker)+len(marker)
+            self.assertTrue(wf[end:].lstrip().startswith("if ($LASTEXITCODE -ne 0)"), marker)
+        old=wf.replace("if ($LASTEXITCODE -ne 0) { throw 'Cold installed startup sampling failed; native visual probe cannot override it.' }","")
+        end=old.index("-RequireCleanStartup")+len("-RequireCleanStartup")
+        self.assertFalse(old[end:].lstrip().startswith("if ($LASTEXITCODE -ne 0)"))
+        ci=read(".github/workflows/ci.yml")
+        self.assertIn("tools/test_windows_startup_evidence.ps1",ci)
     def test_old_default_white_rejected(self):
         with self.assertRaises((ValueError,AssertionError)):
             self.check(host=self.host.replace("_webView.DefaultBackgroundColor = BackColor;",""))

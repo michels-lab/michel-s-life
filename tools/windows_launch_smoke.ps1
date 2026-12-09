@@ -6,6 +6,8 @@ param(
 
     [int]$WindowTimeoutSeconds = 20,
 
+    [int]$StartupContentTimeoutSeconds = 90,
+
     [string]$EvidencePath = "",
 
     [string]$StartupFrameEvidencePath = "",
@@ -22,6 +24,8 @@ $process = $null
 $sampleFrames = -not [string]::IsNullOrWhiteSpace($StartupFrameEvidencePath)
 if($RequireCleanStartup -and -not $sampleFrames){throw "Clean startup requires evidence path."}
 if($sampleFrames){
+    if($StartupContentTimeoutSeconds -lt $MinimumAliveSeconds -or $StartupContentTimeoutSeconds -gt 110 -or $WindowTimeoutSeconds -gt $StartupContentTimeoutSeconds){throw "Invalid bounded startup sampling budget."}
+    . (Join-Path $PSScriptRoot "StartupFrameEvidence.ps1")
     if($env:GITHUB_ACTIONS -ne "true" -or $env:RUNNER_ENVIRONMENT -ne "github-hosted"){throw "Screen sampling restricted to disposable hosted CI."}
     Add-Type -Path (Join-Path $PSScriptRoot "WindowsStartupFrameSampler.cs")
 }
@@ -115,18 +119,19 @@ try {
     if($sampleFrames){
         # Observe real composed screen colors throughout startup, not merely
         # DOM or process liveness. The runner contains only synthetic data.
-        while($frameClock.ElapsedMilliseconds -lt ($MinimumAliveSeconds*1000)){
+        # A cold extraction/controller startup can exceed the 18-second
+        # minimum. Never stop just because the minimum elapsed while still
+        # observing only the opaque cover. Keep the same flash thresholds.
+        while($frameClock.ElapsedMilliseconds -lt ($StartupContentTimeoutSeconds*1000) -and $frames.Count -lt 2000){
             if($process.HasExited){throw "Process exited during startup sampling."}
             Sample-Startup
+            if($frameClock.ElapsedMilliseconds -ge ($MinimumAliveSeconds*1000) -and
+                (Test-StartupContentTail -Frames $frames)){break}
             Start-Sleep -Milliseconds 40
         }
-        $white=@($frames|Where-Object kind -eq "white").Count
-        $black=@($frames|Where-Object kind -eq "black").Count
-        $content=@($frames|Where-Object kind -eq "content").Count
-        $maxGap=0
-        for($i=1;$i -lt $frames.Count;$i++){$maxGap=[Math]::Max($maxGap,($frames[$i].ms-$frames[$i-1].ms))}
-        $coverage=$frames.Count -ge 12 -and $content -ge 3 -and $maxGap -le 1500
-        $report=[ordered]@{schema="michelslab-windows-startup-samples-v1";executable_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();sample_count=$frames.Count;white_count=$white;black_count=$black;content_count=$content;max_gap_ms=$maxGap;coverage_ok=$coverage;clean=($coverage -and $white -eq 0 -and $black -eq 0);samples=$frames.ToArray()}
+        $verdict=Get-StartupFrameVerdict -Frames $frames
+        $coverage=$verdict.coverage_ok -and $frameClock.ElapsedMilliseconds -ge ($MinimumAliveSeconds*1000)
+        $report=[ordered]@{schema="michelslab-windows-startup-samples-v1";executable_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();sample_count=$frames.Count;white_count=$verdict.white_count;black_count=$verdict.black_count;content_count=$verdict.content_count;max_gap_ms=$verdict.max_gap_ms;coverage_ok=$coverage;clean=($coverage -and $verdict.clean);samples=$frames.ToArray()}
         $parent=Split-Path -Parent $StartupFrameEvidencePath
         if($parent){New-Item -ItemType Directory -Force $parent|Out-Null}
         $report|ConvertTo-Json -Depth 5|Set-Content $StartupFrameEvidencePath -Encoding utf8
