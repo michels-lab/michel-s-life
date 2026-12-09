@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 cdcba4d6: stale preference capture guard, economy-only progress recognition, bounded owned modal driver and stage receipt; 13/17 workflows pass, 4 pending, 0 failed; exact installed artifact review and P0 hold remain. Stable 3.0.237 unchanged.",
+  "current_phase": "Windows 3.0.238 #263 30ec5a0b: native failure narrowed to recovery lineage, new meaningful-lineage fence and empty-slot regression; 7/17 workflows pass, 10 pending, 0 failed. P0 release hold; stable 3.0.237 unchanged.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,18 +59,19 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "draft_source_verified_native_pending",
+    "source_status": "draft_exact_source_and_native_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "candidate_sha": "cdcba4d62707f93cbc581c4366b98a20511d2337",
+    "candidate_sha": "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
-    "source_commits": 1,
-    "changed_files": 6,
-    "additions": 175,
-    "deletions": 23,
+    "source_commits": 2,
+    "changed_files": 7,
+    "additions": 257,
+    "deletions": 42,
     "commits_this_granada": [
-      "cdcba4d62707f93cbc581c4366b98a20511d2337"
+      "cdcba4d62707f93cbc581c4366b98a20511d2337",
+      "30ec5a0bdc1c58b98213372c091f41bcafc0bb28"
     ],
     "issues": [
       258
@@ -79,13 +80,15 @@
       "After asynchronous disk preference eligibility, re-read live WebView scope, epoch, payload bytes and readiness; fail closed on mismatch before writing preference-only snapshot.",
       "Recognize earned coins and equipped inventory as meaningful board progress, even when missions/XP are empty; preserve blank default behavior.",
       "Owned same-PID UI-thread modal enumeration, real default-No verification, bounded continuation through entire action; reject/dismiss unexpected secondary modal without confirming Yes.",
-      "Atomic bounded stage telemetry for synthetic native probe; exact PID/schema checks; 360s fixed ceiling rather than 240s, no partial PASS."
+      "Atomic bounded stage telemetry for synthetic native probe; exact PID/schema checks; 360s fixed ceiling rather than 240s, no partial PASS.",
+      "Require matching known verified lineage even for meaningful boards during explicit recovery review; both branches re-read live payload and scope after asynchronous eligibility. Legacy/corrupt unidentifiable lineage retains explicit repair; I/O failure not proof of absence.",
+      "Reject null, false and whitespace-only equipped slots as false durable progress; native fixture splits mutation/readback/eligibility/hold failures, adds meaningful wrong-lineage negative, five new C# assertions and JS negatives."
     ],
     "direct_source_fixture": {
-      "sha": "cdcba4d62707f93cbc581c4366b98a20511d2337",
+      "sha": "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
       "assertions": 8,
       "passed": 8,
-      "method": "Executed actual ReadScript old/new in isolated JS fixtures; earned coins and equipped inventory false->true; blank, project, mismatched account, mission, story and complete empty preferences preserved."
+      "method": "Actual ReadScript old/new in isolated JS; null/empty/false equipped slots 3 false positives corrected; valid item, earned coins, project and mission recognized; empty stays false."
     },
     "previous_exact_failure": {
       "head": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
@@ -97,32 +100,20 @@
       "reason": "240s timeout: no final probe result; build passed, native visual failed, upgrade cancelled. Root cause unproven; cold launch/setup/portable/same PID+HWND verified in old log."
     },
     "latest_ci_observed": {
-      "success": 13,
+      "success": 7,
       "total": 17,
-      "pending": 4,
+      "pending": 10,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48409620040,
-    "native_run": 48409620189,
-    "ui_run": 48409619850,
+    "source_run": 48411624774,
+    "native_run": 48411624760,
+    "ui_run": 48411624550,
     "native_validation": {
       "jobs": [
         {
-          "id": 148681310674,
+          "id": 148688510330,
           "name": "installed-windows / build",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148684385068,
-          "name": "installed-windows / upgrade-existing-install",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 148684385232,
-          "name": "installed-windows / native-visual",
           "status": "in_progress",
           "conclusion": null
         }
@@ -145,20 +136,67 @@
       "new_release_published": false
     },
     "remaining": [
-      "Inspect exact #263 installed run 48409620189, native/profile-loss and in-place upgrade jobs; review real manifests/screenshots, reconcile latest base, verify exact merged source before release. Never substitute prior SHA results.",
+      "Inspect exact final #263 source 48411624774, installed 48411624760 and UI 48411624550, including new persisted lineage and negative meaningful lineage checks; if red, isolate the specific failed assertion, keep prior copies and native gate. Inspect actual native ZIP/screenshots and matching upgrade manifest; reconcile current base and exact main before publication.",
       "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
     ],
     "private_data_used": false,
-    "physical_owner_acceptance": false
+    "physical_owner_acceptance": false,
+    "first_direct_source_fixture": {
+      "sha": "cdcba4d62707f93cbc581c4366b98a20511d2337",
+      "assertions": 8,
+      "passed": 8,
+      "method": "Executed actual ReadScript old/new in isolated JS fixtures; earned coins and equipped inventory false->true; blank, project, mismatched account, mission, story and complete empty preferences preserved."
+    },
+    "previous_gate_failure": {
+      "head": "cdcba4d62707f93cbc581c4366b98a20511d2337",
+      "workflows": {
+        "success": 16,
+        "total": 17,
+        "failed": 1
+      },
+      "source_run": 48409620040,
+      "installer_run": 48409620189,
+      "build_job": 148681310674,
+      "upgrade_job": 148684385068,
+      "visual_job": 148684385232,
+      "visual_failure": "Fresh empty lineage released the recovery hold (compound assertion; specific cause unproven)",
+      "native_stage": "native-recovery-storage-clean",
+      "native_artifact_id": 16336837995,
+      "native_zip_sha256": "eb5a8e5c1166249221655a73d224cdffe85d90a5148bc459bee355c067c5622a",
+      "native_manifest": "FAIL",
+      "native_checks_before_failure": 9,
+      "actual_pngs_present": 1,
+      "upgrade_artifact_id": 16338725248,
+      "upgrade_zip_sha256": "51903c4817dc5dd45efb2766b5055b9655abebba4993415043e07784e1a29ae2",
+      "upgrade_checks": 7,
+      "profile_files_verified": 3,
+      "synthetic_backup_preserved": true,
+      "candidate_setup_sha256": "5e7ab7a61d1e71a2ba22867686965a0705276412743ce00eb43a39235bb25b64",
+      "cold_startup": {
+        "samples": 240,
+        "white": 0,
+        "black": 0,
+        "content": 127,
+        "max_gap_ms": 110
+      },
+      "upgraded_startup": {
+        "samples": 238,
+        "white": 0,
+        "black": 0,
+        "content": 185,
+        "max_gap_ms": 153
+      },
+      "evidence_scope": "Downloaded both exact ZIPs, verified SHA-256 and manifest. Four capture rows listed but PNGs absent except diagnostic mini; no visual PASS; exact new SHA needs new evidence."
+    }
   },
-  "note": "53%=8/15; no new milestone verified; exact installed gate/artifact review pending; no public release.",
+  "note": "53%=8/15; no new milestone verified; exact final installed gate/artifact review pending; no public release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "draft_source_verified_native_pending",
+    "status": "draft_exact_source_and_native_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/263"
     ],
@@ -260,21 +298,21 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Inspect exact #263 installed run 48409620189, native/profile-loss and in-place upgrade jobs; review real manifests/screenshots, reconcile latest base, verify exact merged source before release. Never substitute prior SHA results.",
+  "next_audit": "Inspect exact final #263 source 48411624774, installed 48411624760 and UI 48411624550, including new persisted lineage and negative meaningful lineage checks; if red, isolate the specific failed assertion, keep prior copies and native gate. Inspect actual native ZIP/screenshots and matching upgrade manifest; reconcile current base and exact main before publication.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "head": "cdcba4d62707f93cbc581c4366b98a20511d2337",
-    "status": "draft_source_verified_native_pending",
+    "head": "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
+    "status": "draft_exact_source_and_native_pending",
     "progress_percent": 53,
-    "build_run": 48409620189,
+    "build_run": 48411624760,
     "remaining": [
-      "Inspect exact #263 installed run 48409620189, native/profile-loss and in-place upgrade jobs; review real manifests/screenshots, reconcile latest base, verify exact merged source before release. Never substitute prior SHA results.",
+      "Inspect exact final #263 source 48411624774, installed 48411624760 and UI 48411624550, including new persisted lineage and negative meaningful lineage checks; if red, isolate the specific failed assertion, keep prior copies and native gate. Inspect actual native ZIP/screenshots and matching upgrade manifest; reconcile current base and exact main before publication.",
       "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 13,
+      "success": 7,
       "total": 17,
-      "pending": 4,
+      "pending": 10,
       "failed": 0,
       "cancelled": 0
     },
