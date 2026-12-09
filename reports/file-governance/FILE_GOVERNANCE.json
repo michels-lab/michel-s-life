@@ -30,7 +30,7 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 7,
-  "inventory_fingerprint": "a4ade344292be591a716f090e538d0f832c55c1f468656f29470735315972640",
+  "inventory_fingerprint": "820eb594694327fd5ee489e3d81cd234f31ed2da630c56e42745e5e549a19b5b",
   "evidence_fingerprint": "53ae2c647d0692f5366273f1ea966489b4e5a37a68f9ffb99dc33b81bd5cdf36",
   "files": [
     {
@@ -66,7 +66,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "9ccbd948b1b5e7740562692e56466c765cc306d1"
+      "blob": "529dd1538d00c3d508f296408c0f65e20f9aea6b"
     },
     {
       "path": ".github/workflows/android-build.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "8ef710ee99ecb8d73822ded51a32a2462b2b41df"
+      "blob": "bad6b2907a5d6e14945d19192bf7bd93b6b090da"
     },
     {
       "path": ".michelslab/project.yml",
@@ -843,7 +843,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "2f4fe1440217b78bcaa2a1137f8af869008c930e"
+      "blob": "8e183f21b674f732a2104c254159d0c2f0779d03"
     },
     {
       "path": "BUILD_MICHELS_LIFE_WINDOWS.bat",
@@ -864,7 +864,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "6df5cf1dad772914e78fa242141f0b1a599f2903"
+      "blob": "69e2c667de2c5a1137134cfd90449dbccca4f51e"
     },
     {
       "path": "LICENSE.txt",
@@ -1816,7 +1816,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "63f500c387791628e6ac751271a41352f985bed8"
+      "blob": "95131aa1a8cda6580c936995dc516e5c3e4fa2b8"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1858,7 +1858,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "586f95be3580a4012e45e04832c6e9c9f12c90cb"
+      "blob": "c3e47949aa67a9e1830baa29ee4d85ab4e8fabf6"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
