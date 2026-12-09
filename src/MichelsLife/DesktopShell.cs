@@ -533,7 +533,7 @@ internal static class DesktopShell
     {
         if(_exitRequested)return;
         _exitRequested = true;
-        if(_recovery is not null)await _recovery.CaptureAsync();
+        if(_recovery is not null)await _recovery.FlushAsync();
         Dispose();
         if (_form is { IsDisposed: false })
             _form.Close();

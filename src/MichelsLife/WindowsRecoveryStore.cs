@@ -18,18 +18,57 @@ internal sealed class WindowsRecoveryStore
         if(!Guid.TryParseExact(owner,"D",out var id))throw new InvalidDataException("Invalid recovery scope");
         return "account-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id.ToString("D")))).ToLowerInvariant();
     }
-    internal string Folder(string owner)=>Path.Combine(_root,Scope(owner));
+    private static void RejectReparsePoint(string path)
+    {
+        if ((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Recovery path is a reparse point.");
+    }
+    internal string Folder(string owner)
+    {
+        RejectReparsePoint(_root);
+        string dir=Path.Combine(_root,Scope(owner));
+        RejectReparsePoint(dir);
+        return dir;
+    }
+    internal sealed record RecoveryCopy(string? Archive,bool Previous,DateTime Saved);
+    private static bool IsArchiveId(string id)=>id.Length==57&&id.StartsWith("preserved-",StringComparison.Ordinal)&&
+        id.Substring(10,14).All(c=>c>='0'&&c<='9')&&id[24]=='-'&&Guid.TryParseExact(id[25..],"N",out _);
+    internal IReadOnlyList<RecoveryCopy> ListCopies(string owner)
+    {
+        string dir=Folder(owner);
+        var result=new List<RecoveryCopy>();
+        if(!Directory.Exists(dir))return result;
+        void Add(string folder,string? archive)
+        {
+            foreach(bool previous in new[]{false,true})
+            {
+                string file=Path.Combine(folder,previous?"previous.checkpoint":"latest.checkpoint");
+                if(File.Exists(file)&&!File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))
+                    result.Add(new RecoveryCopy(archive,previous,File.GetLastWriteTime(file)));
+            }
+        }
+        Add(dir,null);
+        foreach(string folder in Directory.EnumerateDirectories(dir).Where(d=>IsArchiveId(Path.GetFileName(d))&&
+            !File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint)).OrderByDescending(d=>Path.GetFileName(d),StringComparer.Ordinal))
+            Add(folder,Path.GetFileName(folder));
+        return result;
+    }
     internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.checkpoint"))||
         File.Exists(Path.Combine(Folder(owner),"previous.checkpoint"));
-    internal bool Any()=>Directory.Exists(_root)&&Directory.EnumerateDirectories(_root)
-        .Where(d=>!File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))
-        .Any(d=>File.Exists(Path.Combine(d,"latest.checkpoint"))||File.Exists(Path.Combine(d,"previous.checkpoint")));
+    internal bool Any()
+    {
+        RejectReparsePoint(_root);
+        return Directory.Exists(_root)&&Directory.EnumerateDirectories(_root)
+            .Where(d=>!File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))
+            .Any(d=>File.Exists(Path.Combine(d,"latest.checkpoint"))||File.Exists(Path.Combine(d,"previous.checkpoint")));
+    }
     // Recovery review is independent of WebView2 and survives app restarts.
     // Do not rotate a recovered account's only old copies into a new board.
     private static string ReviewPath(string folder)=>Path.Combine(folder,"review.pending");
     internal bool ReviewPending(string owner)=>File.Exists(ReviewPath(Folder(owner)));
     internal void FreezeExisting()
     {
+        RejectReparsePoint(_root);
         if(!Directory.Exists(_root))return;
         foreach(var dir in Directory.EnumerateDirectories(_root))
         {
@@ -39,6 +78,7 @@ internal sealed class WindowsRecoveryStore
                 scope.Length!=72||scope.Skip(8).Any(c=>!Uri.IsHexDigit(c))))continue;
             if(!File.Exists(Path.Combine(dir,"latest.checkpoint"))&&!File.Exists(Path.Combine(dir,"previous.checkpoint")))continue;
             var marker=ReviewPath(dir);
+            RejectReparsePoint(marker);
             if(File.Exists(marker))continue;
             using var stream=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
             stream.Flush(flushToDisk:true);
@@ -50,6 +90,7 @@ internal sealed class WindowsRecoveryStore
     internal async Task<string?> PreserveAndResumeAsync(string owner)
     {
         string dir=Folder(owner),marker=ReviewPath(dir);
+        RejectReparsePoint(marker);
         if(!File.Exists(marker))return null;
         string archive=Path.Combine(dir,"preserved-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(archive);
@@ -58,6 +99,7 @@ internal sealed class WindowsRecoveryStore
         {
             string source=Path.Combine(dir,name);
             if(!File.Exists(source))continue;
+            RejectReparsePoint(source);
             string destination=Path.Combine(archive,name);
             await using var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read);
             await using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
@@ -172,31 +214,46 @@ internal sealed class WindowsRecoveryStore
             throw new InvalidDataException("Recovery envelope board mismatch");
         return payload;
     }
-    private string GenerationPath(string owner,bool previous)=>Path.Combine(Folder(owner),previous?"previous.checkpoint":"latest.checkpoint");
-    internal async Task<(string Json,DateTime Saved)> ReadAsync(string owner,bool previous)
+    private string GenerationPath(string owner,bool previous,string? archive=null)
     {
-        string file=GenerationPath(owner,previous);
+        string folder=Folder(owner);
+        if(archive is not null)
+        {
+            if(!IsArchiveId(archive))throw new InvalidDataException("Invalid recovery archive.");
+            folder=Path.Combine(folder,archive);
+            RejectReparsePoint(folder);
+        }
+        string file=Path.Combine(folder,previous?"previous.checkpoint":"latest.checkpoint");
+        RejectReparsePoint(file);
+        return file;
+    }
+    internal async Task<(string Json,DateTime Saved)> ReadAsync(string owner,bool previous,string? archive=null)
+    {
+        string file=GenerationPath(owner,previous,archive);
         if(!File.Exists(file)||new FileInfo(file).Length>MaxBytes*4)throw new InvalidDataException("Recovery copy unavailable");
+        DateTime saved=File.GetLastWriteTime(file);
         var raw=await File.ReadAllTextAsync(file);
-        return (Unpack(Scope(owner),raw),File.GetLastWriteTime(file));
+        if(saved!=File.GetLastWriteTime(file))throw new IOException("Recovery copy changed during read.");
+        return (Unpack(Scope(owner),raw),saved);
     }
     internal async Task<bool> SaveAsync(string owner,string json)
     {
         Validate(json);string scope=Scope(owner);if(ReviewPending(owner))return false;
         string packed=Pack(scope,json);
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
-        string dir=Folder(owner),latest=Path.Combine(dir,"latest.checkpoint"),previous=Path.Combine(dir,"previous.checkpoint");
+        string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
+        // A damaged sole survivor must remain untouched for explicit recovery.
+        if(File.Exists(previous))
+        {
+            if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
+            Unpack(scope,await File.ReadAllTextAsync(previous));
+        }
         if(File.Exists(latest))
         {
             if(new FileInfo(latest).Length>MaxBytes*4)throw new InvalidDataException("Existing recovery copy too large; retained");
             var old=await File.ReadAllTextAsync(latest);
             var payload=Unpack(scope,old); // Never overwrite a corrupt or foreign generation.
             if(string.Equals(payload,json,StringComparison.Ordinal))return false;
-            if(File.Exists(previous))
-            {
-                if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
-                Unpack(scope,await File.ReadAllTextAsync(previous));
-            }
             await VerifiedBackupFile.WriteAsync(previous,old);
         }
         await VerifiedBackupFile.WriteAsync(latest,packed);

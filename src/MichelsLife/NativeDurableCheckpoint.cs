@@ -8,9 +8,10 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private readonly WebView2 _web;
     private readonly WindowsRecoveryStore _store;
     private readonly Action<string> _warning;
-    private readonly System.Windows.Forms.Timer _timer=new(){Interval=15000};
-    private bool _busy,_disposed,_warned,_review,_bootChecked;
-    private string? _scope;
+    private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
+    private bool _busy,_disposed,_review,_bootChecked;
+    private string? _scope,_warningCode;
+    private Task? _capture;
     // The boot flag is set BEFORE app scripts initialize default state; it is
     // not based on a later empty/default board which can hide profile loss.
     internal const string BootScript="""
@@ -53,8 +54,21 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _timer.Start();
     }
     private bool Local()=>Uri.TryCreate(_web.CoreWebView2?.Source,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host=="michelslife.local"&&u.IsDefaultPort&&string.IsNullOrEmpty(u.UserInfo)&&u.AbsolutePath=="/index.html";
-    private void Warn(string code){if(_warned)return;_warned=true;_warning(code);}
-    internal async Task CaptureAsync()
+    private void Warn(string code){if(_warningCode==code)return;_warningCode=code;_warning(code);}
+    internal Task CaptureAsync()
+    {
+        if(_capture is {IsCompleted:false})return _capture;
+        return _capture=CaptureCoreAsync();
+    }
+    internal async Task FlushAsync()
+    {
+        if(_disposed)return;
+        _timer.Stop();
+        await CaptureAsync();
+        while(_busy&&!_disposed)await Task.Delay(50);
+        if(!_disposed)await CaptureAsync();
+    }
+    private async Task CaptureCoreAsync()
     {
         if(_disposed||_busy||!Local())return;
         _busy=true;_scope=null;
@@ -68,13 +82,16 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             _=WindowsRecoveryStore.Scope(scope);_scope=scope;
             if(!_bootChecked)
             {
-                _bootChecked=true;
                 if(r.GetProperty("missing").GetBoolean()&&_store.Any())
                 { _review=true;_store.FreezeExisting();Warn("review"); }
+                // A failed freeze must be retried before any rotation.
+                _bootChecked=true;
+                _timer.Interval=15000;
             }
             if(_store.ReviewPending(scope)){Warn("review");return;}
             if(_review||!r.GetProperty("meaningful").GetBoolean())return;
             await _store.SaveAsync(scope,r.GetProperty("backup").GetRawText());
+            _warningCode=null;
         }
         catch{Warn("failed");}
         finally{_busy=false;}
@@ -82,39 +99,53 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     internal async Task OpenCopiesAsync(Form owner)
     {
         await CaptureAsync();
-        if(_busy||_scope is null||!Local()||!_store.Exists(_scope))
+        if(_busy||_scope is null||!Local())
         {
-            MessageBox.Show(owner,"No hay copias verificadas de la cuenta actual. Si perdiste el perfil, inicia sesión en la misma cuenta antes de recuperar. / No verified copies for the current account.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            MessageBox.Show(owner,"No hay copias de la cuenta actual. Inicia sesión en la misma cuenta antes de recuperar. / No copies for the current account.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
             return;
         }
         string chosenScope=_scope;
-        (string Json,DateTime Saved)? latest=null,previous=null;
-        try{latest=await _store.ReadAsync(chosenScope,false);}catch{}
-        try{previous=await _store.ReadAsync(chosenScope,true);}catch{}
-        if(latest is null&&previous is null)
-        {
-            MessageBox.Show(owner,"No se encontró una copia íntegra. Se conservaron los archivos existentes. / No intact recovery copy; existing files retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
-            return;
-        }
-        string latestText=latest is null?"No disponible / Unavailable":latest.Value.Saved.ToString("g");
-        string previousText=previous is null?"No disponible / Unavailable":previous.Value.Saved.ToString("g");
-        var choice=MessageBox.Show(owner,
-            $"Copias de la cuenta actual / Current account copies\n\nSí / Yes: {latestText}\nNo: {previousText}\nCancelar / Cancel: no restaurar\n\nSe solicitará confirmación y se guardará el estado actual antes de importar.",
-            "Michel’s Life · Recuperación",MessageBoxButtons.YesNoCancel,MessageBoxIcon.Information);
-        if(choice==DialogResult.Cancel)return;
-        var candidate=choice==DialogResult.Yes?latest:previous;
-        if(candidate is null)return;
-        await CaptureAsync();
-        if(_busy||_scope!=chosenScope||!Local())return;
         try
         {
-            string argument=JsonSerializer.Serialize(new {scope=chosenScope,backupJson=candidate.Value.Json,
-                fileName=choice==DialogResult.Yes?"latest recovery":"previous recovery"});
-            // Same canonical portable import: confirmation, backup-before-write,
-            // identity and revision rechecks, restore-review cloud gate.
+            var copies=_store.ListCopies(chosenScope);
+            if(copies.Count==0)
+            {
+                MessageBox.Show(owner,"No hay copias de la cuenta actual. / No copies for the current account.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
+            using var dialog=new Form {Text="Michel’s Life · Recuperación / Recovery",StartPosition=FormStartPosition.CenterParent,
+                ClientSize=new System.Drawing.Size(570,330),MinimumSize=new System.Drawing.Size(420,250),
+                AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
+            var label=new Label {Text="Elige una copia de la cuenta actual. Se verificará antes de restaurar. / Choose a current-account copy; it will be verified before restore.",
+                Dock=DockStyle.Top,Height=48,Padding=new Padding(8)};
+            var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
+            foreach(var copy in copies)
+            {
+                string kind=copy.Archive is null?"Actual / Current":"Preservada / Preserved";
+                string generation=copy.Previous?"Anterior / Previous":"Última / Latest";
+                list.Items.Add($"{kind} · {generation} · {copy.Saved:g}");
+            }
+            var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4)};
+            var cancel=new Button {Text="Cancelar / Cancel",AutoSize=true,DialogResult=DialogResult.Cancel};
+            var select=new Button {Text="Revisar / Review",AutoSize=true,DialogResult=DialogResult.OK,Enabled=false};
+            list.SelectedIndexChanged+=(_,_)=>select.Enabled=list.SelectedIndex>=0;
+            buttons.Controls.Add(cancel);buttons.Controls.Add(select);
+            dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
+            dialog.AcceptButton=select;dialog.CancelButton=cancel;
+            if(dialog.ShowDialog(owner)!=DialogResult.OK||list.SelectedIndex<0)return;
+            var selected=copies[list.SelectedIndex];
+            var candidate=await _store.ReadAsync(chosenScope,selected.Previous,selected.Archive);
+            if(candidate.Saved!=selected.Saved)throw new IOException("Recovery copy changed; select again.");
+            await CaptureAsync();
+            if(_busy||_scope!=chosenScope||!Local())return;
+            string argument=JsonSerializer.Serialize(new {scope=chosenScope,backupJson=candidate.Json,
+                fileName=selected.Archive is null?(selected.Previous?"previous recovery":"latest recovery"):"preserved recovery"});
             await _web.CoreWebView2.ExecuteScriptAsync("void window.MLV202ReleaseReadiness?.importRecovery?.("+argument+")");
         }
-        catch{Warn("failed");}
+        catch
+        {
+            MessageBox.Show(owner,"No se pudo verificar la copia. No se modificaron los archivos de recuperación. Elige otra copia o vuelve a intentarlo. / Copy could not be verified; recovery files were retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
     }
     internal async Task ResumeCopiesAsync(Form owner)
     {
@@ -137,7 +168,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 !snapshot.GetProperty("meaningful").GetBoolean())return;
             WindowsRecoveryStore.Validate(snapshot.GetProperty("backup").GetRawText());
             await _store.PreserveAndResumeAsync(chosenScope);
-            _review=false;_warned=false;
+            _review=false;_warningCode=null;
         }
         catch{Warn("failed");}
         finally{_busy=false;}
