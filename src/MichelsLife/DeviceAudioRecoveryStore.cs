@@ -1,0 +1,178 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace MichelsLife;
+
+// Device-private immutable audio generations, independent of WebView2 and
+// deliberately outside cloud/portable board serialization. The only mutable
+// name is the selected alarm pointer; it is promoted after verified bytes.
+internal sealed class DeviceAudioRecoveryStore
+{
+    internal const int ChunkBytes=256*1024;
+    private const long MaxSafeInteger=9007199254740991L;
+    private readonly string _root;
+    internal static string DefaultRoot=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"MichelsLab","MichelsLife","DeviceAudio");
+    internal record Item(string Id,string Name,long Size,string Type,string Sha256);
+    private static readonly JsonSerializerOptions Wire=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase};
+    internal DeviceAudioRecoveryStore(string root)=>_root=Path.GetFullPath(root);
+    private static void RejectLink(string path)
+    {
+        if((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Audio recovery path redirected");
+    }
+    private string Child(string name){RejectLink(_root);string path=Path.Combine(_root,name);RejectLink(path);return path;}
+    private static bool Focus(string id)=>Regex.IsMatch(id,@"\Amy_[a-f0-9]{32}\z");
+    internal static void Validate(string id,string name,long size,string type)
+    {
+        if((id!="selected"&&!Focus(id))||string.IsNullOrWhiteSpace(name)||name.Length>160||
+            name.Any(c=>char.IsControl(c)||c=='/'||c=='\\')||name is "." or ".."||
+            size<128||size>MaxSafeInteger||type.Length>128||type.Any(char.IsControl))
+            throw new InvalidDataException("Invalid audio identity or metadata");
+    }
+    private static string Digest(byte[] bytes)=>Convert.ToHexString(bytes).ToLowerInvariant();
+    private static async Task WriteNew(string path,string content)
+    {
+        await using var f=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+        await f.WriteAsync(System.Text.Encoding.UTF8.GetBytes(content));await f.FlushAsync();f.Flush(true);
+    }
+    private string? DirectoryFor(string id)
+    {
+        if(Focus(id)){string dir=Child("focus-"+id);return Directory.Exists(dir)?dir:null;}
+        if(id!="selected")throw new InvalidDataException("Unknown audio identity");
+        string pointer=Child("alarm-current.txt");
+        if(!File.Exists(pointer))return null;
+        if(new FileInfo(pointer).Length!=32)throw new InvalidDataException("Invalid alarm audio pointer");
+        string generation=File.ReadAllText(pointer);
+        if(!Regex.IsMatch(generation,@"\A[a-f0-9]{32}\z"))throw new InvalidDataException("Invalid alarm audio pointer");
+        string result=Child("alarm-"+generation);
+        if(!Directory.Exists(result))throw new InvalidDataException("Missing selected alarm audio");
+        return result;
+    }
+    private static Item ReadInfo(string dir,string id)
+    {
+        RejectLink(dir);
+        string meta=Path.Combine(dir,"metadata.json"),data=Path.Combine(dir,"audio.bin");
+        RejectLink(meta);RejectLink(data);
+        if(!File.Exists(meta)||new FileInfo(meta).Length>8192||!File.Exists(data))throw new InvalidDataException("Incomplete audio generation");
+        using var doc=JsonDocument.Parse(File.ReadAllText(meta));
+        var root=doc.RootElement;
+        if(root.ValueKind!=JsonValueKind.Object||root.EnumerateObject().Count()!=5||
+           !new HashSet<string>(new[]{"id","name","size","type","sha256"},StringComparer.Ordinal).SetEquals(root.EnumerateObject().Select(x=>x.Name)))
+            throw new InvalidDataException("Invalid audio metadata");
+        var item=JsonSerializer.Deserialize<Item>(root.GetRawText(),Wire)??throw new InvalidDataException("Invalid audio metadata");
+        if(item.Id!=id||item.Name is null||item.Type is null||item.Sha256 is null||!Regex.IsMatch(item.Sha256,@"\A[a-f0-9]{64}\z"))throw new InvalidDataException("Invalid audio generation");
+        Validate(item.Id,item.Name,item.Size,item.Type);
+        if(new FileInfo(data).Length!=item.Size)throw new InvalidDataException("Audio size mismatch");
+        return item;
+    }
+    internal IReadOnlyList<Item> List()
+    {
+        var items=new List<Item>();
+        string? alarm=DirectoryFor("selected");if(alarm is not null)items.Add(ReadInfo(alarm,"selected"));
+        if(!Directory.Exists(_root))return items;
+        foreach(string dir in Directory.EnumerateDirectories(_root,"focus-*").OrderBy(x=>x,StringComparer.Ordinal))
+        {
+            string id=Path.GetFileName(dir)[6..];
+            if(!Focus(id))throw new InvalidDataException("Unknown audio generation");
+            items.Add(ReadInfo(dir,id));
+        }
+        return items;
+    }
+    internal Writer Begin(string id,string name,long size,string type,bool replace)
+    {
+        Validate(id,name,size,type);
+        if(replace&&id!="selected")throw new InvalidDataException("Cannot replace a Focus recording");
+        RejectLink(_root);Directory.CreateDirectory(_root);
+        return new Writer(this,id,name,size,type,replace);
+    }
+    internal async Task<Reader?> OpenAsync(string id)
+    {
+        string? dir=DirectoryFor(id);if(dir is null)return null;
+        var item=ReadInfo(dir,id);
+        var input=new FileStream(Path.Combine(dir,"audio.bin"),FileMode.Open,FileAccess.Read,FileShare.Read,ChunkBytes,FileOptions.Asynchronous|FileOptions.SequentialScan);
+        try
+        {
+            if(input.Length!=item.Size||Digest(await SHA256.HashDataAsync(input))!=item.Sha256)
+                throw new InvalidDataException("Audio digest mismatch");
+            input.Position=0;return new Reader(item,input);
+        }
+        catch{input.Dispose();throw;}
+    }
+    internal sealed class Reader:IDisposable
+    {
+        private readonly FileStream _input;
+        internal Item Info{get;}
+        internal Reader(Item info,FileStream input){Info=info;_input=input;}
+        internal async Task<byte[]> ReadAsync(long offset)
+        {
+            if(offset!=_input.Position||offset<0||offset>=Info.Size)throw new InvalidDataException("Invalid audio read offset");
+            int count=(int)Math.Min(ChunkBytes,Info.Size-offset);byte[] bytes=new byte[count];
+            await _input.ReadExactlyAsync(bytes);return bytes;
+        }
+        public void Dispose()=>_input.Dispose();
+    }
+    internal sealed class Writer:IDisposable
+    {
+        private readonly DeviceAudioRecoveryStore _store;
+        private readonly string _stage,_id,_name,_type;
+        private readonly long _size;
+        private readonly bool _replace;
+        private FileStream? _output;
+        private bool _completed;
+        internal Writer(DeviceAudioRecoveryStore store,string id,string name,long size,string type,bool replace)
+        {
+            _store=store;_id=id;_name=name;_size=size;_type=type;_replace=replace;
+            _stage=store.Child(".pending-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_stage);
+            try{_output=new FileStream(Path.Combine(_stage,"audio.bin"),FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None,ChunkBytes,FileOptions.Asynchronous);}
+            catch{Directory.Delete(_stage);throw;}
+        }
+        internal async Task AppendAsync(long offset,byte[] bytes)
+        {
+            var output=_output??throw new InvalidOperationException("Audio transfer closed");
+            if(offset!=output.Position||bytes.Length<1||bytes.Length>ChunkBytes||offset<0||offset>_size-bytes.Length)
+                throw new InvalidDataException("Invalid audio write offset or chunk");
+            await output.WriteAsync(bytes);
+        }
+        internal async Task<Item> FinishAsync()
+        {
+            var output=_output??throw new InvalidOperationException("Audio transfer closed");
+            if(output.Length!=_size)throw new InvalidDataException("Incomplete audio transfer");
+            await output.FlushAsync();output.Flush(true);output.Position=0;
+            string hash=Digest(await SHA256.HashDataAsync(output));output.Dispose();_output=null;
+            var item=new Item(_id,_name,_size,_type,hash);
+            await WriteNew(Path.Combine(_stage,"metadata.json"),JsonSerializer.Serialize(item,Wire));
+            if(ReadInfo(_stage,_id)!=item)throw new InvalidDataException("Audio metadata readback mismatch");
+            // Always validate the old generation before any replacement. A
+            // corrupted selected pointer/file must remain available for review.
+            using(var old=await _store.OpenAsync(_id))
+            {
+                if(old is not null)
+                {
+                    if(old.Info==item)return item;
+                    if(!_replace)throw new InvalidDataException("Existing audio identity differs");
+                }
+            }
+            string generation=Guid.NewGuid().ToString("N");
+            string final=_store.Child(_id=="selected"?"alarm-"+generation:"focus-"+_id);
+            Directory.Move(_stage,final);_completed=true;
+            if(_id=="selected")
+            {
+                string partial=_store.Child(".pointer-"+generation);
+                try
+                {
+                    await WriteNew(partial,generation);
+                    File.Move(partial,_store.Child("alarm-current.txt"),overwrite:true);
+                }
+                finally{if(File.Exists(partial))File.Delete(partial);}
+            }
+            return item;
+        }
+        public void Dispose()
+        {
+            _output?.Dispose();_output=null;
+            if(!_completed&&Directory.Exists(_stage)){RejectLink(_stage);Directory.Delete(_stage,true);}
+        }
+    }
+}
