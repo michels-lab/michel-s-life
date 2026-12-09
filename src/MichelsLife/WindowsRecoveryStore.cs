@@ -33,8 +33,20 @@ internal sealed class WindowsRecoveryStore
         return dir;
     }
     internal sealed record RecoveryCopy(string? Archive,bool Previous,DateTime Saved,string? Sha256=null,string? Interrupted=null);
-    private static bool IsArchiveId(string id)=>id.Length==57&&id.StartsWith("preserved-",StringComparison.Ordinal)&&
-        id.Substring(10,14).All(c=>c>='0'&&c<='9')&&id[24]=='-'&&Guid.TryParseExact(id[25..],"N",out _);
+    private static bool ArchiveIdWithPrefix(string id,string prefix)=>id.Length==prefix.Length+47&&
+        id.StartsWith(prefix,StringComparison.Ordinal)&&id.Substring(prefix.Length,14).All(c=>c>='0'&&c<='9')&&
+        id[prefix.Length+14]=='-'&&Guid.TryParseExact(id[(prefix.Length+15)..],"N",out _);
+    internal static bool IsOutgoingArchive(string? id)=>id is not null&&ArchiveIdWithPrefix(id,"outgoing-");
+    private static bool IsArchiveId(string id)=>ArchiveIdWithPrefix(id,"preserved-")||IsOutgoingArchive(id);
+    // An outgoing snapshot is a safety copy, not consent to replace the
+    // established board. It can establish lineage only if no earlier
+    // active, interrupted or reviewed archive generation exists.
+    private IEnumerable<RecoveryCopy> ResumeEvidence(string owner)
+    {
+        var copies=ListCopies(owner);
+        return copies.Any(x=>!IsOutgoingArchive(x.Archive))?
+            copies.Where(x=>!IsOutgoingArchive(x.Archive)):copies;
+    }
     internal IReadOnlyList<RecoveryCopy> ListCopies(string owner)
     {
         string dir=Folder(owner);
@@ -85,7 +97,7 @@ internal sealed class WindowsRecoveryStore
     private static IEnumerable<string> ArchiveFolders(string folder)
     {
         if(!Directory.Exists(folder))yield break;
-        foreach(string archive in Directory.EnumerateDirectories(folder,"preserved-*").OrderByDescending(x=>x,StringComparer.Ordinal))
+        foreach(string archive in Directory.EnumerateDirectories(folder).OrderByDescending(x=>x,StringComparer.Ordinal))
             if(IsArchiveId(Path.GetFileName(archive))&&!File.GetAttributes(archive).HasFlag(FileAttributes.ReparsePoint))
                 yield return archive;
     }
@@ -111,7 +123,7 @@ internal sealed class WindowsRecoveryStore
             catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
         }
         string suffix=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
-        string staging=Path.Combine(dir,".preserving-"+suffix),archive=Path.Combine(dir,"preserved-"+suffix);
+        string staging=Path.Combine(dir,".outgoing-"+suffix),archive=Path.Combine(dir,"outgoing-"+suffix);
         string candidate=Path.Combine(staging,"latest.checkpoint");
         await VerifiedBackupFile.WriteAsync(candidate,packed,overwrite:false);
         if(Unpack(scope,await File.ReadAllTextAsync(candidate))!=json)
@@ -456,9 +468,12 @@ internal sealed class WindowsRecoveryStore
     {
         Validate(json);
         if(!ReviewPending(owner))return false;
-        foreach(var copy in await ListVerifiedCopiesAsync(owner))
+        foreach(var copy in ResumeEvidence(owner))
         {
-            string prior=(await ReadCopyAsync(owner,copy)).Json;
+            string prior;
+            try{prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json;}
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+            {continue;}
             if(RetainsPreferenceSnapshot(prior,json))return true;
         }
         return false;
@@ -480,7 +495,7 @@ internal sealed class WindowsRecoveryStore
         }
         string? next=Lineage(json);
         bool known=false;
-        foreach(var copy in ListCopies(owner))
+        foreach(var copy in ResumeEvidence(owner))
         {
             string prior;
             try {prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json;}

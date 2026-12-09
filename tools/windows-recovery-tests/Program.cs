@@ -97,6 +97,26 @@ try{
   return JsonSerializer.Serialize(new {app="Michel's Life",type="portable",cloudPayloadVersion=2,state=board,
       localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)},{"michelsLife.textColor.v3042",color}}});
  }
+ string outgoingFence="99999999-9999-9999-9999-999999999999";
+ await outgoing.SaveAsync(outgoingFence,Prefs("#112233"));
+ outgoing.RequireReview(outgoingFence);
+ string foreignPreferences=Prefs("#778899","2026-03-01T00:00:00Z");
+ string foreignMeaningful=Prefs("#778899","2026-03-01T00:00:00Z",records:1);
+ await outgoing.PreserveOutgoingAsync(outgoingFence,foreignPreferences);
+ await outgoing.PreserveOutgoingAsync(outgoingFence,foreignMeaningful);
+ Check((await outgoing.ListVerifiedCopiesAsync(outgoingFence)).Count(x=>WindowsRecoveryStore.IsOutgoingArchive(x.Archive))==2,
+       "outgoing foreign lineage remains independently recoverable");
+ Check(!await outgoing.CanResumePreferencesAsync(outgoingFence,foreignPreferences),"outgoing fresh default is not consent to replace held preferences");
+ Check(!await outgoing.CanResumeMeaningfulAsync(outgoingFence,foreignMeaningful),"outgoing meaningful foreign lineage cannot unlock established board");
+ Check(await outgoing.CanResumePreferencesAsync(outgoingFence,Prefs("#445566"))&&await outgoing.CanResumeMeaningfulAsync(outgoingFence,Prefs("#445566",records:1)),
+       "established lineage still qualifies for explicit resume");
+ Check((await outgoing.ReadAsync(outgoingFence,false)).Json==Prefs("#112233")&&outgoing.ReviewPending(outgoingFence),
+       "outgoing archive does not rotate active board or clear review");
+ string outgoingFirst="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+ await outgoing.PreserveOutgoingAsync(outgoingFirst,Prefs("#112233"));
+ outgoing.RequireReview(outgoingFirst);
+ Check(await outgoing.CanResumePreferencesAsync(outgoingFirst,Prefs("#445566"))&&!await outgoing.CanResumeMeaningfulAsync(outgoingFirst,foreignMeaningful),
+       "only outgoing archive can supply its own original lineage when no established copy exists");
  Check(await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#112233"))&&await store.SaveAsync(preferencesOwner,Prefs("#112233")),"empty completed board may seed scoped preferences");
  Check(await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#445566"))&&await store.SaveAsync(preferencesOwner,Prefs("#445566")),"same-lineage preference-only changes rotate");
  Check((await store.ReadAsync(preferencesOwner,true)).Json==Prefs("#112233"),"earlier preferences retained");

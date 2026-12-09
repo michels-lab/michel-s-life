@@ -364,7 +364,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
             foreach(var copy in copies)
             {
-                string kind=copy.Archive is null?"Actual / Current":"Preservada / Preserved";
+                string kind=copy.Archive is null?"Actual / Current":WindowsRecoveryStore.IsOutgoingArchive(copy.Archive)?"Salida de cuenta / Account exit":"Preservada / Preserved";
                 string generation=copy.Interrupted is not null?"Escritura interrumpida / Interrupted write":copy.Previous?"Anterior / Previous":"Última / Latest";
                 list.Items.Add($"{kind} · {generation} · {copy.Saved:g}");
             }
