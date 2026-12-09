@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #259: prior exact 19/20, build and actual 3.0.237 upgrade PASS, native recovery capture FAIL. Bounded diagnostic and fixture eligibility commit; final exact CI pending. Destination #34 2/2 PASS, no publication.",
+  "current_phase": "Windows 3.0.238 #259: repaired WebView serialization integrity, explicit corrupt-generation resume, verified scoped export; 55/55 native store assertions. Installed exact gate pending; release held.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,99 +59,102 @@
     "total": 15,
     "source_status": "draft_exact_ci_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "candidate_sha": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
+    "candidate_sha": "7a7df3f7e822c8a2828c61e376c36007ddb2b006",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
     "open_source_prs": 3,
     "open_issues": 15,
-    "source_commits": 13,
-    "changed_files": 32,
-    "additions": 1090,
-    "deletions": 65,
+    "source_commits": 16,
+    "changed_files": 33,
+    "additions": 1279,
+    "deletions": 67,
     "commits_this_granada": [
-      "4912dd0a527a8cb5917466788c54917063589765",
-      "506b80a4c0a33c623bf2f30ad0870cf95aac396b",
-      "a307d2462af25d907e3253ab08ecd7a3fc9b7f00",
-      "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
-      "d3417c9a99de3cc0ffac48d94907ce1e74a351cf"
+      "5fe983a2998aef930e2b42bd591b3d72afbca8f2",
+      "341f661fac432566704fcf9d491c30bd9bf625d9",
+      "7a7df3f7e822c8a2828c61e376c36007ddb2b006"
     ],
     "issues": [
+      258,
       251,
       253,
-      224,
-      258
+      224
     ],
     "deliverables": [
-      "Account-scoped current and preserved generation selector; date and integrity checks; path traversal rejected",
-      "Reject corrupt sole previous, preserve valid survivor, restrict reparse points and keep original archive time",
-      "Initial 2s readiness polling, serialized final capture, navigation-epoch protection and guarded copy selection",
-      "Installed WebView2 Local Storage/IndexedDB cleaning only inside disposable synthetic probe, canonical mission/XP/Journal restore and reload gate; UI import transaction covered separately",
-      "3.0.238 source version contract and actual previous release Setup/sidecar digest pin",
-      "Destination publisher and independent verifier reject missing native recovery/brand evidence, pin 3.0.237 Setup/Portable; exact draft CI 2/2 PASS",
-      "Bounded checkpoint failure diagnostics and real fixture eligibility checks; does not claim root cause fixed"
+      "Serialize checkpoint once in JavaScript and validate exact structural equality independent of property order and numeric representation, retaining conflict and credential rejection",
+      "Explicit resume verifies and archives all old bytes, then promotes current validated board and retains valid prior generation; review marker survives incomplete promotion",
+      "Mark corruption for review without profile loss; scoped verified portable export of archived or active generations to user-chosen new file, no overwrite"
     ],
     "latest_ci_observed": {
-      "success": 12,
-      "total": 20,
+      "success": 10,
+      "total": 18,
       "pending": 8,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48302105155,
-    "native_run": 48302105031,
-    "ui_run": 48302104737,
-    "restore_run": 48302105083,
-    "prior_evidence": {
-      "head": "488c344049928b58fcd0319043f474d28b719bdf",
+    "source_run": 48305608763,
+    "native_run": 48305608767,
+    "ui_run": 48305608841,
+    "restore_run": 48305609121,
+    "recovery_store_assertions": 55,
+    "prior_diagnostic": {
+      "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
       "workflows": {
-        "success": 20,
-        "total": 20
+        "success": 19,
+        "total": 20,
+        "failed": 1
       },
-      "source_run": 48294420270,
-      "native_run": 48294420300,
-      "native_jobs": {
-        "build": 148269952182,
-        "upgrade": 148272143221,
-        "visual": 148272143283
-      },
-      "recovery_assertions": 27,
-      "cold_start": {
-        "samples": 221,
-        "white": 0,
-        "black": 0,
-        "content": 103,
-        "max_gap_ms": 371
-      },
-      "upgraded": {
-        "samples": 237,
-        "white": 0,
-        "black": 0,
-        "content": 183,
-        "max_gap_ms": 206
-      },
-      "limit": "old 3.0.237-labelled candidate, upgrade predecessor 3.0.236; no new native cleanup test yet"
+      "native_run": 48302105031,
+      "native_visual_job": 148299474412,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "failure": "Native checkpoint flush: conflicting-board",
+      "assertions": 36
     },
-    "intermediate_evidence": {
-      "head": "4912dd0a527a8cb5917466788c54917063589765",
-      "source_run": 48298793434,
-      "recovery_assertions": 35,
-      "native_run": 48298796991,
-      "native_result": "success",
-      "test_zip": 48298793282,
-      "test_zip_result": "success",
-      "limit": "before new native cleanup gate and 3.0.238 versioning"
-    },
+    "intermediate_evidence": [
+      {
+        "head": "5fe983a2998aef930e2b42bd591b3d72afbca8f2",
+        "source_run": 48305234152,
+        "assertions": 42,
+        "native_run": 48305234601,
+        "jobs": [
+          {
+            "name": "installed-windows / build",
+            "id": 148307778893,
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "name": "installed-windows / upgrade-existing-install",
+            "id": 148309934267,
+            "status": "in_progress",
+            "conclusion": null
+          },
+          {
+            "name": "installed-windows / native-visual",
+            "id": 148309934274,
+            "status": "queued",
+            "conclusion": null
+          }
+        ]
+      },
+      {
+        "head": "341f661fac432566704fcf9d491c30bd9bf625d9",
+        "source_run": 48305350550,
+        "assertions": 50
+      }
+    ],
     "remaining": [
-      "Diagnose installed recovery failure from bounded outcome, verify new exact native run; review actual screenshots, reconcile main before merge.",
-      "Actual full profile folder deletion and process restart, confirmed native restore UI and explicit resume across restart; CCleaner real not tested",
-      "Independent authoritative data store, device-local alarms/preferences and imported personal IndexedDB media not yet migrated; periodic crash window remains",
-      "Publisher #34 draft exact CI 2/2 PASS; reconcile main and merge only after source/P0 acceptance; independent verification of actual 3.0.238 publication still pending; no release intent.",
-      "Physical Windows and real provider acceptance; Android suspended"
+      "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
+      "Full profile deletion and process restart, confirmed native restore UI and explicit resume across restart; real CCleaner not tested",
+      "Authoritative durable storage, device-local alarms/preferences and personal IndexedDB audio not migrated; periodic crash window remains",
+      "Destination #34 exact draft CI 2/2 PASS; no intent; integrate only after applicable source/P0 gates",
+      "Physical Windows, live provider acceptance; Android suspended"
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Central consulted; no active Life claim; no CLI claim or external agents.",
+    "claims": "Checked live central ledger; no active Life claim. No local git/claim CLI due DNS and no checkout; no independent analyst log found in live target tree. No external agents.",
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
       "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
@@ -169,44 +172,6 @@
       "files": 5,
       "publication_intent": false,
       "new_release_published": false
-    },
-    "previous_exact_installed_evidence": {
-      "head": "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
-      "workflows": {
-        "success": 19,
-        "total": 20,
-        "failed": 1
-      },
-      "native_run": 48300043374,
-      "build_job": 148289587990,
-      "upgrade_job": 148293699423,
-      "native_visual_job": 148293699372,
-      "build": "success",
-      "upgrade": "success",
-      "visual": "failure",
-      "cold_start": {
-        "samples": 238,
-        "white": 0,
-        "black": 0,
-        "content": 123,
-        "max_gap_ms": 111
-      },
-      "prior_start": {
-        "samples": 222,
-        "white": 0,
-        "black": 0,
-        "content": 81,
-        "max_gap_ms": 146
-      },
-      "upgraded": {
-        "samples": 222,
-        "white": 0,
-        "black": 0,
-        "content": 165,
-        "max_gap_ms": 243
-      },
-      "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
-      "visual_checks_passed": 9
     }
   },
   "note": "53%=8/15 integral acceptance milestones, no increment for candidate-only work. Windows stable 3.0.237, Android preserved.",
@@ -318,23 +283,23 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Diagnose installed recovery failure from bounded outcome, verify new exact native run; review actual screenshots, reconcile main before merge.",
+  "next_audit": "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
+    "head": "7a7df3f7e822c8a2828c61e376c36007ddb2b006",
     "status": "draft_exact_ci_pending",
     "progress_percent": 53,
-    "build_run": 48302105031,
+    "build_run": 48305608767,
     "remaining": [
-      "Diagnose installed recovery failure from bounded outcome, verify new exact native run; review actual screenshots, reconcile main before merge.",
-      "Actual full profile folder deletion and process restart, confirmed native restore UI and explicit resume across restart; CCleaner real not tested",
-      "Independent authoritative data store, device-local alarms/preferences and imported personal IndexedDB media not yet migrated; periodic crash window remains",
-      "Publisher #34 draft exact CI 2/2 PASS; reconcile main and merge only after source/P0 acceptance; independent verification of actual 3.0.238 publication still pending; no release intent.",
-      "Physical Windows and real provider acceptance; Android suspended"
+      "Verify exact installed recovery after conflicting-board fix; inspect actual native screenshots and upgrade, reconcile current main before merge",
+      "Full profile deletion and process restart, confirmed native restore UI and explicit resume across restart; real CCleaner not tested",
+      "Authoritative durable storage, device-local alarms/preferences and personal IndexedDB audio not migrated; periodic crash window remains",
+      "Destination #34 exact draft CI 2/2 PASS; no intent; integrate only after applicable source/P0 gates",
+      "Physical Windows, live provider acceptance; Android suspended"
     ],
     "latest_ci_observed": {
-      "success": 12,
-      "total": 20,
+      "success": 10,
+      "total": 18,
       "pending": 8,
       "failed": 0,
       "cancelled": 0
@@ -395,6 +360,22 @@
       },
       "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
       "visual_checks_passed": 9
+    },
+    "recovery_store_assertions": 55,
+    "prior_diagnostic": {
+      "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "failed": 1
+      },
+      "native_run": 48302105031,
+      "native_visual_job": 148299474412,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "failure": "Native checkpoint flush: conflicting-board",
+      "assertions": 36
     }
   },
   "owner_feedback_4b": {
@@ -2219,5 +2200,163 @@
     "private_data_used": false,
     "physical_owner_acceptance": false,
     "claims": "Central checked; no active Life claim at start. No CLI claim or external agents."
+  },
+  "previous_granada_recovery_diagnostic_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 13,
+    "changed_files": 32,
+    "additions": 1090,
+    "deletions": 65,
+    "commits_this_granada": [
+      "4912dd0a527a8cb5917466788c54917063589765",
+      "506b80a4c0a33c623bf2f30ad0870cf95aac396b",
+      "a307d2462af25d907e3253ab08ecd7a3fc9b7f00",
+      "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
+      "d3417c9a99de3cc0ffac48d94907ce1e74a351cf"
+    ],
+    "issues": [
+      251,
+      253,
+      224,
+      258
+    ],
+    "deliverables": [
+      "Account-scoped current and preserved generation selector; date and integrity checks; path traversal rejected",
+      "Reject corrupt sole previous, preserve valid survivor, restrict reparse points and keep original archive time",
+      "Initial 2s readiness polling, serialized final capture, navigation-epoch protection and guarded copy selection",
+      "Installed WebView2 Local Storage/IndexedDB cleaning only inside disposable synthetic probe, canonical mission/XP/Journal restore and reload gate; UI import transaction covered separately",
+      "3.0.238 source version contract and actual previous release Setup/sidecar digest pin",
+      "Destination publisher and independent verifier reject missing native recovery/brand evidence, pin 3.0.237 Setup/Portable; exact draft CI 2/2 PASS",
+      "Bounded checkpoint failure diagnostics and real fixture eligibility checks; does not claim root cause fixed"
+    ],
+    "latest_ci_observed": {
+      "success": 12,
+      "total": 20,
+      "pending": 8,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48302105155,
+    "native_run": 48302105031,
+    "ui_run": 48302104737,
+    "restore_run": 48302105083,
+    "prior_evidence": {
+      "head": "488c344049928b58fcd0319043f474d28b719bdf",
+      "workflows": {
+        "success": 20,
+        "total": 20
+      },
+      "source_run": 48294420270,
+      "native_run": 48294420300,
+      "native_jobs": {
+        "build": 148269952182,
+        "upgrade": 148272143221,
+        "visual": 148272143283
+      },
+      "recovery_assertions": 27,
+      "cold_start": {
+        "samples": 221,
+        "white": 0,
+        "black": 0,
+        "content": 103,
+        "max_gap_ms": 371
+      },
+      "upgraded": {
+        "samples": 237,
+        "white": 0,
+        "black": 0,
+        "content": 183,
+        "max_gap_ms": 206
+      },
+      "limit": "old 3.0.237-labelled candidate, upgrade predecessor 3.0.236; no new native cleanup test yet"
+    },
+    "intermediate_evidence": {
+      "head": "4912dd0a527a8cb5917466788c54917063589765",
+      "source_run": 48298793434,
+      "recovery_assertions": 35,
+      "native_run": 48298796991,
+      "native_result": "success",
+      "test_zip": 48298793282,
+      "test_zip_result": "success",
+      "limit": "before new native cleanup gate and 3.0.238 versioning"
+    },
+    "remaining": [
+      "Diagnose installed recovery failure from bounded outcome, verify new exact native run; review actual screenshots, reconcile main before merge.",
+      "Actual full profile folder deletion and process restart, confirmed native restore UI and explicit resume across restart; CCleaner real not tested",
+      "Independent authoritative data store, device-local alarms/preferences and imported personal IndexedDB media not yet migrated; periodic crash window remains",
+      "Publisher #34 draft exact CI 2/2 PASS; reconcile main and merge only after source/P0 acceptance; independent verification of actual 3.0.238 publication still pending; no release intent.",
+      "Physical Windows and real provider acceptance; Android suspended"
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Central consulted; no active Life claim; no CLI claim or external agents.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
+      },
+      "preflight_run": 48301344034,
+      "independent_verifier_run": 48301344033,
+      "commits": [
+        "3b79de579abcd1a99c013b630709a4e2e97623f9",
+        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
+      ],
+      "files": 5,
+      "publication_intent": false,
+      "new_release_published": false
+    },
+    "previous_exact_installed_evidence": {
+      "head": "fd24236b6ecbbe7e881ab2c4f5f9248c696c04b6",
+      "workflows": {
+        "success": 19,
+        "total": 20,
+        "failed": 1
+      },
+      "native_run": 48300043374,
+      "build_job": 148289587990,
+      "upgrade_job": 148293699423,
+      "native_visual_job": 148293699372,
+      "build": "success",
+      "upgrade": "success",
+      "visual": "failure",
+      "cold_start": {
+        "samples": 238,
+        "white": 0,
+        "black": 0,
+        "content": 123,
+        "max_gap_ms": 111
+      },
+      "prior_start": {
+        "samples": 222,
+        "white": 0,
+        "black": 0,
+        "content": 81,
+        "max_gap_ms": 146
+      },
+      "upgraded": {
+        "samples": 222,
+        "white": 0,
+        "black": 0,
+        "content": 165,
+        "max_gap_ms": 243
+      },
+      "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
+      "visual_checks_passed": 9
+    }
   }
 }
