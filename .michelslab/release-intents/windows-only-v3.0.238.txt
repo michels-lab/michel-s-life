@@ -1,0 +1,18 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.238",
+  "source_base_sha": "c12d80ff3d9729a9f8af2abd546be92c437640d2",
+  "integrated_pr": 262,
+  "validated_pr_sha": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+  "validated_pr_run": 48372459456,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned, only after exact main gates and applicable holds are satisfied",
+  "native_visual": true,
+  "require_installed_upgrade": true,
+  "validated_visual_artifact": 16318598329,
+  "validated_upgrade_artifact": 16316499135,
+  "reason": "Validate integrated source main only after exact PR 6/6 and native 42/42, upgrade 7/7. No publication authorized while P0 #258 or other applicable holds remain."
+}
