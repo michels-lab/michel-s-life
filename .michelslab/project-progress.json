@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 1d59fcaf: prior exact native 45/45 PASS, prior upgrade cancelled with no available log; retain failed verified stages and hold live board/alarm capture until exact archive, bounded upgrade-stage receipts. 10/17 final workflows pass, 7 pending, 0 failed at observation; release gate not satisfied.",
+  "current_phase": "Windows 3.0.238 #263 1d59fcaf: exact 202 recovery store assertions and installed native 45/45 PASS, seven PNGs hash verified; 15/17 workflows approved, upgrade in_progress; P0 hold remains.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,7 +59,7 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "draft_exact_source_and_native_pending",
+    "source_status": "draft_exact_native_verified_upgrade_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "candidate_sha": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
     "baseline": "v3.0.237",
@@ -122,9 +122,9 @@
       "corrected_head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b"
     },
     "latest_ci_observed": {
-      "success": 10,
+      "success": 15,
       "total": 17,
-      "pending": 7,
+      "pending": 2,
       "failed": 0,
       "cancelled": 0
     },
@@ -136,8 +136,20 @@
         {
           "id": 148710011635,
           "name": "installed-windows / build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148712608194,
+          "name": "installed-windows / upgrade-existing-install",
           "status": "in_progress",
           "conclusion": null
+        },
+        {
+          "id": 148712608284,
+          "name": "installed-windows / native-visual",
+          "status": "completed",
+          "conclusion": "success"
         }
       ]
     },
@@ -162,16 +174,36 @@
       "P0 #258 inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open; Android suspended."
     ],
     "private_data_used": false,
-    "physical_owner_acceptance": false
+    "physical_owner_acceptance": false,
+    "final_native_receipt": {
+      "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
+      "artifact": 16341388411,
+      "zip_sha256": "917aa33aa4b9b5eda4ad1643bbbddd0df9a53fad0d633a1e5f4c36fc5bcab3fa",
+      "setup_sha256": "80a13ea2bccf65fd0cf5ad5c68e2cc5a59e73be3bf7d19602978cc285ab48cf8",
+      "installed_executable_sha256": "91bbc87a8842900b907c9ce03a3ae7d9e8138c3485ad0db25d89e4b50c41fa76",
+      "native_job": 148712608284,
+      "checks": 45,
+      "pngs_verified": 7,
+      "source_recovery_assertions": 202,
+      "stage": "complete",
+      "restart": {
+        "first_pid": 4440,
+        "second_pid": 7284,
+        "profile_removed": true,
+        "profile_recreated": true,
+        "forced_termination": true
+      },
+      "visual_review": "Mini-Pomodoro clock and controls fit at 96 DPI, wide dashboard sparse, compact About footer near floating controls; not owner acceptance."
+    }
   },
-  "note": "53%=8/15; prior native 45/45 verified but exact current release gates incomplete. No publication.",
+  "note": "53%=8/15; final exact native and recovery tests passed, update and remaining P0 gates unresolved; no release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "draft_exact_source_and_native_pending",
+    "status": "draft_exact_native_verified_upgrade_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/263"
     ],
@@ -277,7 +309,7 @@
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
-    "status": "draft_exact_source_and_native_pending",
+    "status": "draft_exact_native_verified_upgrade_pending",
     "progress_percent": 53,
     "build_run": 48417649265,
     "remaining": [
@@ -285,9 +317,9 @@
       "P0 #258 inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open; Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 10,
+      "success": 15,
       "total": 17,
-      "pending": 7,
+      "pending": 2,
       "failed": 0,
       "cancelled": 0
     },
@@ -498,6 +530,26 @@
       "merge_delta": "five documentation/progress files only",
       "status": "merged_exact_pr_installed_verified",
       "physical_owner_acceptance": false
+    },
+    "final_native_receipt": {
+      "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
+      "artifact": 16341388411,
+      "zip_sha256": "917aa33aa4b9b5eda4ad1643bbbddd0df9a53fad0d633a1e5f4c36fc5bcab3fa",
+      "setup_sha256": "80a13ea2bccf65fd0cf5ad5c68e2cc5a59e73be3bf7d19602978cc285ab48cf8",
+      "installed_executable_sha256": "91bbc87a8842900b907c9ce03a3ae7d9e8138c3485ad0db25d89e4b50c41fa76",
+      "native_job": 148712608284,
+      "checks": 45,
+      "pngs_verified": 7,
+      "source_recovery_assertions": 202,
+      "stage": "complete",
+      "restart": {
+        "first_pid": 4440,
+        "second_pid": 7284,
+        "profile_removed": true,
+        "profile_recreated": true,
+        "forced_termination": true
+      },
+      "visual_review": "Mini-Pomodoro clock and controls fit at 96 DPI, wide dashboard sparse, compact About footer near floating controls; not owner acceptance."
     }
   },
   "owner_feedback_4b": {
