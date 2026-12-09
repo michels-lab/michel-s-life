@@ -19,7 +19,7 @@ function fixture({board={missions:[{id:'synthetic'}],xp:17},owner='',session=nul
  return {data,ctx,read:()=>vm.runInContext(script('ReadScript'),ctx)};
 }
 test('existing guest checkpoint contains no device/auth storage',()=>{
- const f=fixture();const result=f.read();assert.equal(result.scope,'guest');assert.equal(result.missing,false);assert.equal(result.meaningful,true);assert.doesNotMatch(JSON.stringify(result),/SECRET_SENTINEL|private.session/);
+ const f=fixture();const result=f.read();assert.equal(result.scope,'guest');assert.equal(result.missing,false);assert.equal(result.meaningful,true);assert.equal(typeof result.backupJson,'string');assert.deepEqual(JSON.parse(result.backupJson).state,JSON.parse(f.data.get(boardKey)));assert.doesNotMatch(JSON.stringify(result),/SECRET_SENTINEL|private.session/);
 });
 test('account scope matches actual authenticated account only',()=>{
  assert.equal(fixture({owner:a,session:{user:{id:a},access_token:'SECRET_SENTINEL'}}).read().scope,a);
@@ -42,4 +42,12 @@ test('missing signed-in board sets cloud review before initialization, never cha
  assert.equal(proof.ownerId,a);assert.equal(proof.source,'native-profile-recovery');
  assert.equal(f.data.has(boardKey),false);
  assert.equal(fixture({board:null}).data.has('michelsLife.restoreReview.v1'),false);
+});
+
+test('single serialized payload is immune to WebView object reordering',()=>{
+ const board={missions:[{id:'synthetic',data:[1e-7,'é','✨']}],xp:17};
+ const result=fixture({board}).read();
+ const wire=JSON.parse(JSON.stringify({meaningful:result.meaningful,backupJson:result.backupJson,missing:result.missing,scope:result.scope}));
+ const backup=JSON.parse(wire.backupJson);assert.deepEqual(backup.state,JSON.parse(backup.localStorage[boardKey]));
+ assert.equal(wire.backupJson,result.backupJson);
 });

@@ -185,7 +185,7 @@ internal static class NativeVisualProbe
             if(r.ValueKind!=JsonValueKind.Object||r.GetProperty("scope").GetString()!="guest"||
                 !r.GetProperty("meaningful").GetBoolean())
                 throw new InvalidOperationException("Recovery fixture did not reach eligible guest capture.");
-            Verify(r.GetProperty("backup").GetRawText(),xp);
+            Verify(r.GetProperty("backupJson").GetString()??throw new InvalidOperationException("Missing fixture payload"),xp);
             await checkpoint.FlushAsync();
             if(!store.Exists("guest")||checkpoint.LastCaptureOutcome is not ("saved" or "unchanged"))
                 throw new InvalidOperationException("Native checkpoint flush: "+checkpoint.LastCaptureOutcome);

@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.Json;
 
@@ -150,6 +152,49 @@ internal sealed class WindowsRecoveryStore
         else if(node.ValueKind==JsonValueKind.Number&&(!node.TryGetDouble(out var n)||!double.IsFinite(n)))
             throw new InvalidDataException("Invalid recovery number");
     }
+    // JSON objects are unordered. WebView2 may re-encode object members and
+    // numbers independently of a string value in the same JS result.
+    // Compare exactly without floating-point rounding or accepting duplicate keys.
+    private static (bool Negative,string Digits,BigInteger Power) NumberIdentity(JsonElement number)
+    {
+        string raw=number.GetRawText();
+        if(raw.Length>128)throw new InvalidDataException("Recovery number representation too long");
+        bool negative=raw.StartsWith('-');
+        if(negative)raw=raw[1..];
+        int e=raw.IndexOfAny(new[]{'e','E'});
+        BigInteger power=e<0?BigInteger.Zero:BigInteger.Parse(raw[(e+1)..],NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture);
+        if(e>=0)raw=raw[..e];
+        int dot=raw.IndexOf('.');
+        if(dot>=0){power-=raw.Length-dot-1;raw=raw.Remove(dot,1);}
+        raw=raw.TrimStart('0');
+        if(raw.Length==0)return (false,"0",BigInteger.Zero);
+        int length=raw.Length;
+        raw=raw.TrimEnd('0');
+        return (negative,raw,power+length-raw.Length);
+    }
+    private static bool Equivalent(JsonElement a,JsonElement b)
+    {
+        if(a.ValueKind!=b.ValueKind)return false;
+        switch(a.ValueKind)
+        {
+            case JsonValueKind.Object:
+                var fields=new Dictionary<string,JsonElement>(StringComparer.Ordinal);
+                foreach(var p in b.EnumerateObject())if(!fields.TryAdd(p.Name,p.Value))return false;
+                foreach(var p in a.EnumerateObject())
+                {
+                    if(!fields.Remove(p.Name,out var other)||!Equivalent(p.Value,other))return false;
+                }
+                return fields.Count==0;
+            case JsonValueKind.Array:
+                if(a.GetArrayLength()!=b.GetArrayLength())return false;
+                for(int i=0;i<a.GetArrayLength();i++)if(!Equivalent(a[i],b[i]))return false;
+                return true;
+            case JsonValueKind.Number:return NumberIdentity(a)==NumberIdentity(b);
+            case JsonValueKind.String:return string.Equals(a.GetString(),b.GetString(),StringComparison.Ordinal);
+            case JsonValueKind.True:case JsonValueKind.False:case JsonValueKind.Null:return true;
+            default:return false;
+        }
+    }
     internal static void Validate(string json)
     {
         if(Encoding.UTF8.GetByteCount(json)>MaxBytes)throw new InvalidDataException("Recovery size limit");
@@ -181,9 +226,7 @@ internal sealed class WindowsRecoveryStore
             {
                 using var embedded=JsonDocument.Parse(raw);
                 Scan(embedded.RootElement);
-                // The JS capture constructs both copies from the same stored
-                // text; compare semantic JSON including property order.
-                if(JsonSerializer.Serialize(board)!=JsonSerializer.Serialize(embedded.RootElement))
+                if(!Equivalent(board,embedded.RootElement))
                     throw new InvalidDataException("Conflicting recovery boards");
             }
             else if(raw.TrimStart().StartsWith('{')||raw.TrimStart().StartsWith('['))
@@ -212,7 +255,8 @@ internal sealed class WindowsRecoveryStore
         if(r.GetProperty("payloadSha256").GetString()!=Hash(payload))throw new InvalidDataException("Recovery digest mismatch");
         Validate(payload);
         using var original=JsonDocument.Parse(payload);
-        if(JsonSerializer.Serialize(r.GetProperty("state"))!=JsonSerializer.Serialize(original.RootElement.GetProperty("state")))
+        Scan(r.GetProperty("state"));
+        if(!Equivalent(r.GetProperty("state"),original.RootElement.GetProperty("state")))
             throw new InvalidDataException("Recovery envelope board mismatch");
         return payload;
     }

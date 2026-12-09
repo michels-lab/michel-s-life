@@ -54,6 +54,18 @@ try{
  await Reject(()=>store.SaveAsync(a,Snapshot(5,"{\"refreshToken\":\"synthetic_secret\"}")),"nested credentials rejected");
  await Reject(()=>store.SaveAsync(a,Snapshot(5).Replace("\"xp\":5","\"xp\":5,\"xp\":6")),"duplicate board key rejected");
  await Reject(()=>store.SaveAsync(a,Snapshot(5).Replace("michelsLife.journal.v30184","michelsLife.supabase.session.v30216")),"unknown private storage rejected");
+ // Same board crossing WebView2 object/string serialization boundaries.
+ string Envelope(string stateJson,string embeddedJson)=>"{\"app\":\"Michel's Life\",\"type\":\"portable\",\"cloudPayloadVersion\":2,\"state\":"+stateJson+
+     ",\"localStorage\":{\"vida_rpg_personal_progress_v2\":"+JsonSerializer.Serialize(embeddedJson)+"}}";
+ string reordered="{\"xp\":5.0,\"missions\":[{\"id\":\"synthetic\",\"data\":[1e-7,{\"label\":\"\\u00e9\"}]}]}";
+ string same="{\"missions\":[{\"data\":[0.0000001,{\"label\":\"é\"}],\"id\":\"synthetic\"}],\"xp\":5}";
+ WindowsRecoveryStore.Validate(Envelope(reordered,same));Check(true,"WebView object order, number spelling and Unicode escaping are equivalent");
+ await Reject(()=>store.SaveAsync(a,Envelope(reordered,same.Replace("0.0000001","0.0000002"))),"different nested numeric value rejected");
+ await Reject(()=>store.SaveAsync(a,Envelope(reordered,same.Replace("é","e"))),"different Unicode value rejected");
+ await Reject(()=>store.SaveAsync(a,Envelope(reordered,same.Replace("0.0000001","0.000000100000000000000000001"))),"rounding-equivalent but mathematically different value rejected");
+ await Reject(()=>store.SaveAsync(a,Envelope(reordered,same.Replace("\"xp\":5","\"xp\":5,\"xp\":5"))),"duplicate property in embedded board rejected");
+ var array1="{\"missions\":[{\"id\":\"synthetic\",\"data\":[1,2]}],\"xp\":5}";
+ await Reject(()=>store.SaveAsync(a,Envelope(array1,array1.Replace("[1,2]","[2,1]"))),"array ordering remains significant");
  var divergent=JsonSerializer.Deserialize<System.Text.Json.Nodes.JsonObject>(Snapshot(5))!;
  divergent["state"]!["xp"]=9;
  await Reject(()=>store.SaveAsync(a,divergent.ToJsonString()),"conflicting state rejected");

@@ -63,7 +63,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             (typeof board.settings?.characterName==='string'&&!['','Player'].includes(board.settings.characterName))||
             (!!local['michelsLife.journal.v30184']&&!['{}','[]','null'].includes(local['michelsLife.journal.v30184']));
           return {scope:owner||'guest',missing:window.__MLVRecoveryMissingAtBoot!==false,meaningful,
-            backup:{app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local}};
+            backupJson:JSON.stringify({app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local})};
         }catch(_){return null}})()
         """;
     internal NativeDurableCheckpoint(WebView2 web,WindowsRecoveryStore store,Action<string> warning)
@@ -128,7 +128,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_store.ReviewPending(scope)){LastCaptureOutcome="review-pending";Warn("review");return;}
             if(_review||!r.GetProperty("meaningful").GetBoolean())
             {LastCaptureOutcome=_review?"review-held":"empty-board";return;}
-            bool saved=await _store.SaveAsync(scope,r.GetProperty("backup").GetRawText());
+            bool saved=await _store.SaveAsync(scope,r.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload"));
             LastCaptureOutcome=saved?"saved":_store.ReviewPending(scope)?"review-pending":"unchanged";
             _warningCode=null;
         }
@@ -208,7 +208,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||!Local()||snapshot.ValueKind!=JsonValueKind.Object||
                 snapshot.GetProperty("scope").GetString()!=chosenScope||
                 !snapshot.GetProperty("meaningful").GetBoolean())return;
-            WindowsRecoveryStore.Validate(snapshot.GetProperty("backup").GetRawText());
+            WindowsRecoveryStore.Validate(snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload"));
             await _store.PreserveAndResumeAsync(chosenScope);
             _review=false;_warningCode=null;
         }
