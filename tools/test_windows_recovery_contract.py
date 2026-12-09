@@ -45,6 +45,13 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('_selecting||',bridge)
   self.assertIn('NavigationStarting-=OnNavigationStarting',bridge)
   self.assertIn('LastCaptureOutcome=FailureCode(ex)',bridge)
+  self.assertIn('WebMessageReceived+=OnHint',bridge)
+  self.assertIn('WebMessageReceived-=OnHint',bridge)
+  self.assertIn('!LocalUri(e.Source)||!IsHint(e)',bridge)
+  self.assertIn('if(!_hintTimer.Enabled)_hintTimer.Start()',bridge)
+  self.assertIn('window.__MLVRequestNativeCheckpoint?.()',html)
+  self.assertIn('window.__MLVRequestNativeCheckpoint?.()', (ROOT/'src/MichelsLife/frontend/personal-alarms.js').read_text())
+  self.assertIn('if (!NativeDurableCheckpoint.IsHint(args)) await HandleWebMessageAsync(args)',host)
   self.assertIn('backupJson:JSON.stringify(',bridge)
   self.assertIn('GetProperty("backupJson").GetString()',bridge)
   self.assertIn('Equivalent(board,embedded.RootElement)',native)
@@ -94,7 +101,7 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('_alarms.ReadCopyAsync(copy)',alarm_restore)
   self.assertIn('RestoreAlarmCopyAsync(copies[list.SelectedIndex],epoch)',bridge)
   self.assertIn('Directory.Move(dir,archive)',(ROOT/'src/MichelsLife/DeviceAlarmRecoveryStore.cs').read_text())
-  for cp in ('native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads'):
+  for cp in ('native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads','native-save-hint-checkpoint-without-periodic-flush'):
    self.assertIn(cp,probe)
    self.assertIn(cp,runner)
 if __name__=='__main__':unittest.main()

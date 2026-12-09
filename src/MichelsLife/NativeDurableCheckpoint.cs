@@ -13,6 +13,11 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private string? _alarmWarningCode;
     private readonly Action<string> _warning;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
+    private readonly System.Windows.Forms.Timer _hintTimer=new(){Interval=750};
+    private bool _hintPending;
+    private const string HintMessage="mlv-native-checkpoint-v1";
+    internal static bool IsHint(CoreWebView2WebMessageReceivedEventArgs e)
+        =>e.WebMessageAsJson==JsonSerializer.Serialize(HintMessage);
     private bool _busy,_disposed,_review,_bootChecked;
     private string? _scope,_warningCode;
     private Task? _capture;
@@ -38,7 +43,14 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     // not based on a later empty/default board which can hide profile loss.
     internal const string BootScript="""
         (()=>{if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return;
-        try{const raw=localStorage.getItem('vida_rpg_personal_progress_v2');let valid=false;
+        try{
+        // A hint contains no state, path, account, credentials or command.
+        // The native host reads its existing allowlisted snapshot independently.
+        Object.defineProperty(window,'__MLVRequestNativeCheckpoint',{value:()=>{
+          try{if(window.top===window&&location.origin==='https://michelslife.local'&&location.pathname==='/index.html'&&window.chrome?.webview){
+            window.chrome.webview.postMessage('mlv-native-checkpoint-v1');return true;}}catch(_){}return false;
+        },configurable:false,writable:false});
+        const raw=localStorage.getItem('vida_rpg_personal_progress_v2');let valid=false;
         try{valid=Array.isArray(JSON.parse(raw||'null')?.missions)}catch(_){}
         Object.defineProperty(window,'__MLVRecoveryMissingAtBoot',{value:!valid,configurable:false,writable:false});
         let alarmValid=false;try{alarmValid=Array.isArray(JSON.parse(localStorage.getItem('michelsLife.alarms.v1')||'null'))}catch(_){}
@@ -81,12 +93,29 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _web=web;_store=store;_warning=warning;_alarms=alarms;
         _web.CoreWebView2.NavigationStarting+=OnNavigationStarting;
         _web.CoreWebView2.NavigationCompleted+=OnNavigationCompleted;
+        _web.CoreWebView2.WebMessageReceived+=OnHint;
+        _hintTimer.Tick+=async (_,_)=>{
+            _hintTimer.Stop();
+            if(_disposed||!_hintPending)return;
+            if(_busy||_selecting||_navigationId.HasValue){_hintTimer.Start();return;}
+            _hintPending=false;
+            await CaptureAsync();
+        };
         _timer.Tick+=async (_,_)=>await CaptureAsync();
         _timer.Start();
+    }
+    private void OnHint(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if(_disposed||_navigationId.HasValue||!Local()||!LocalUri(e.Source)||!IsHint(e))return;
+        _hintPending=true;
+        // Do not reset an already running timer: sustained writes must not
+        // postpone capture indefinitely. One fixed coalesced hint per interval.
+        if(!_hintTimer.Enabled)_hintTimer.Start();
     }
     private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)
     {
         _navigationId=e.NavigationId;
+        _hintPending=false;_hintTimer.Stop();
         _documentEpoch++;
         _bootChecked=false;
         _alarmBootChecked=false;
@@ -97,7 +126,8 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     {
         if(_navigationId==e.NavigationId)_navigationId=null;
     }
-    private bool Local()=>Uri.TryCreate(_web.CoreWebView2?.Source,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host=="michelslife.local"&&u.IsDefaultPort&&string.IsNullOrEmpty(u.UserInfo)&&u.AbsolutePath=="/index.html";
+    private static bool LocalUri(string? source)=>Uri.TryCreate(source,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host=="michelslife.local"&&u.IsDefaultPort&&string.IsNullOrEmpty(u.UserInfo)&&u.AbsolutePath=="/index.html";
+    private bool Local()=>LocalUri(_web.CoreWebView2?.Source);
     private void Warn(string code){if(_warningCode==code)return;_warningCode=code;_warning(code);}
     private void WarnAlarm(string code){if(_alarmWarningCode==code)return;_alarmWarningCode=code;_warning(code);}
     internal Task CaptureAsync()
@@ -108,7 +138,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     internal async Task FlushAsync()
     {
         if(_disposed)return;
-        _timer.Stop();
+        _timer.Stop();_hintTimer.Stop();_hintPending=false;
         await CaptureAsync();
         while(_busy&&!_disposed)await Task.Delay(50);
         if(!_disposed)await CaptureAsync();
@@ -394,11 +424,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     }
     public void Dispose()
     {
-        _disposed=true;_timer.Stop();_timer.Dispose();
+        _disposed=true;_timer.Stop();_timer.Dispose();_hintTimer.Stop();_hintTimer.Dispose();_hintPending=false;
         if(_web.CoreWebView2 is { } core)
         {
             core.NavigationStarting-=OnNavigationStarting;
             core.NavigationCompleted-=OnNavigationCompleted;
+            core.WebMessageReceived-=OnHint;
         }
     }
 }

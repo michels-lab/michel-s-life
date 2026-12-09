@@ -306,7 +306,18 @@ internal static class NativeVisualProbe
         }
         if(!preservedLatest||!preservedPrevious)throw new InvalidOperationException("Resumed native board lost prior generations");
         if(!await Eval(core,"(state.xp=140,save(),true)"))throw new InvalidOperationException("Could not create post-resume checkpoint");
-        await checkpoint.FlushAsync();
+        // Flush stopped the periodic timer before the confirmed resume. This
+        // save must reach durable storage through the real fixed message hint.
+        bool hinted=false;
+        var hintDeadline=DateTime.UtcNow.AddSeconds(10);
+        while(DateTime.UtcNow<hintDeadline)
+        {
+            using var observed=JsonDocument.Parse((await store.ReadAsync("guest",false)).Json);
+            if(observed.RootElement.GetProperty("state").GetProperty("xp").GetInt32()==140){hinted=true;break;}
+            await Task.Delay(100);
+        }
+        if(!hinted)throw new InvalidOperationException("Save hint did not reach native durable checkpoint");
+        checks.Add("native-save-hint-checkpoint-without-periodic-flush");
         Verify((await store.ReadAsync("guest",false)).Json,140);
         Verify((await store.ReadAsync("guest",true)).Json,139);
         await Navigate(original);

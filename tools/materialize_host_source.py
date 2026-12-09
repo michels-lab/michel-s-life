@@ -202,7 +202,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('            MichelsLife.DesktopShell.Attach(this, _webView);',
                      '            if (!NativeVisualProbe.Active) MichelsLife.DesktopShell.Attach(this, _webView);')
         replace_once('            _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);',
-                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);\n            else NativeVisualProbe.Attach(this, _webView, _startupSurface);')
+                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => { if (!NativeDurableCheckpoint.IsHint(args)) await HandleWebMessageAsync(args); };\n            else NativeVisualProbe.Attach(this, _webView, _startupSurface);')
         replace_once('                args.Handled = true;\n                try', '                args.Handled = true;\n                if (NativeVisualProbe.Active) return;\n                try')
         replace_once('        FormClosing += async (_, _) => await AutoBackupOnCloseAsync();',
                      '        FormClosing += async (_, _) => { if (!NativeVisualProbe.Active) await AutoBackupOnCloseAsync(); };')

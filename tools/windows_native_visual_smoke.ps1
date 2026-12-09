@@ -99,7 +99,7 @@ try {
     }finally{$noticeBitmap.Dispose()}
     Copy-Item $noticePath (Join-Path $out 'windows-focus-completion.png')
     if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
-    foreach($checkpoint in @('native-recovery-two-verified-generations','native-webview-storage-clean-freezes-recovery','native-recovery-canonical-restore-and-reload','native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads')){
+    foreach($checkpoint in @('native-recovery-two-verified-generations','native-webview-storage-clean-freezes-recovery','native-recovery-canonical-restore-and-reload','native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads','native-save-hint-checkpoint-without-periodic-flush')){
         if($checks -notcontains $checkpoint){throw ('Native recovery evidence missing: '+$checkpoint)}
     }
     Add-Type -AssemblyName System.Drawing

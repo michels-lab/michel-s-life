@@ -423,6 +423,7 @@ function store(){
       return false;
     }
     lastConfirmedWindows=records.map(item=>({...item,days:[...item.days]}));
+    window.__MLVRequestNativeCheckpoint?.();
     renderList();return true;
   }
   try{localStorage.setItem(KEY,JSON.stringify(records));}catch(e){console.warn('Alarm save unavailable',e);}
