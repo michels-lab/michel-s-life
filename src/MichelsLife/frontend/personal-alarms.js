@@ -191,6 +191,11 @@ async function importSound(file){
   // for the previous value so a conflict in legacy copies cannot trap import.
   if(deviceAudioTask)await deviceAudioTask.catch(()=>{});
   previous=await readCustomBlob();
+  if(!token&&window.MLVNativeDeviceAudio&&previous?.blob){
+   // The local tone may predate native recovery or differ from the selected
+   // native version. Preserve its exact bytes independently before replacing it.
+   await window.MLVNativeDeviceAudio.preserveAlarm(previous.name,previous.blob);
+  }
   await saveCustomBlob(file,file.name.slice(0,100));webSaved=true;
   if(token){nativeResult(native.finishCustomAlarmSound(token));committed=true;}
   else if(window.MLVNativeDeviceAudio){
@@ -208,6 +213,54 @@ async function importSound(file){
   if(token&&!committed)try{native.cancelCustomAlarmSound(token);}catch(_){}
   importingAudio=false;if(input)input.disabled=false;
  }
+}
+// Windows-only archive picker, kept in the existing alarm audio surface.
+// Use opaque generation IDs and the original SHA from the list, never paths.
+let alarmAudioCopies=[],alarmAudioListing=false,alarmAudioRestoring=false;
+async function loadAlarmAudioCopies(){
+ const native=window.MLVNativeDeviceAudio,select=screen&&q('#mlv-alarm-audio-copies',screen);
+ const status=screen&&q('#mlv-alarm-audio-recovery-status',screen),button=screen&&q('#mlv-alarm-audio-restore',screen);
+ if(!native||!select||alarmAudioListing||alarmAudioRestoring)return false;
+ alarmAudioListing=true;button.disabled=true;select.disabled=true;
+ const refresh=q('#mlv-alarm-audio-refresh',screen);refresh.disabled=true;
+ try{
+  alarmAudioCopies=await native.listAlarmCopies();
+  if(!Array.isArray(alarmAudioCopies))throw Error('Invalid audio archive list');
+  select.replaceChildren();
+  for(const copy of alarmAudioCopies){
+   if(!/^[a-f0-9]{32}$/.test(copy.generation)||!/^[a-f0-9]{64}$/.test(copy.meta?.sha256)||typeof copy.meta?.name!=='string')throw Error('Invalid audio archive identity');
+   const option=document.createElement('option');option.value=copy.generation;
+   const saved=new Date(copy.savedUtc);
+   option.textContent=(copy.selected?tr('Current','Actual'):tr('Preserved','Preservado'))+' · '+copy.meta.name+' · '+(Number.isFinite(saved.getTime())?saved.toLocaleString():tr('Unknown date','Fecha desconocida'));
+   select.append(option);
+  }
+  // Default to no selection. Replacing a tone is always an explicit choice.
+  select.selectedIndex=-1;status.textContent=alarmAudioCopies.length?
+   tr('Choose a copy. Current alarms stay unchanged.','Elige una copia. Los horarios de tus alarmas no cambiarán.'):
+   tr('No preserved audio yet.','Todavía no hay copias de audio.');
+  return true;
+ }catch(_){alarmAudioCopies=[];select.replaceChildren();status.textContent=tr('Audio copies unavailable. Existing files retained.','Copias de audio no disponibles. Se conservaron los archivos.');return false;}
+ finally{alarmAudioListing=false;select.disabled=false;refresh.disabled=false;button.disabled=select.selectedIndex<0;}
+}
+async function restoreAlarmAudioCopy(copy){
+ const native=window.MLVNativeDeviceAudio;
+ if(!native||importingAudio||alarmAudioRestoring||!copy||!/^[a-f0-9]{32}$/.test(copy.generation)||!/^[a-f0-9]{64}$/.test(copy.meta?.sha256))return false;
+ alarmAudioRestoring=true;
+ const input=screen&&q('#mlv-alarm-custom-file',screen),status=screen&&q('#mlv-alarm-audio-recovery-status',screen);
+ const restore=screen&&q('#mlv-alarm-audio-restore',screen),select=screen&&q('#mlv-alarm-audio-copies',screen),refresh=screen&&q('#mlv-alarm-audio-refresh',screen);
+ if(input)input.disabled=true;if(restore)restore.disabled=true;if(select)select.disabled=true;if(refresh)refresh.disabled=true;
+ try{
+  const recovered=await native.getAlarmCopy(copy.generation,copy.meta.sha256);
+  if(!recovered||recovered.meta.sha256!==copy.meta.sha256||recovered.meta.name!==copy.meta.name||
+    recovered.meta.size!==copy.meta.size||recovered.blob.size!==copy.meta.size)throw Error('Selected audio changed');
+  // Restore through the normal import transaction; never arm a schedule or
+  // play a tone automatically. Existing identical archive bytes are reused.
+  const file=new File([recovered.blob],recovered.meta.name,{type:recovered.meta.type});
+  if(!await importSound(file))return false;
+  if(status)status.textContent=tr('Sound restored. Previous files retained.','Sonido recuperado. Se conservaron los archivos anteriores.');
+  return true;
+ }catch(_){if(status)status.textContent=tr('Recovery failed. Existing files retained.','No se pudo recuperar el audio. Se conservaron los archivos.');return false;}
+ finally{alarmAudioRestoring=false;if(input)input.disabled=false;if(select)select.disabled=false;if(refresh)refresh.disabled=false;if(restore)restore.disabled=!select||select.selectedIndex<0;}
 }
 /* Michel's Life exclusive alarm suite v3 — six original, evolving 24s
    cinematic miniatures, NOT repeated calculator-style note pairs.
@@ -680,6 +733,13 @@ function create(){
  <label class="full"><span data-alarm-t="upload">Upload your MP3 / audio</span>
   <input id="mlv-alarm-custom-file" type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" />
   <small id="mlv-alarm-custom-name">MP3, WAV or OGG · available storage / espacio disponible</small></label>
+ <details class="full" id="mlv-alarm-audio-recovery" hidden>
+  <summary id="mlv-alarm-audio-recovery-title">Recover previous audio</summary>
+  <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-refresh">Find copies</button></div>
+  <select id="mlv-alarm-audio-copies" aria-label="Preserved audio"></select>
+  <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-restore" disabled>Restore sound</button></div>
+  <small id="mlv-alarm-audio-recovery-status" role="status" aria-live="polite"></small>
+ </details>
  <div class="mlv-alarm-buttons full"><button type="submit" class="primary" id="mlv-alarm-save">Create alarm</button>
  <button type="button" id="mlv-alarm-cancel-edit" hidden>Cancel edit</button></div></form>
  <div class="mlv-alarm-count" id="mlv-alarm-count"></div><div id="mlv-alarm-list" class="mlv-alarm-list"></div>
@@ -708,8 +768,19 @@ function create(){
  soundSelect.value='gentle';
  q('#mlv-alarm-preview',screen).addEventListener('click',()=>previewSound(soundSelect.value));
  q('#mlv-alarm-custom-file',screen).addEventListener('change',async e=>{
-  const file=e.target.files?.[0];if(file)await importSound(file);
+  const file=e.target.files?.[0];if(file&&!alarmAudioRestoring)await importSound(file);
   e.target.value='';
+ });
+ q('#mlv-alarm-audio-refresh',screen).addEventListener('click',loadAlarmAudioCopies);
+ q('#mlv-alarm-audio-recovery',screen).addEventListener('toggle',e=>{if(e.currentTarget.open)loadAlarmAudioCopies();});
+ q('#mlv-alarm-audio-copies',screen).addEventListener('change',e=>{
+  q('#mlv-alarm-audio-restore',screen).disabled=alarmAudioRestoring||alarmAudioListing||e.target.selectedIndex<0;
+ });
+ q('#mlv-alarm-audio-restore',screen).addEventListener('click',async()=>{
+  const generation=q('#mlv-alarm-audio-copies',screen).value,copy=alarmAudioCopies.find(x=>x.generation===generation);
+  if(!copy||alarmAudioRestoring||importingAudio)return;
+  if(!window.confirm(tr('Restore the selected sound? Current audio copies will be retained.','¿Recuperar el sonido seleccionado? Se conservarán las copias actuales.')))return;
+  if(await restoreAlarmAudioCopy(copy))await loadAlarmAudioCopies();
  });
  q('#mlv-alarm-repeat',screen).addEventListener('change',updateForm);
  q('#mlv-alarm-permissions',screen).addEventListener('click',()=>{
@@ -818,6 +889,14 @@ function localize(){
  q('#mlv-alarm-sound',screen).querySelectorAll('option').forEach(option=>option.textContent=soundName(option.value));
  q('#mlv-alarm-sound',screen).querySelectorAll('optgroup').forEach(group=>group.label=soundGroupNames()[Number(group.dataset.soundGroup)]);
  q('#mlv-alarm-preview',screen).textContent=tr('▶ Preview','▶ Escuchar');
+ const recovery=q('#mlv-alarm-audio-recovery',screen);
+ if(recovery){
+  recovery.hidden=!window.MLVNativeDeviceAudio||android();
+  q('#mlv-alarm-audio-recovery-title',screen).textContent=tr('Recover previous audio','Recuperar sonido anterior');
+  q('#mlv-alarm-audio-refresh',screen).textContent=tr('Find copies','Buscar copias');
+  q('#mlv-alarm-audio-restore',screen).textContent=tr('Restore sound','Recuperar sonido');
+  q('#mlv-alarm-audio-copies',screen).setAttribute('aria-label',tr('Preserved audio','Audio preservado'));
+ }
  q('#mlv-alarm-quick-title',screen).textContent=tr('Quick Alarm · ring in','Alarma rápida · sonar en');
  const esDays=['Do','Lu','Ma','Mi','Ju','Vi','Sá'];
  screen.querySelectorAll('[data-alarm-weekday]').forEach(el=>el.textContent=
@@ -1068,6 +1147,7 @@ if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&
  window.MichelsLifeAlarms.importCustomAudio=importSound;
  window.MichelsLifeAlarms.readCustomAudio=storedCustomBlob;
  window.MichelsLifeAlarms.recoverCustomAudio=reconcileCustomBlob;
+ window.MichelsLifeAlarms.restoreCustomAudioCopy=restoreAlarmAudioCopy;
  window.MichelsLifeAlarms.recoveryReady=()=>ready;
  window.MichelsLifeAlarms.recoverySnapshot=recoverySnapshot;
  window.MichelsLifeAlarms.mergeWindowsRecovery=(incoming,expected)=>{

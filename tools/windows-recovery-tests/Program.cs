@@ -159,9 +159,9 @@ try{
  string track="my_"+new string('a',32);
  byte[] sound=Enumerable.Range(0,DeviceAudioRecoveryStore.ChunkBytes+123).Select(i=>(byte)(i%251)).ToArray();
  byte[] second=sound.Select(x=>(byte)(x^0xA5)).ToArray();
- async Task<DeviceAudioRecoveryStore.Item> PutAudio(string id,string name,byte[] data,bool replace=false)
+ async Task<DeviceAudioRecoveryStore.Item> PutAudio(string id,string name,byte[] data,bool replace=false,bool preserve=false)
  {
-  using var writer=audio.Begin(id,name,data.Length,"audio/wav",replace);
+  using var writer=audio.Begin(id,name,data.Length,"audio/wav",replace,preserve);
   for(int offset=0;offset<data.Length;offset+=DeviceAudioRecoveryStore.ChunkBytes)
    await writer.AppendAsync(offset,data.Skip(offset).Take(DeviceAudioRecoveryStore.ChunkBytes).ToArray());
   return await writer.FinishAsync();
@@ -197,6 +197,28 @@ try{
  Check(File.ReadAllBytes(Path.Combine(oldDir,"audio.bin")).SequenceEqual(sound),"previous alarm generation preserved exactly");
  Check(audio.List().Single(x=>x.Id=="selected")==alarmReplacement,"alarm list shows selected generation only");
  await Reject(()=>PutAudio("selected","Old migration.wav",sound,false),"legacy alarm migration cannot replace selected sound");
+ var copies=audio.ListAlarmCopies();
+ Check(copies.Count==2&&copies.Count(x=>x.Selected)==1&&copies.Single(x=>x.Selected).Meta==alarmReplacement,"archived sounds list distinct selected and previous generations");
+ var oldCopy=copies.Single(x=>x.Meta==alarmOriginal);
+ using(var archived=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
+ {
+  using var result=new MemoryStream();
+  for(long offset=0;offset<archived.Info.Size;offset+=DeviceAudioRecoveryStore.ChunkBytes)
+   await result.WriteAsync(await archived.ReadAsync(offset));
+  Check(result.ToArray().SequenceEqual(sound),"archived sound reads exact original bytes");
+ }
+ await Reject(()=>audio.OpenAlarmCopyAsync("../outside",oldCopy.Meta.Sha256),"archived sound path traversal rejected");
+ await Reject(()=>audio.OpenAlarmCopyAsync(oldCopy.Generation,new string('0',64)),"stale archive digest rejected");
+ await PutAudio("selected","Original.wav",sound,true);
+ Check((await GetAudio(audio,"selected")).SequenceEqual(sound)&&audio.ListAlarmCopies().Count==2,"restoring existing verified archive reuses bytes");
+ await PutAudio("selected","Replacement.wav",second,true);
+ Check(audio.ListAlarmCopies().Count==2&&(await GetAudio(audio,"selected")).SequenceEqual(second),"repeated selection creates no duplicate generations");
+ byte[] legacy=sound.Select(x=>(byte)(x^0xCC)).ToArray();
+ var legacyItem=await PutAudio("selected","Local conflict.wav",legacy,false,true);
+ Check(audio.ListAlarmCopies().Count==3&&audio.ListAlarmCopies().Single(x=>x.Selected).Meta==alarmReplacement,"archive-only preservation does not change selected sound");
+ await PutAudio("selected","Local conflict.wav",legacy,false,true);
+ Check(audio.ListAlarmCopies().Count==3,"archive-only preservation idempotent");
+ await Reject(()=>PutAudio(track,"Synthetic focus.wav",sound,false,true),"archive-only transfer cannot change Focus identity");
  string corrupt=Path.Combine(audioRoot,"focus-"+track,"audio.bin");
  File.WriteAllBytes(corrupt,second);
  await Reject(()=>audio.OpenAsync(track),"same-size native audio corruption rejected by digest");
@@ -206,6 +228,9 @@ try{
  File.WriteAllText(pointer,new string('z',32));
  await Reject(()=>audio.OpenAsync("selected"),"corrupt alarm pointer is rejected");
  await Reject(()=>PutAudio("selected","New.wav",sound,true),"corrupt alarm pointer cannot be overwritten");
- Check(File.ReadAllText(pointer)==new string('z',32)&&Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()==2,"pointer failure preserves both alarm versions");
+ Check(File.ReadAllText(pointer)==new string('z',32)&&Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()==3,"pointer failure preserves both alarm versions");
+ Check(audio.ListAlarmCopies().Count==3&&audio.ListAlarmCopies().All(x=>!x.Selected),"damaged pointer does not hide valid archived copies");
+ using(var archived=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
+  Check(archived.Info==alarmOriginal,"archived read independent of corrupt selection");
  Console.WriteLine($"Recovery store: {count} assertions passed");
 }finally{Directory.Delete(root,true);}
