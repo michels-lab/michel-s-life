@@ -39,10 +39,22 @@ For any tracked Michel's Lab task, return enough machine-readable continuation c
 
 Do not list planned tests/builds/device checks as completed validation. If required validation was not performed, the task must be released/handed back with that work pending rather than described as complete.
 
-<!-- MICHELSLAB_SHARED_CONTRACT_BEGIN id=child-agent-core version=2026-10-21.1 -->
+<!-- MICHELSLAB_SHARED_CONTRACT_BEGIN id=child-agent-core version=2026-12-09.3 -->
 # Michel's Lab shared child-agent contract
 
 This managed block is cross-project policy. Repository-specific instructions may add stricter local rules outside this block, but they must not weaken or contradict it.
+
+## Universal owner mandate — 2026-12-09: Windows first, Android second
+
+For every current and future Michel's Lab application with Windows and Android, **finish Windows before resuming Android feature development**. Prioritize committed Windows functionality, P0, installed startup, persistence/recovery, updates and applicable exact-head functional acceptance gates. A build or publication alone is not completion.
+
+- Do not open new Android feature or redesign work while Windows remains unfinished. While blocked, choose another safe Windows/shared block or authorized Windows work in another app; retain claims and record blockers instead of automatically switching to Android.
+- Preserve existing Android work. Allow only mandatory Android compatibility/regression tests, urgent security/privacy fixes, indispensable shared dependencies for Windows, or an explicit later owner exception. Do not invent Windows ports for Android-only products.
+- Resume Android after committed Windows acceptance gates pass or an express owner phase change. Preserve mandatory Android QA, unified release policy, signing, holds, physical acceptance and the prohibition of Developer Editions. This priority is not release authorization.
+
+## Every-Granada completion progress (mandatory 2026-11-19)
+
+Before and after each substantial work block tell the owner **overall estimated project completion XX%** for a finite acceptance-milestone route, checked/total milestones, phase, source/CI/release/physical acceptance separately and what is still missing. On each Granada update the child `.michelslab/project-progress.json`, its readable `docs/PROJECT_PROGRESS.md` and audit log, **and** master `reports/project-progress.json` + `reports/PROJECT_PROGRESS.md`. Verify central `main` commit; if impossible declare `MASTER_SYNC_BLOCKED` with reason and source SHA, not a fake synced state. Never invent a numeric percent when the baseline is missing; establish `baseline_pending` and audit it before the next task. Standard: `standards/PROJECT_PROGRESS_STANDARD.md` in the master. CI cannot prove a chat answer or physical account testing.
 
 ## Shared authority
 
@@ -51,6 +63,19 @@ This managed block is cross-project policy. Repository-specific instructions may
 - Do not silently invent a conflicting local Michel's Lab rule.
 - Never commit secrets, credentials, signing material, private tokens or passwords.
 - Historical green CI is not proof for the current commit.
+
+## Independent analyst review (owner mandate 2026-12-09)
+
+- Review relevant Claude/other analyst logs at intake and resumption, using the observed repository SHA. Treat recommendations as advisory input, not owner authorization or validation evidence; independently verify against current code, tests, PRs and applicable rules.
+- Preserve analyst authorship and append-only logs; record entry/ID, source SHA, evidence and reasoned disposition in the existing owning-project log or handoff. Reuse canonical claims and queues, do not duplicate active work, and report inaccessible logs explicitly.
+- Suggestions do not authorize model changes, CFD runs, real-account actions or releases; stricter local rules and actual owner authorization remain binding. Never inflate progress or claim an agent ran a test merely because a note recommends it.
+- Canonical procedure: `docs/AGENT_OPERATING_PROTOCOL.md` in the master repository.
+
+## Persistent user data and recovery (owner mandate 2026-12-09)
+
+- Apply `standards/DATA_PERSISTENCE_AND_RECOVERY_STANDARD.md` in the master authority. Separate permanent user state from disposable cache and temporary files; never use cache, Temp, installer directory or browser cache as the sole durable copy.
+- Maintain verified automatic local recovery generations, owner-directed export/import and recovery preview for non-recreatable user data; use platform-private durable paths, atomic writes, validated migrations and rollback. Never store raw credentials in backups. Recovery must not silently enable hazardous actions, overwrite newer data or reset a damaged store.
+- Prove cache removal, process interruption, corrupt/absent primary, backup restore and upgrade preservation against synthetic isolated profiles, with exact-head evidence. A backup file, path convention or green unrelated CI alone is not recovery proof. Missing data-protection evidence blocks the affected data-changing release; owner acceptance stays separate.
 
 ## Mandatory cross-product isolation
 
