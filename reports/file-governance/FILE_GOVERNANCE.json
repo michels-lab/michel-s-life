@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "0fa976ef46ceb785c84d14a11dcea966375fa944bb799509b6e683c64a02d8a1",
-  "evidence_fingerprint": "2396dcfcbae5b50f6fbceaad8e2e9487c248950ed4fd756db07c5a9836033b37",
+  "inventory_fingerprint": "e3df3d854ad9896808de10f4adb6d28c32f73a4990430730ed7381c44a8c29ff",
+  "evidence_fingerprint": "429952ec0116d52f86748796676d50a48f3db879c832ff559034594534c72fed",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "8d1fff94b38869706c0f9dc10dfb2ca04709537e"
+      "blob": "a3ff73111d4e9cff0b6a631b3c9556d07ed9602a"
     },
     {
       "path": ".michelslab/project.yml",
@@ -864,7 +864,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "2c18aa1b12398bbcbb939d10ae6bb71c3f5678e3"
+      "blob": "8ca062f4fa07697d01a53c96789c4f97e0a2cce8"
     },
     {
       "path": "LICENSE.txt",
@@ -885,7 +885,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "7eade8709ff5014293f01610abd3607affb0b95a"
+      "blob": "76a0ce15ee087ab2a12762373dec13a90006f280"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1802,7 +1802,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "d59fbcc537dfb243a609abefb38d60630faa27ca"
+      "blob": "7cbe845ee24f3991dd4ec317953c5e6b9a12b399"
     },
     {
       "path": "docs/BASELINE_3.0.207.md",
@@ -1816,7 +1816,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f5a2a69b99eebf41412485ed5ab5d13d6ecbb94c"
+      "blob": "589f608ae7ebac5f31c20382916ffdc132f28f85"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1858,7 +1858,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "64796ab885049d8f13acbe24efe4a567b3f022fb"
+      "blob": "e68eee85c062d5fb0a97b221ce88b23704154a21"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2985,7 +2985,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0fa8d0da34380fdcd9b68026784732b407d14cff"
+      "blob": "c22dcccaae6c50b38bac28f5284f40f109092496"
     },
     {
       "path": "tools/granada_mission_ledger_core.mjs",
@@ -3006,7 +3006,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "439d334641c3a264f9cc78666f2e9b48029fb00f"
+      "blob": "84796e231063b001176050e4eb209a0c4e60c4df"
     },
     {
       "path": "tools/granada_story_diagnostic_core.mjs",
@@ -3314,7 +3314,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "81ec16e41bce6dcd4ef7da0b2539470fde937994"
+      "blob": "f83af7c92d76e0c74e758c0b71d92dd259104dd2"
     },
     {
       "path": "tools/test_granada_classical_focus.mjs",
@@ -4061,11 +4061,11 @@
   ],
   "findings": [
     {
-      "id": "7a7f9c2c1cda4252",
+      "id": "ad42e725b318b188",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "20 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/project-progress.json, .michelslab/release-intents/windows-only-v3.0.237.txt, docs/chatgpt-sources/v2.0/manifest.json",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: tools/granada_backup_preflight.py, tools/granada_safe_backup_converter.py, tools/test_granada_backup_preflight.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
