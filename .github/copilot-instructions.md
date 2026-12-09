@@ -39,7 +39,7 @@ For any tracked Michel's Lab task, return enough machine-readable continuation c
 
 Do not list planned tests/builds/device checks as completed validation. If required validation was not performed, the task must be released/handed back with that work pending rather than described as complete.
 
-<!-- MICHELSLAB_SHARED_CONTRACT_BEGIN id=child-agent-core version=2026-12-09.3 -->
+<!-- MICHELSLAB_SHARED_CONTRACT_BEGIN id=child-agent-core version=2026-12-09.4 -->
 # Michel's Lab shared child-agent contract
 
 This managed block is cross-project policy. Repository-specific instructions may add stricter local rules outside this block, but they must not weaken or contradict it.
@@ -69,6 +69,8 @@ Before and after each substantial work block tell the owner **overall estimated 
 - Review relevant Claude/other analyst logs at intake and resumption, using the observed repository SHA. Treat recommendations as advisory input, not owner authorization or validation evidence; independently verify against current code, tests, PRs and applicable rules.
 - Preserve analyst authorship and append-only logs; record entry/ID, source SHA, evidence and reasoned disposition in the existing owning-project log or handoff. Reuse canonical claims and queues, do not duplicate active work, and report inaccessible logs explicitly.
 - Suggestions do not authorize model changes, CFD runs, real-account actions or releases; stricter local rules and actual owner authorization remain binding. Never inflate progress or claim an agent ran a test merely because a note recommends it.
+- A second-opinion request for Claude or another reviewer must be self-contained and copy-ready: **full repository root URL and exact owner/repo** for every implicated repository, product/platform context, objective/phase, expected versus observed behavior and concrete errors, exact branch/SHA/PR/issue/run/job links and source paths, previous attempts/results, smallest unresolved question, requested output, constraints and reentry. State unknown/unavailable facts explicitly; do not assume previous chat context or share secrets/unauthorized private source. Canonical detail: master `docs/AGENT_OPERATING_PROTOCOL.md` (Proactive independent review escalation).
+- If Michel responds with «op granada» or equivalent after a second-opinion recommendation, **continue the requested project's real Granada campaign without waiting for the reviewer**. Pending advice alone is not a hold. Resume the existing eligible claim/handoff, change strategy on a blocked gate when supported by new evidence, and progress other eligible independent work if needed. Do not ask for duplicate confirmation or repeat the review request as the only deliverable. Integrate actual reviewer advice later if received; preserve explicit holds, claims, QA, safety and publication authority. If no safe work remains, report the real blocker and reentry; never invent work or review execution.
 - Canonical procedure: `docs/AGENT_OPERATING_PROTOCOL.md` in the master repository.
 
 ## Persistent user data and recovery (owner mandate 2026-12-09)

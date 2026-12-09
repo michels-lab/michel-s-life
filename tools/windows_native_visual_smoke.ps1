@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory=$true)][string]$SourceSha
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'windows_probe_process_tree.ps1')
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $env:RUNNER_TEMP) {throw 'Disposable hosted CI required.'}
 if ($SourceSha -notmatch '^[0-9a-f]{40}$' -or (git rev-parse HEAD).Trim() -cne $SourceSha) {throw 'Exact source mismatch.'}
 $exe=(Resolve-Path $ExePath).Path
@@ -53,8 +54,9 @@ try {
     if($p.HasExited -or $result.pid -ne $p.Id -or $result.recovery_profile -cne 'synthetic-profile/WebView2Profile' -or
        $result.checks -notcontains 'native-recovery-verified-staging-before-interruption' -or
        [IO.Path]::GetFullPath($p.MainModule.FileName) -ne $exe){throw 'Interrupted process provenance invalid.'}
-    $p.Kill($true)
-    if(-not $p.WaitForExit(15000) -or $p.ExitCode -eq 0){throw 'Forced installed-process termination not confirmed.'}
+    $termination=Stop-MlvProbeProcessTree -Process $p -ExpectedPid ([int]$result.pid) -ExpectedExe $exe
+    if($termination.pid -ne $p.Id -or -not $p.HasExited -or $p.ExitCode -eq 0){throw 'Forced installed-process termination not confirmed.'}
+    Write-Host ('Observed synthetic descendants exited: '+$termination.observed_descendants)
     $report.interruption=[ordered]@{pid=$p.Id;forced_termination=$true;exit_code=$p.ExitCode;stage_verified_before_stop=$true}
     @{pid=$p.Id;forced_termination=$true} | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $probe 'interruption-proof.json') -Encoding utf8
     $startup=$result.startup_metrics
