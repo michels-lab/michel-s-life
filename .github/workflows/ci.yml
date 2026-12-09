@@ -48,7 +48,9 @@ jobs:
         run: python tools/validate_windows_build_pause.py
 
       - name: Materialize host source
-        run: python tools/materialize_host_source.py
+        run: |
+          python tools/materialize_host_source.py
+          python tools/test_windows_startup_surface.py
 
       - name: Release-readiness smoke tests
         run: python tools/release_smoke_test.py

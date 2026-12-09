@@ -43,7 +43,7 @@ internal static class NativeVisualProbe
     private static bool Local(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) &&
         u.Scheme == "https" && u.Host == "michelslife.local" && u.IsDefaultPort && string.IsNullOrEmpty(u.UserInfo);
 
-    internal static void Attach(Form form, WebView2 web)
+    internal static void Attach(Form form, WebView2 web, StartupSurface startup)
     {
         if (!Active) throw new InvalidOperationException();
         var core = web.CoreWebView2;
@@ -67,7 +67,7 @@ internal static class NativeVisualProbe
         {
             if (_started) return;
             _started = true;
-            await RunAsync(form, web, e.IsSuccess);
+            await RunAsync(form, web, startup, e.IsSuccess);
         };
     }
 
@@ -109,7 +109,7 @@ internal static class NativeVisualProbe
         throw new InvalidOperationException(label);
     }
 
-    private static async Task RunAsync(Form form, WebView2 web, bool navigationSucceeded)
+    private static async Task RunAsync(Form form, WebView2 web, StartupSurface startup, bool navigationSucceeded)
     {
         var root = _root!;
         var core = web.CoreWebView2;
@@ -122,6 +122,10 @@ internal static class NativeVisualProbe
         try
         {
             if (!navigationSucceeded || !Local(core.Source)) throw new InvalidOperationException("Initial navigation failed");
+            // Do not let synthetic onboarding clicks bypass the native startup
+            // cover. The installed app must paint and release it itself.
+            if (!await startup.Ready.WaitAsync(TimeSpan.FromSeconds(85)) || !startup.Passed)
+                throw new InvalidOperationException("Native startup surface was not painted and released after local UI readiness");
             await Require(core, "!!(window.LeftNavV30171 && document.querySelector('#v30171Sidebar'))", "Desktop interface unavailable", 60);
             // Complete only the fresh synthetic profile's onboarding through its actual UI.
             await Require(core, "!!document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]')", "Fresh onboarding action unavailable", 60);
@@ -274,7 +278,7 @@ internal static class NativeVisualProbe
         finally
         {
             File.WriteAllText(Path.Combine(root,"probe-result.json"),
-                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
+                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected,startup_metrics=startup.Evidence}, new JsonSerializerOptions{WriteIndented=true}));
             form.BeginInvoke(new Action(form.Close));
         }
 

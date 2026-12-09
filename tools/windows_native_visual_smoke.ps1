@@ -32,6 +32,7 @@ try {
     $report.about_metrics=@($result.about_metrics)
     $report.resize_metrics=@($result.resize_metrics)
     $report.display_metrics=$result.display_metrics
+    $report.startup_metrics=$result.startup_metrics
     # Retain exact bounded metadata even if a later validation fails.
     $report.captures=@($result.captures)
     Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
@@ -40,6 +41,8 @@ try {
         throw ("Native host probe failed: "+$result.error)
     }
     if($result.onboarding_confirmed -ne $true -or $result.unexpected_dialog -ne $false){throw 'Invalid native onboarding evidence.'}
+    $startup=$result.startup_metrics
+    if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
     $checks=@($result.checks)
     if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
     Add-Type -AssemblyName System.Drawing
