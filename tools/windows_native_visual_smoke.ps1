@@ -37,6 +37,10 @@ try {
     $report.captures=@($result.captures)
     Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
     if($p.ExitCode -ne 0 -or $result.status -ne 'PASS'){
+        # Retain the actual synthetic mini image for diagnostics even if a
+        # later navigation checkpoint fails. Never mark it as accepted proof.
+        $diagnosticMini=Join-Path $probe 'windows-mini-pomodoro.png'
+        if(Test-Path $diagnosticMini){Copy-Item $diagnosticMini (Join-Path $out 'diagnostic-mini-pomodoro.png')}
         Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
         throw ("Native host probe failed: "+$result.error)
     }

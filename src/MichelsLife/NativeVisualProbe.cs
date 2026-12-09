@@ -243,7 +243,15 @@ internal static class NativeVisualProbe
                 mini.Enabled=false;
                 if(mini.ProbeWindow.Visible)throw new InvalidOperationException("Mini preference did not hide it");
                 form.Show();form.WindowState=FormWindowState.Normal;
+                // Starting Focus opens the existing immersive surface. Leave
+                // it by its real, hit-tested minimize action before the Home
+                // check; resetting the clock alone intentionally does not
+                // dismiss that UI.
+                if(await Eval(core,"!!document.querySelector('#mlv-desktop-focus-immersive:not([hidden])')"))
+                    await ClickVisible(core,"#mlv-desktop-focus-immersive [data-focus-action=minimize]","Existing Focus minimize action not clickable");
+                await Require(core,"!document.querySelector('#mlv-desktop-focus-immersive:not([hidden])')","Focus overlay did not minimize");
                 await core.ExecuteScriptAsync("window.FocusStoryV30162.resetFocus()");
+                await Require(core,"!document.querySelector('#mlv-desktop-focus-immersive:not([hidden])') && window.FocusStoryV30162.focusState().status==='ready'","Focus did not return to navigable ready state");
             }
             checks.Add("native-floating-focus-pause-resume-dismiss-restore-hide");
             checks.Add("native-floating-focus-close-keeps-app-and-session");

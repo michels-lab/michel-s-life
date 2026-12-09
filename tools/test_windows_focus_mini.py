@@ -16,6 +16,8 @@ def validate(code,shell,probe):
     assert "FloatingFocusEnabled" in shell and "_focusMini?.Dispose();" in shell
     assert "native-floating-focus-close-keeps-app-and-session" in probe
     assert "graphics.CopyFromScreen" in probe
+    assert "await ClickVisible(core,\"#mlv-desktop-focus-immersive [data-focus-action=minimize]\"" in probe
+    assert "Focus did not return to navigable ready state" in probe
 class Mini(unittest.TestCase):
     def setUp(self):
         self.code=read("src/MichelsLife/NativeFocusMini.cs")

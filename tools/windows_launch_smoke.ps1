@@ -126,7 +126,7 @@ try {
         $maxGap=0
         for($i=1;$i -lt $frames.Count;$i++){$maxGap=[Math]::Max($maxGap,($frames[$i].ms-$frames[$i-1].ms))}
         $coverage=$frames.Count -ge 12 -and $content -ge 3 -and $maxGap -le 1500
-        $report=[ordered]@{schema="michelslab-windows-startup-samples-v1";executable_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();sample_count=$frames.Count;white_count=$white;black_count=$black;content_count=$content;max_gap_ms=$maxGap;coverage_ok=$coverage;clean=($coverage -and $white -eq 0 -and $black -eq 0);samples=@($frames)}
+        $report=[ordered]@{schema="michelslab-windows-startup-samples-v1";executable_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();sample_count=$frames.Count;white_count=$white;black_count=$black;content_count=$content;max_gap_ms=$maxGap;coverage_ok=$coverage;clean=($coverage -and $white -eq 0 -and $black -eq 0);samples=$frames.ToArray()}
         $parent=Split-Path -Parent $StartupFrameEvidencePath
         if($parent){New-Item -ItemType Directory -Force $parent|Out-Null}
         $report|ConvertTo-Json -Depth 5|Set-Content $StartupFrameEvidencePath -Encoding utf8
