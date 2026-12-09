@@ -338,7 +338,7 @@
     "physical_owner_acceptance": false,
     "distribution_docs_commit": "bbb078ef733b09ccb7b5b5bdcde792cd86bf7612"
   },
-  "next_audit": "Preserve approved 3.0.236 design and functionality. On later authorized work, reproduce and diagnose #251 startup flash without changing the approved baseline; full real data/provider acceptance remains pending.",
+  "next_audit": "Verify exact startup PR #252 native build/visual results, check lifecycle and actual cold/warm startup behavior before integration; preserve official approved 3.0.236 and do not publish without authorization.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
     "head": "f700af1d471586e66bdfd8db6e99b90d5b520c10",
@@ -941,5 +941,18 @@
     "hold_current_baseline": true,
     "change_release": false
   },
-  "open_startup_issue": "https://github.com/michels-lab/michel-s-life/issues/251"
+  "open_startup_issue": "https://github.com/michels-lab/michel-s-life/issues/251",
+  "startup_flash_candidate": {
+    "issue": 251,
+    "pr": 252,
+    "head": "f42b0175d29e8098bb07a2f653761f5fe6a782f8",
+    "status": "draft_ci_in_progress",
+    "source_run": 48192547594,
+    "native_run": 48192547632,
+    "ui_run": 48192547442,
+    "source_contract_step": "success",
+    "source_diagnosis": "Exact released gzip CRC verified; form shown before WebView2 initialization, default background unset, bundle prepared before first navigation; HTML cover too late. White flicker mechanism documented; owner's exact black/white frames not yet reproduced.",
+    "change": "Process-local early background, native same-form branded cover, wait local UI and existing cover removal, bounded failure path; no frontend/data/Android change.",
+    "limitations": "Native lifecycle evidence pending; no frame-by-frame physical capture or owner validation; no merge or publication."
+  }
 }
