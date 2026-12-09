@@ -25,3 +25,7 @@ Subir únicamente los ocho archivos Markdown numerados de la versión elegida al
 ## Registro inicial
 
 2026-12-08: incorporación de los ocho archivos originales de Sources v2.0 solicitada por el propietario; blobs cotejados byte a byte por sus identificadores Git contra los archivos entregados. Sin modificación de código ni de la distribución. Corte de referencia de los documentos: `7891cd9458545a0c60d635047cc43ad43dea4e2c`; referencia de estándares: `fc878b91a817058e842e0eaf40a1530835730237`.
+
+## Verificación del archivo
+
+Comprobar los SHA-256 de los ocho módulos contra `v2.0/manifest.json` antes de importar una copia; una discrepancia requiere recuperar los bytes originales, no recalcular el manifiesto para ocultarla. Los checks del PR deben ejecutarse sobre el árbol combinado con el main vigente. El fallo de interfaz de diciembre (`Diciembre · Holiday season`, run 48176036190) ocurrió en una base anterior; el main actual incluye la traducción `Holiday season` → `Temporada festiva` y pasó UI smoke 48197494056. La nueva ejecución debe confirmarlo; no se modifica el corpus archivado ni se desactiva ninguna prueba.
