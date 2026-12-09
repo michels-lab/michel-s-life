@@ -150,6 +150,77 @@ internal static class NativeVisualProbe
     // explicitly generated disposable native-probe profile. The ordinary
     // production host bridge remains disabled here; the confirmed import UI is
     // covered independently by the existing transactional browser regression.
+    // Synthetic WAVs deliberately exceed a transport chunk. Exercise the
+    // same import/migration/restore APIs and real IndexedDB used in production.
+    private static async Task ExerciseDeviceAudioAsync(CoreWebView2 core,bool seed)
+    {
+        await Require(core,"!!window.MLVNativeDeviceAudio&&!!window.MichelsLifeFocusAudio&&typeof window.MichelsLifeAlarms?.readCustomAudio==='function'","Native audio recovery API unavailable",45);
+        string script="""
+            (()=>{window.__mlvSyntheticAudioProof='pending';
+            (async()=>{
+              const make=(name,variant)=>{
+                const bytes=new Uint8Array(300044),v=new DataView(bytes.buffer);
+                for(const [offset,text] of [[0,'RIFF'],[8,'WAVE'],[12,'fmt '],[36,'data']])
+                  for(let i=0;i<text.length;i++)bytes[offset+i]=text.charCodeAt(i);
+                v.setUint32(4,bytes.length-8,true);v.setUint32(16,16,true);v.setUint16(20,1,true);
+                v.setUint16(22,1,true);v.setUint32(24,22050,true);v.setUint32(28,44100,true);
+                v.setUint16(32,2,true);v.setUint16(34,16,true);v.setUint32(40,bytes.length-44,true);
+                for(let i=44;i<bytes.length;i++)bytes[i]=(i*variant)%251;
+                return new File([bytes],name,{type:'audio/wav'});
+              };
+              const equal=async(a,b)=>a&&a.size===b.size&&a.type===b.type&&
+                new Uint8Array(await crypto.subtle.digest('SHA-256',await a.arrayBuffer())).every((x,i)=>x===b[i]);
+              const digest=async(file)=>new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));
+              const open=name=>new Promise((resolve,reject)=>{const r=indexedDB.open(name,1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+              const write=(db,stores,fn)=>new Promise((resolve,reject)=>{
+                const tx=db.transaction(stores,'readwrite');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(Error('fixture aborted'));fn(tx);
+              });
+              const read=(db,store,key)=>new Promise((resolve,reject)=>{const r=key===undefined?db.transaction(store).objectStore(store).getAll():db.transaction(store).objectStore(store).get(key);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+              const focus=window.MichelsLifeFocusAudio,alarms=window.MichelsLifeAlarms;
+              const legacy=make('Synthetic legacy Focus.wav',3),imported=make('Synthetic imported Focus.wav',5),
+                oldAlarm=make('Synthetic legacy alarm.wav',7),newAlarm=make('Synthetic replacement alarm.wav',9);
+              const legacyId='my_0123456789abcdef0123456789abcdef';
+              if(seed){
+                if(!await focus.loadPersonalTracks())throw Error('initial Focus load failed');
+                await alarms.readCustomAudio();
+                const f=await open('michelsLife.focus.personalAudio.v1'),a=await open('michelsLife.personalAlarmAudio.v1');
+                try{
+                  await write(f,['tracks','blobs'],tx=>{
+                    tx.objectStore('tracks').add({id:legacyId,name:legacy.name,size:legacy.size,type:legacy.type});
+                    tx.objectStore('blobs').add(legacy,legacyId);
+                  });
+                  await write(a,['audio'],tx=>tx.objectStore('audio').add({blob:oldAlarm,name:oldAlarm.name},'selected'));
+                }finally{f.close();a.close();}
+                if(!await focus.loadPersonalTracks()||!(await alarms.readCustomAudio()))throw Error('legacy audio migration failed');
+                if(!await focus.importPersonalTracks([imported])||!await alarms.importCustomAudio(newAlarm))throw Error('audio import failed');
+              }
+              if(!await focus.loadPersonalTracks())throw Error('Focus recovery failed');
+              const selected=await alarms.readCustomAudio();
+              if(selected?.name!==newAlarm.name||!await equal(selected.blob,await digest(newAlarm)))throw Error('alarm audio mismatch');
+              const db=await open('michelsLife.focus.personalAudio.v1');
+              try{
+                const rows=await read(db,'tracks'),expected=[legacy,imported];
+                if(rows.length!==2)throw Error('Focus duplicate or missing track');
+                for(const file of expected){
+                  const item=rows.find(x=>x.name===file.name);
+                  if(!item||item.size!==file.size||item.type!==file.type||
+                    (file===legacy&&item.id!==legacyId)||!await equal(await read(db,'blobs',item.id),await digest(file)))throw Error('Focus audio bytes or identity mismatch');
+                }
+              }finally{db.close();}
+              const native=await window.MLVNativeDeviceAudio.list();
+              if(native.length!==3||native.filter(x=>x.id==='selected').length!==1)throw Error('Native audio identity mismatch');
+              window.__mlvSyntheticAudioProof='pass';
+            })().catch(()=>{window.__mlvSyntheticAudioProof='fail';});return true;})()
+            """;
+        // Compare byte lengths to the actual fixture, and the full SHA to its
+        // expected digest. The script emits only a fixed status.
+        script=script.Replace("a.size===b.size&&a.type===b.type&&","a.size===300044&&a.type==='audio/wav'&&");
+        script=script.Replace("if(seed){","if("+(seed?"true":"false")+"){");
+        if(!await Eval(core,script))throw new InvalidOperationException("Native audio fixture did not start");
+        await Require(core,"window.__mlvSyntheticAudioProof!=='pending'","Native audio transfer timed out",90);
+        await Require(core,"window.__mlvSyntheticAudioProof==='pass'","Native audio migration/import/recovery failed",1);
+    }
+
     private static async Task ExerciseRecoveryAsync(CoreWebView2 core,WebView2 web,string root,List<string> checks)
     {
         string allowed=Path.GetFullPath(DataDirectory!);
@@ -228,6 +299,10 @@ internal static class NativeVisualProbe
         if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
         await CaptureFixture(138,true);
         checks.Add("native-recovery-two-verified-generations");
+        await ExerciseDeviceAudioAsync(core,true);
+        checks.Add("native-device-audio-import-and-legacy-migration");
+        string audioRoot=Path.Combine(root,"synthetic-device-audio");
+        if(Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()!=2)throw new InvalidOperationException("Old alarm sound was not retained");
         string alarmsBefore=await alarmStore.ReadAsync();
         using var originalAlarms=JsonDocument.Parse(alarmsBefore);
         if(originalAlarms.RootElement.GetArrayLength()==0)throw new InvalidOperationException("Device alarm fixture missing");
@@ -245,6 +320,8 @@ internal static class NativeVisualProbe
             (await store.ReadAsync("guest",true)).Json!=previous)
             throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
         checks.Add("native-webview-storage-clean-freezes-recovery");
+        await ExerciseDeviceAudioAsync(core,false);
+        checks.Add("native-device-audio-idb-clean-recovery");
         await Require(core,"window.MichelsLifeAlarms?.recoveryReady?.()===true&&window.__MLVAlarmMissingAtBoot===true","Alarm profile loss not detected");
         await checkpoint.FlushAsync();
         if(!alarmStore.ReviewPending||await alarmStore.ReadAsync()!=alarmsBefore)
@@ -387,6 +464,10 @@ internal static class NativeVisualProbe
             await Require(core,"(()=>{const expected="+ids+";const rows=window.MichelsLifeAlarms?.records?.()||[];return expected.length>0&&rows.length===expected.length&&expected.every(id=>rows.some(x=>x.id===id&&!x.enabled));})()","Restart recovered alarm schedule missing");
             if(!store.ReviewPending("guest")||alarmStore.ReviewPending)throw new InvalidOperationException("Restart review state invalid");
             checks.Add("native-full-profile-restart-restores-and-reloads");
+            await ExerciseDeviceAudioAsync(core,false);
+            if(Directory.EnumerateDirectories(Path.Combine(root,"synthetic-device-audio"),"alarm-*").Count()!=2)
+                throw new InvalidOperationException("Prior alarm audio generation missing after full profile restart");
+            checks.Add("native-device-audio-full-profile-restart");
             status="PASS";Environment.ExitCode=0;
         }
         catch(Exception ex){error=ex.GetType().Name+": "+ex.Message;}

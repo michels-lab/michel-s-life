@@ -153,5 +153,59 @@ try{
  Check(await alarmRestart.ReadAsync()==Alarm("two",false),"rejected alarms retain prior verified schedule");
  await alarmRestart.CaptureAsync(null,false);
  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false),"inconsistent live alarm snapshot freezes existing copies");
+ // Large synthetic audio exercises multiple exact offset blocks; no real audio.
+ string audioRoot=Path.Combine(root,"device-audio");
+ var audio=new DeviceAudioRecoveryStore(audioRoot);
+ string track="my_"+new string('a',32);
+ byte[] sound=Enumerable.Range(0,DeviceAudioRecoveryStore.ChunkBytes+123).Select(i=>(byte)(i%251)).ToArray();
+ byte[] second=sound.Select(x=>(byte)(x^0xA5)).ToArray();
+ async Task<DeviceAudioRecoveryStore.Item> PutAudio(string id,string name,byte[] data,bool replace=false)
+ {
+  using var writer=audio.Begin(id,name,data.Length,"audio/wav",replace);
+  for(int offset=0;offset<data.Length;offset+=DeviceAudioRecoveryStore.ChunkBytes)
+   await writer.AppendAsync(offset,data.Skip(offset).Take(DeviceAudioRecoveryStore.ChunkBytes).ToArray());
+  return await writer.FinishAsync();
+ }
+ async Task<byte[]> GetAudio(DeviceAudioRecoveryStore store,string id)
+ {
+  using var read=await store.OpenAsync(id)??throw new Exception("Missing audio");
+  using var output=new MemoryStream();
+  for(long offset=0;offset<read.Info.Size;offset+=DeviceAudioRecoveryStore.ChunkBytes)
+   await output.WriteAsync(await read.ReadAsync(offset));
+  return output.ToArray();
+ }
+ var originalTrack=await PutAudio(track,"Synthetic focus.wav",sound);
+ Check(originalTrack.Size==sound.Length&&audio.List().Count==1,"audio multi-chunk import is durable");
+ Check((await GetAudio(new DeviceAudioRecoveryStore(audioRoot),track)).SequenceEqual(sound),"audio reopened store returns exact bytes");
+ Check(await PutAudio(track,"Synthetic focus.wav",sound)==originalTrack,"same identity and content is idempotent");
+ await Reject(()=>PutAudio(track,"Synthetic focus.wav",second),"different bytes cannot overwrite a Focus identity");
+ await Reject(()=>PutAudio(track,"Synthetic focus.wav",second,true),"Focus replacement is forbidden");
+ await Reject(()=>Task.Run(()=>audio.Begin("../escape","bad.wav",128,"audio/wav",false)),"audio identity traversal rejected");
+ await Reject(()=>Task.Run(()=>audio.Begin(track,"../escape.wav",128,"audio/wav",false)),"audio filename traversal rejected");
+ using(var partial=audio.Begin("selected","Incomplete.wav",sound.Length,"audio/wav",true))
+ {
+  await Reject(()=>partial.AppendAsync(1,sound[..128]),"out-of-order audio offset rejected");
+  await Reject(()=>partial.AppendAsync(0,sound),"oversized chunk rejected");
+  await partial.AppendAsync(0,sound[..128]);
+  await Reject(()=>partial.FinishAsync(),"incomplete audio is not promoted");
+ }
+ Check(audio.List().Count==1&&!Directory.EnumerateDirectories(audioRoot,".pending-*").Any(),"cancelled audio transfer leaves no selected generation");
+ var alarmOriginal=await PutAudio("selected","Original.wav",sound);
+ var alarmReplacement=await PutAudio("selected","Replacement.wav",second,true);
+ Check((await GetAudio(audio,"selected")).SequenceEqual(second),"new selected alarm audio verified");
+ var oldDir=Directory.EnumerateDirectories(audioRoot,"alarm-*").Single(dir=>File.ReadAllText(Path.Combine(dir,"metadata.json")).Contains(alarmOriginal.Sha256));
+ Check(File.ReadAllBytes(Path.Combine(oldDir,"audio.bin")).SequenceEqual(sound),"previous alarm generation preserved exactly");
+ Check(audio.List().Single(x=>x.Id=="selected")==alarmReplacement,"alarm list shows selected generation only");
+ await Reject(()=>PutAudio("selected","Old migration.wav",sound,false),"legacy alarm migration cannot replace selected sound");
+ string corrupt=Path.Combine(audioRoot,"focus-"+track,"audio.bin");
+ File.WriteAllBytes(corrupt,second);
+ await Reject(()=>audio.OpenAsync(track),"same-size native audio corruption rejected by digest");
+ await Reject(()=>PutAudio(track,"Synthetic focus.wav",sound),"corrupted Focus generation preserved, no silent replacement");
+ Check(File.ReadAllBytes(corrupt).SequenceEqual(second),"corrupt original bytes retained for review");
+ string pointer=Path.Combine(audioRoot,"alarm-current.txt");
+ File.WriteAllText(pointer,new string('z',32));
+ await Reject(()=>audio.OpenAsync("selected"),"corrupt alarm pointer is rejected");
+ await Reject(()=>PutAudio("selected","New.wav",sound,true),"corrupt alarm pointer cannot be overwritten");
+ Check(File.ReadAllText(pointer)==new string('z',32)&&Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()==2,"pointer failure preserves both alarm versions");
  Console.WriteLine($"Recovery store: {count} assertions passed");
 }finally{Directory.Delete(root,true);}

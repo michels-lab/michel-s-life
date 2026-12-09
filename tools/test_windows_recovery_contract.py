@@ -97,6 +97,19 @@ class RecoveryContract(unittest.TestCase):
   for cp in ('native-full-profile-restart-preserves-generations','native-full-profile-restart-restores-and-reloads'):
    self.assertIn(cp,probe)
    self.assertIn(cp,runner)
+  audio=(ROOT/'src/MichelsLife/DeviceAudioRecoveryStore.cs').read_text()
+  transport=(ROOT/'src/MichelsLife/NativeDeviceAudioBridge.cs').read_text()
+  self.assertIn('SpecialFolder.LocalApplicationData',audio)
+  self.assertIn('SHA256.HashDataAsync',audio)
+  self.assertIn('Directory.Move(_stage,final)',audio)
+  self.assertLess(audio.index('Directory.Move(_stage,final)'),audio.index('File.Move(partial,_store.Child("alarm-current.txt"),overwrite:true)'))
+  self.assertIn('!Local(e.Source)||!Local(_core.Source)',transport)
+  self.assertIn('epoch==_epoch',transport)
+  self.assertIn('offset!=output.Position',audio)
+  self.assertIn('Cannot replace a Focus recording',audio)
+  for checkpoint in ('native-device-audio-import-and-legacy-migration','native-device-audio-idb-clean-recovery','native-device-audio-full-profile-restart'):
+   self.assertIn(checkpoint,probe)
+   self.assertIn(checkpoint,runner)
   alarm_restore=bridge.split('internal async Task<bool> RestoreAlarmCopyAsync',1)[1].split('private async Task<bool> IsCurrentScopeAsync',1)[0]
   self.assertIn('DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot)',alarm_restore)
   self.assertLess(alarm_restore.index('verified.RootElement.GetProperty("snapshot").GetString()!=snapshot'),alarm_restore.index('_alarms.CompleteMergeAsync(current,selected,snapshot)'))
