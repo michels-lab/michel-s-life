@@ -26,7 +26,7 @@ internal static class DesktopShell
     private static bool _taskbarPollBusy;
     private static bool _alarmPollBusy;
     private static bool _focusNotificationPollBusy;
-    private static bool _exitRequested;
+    private static bool _exitRequested,_exitInProgress;
     private static bool _attached;
     private static System.Threading.EventWaitHandle? _activationEvent;
 
@@ -537,14 +537,32 @@ internal static class DesktopShell
 
     private static async void ExitApplication()
     {
-        if(_exitRequested)return;
-        _exitRequested = true;
-        if(_recovery is not null)await _recovery.FlushAsync();
-        Dispose();
-        if (_form is { IsDisposed: false })
-            _form.Close();
-        else
-            Application.Exit();
+        if(_exitRequested||_exitInProgress)return;
+        _exitInProgress=true;
+        try
+        {
+            if(_recovery is not null)
+            {
+                bool verified=false;
+                try{verified=await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));}catch{}
+                if(!verified)
+                {
+                    RestoreWindow();
+                    bool spanish=IsInstalledLanguageSpanish();
+                    try{if(_webView?.CoreWebView2 is { } core)spanish=await core.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'").WaitAsync(TimeSpan.FromSeconds(2))=="true";}catch{}
+                    var answer=MessageBox.Show(_form,spanish?
+                        "No se pudo confirmar una copia local actual del tablero o de las alarmas. Las copias anteriores se conservan. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
+                        "A current local board or alarm backup could not be confirmed. Previous copies are retained. Exit anyway? Choose No to stay in the app and review Recovery.",
+                        "Michel’s Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+                    if(answer!=DialogResult.Yes){_recovery.ResumeAfterExitCanceled();return;}
+                }
+            }
+            _exitRequested=true;
+            Dispose();
+            if (_form is { IsDisposed: false })_form.Close();
+            else Application.Exit();
+        }
+        finally{_exitInProgress=false;}
     }
 
     private static void Dispose()

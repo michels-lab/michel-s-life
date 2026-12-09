@@ -350,6 +350,61 @@ internal sealed class WindowsRecoveryStore
         if(saved!=File.GetLastWriteTime(file))throw new IOException("Recovery copy changed during read.");
         return (Unpack(Scope(owner),raw),saved,VerifiedBackupFile.ContentDigest(raw));
     }
+    // Empty boards still contain preferences. Seed only an account with no
+    // prior recovery files; on subsequent updates prove that the same board
+    // lineage retains every protected field in BOTH active generations.
+    // Unknown/nested domain settings are protected rather than guessed.
+    private static readonly HashSet<string> PreferenceSettings=new(StringComparer.Ordinal)
+    {
+        "characterName","hideCompleted","archiveOneOff","askCarryover","dynamicTime","manualStage","messageIntensity",
+        "backgroundSet","themePreset","textColor","mutedTextColor","glassAtmosphere","premiumColor",
+        "v133Theme","v264Palette","v2910Theme","v3000Theme","v3042TextColor","v3042MutedTextColor","v3042GlassAtmosphere",
+        "v3044PremiumColor","v30176DashboardPanels","v254DashboardMode","v254MissionsMode","v133Mode",
+        "onboardingRequired","onboardingCompletedAt","v30200FreshSanitized","v30200GenericProfile"
+    };
+    private static bool RetainsProtectedFields(JsonElement oldBoard,JsonElement nextBoard)
+    {
+        if(!oldBoard.TryGetProperty("createdAt",out var oldId)||oldId.ValueKind!=JsonValueKind.String||
+           string.IsNullOrWhiteSpace(oldId.GetString())||!nextBoard.TryGetProperty("createdAt",out var nextId)||!Equivalent(oldId,nextId))return false;
+        foreach(var property in oldBoard.EnumerateObject())
+        {
+            if(property.Name=="activeTab")continue;
+            if(!nextBoard.TryGetProperty(property.Name,out var next))return false;
+            if(property.Name=="settings")
+            {
+                if(property.Value.ValueKind!=JsonValueKind.Object||next.ValueKind!=JsonValueKind.Object)return false;
+                foreach(var field in property.Value.EnumerateObject())
+                    if(!PreferenceSettings.Contains(field.Name)&&(!next.TryGetProperty(field.Name,out var value)||!Equivalent(field.Value,value)))return false;
+            }
+            else if(!Equivalent(property.Value,next))return false;
+        }
+        return true;
+    }
+    internal async Task<bool> CanCapturePreferencesAsync(string owner,string json)
+    {
+        Validate(json);
+        string folder=Folder(owner);
+        if(ReviewPending(owner))return false;
+        if(!HasRecoverableFiles(folder))return true;
+        // An unpublished generation may be newer. Never infer its consent.
+        if(VerifiedBackupFile.StageNames(folder).Any()||!File.Exists(GenerationPath(owner,false)))return false;
+        using var incoming=JsonDocument.Parse(json);
+        var next=incoming.RootElement.GetProperty("state");
+        var storage=incoming.RootElement.GetProperty("localStorage");
+        foreach(bool previous in new[]{false,true})
+        {
+            if(!File.Exists(GenerationPath(owner,previous)))continue;
+            string prior=(await ReadAsync(owner,previous)).Json;
+            if(!previous&&prior==json)return true; // unchanged, no rotation
+            using var old=JsonDocument.Parse(prior);
+            if(!RetainsProtectedFields(old.RootElement.GetProperty("state"),next))return false;
+            var priorStorage=old.RootElement.GetProperty("localStorage");
+            // Journal is domain data, never a preference.
+            if(priorStorage.TryGetProperty("michelsLife.journal.v30184",out var journal)&&
+               (!storage.TryGetProperty("michelsLife.journal.v30184",out var current)||!Equivalent(journal,current)))return false;
+        }
+        return true;
+    }
     internal async Task<bool> SaveAsync(string owner,string json)
     {
         Validate(json);string scope=Scope(owner);if(ReviewPending(owner))return false;
@@ -384,4 +439,10 @@ internal sealed class WindowsRecoveryStore
         else await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false);
         return true;
     }
+}
+
+internal static class RecoveryExitPolicy
+{
+    internal static bool Verified(string board,string alarm)=>
+        (board is "saved" or "unchanged" or "empty-board")&&(alarm is "verified" or "not-configured");
 }

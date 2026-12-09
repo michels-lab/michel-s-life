@@ -23,6 +23,17 @@ try{
  try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious);throw new Exception("stale expected current accepted");}
  catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"stale current cannot rotate either generation");}
  Check(!Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Any(),"failed stage cleaned without touching recovery generations");
+ if(OperatingSystem.IsWindows())
+ {
+  using(var locked=new FileStream(rotateLatest,FileMode.Open,FileAccess.Read,FileShare.Read))
+  {
+   try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),beforeLatest);throw new Exception("locked active generation replaced");}
+   catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"Windows sharing denial preserves both verified generations");}
+  }
+ }
+ Check(RecoveryExitPolicy.Verified("saved","verified")&&RecoveryExitPolicy.Verified("unchanged","verified"),"normal exit requires verified board and alarms");
+ foreach(var outcome in new[]{"review-pending","review-held","io-failed","not-ready","navigation-or-size","no-eligible-snapshot"})
+  Check(!RecoveryExitPolicy.Verified(outcome,"verified")&&!RecoveryExitPolicy.Verified("saved",outcome),"unverified close status rejected: "+outcome);
  // Simulate the files left by a process that died after verified staging
  // and one incomplete/foreign write. Neither is allowed to become live.
  string stagedBoard=await VerifiedBackupFile.StageRotationAsync(rotateLatest,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)));
@@ -39,6 +50,21 @@ try{
  // Test fixture only: remove these temporary inputs before existing archive-count checks.
  File.Delete(stagedBoard);File.Delete(malformedStage);File.Delete(foreignStage);
  Check(await store.SaveAsync(b,Snapshot(8)),"separate account");
+ string preferencesOwner="55555555-5555-5555-5555-555555555555";
+ string Prefs(string color,string lineage="2026-01-01T00:00:00Z",int records=0,string project="preserve")
+ {
+  var board=new {missions=Enumerable.Range(0,records).Select(i=>new{id="fixture-"+i}).ToArray(),xp=0,createdAt=lineage,
+      settings=new {textColor=color,onboardingRequired=false,v30106Projects=new[]{project}}};
+  return JsonSerializer.Serialize(new {app="Michel's Life",type="portable",cloudPayloadVersion=2,state=board,
+      localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)},{"michelsLife.textColor.v3042",color}}});
+ }
+ Check(await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#112233"))&&await store.SaveAsync(preferencesOwner,Prefs("#112233")),"empty completed board may seed scoped preferences");
+ Check(await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#445566"))&&await store.SaveAsync(preferencesOwner,Prefs("#445566")),"same-lineage preference-only changes rotate");
+ Check((await store.ReadAsync(preferencesOwner,true)).Json==Prefs("#112233"),"earlier preferences retained");
+ Check(!await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#778899","2026-02-01T00:00:00Z")),"different empty board lineage cannot replace preferences");
+ Check(!await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#778899",project:"changed")),"unknown protected project data cannot be replaced by preference-only capture");
+ await store.SaveAsync(preferencesOwner,Prefs("#445566",records:1));
+ Check(!await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#778899")),"empty board cannot replace prior mission records");
  string onlyStageOwner="44444444-4444-4444-4444-444444444444";
  string onlyStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(store.Folder(onlyStageOwner),"latest.checkpoint"),WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(onlyStageOwner),Snapshot(20)));
  store.RequireReview(onlyStageOwner);

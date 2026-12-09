@@ -26,6 +26,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private bool _selecting;
     // Fixed diagnostic categories only: never include a board, path, ID or arbitrary exception message.
     internal string LastCaptureOutcome {get;private set;}="not-run";
+    internal string LastAlarmCaptureOutcome {get;private set;}="not-run";
     private static string FailureCode(Exception ex)=>ex switch
     {
         InvalidDataException e when e.Message=="Unsafe recovery field"=>"unsafe-field",
@@ -107,7 +108,8 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             ['missions','goals','history','owned','projects','chapters','premiumContracts','contracts'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
             (typeof board.settings?.characterName==='string'&&!['','Player'].includes(board.settings.characterName))||
             (!!local['michelsLife.journal.v30184']&&!['{}','[]','null'].includes(local['michelsLife.journal.v30184']));
-          return {scope:owner||'guest',missing:window.__MLVRecoveryMissingAtBoot!==false,meaningful,
+          const preferencesReady=localStorage.getItem('michelsLife.onboarding.v30200')==='done'||board.settings?.onboardingRequired===false;
+          return {scope:owner||'guest',missing:window.__MLVRecoveryMissingAtBoot!==false,meaningful,preferencesReady,
             backupJson:JSON.stringify({app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local})};
         }catch(_){return null}})()
         """;
@@ -171,8 +173,21 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         while(_busy&&!_disposed)await Task.Delay(50);
         if(!_disposed)await CaptureAsync();
     }
+    internal async Task<bool> FlushForExitAsync()
+    {
+        await FlushAsync();
+        return !_disposed&&RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome);
+    }
+    internal void ResumeAfterExitCanceled()
+    {
+        if(_disposed)return;
+        _timer.Start();
+        _hintPending=true;
+        if(!_hintTimer.Enabled)_hintTimer.Start();
+    }
     private async Task CaptureCoreAsync()
     {
+        LastAlarmCaptureOutcome=_alarms is null?"not-configured":"not-ready";
         if(_disposed||_busy||_selecting||_navigationId.HasValue||!Local())
         {LastCaptureOutcome="not-ready";return;}
         LastCaptureOutcome="reading";
@@ -189,13 +204,15 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                     var a=alarmDoc.RootElement;
                     if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&a.ValueKind==JsonValueKind.Object)
                     {
-                        await _alarms.CaptureAsync(a.GetProperty("snapshot").GetString(),!_alarmBootChecked&&a.GetProperty("missing").GetBoolean());
+                        string? schedule=a.GetProperty("snapshot").GetString();
+                        await _alarms.CaptureAsync(schedule,!_alarmBootChecked&&a.GetProperty("missing").GetBoolean());
                         _alarmBootChecked=true;
+                        LastAlarmCaptureOutcome=_alarms.ReviewPending?"review-pending":schedule is null?"not-ready":"verified";
                         if(_alarms.ReviewPending)WarnAlarm("alarm-review");
                         else _alarmWarningCode=null;
                     }
                 }
-                catch{WarnAlarm("alarm-failed");}
+                catch{LastAlarmCaptureOutcome="failed";WarnAlarm("alarm-failed");}
             }
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
             var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
@@ -214,9 +231,18 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 _timer.Interval=15000;
             }
             if(_store.ReviewPending(scope)){LastCaptureOutcome="review-pending";Warn("review");return;}
+            string payload=r.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
             if(_review||!r.GetProperty("meaningful").GetBoolean())
-            {LastCaptureOutcome=_review?"review-held":"empty-board";return;}
-            bool saved=await _store.SaveAsync(scope,r.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload"));
+            {
+                if(_review){LastCaptureOutcome="review-held";return;}
+                if(!r.GetProperty("preferencesReady").GetBoolean()){LastCaptureOutcome="empty-board";return;}
+                if(!await _store.CanCapturePreferencesAsync(scope,payload))
+                {
+                    _store.RequireReview(scope);LastCaptureOutcome="review-pending";Warn("review");return;
+                }
+            }
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
+            bool saved=await _store.SaveAsync(scope,payload);
             LastCaptureOutcome=saved?"saved":_store.ReviewPending(scope)?"review-pending":"unchanged";
             _warningCode=null;
         }

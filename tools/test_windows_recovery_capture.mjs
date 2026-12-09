@@ -126,3 +126,9 @@ test('device language hints allow only explicit valid choice against installer b
  const baseline=langFixture({choice:null});baseline.boot();assert.equal(baseline.hints.length,0);
  const mismatched=langFixture({existing:{'michelsLife.language.installDefault.v1':'es'}});assert.equal(mismatched.data.has(mismatched.key),false);
 });
+
+test('completed empty board can request preference-only capture without falsely claiming progress',()=>{
+ const f=fixture({board:{missions:[],xp:0,createdAt:'fixture',settings:{onboardingRequired:false,textColor:'#112233'}}});
+ assert.equal(f.read().meaningful,false);assert.equal(f.read().preferencesReady,true);
+ assert.equal(fixture({board:{missions:[],xp:0,settings:{onboardingRequired:true}}}).read().preferencesReady,false);
+});

@@ -653,6 +653,7 @@ internal static class NativeVisualProbe
         Verify(oldContent,137);
         if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
         await CaptureFixture(138,true);
+        if(!await checkpoint.FlushForExitAsync())throw new InvalidOperationException("Verified close checkpoint was not accepted");
         checks.Add("native-recovery-two-verified-generations");
         // The selected old generation is not authenticated by date alone.
         // Change only the synthetic file timestamp to reproduce equal dates.
@@ -707,6 +708,9 @@ internal static class NativeVisualProbe
             (await store.ReadAsync("guest",true)).Json!=previous)
             throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
         checks.Add("native-webview-storage-clean-freezes-recovery");
+        if(await checkpoint.FlushForExitAsync())throw new InvalidOperationException("Review-held close checkpoint falsely accepted");
+        checkpoint.ResumeAfterExitCanceled();
+        checks.Add("native-recovery-close-checkpoint-verifies-both-stores");
         await VerifyDeviceLanguageAsync(core,root,false);
         checks.Add("native-device-language-localstorage-clean-recovery");
         await ExerciseDeviceAudioAsync(core,false);
