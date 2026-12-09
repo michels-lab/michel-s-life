@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 07582054: meaningful-lineage fence; fixed source test initialization order after exact 30ec5a0b failure. 4/17 workflows pass, 13 pending, 0 failed at observation; P0 release hold, stable 3.0.237 unchanged.",
+  "current_phase": "Windows 3.0.238 #263 1d59fcaf: prior exact native 45/45 PASS, prior upgrade cancelled with no available log; retain failed verified stages and hold live board/alarm capture until exact archive, bounded upgrade-stage receipts. 10/17 final workflows pass, 7 pending, 0 failed at observation; release gate not satisfied.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -61,57 +61,85 @@
     "total": 15,
     "source_status": "draft_exact_source_and_native_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "candidate_sha": "07582054d9d926f009d95700e7335485ccf34f9b",
+    "candidate_sha": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
     "source_commits": 3,
-    "changed_files": 7,
-    "additions": 257,
-    "deletions": 42,
+    "changed_files": 10,
+    "additions": 135,
+    "deletions": 25,
     "commits_this_granada": [
-      "cdcba4d62707f93cbc581c4366b98a20511d2337",
-      "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
-      "07582054d9d926f009d95700e7335485ccf34f9b"
+      "26123b1a56baa6972328ee32971732ef7d402d7b",
+      "041965e805df27de8e31ae5e206cad8da46449ba",
+      "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b"
     ],
     "issues": [
       258
     ],
     "deliverables": [
-      "After asynchronous disk preference eligibility, re-read live WebView scope, epoch, payload bytes and readiness; fail closed on mismatch before writing preference-only snapshot.",
-      "Recognize earned coins and equipped inventory as meaningful board progress, even when missions/XP are empty; preserve blank default behavior.",
-      "Owned same-PID UI-thread modal enumeration, real default-No verification, bounded continuation through entire action; reject/dismiss unexpected secondary modal without confirming Yes.",
-      "Atomic bounded stage telemetry for synthetic native probe; exact PID/schema checks; 360s fixed ceiling rather than 240s, no partial PASS.",
-      "Require matching known verified lineage even for meaningful boards during explicit recovery review; both branches re-read live payload and scope after asynchronous eligibility. Legacy/corrupt unidentifiable lineage retains explicit repair; I/O failure not proof of absence.",
-      "Reject null, false and whitespace-only equipped slots as false durable progress; native fixture splits mutation/readback/eligibility/hold failures, adds meaningful wrong-lineage negative, five new C# assertions and JS negatives."
+      "Independent verified native 07582054 receipt: exact 45/45 functional checks, seven native/composited PNGs hash-verified and visually reviewed; forced actual hosted process stop and full synthetic profile recovery, real modal cancel/confirm, same-lineage protection. Upgrade later cancelled, log unavailable.",
+      "Preserve verified staged replacement on stale current or sharing failure; no cleanup of recoverable new bytes. Detect unreviewed stages for meaningful and preference-only board and alarm writes, hold automatic rotation with existing profile; exact archive hash/length/name acknowledgement permits normal subsequent capture, originals kept.",
+      "Confirmed board resume checks exact latest/previous payloads and unresolved stage inventory before releasing hold; alarm merge checks unresolved inventory; new native live profile hold assertion and C# negative fixtures.",
+      "Upgrade runner adds fixed source/PID/stage receipt, bounded predecessor downloads and 16-minute step cap inside 20-minute job, preserving pin/upgrade/backup/launch gates.",
+      "Correct .NET 8 CS4007 from comparing span argument across await; compute both digest arrays before FixedTimeEquals. Source smoke on previous 041965e succeeded; compile failed in Windows shell and installer, final new exact CI pending."
     ],
-    "direct_source_fixture": {
-      "sha": "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
-      "assertions": 8,
-      "passed": 8,
-      "method": "Actual ReadScript old/new in isolated JS; null/empty/false equipped slots 3 false positives corrected; valid item, earned coins, project and mission recognized; empty stays false."
+    "previous_native_evidence": {
+      "head": "07582054d9d926f009d95700e7335485ccf34f9b",
+      "source_run": 48412184562,
+      "installer_run": 48412184376,
+      "build_job": 148690495887,
+      "native_job": 148692994060,
+      "upgrade_job": 148692993529,
+      "source_workflows": "16 non-installer workflows success",
+      "native_status": "success",
+      "upgrade_status": "cancelled",
+      "upgrade_log": "BlobNotFound; cause not established",
+      "artifact": 16339816203,
+      "zip_sha256": "fec4bb445ea232a7f13898d3cde445ff25e4695af3f05cbad378bd5f9ef2c0b7",
+      "native_checks": 45,
+      "pngs_verified": 7,
+      "setup_sha256": "2e0a3e48b9d1362557ec4441316ae1cc7e943b201624c041890e317900a13a4b",
+      "installed_executable_sha256": "bcf64e64c05018f2b46299e9bed02228b420ee61cb81acd4a524d29d5ce9566d",
+      "restart": {
+        "first_pid": 2880,
+        "second_pid": 8340,
+        "profile_removed": true,
+        "profile_recreated": true,
+        "forced_termination": true
+      },
+      "visual_review": "Wide dashboard sparse, compact About footer near floating buttons. Mini clock and music transport visible; not owner acceptance."
     },
-    "previous_exact_failure": {
-      "head": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
-      "source_workflows": "16/17 success",
-      "native_run": 48377733496,
-      "build_job": 148566957106,
-      "visual_job": 148570185944,
-      "upgrade_job": 148570186093,
-      "reason": "240s timeout: no final probe result; build passed, native visual failed, upgrade cancelled. Root cause unproven; cold launch/setup/portable/same PID+HWND verified in old log."
+    "intermediate_compile_failure": {
+      "head": "041965e805df27de8e31ae5e206cad8da46449ba",
+      "source_run": 48417176320,
+      "smoke_job": 148708368856,
+      "smoke": "success",
+      "shell_job": 148708369663,
+      "installer_run": 48417209908,
+      "build_job": 148708482437,
+      "error": "CS4007 ReadOnlySpan<byte> across await",
+      "corrected_head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b"
     },
     "latest_ci_observed": {
-      "success": 4,
+      "success": 10,
       "total": 17,
-      "pending": 13,
+      "pending": 7,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48412184562,
-    "native_run": 48412184376,
-    "ui_run": 48412184575,
+    "source_run": 48417649891,
+    "native_run": 48417649265,
+    "ui_run": 48417649267,
     "native_validation": {
-      "jobs": []
+      "jobs": [
+        {
+          "id": 148710011635,
+          "name": "installed-windows / build",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
     },
     "destination_candidate": {
       "pr": 38,
@@ -130,68 +158,13 @@
       "new_release_published": false
     },
     "remaining": [
-      "Inspect final #263 exact source 48412184562, installer 48412184376, UI 48412184575; new final source and native gates required. No earlier SHA substitution; inspect exact installed artifacts, reconcile current base and release gates.",
-      "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
+      "Inspect final exact source 48417649891, installed 48417649265, UI 48417649267 and new live-stage/archived-stage regressions. Verify exact final artifacts and in-place upgrade; if recurring failure, use stage receipt and independent read-only reviewer; do not transfer earlier native evidence. Reconcile current main before integration.",
+      "P0 #258 inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open; Android suspended."
     ],
     "private_data_used": false,
-    "physical_owner_acceptance": false,
-    "first_direct_source_fixture": {
-      "sha": "cdcba4d62707f93cbc581c4366b98a20511d2337",
-      "assertions": 8,
-      "passed": 8,
-      "method": "Executed actual ReadScript old/new in isolated JS fixtures; earned coins and equipped inventory false->true; blank, project, mismatched account, mission, story and complete empty preferences preserved."
-    },
-    "previous_gate_failure": {
-      "head": "cdcba4d62707f93cbc581c4366b98a20511d2337",
-      "workflows": {
-        "success": 16,
-        "total": 17,
-        "failed": 1
-      },
-      "source_run": 48409620040,
-      "installer_run": 48409620189,
-      "build_job": 148681310674,
-      "upgrade_job": 148684385068,
-      "visual_job": 148684385232,
-      "visual_failure": "Fresh empty lineage released the recovery hold (compound assertion; specific cause unproven)",
-      "native_stage": "native-recovery-storage-clean",
-      "native_artifact_id": 16336837995,
-      "native_zip_sha256": "eb5a8e5c1166249221655a73d224cdffe85d90a5148bc459bee355c067c5622a",
-      "native_manifest": "FAIL",
-      "native_checks_before_failure": 9,
-      "actual_pngs_present": 1,
-      "upgrade_artifact_id": 16338725248,
-      "upgrade_zip_sha256": "51903c4817dc5dd45efb2766b5055b9655abebba4993415043e07784e1a29ae2",
-      "upgrade_checks": 7,
-      "profile_files_verified": 3,
-      "synthetic_backup_preserved": true,
-      "candidate_setup_sha256": "5e7ab7a61d1e71a2ba22867686965a0705276412743ce00eb43a39235bb25b64",
-      "cold_startup": {
-        "samples": 240,
-        "white": 0,
-        "black": 0,
-        "content": 127,
-        "max_gap_ms": 110
-      },
-      "upgraded_startup": {
-        "samples": 238,
-        "white": 0,
-        "black": 0,
-        "content": 185,
-        "max_gap_ms": 153
-      },
-      "evidence_scope": "Downloaded both exact ZIPs, verified SHA-256 and manifest. Four capture rows listed but PNGs absent except diagnostic mini; no visual PASS; exact new SHA needs new evidence."
-    },
-    "previous_source_test_failure": {
-      "head": "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
-      "run": 48411624774,
-      "job": 148688511686,
-      "error": "UnboundLocalError: probe referenced before assignment in added source assertions",
-      "correction": "07582054d9d926f009d95700e7335485ccf34f9b",
-      "product_diff_unchanged": true
-    }
+    "physical_owner_acceptance": false
   },
-  "note": "53%=8/15; no new milestone verified; exact final installed gate/artifact review pending; no public release.",
+  "note": "53%=8/15; prior native 45/45 verified but exact current release gates incomplete. No publication.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
@@ -300,21 +273,21 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Inspect final #263 exact source 48412184562, installer 48412184376, UI 48412184575; new final source and native gates required. No earlier SHA substitution; inspect exact installed artifacts, reconcile current base and release gates.",
+  "next_audit": "Inspect final exact source 48417649891, installed 48417649265, UI 48417649267 and new live-stage/archived-stage regressions. Verify exact final artifacts and in-place upgrade; if recurring failure, use stage receipt and independent read-only reviewer; do not transfer earlier native evidence. Reconcile current main before integration.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "head": "07582054d9d926f009d95700e7335485ccf34f9b",
+    "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
     "status": "draft_exact_source_and_native_pending",
     "progress_percent": 53,
-    "build_run": 48412184376,
+    "build_run": 48417649265,
     "remaining": [
-      "Inspect final #263 exact source 48412184562, installer 48412184376, UI 48412184575; new final source and native gates required. No earlier SHA substitution; inspect exact installed artifacts, reconcile current base and release gates.",
-      "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
+      "Inspect final exact source 48417649891, installed 48417649265, UI 48417649267 and new live-stage/archived-stage regressions. Verify exact final artifacts and in-place upgrade; if recurring failure, use stage receipt and independent read-only reviewer; do not transfer earlier native evidence. Reconcile current main before integration.",
+      "P0 #258 inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open; Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 4,
+      "success": 10,
       "total": 17,
-      "pending": 13,
+      "pending": 7,
       "failed": 0,
       "cancelled": 0
     },
@@ -4257,5 +4230,143 @@
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false
+  },
+  "previous_granada_lineage_fence_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_source_and_native_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "candidate_sha": "07582054d9d926f009d95700e7335485ccf34f9b",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "source_commits": 3,
+    "changed_files": 7,
+    "additions": 257,
+    "deletions": 42,
+    "commits_this_granada": [
+      "cdcba4d62707f93cbc581c4366b98a20511d2337",
+      "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
+      "07582054d9d926f009d95700e7335485ccf34f9b"
+    ],
+    "issues": [
+      258
+    ],
+    "deliverables": [
+      "After asynchronous disk preference eligibility, re-read live WebView scope, epoch, payload bytes and readiness; fail closed on mismatch before writing preference-only snapshot.",
+      "Recognize earned coins and equipped inventory as meaningful board progress, even when missions/XP are empty; preserve blank default behavior.",
+      "Owned same-PID UI-thread modal enumeration, real default-No verification, bounded continuation through entire action; reject/dismiss unexpected secondary modal without confirming Yes.",
+      "Atomic bounded stage telemetry for synthetic native probe; exact PID/schema checks; 360s fixed ceiling rather than 240s, no partial PASS.",
+      "Require matching known verified lineage even for meaningful boards during explicit recovery review; both branches re-read live payload and scope after asynchronous eligibility. Legacy/corrupt unidentifiable lineage retains explicit repair; I/O failure not proof of absence.",
+      "Reject null, false and whitespace-only equipped slots as false durable progress; native fixture splits mutation/readback/eligibility/hold failures, adds meaningful wrong-lineage negative, five new C# assertions and JS negatives."
+    ],
+    "direct_source_fixture": {
+      "sha": "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
+      "assertions": 8,
+      "passed": 8,
+      "method": "Actual ReadScript old/new in isolated JS; null/empty/false equipped slots 3 false positives corrected; valid item, earned coins, project and mission recognized; empty stays false."
+    },
+    "previous_exact_failure": {
+      "head": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
+      "source_workflows": "16/17 success",
+      "native_run": 48377733496,
+      "build_job": 148566957106,
+      "visual_job": 148570185944,
+      "upgrade_job": 148570186093,
+      "reason": "240s timeout: no final probe result; build passed, native visual failed, upgrade cancelled. Root cause unproven; cold launch/setup/portable/same PID+HWND verified in old log."
+    },
+    "latest_ci_observed": {
+      "success": 4,
+      "total": 17,
+      "pending": 13,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48412184562,
+    "native_run": 48412184376,
+    "ui_run": 48412184575,
+    "native_validation": {
+      "jobs": []
+    },
+    "destination_candidate": {
+      "pr": 38,
+      "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
+      "merge_sha": "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6",
+      "preflight_run": 48377927709,
+      "independent_verifier_run": 48377927645,
+      "workflows": {
+        "success": 2,
+        "total": 2,
+        "pending": 0,
+        "failed": 0
+      },
+      "status": "merged_gate_source_native_pending",
+      "publication_intent": false,
+      "new_release_published": false
+    },
+    "remaining": [
+      "Inspect final #263 exact source 48412184562, installer 48412184376, UI 48412184575; new final source and native gates required. No earlier SHA substitution; inspect exact installed artifacts, reconcile current base and release gates.",
+      "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "first_direct_source_fixture": {
+      "sha": "cdcba4d62707f93cbc581c4366b98a20511d2337",
+      "assertions": 8,
+      "passed": 8,
+      "method": "Executed actual ReadScript old/new in isolated JS fixtures; earned coins and equipped inventory false->true; blank, project, mismatched account, mission, story and complete empty preferences preserved."
+    },
+    "previous_gate_failure": {
+      "head": "cdcba4d62707f93cbc581c4366b98a20511d2337",
+      "workflows": {
+        "success": 16,
+        "total": 17,
+        "failed": 1
+      },
+      "source_run": 48409620040,
+      "installer_run": 48409620189,
+      "build_job": 148681310674,
+      "upgrade_job": 148684385068,
+      "visual_job": 148684385232,
+      "visual_failure": "Fresh empty lineage released the recovery hold (compound assertion; specific cause unproven)",
+      "native_stage": "native-recovery-storage-clean",
+      "native_artifact_id": 16336837995,
+      "native_zip_sha256": "eb5a8e5c1166249221655a73d224cdffe85d90a5148bc459bee355c067c5622a",
+      "native_manifest": "FAIL",
+      "native_checks_before_failure": 9,
+      "actual_pngs_present": 1,
+      "upgrade_artifact_id": 16338725248,
+      "upgrade_zip_sha256": "51903c4817dc5dd45efb2766b5055b9655abebba4993415043e07784e1a29ae2",
+      "upgrade_checks": 7,
+      "profile_files_verified": 3,
+      "synthetic_backup_preserved": true,
+      "candidate_setup_sha256": "5e7ab7a61d1e71a2ba22867686965a0705276412743ce00eb43a39235bb25b64",
+      "cold_startup": {
+        "samples": 240,
+        "white": 0,
+        "black": 0,
+        "content": 127,
+        "max_gap_ms": 110
+      },
+      "upgraded_startup": {
+        "samples": 238,
+        "white": 0,
+        "black": 0,
+        "content": 185,
+        "max_gap_ms": 153
+      },
+      "evidence_scope": "Downloaded both exact ZIPs, verified SHA-256 and manifest. Four capture rows listed but PNGs absent except diagnostic mini; no visual PASS; exact new SHA needs new evidence."
+    },
+    "previous_source_test_failure": {
+      "head": "30ec5a0bdc1c58b98213372c091f41bcafc0bb28",
+      "run": 48411624774,
+      "job": 148688511686,
+      "error": "UnboundLocalError: probe referenced before assignment in added source assertions",
+      "correction": "07582054d9d926f009d95700e7335485ccf34f9b",
+      "product_diff_unchanged": true
+    }
   }
 }
