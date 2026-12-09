@@ -5,7 +5,10 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from granada_backup_preflight import compare, inspect, main, read_snapshot
+from granada_backup_preflight import (compare, inspect, main, read_snapshot,
+                                      load_shared_storage_keys, JOURNAL_KEY)
+ROOT = Path(__file__).resolve().parents[1]
+THEME_KEY = 'michelsLife.theme.v342'
 
 
 class PreflightTests(unittest.TestCase):
@@ -178,6 +181,94 @@ class PreflightTests(unittest.TestCase):
             report = json.loads(stdout.getvalue())['preflight']
             self.assertEqual(report['status'], 'blocked')
             self.assertIsNone(report['xp'])
+
+    def test_same_board_changed_journal_and_theme_are_not_false_unchanged(self):
+        a = {'state': self.state, 'localStorage': {JOURNAL_KEY: 'PRIVATE_A', THEME_KEY: 'navy'}}
+        b = {'state': self.state, 'localStorage': {JOURNAL_KEY: 'PRIVATE_B', THEME_KEY: 'violet'}}
+        delta = compare(inspect(a), inspect(b), left_snapshot=a, right_snapshot=b,
+                        allowed=load_shared_storage_keys(ROOT))
+        self.assertTrue(delta['changed'])
+        self.assertFalse(delta['state_changed'])
+        self.assertEqual(delta['shareable_storage']['journal'], 'modified')
+        self.assertEqual(delta['shareable_storage']['preferences']['modified'], 1)
+        self.assertNotIn('PRIVATE_', json.dumps(delta))
+        self.assertNotIn('navy', json.dumps(delta))
+        self.assertNotIn('violet', json.dumps(delta))
+
+    def test_partial_export_presence_is_not_a_loss_claim(self):
+        a = {'state': self.state, 'localStorage': {JOURNAL_KEY: 'private', THEME_KEY: 'dark'}}
+        b = {'state': self.state}
+        delta = compare(inspect(a), inspect(b), left_snapshot=a, right_snapshot=b,
+                        allowed=load_shared_storage_keys(ROOT))
+        self.assertEqual(delta['shareable_storage']['journal'], 'only_before')
+        self.assertEqual(delta['shareable_storage']['preferences']['only_before'], 1)
+        self.assertFalse(delta['shareable_storage']['absence_proves_loss'])
+        self.assertTrue(delta['changed'])
+
+    def test_identical_shared_data_and_unknown_device_metadata_not_compared(self):
+        a = {'state': self.state, 'localStorage': {THEME_KEY: 'dark', 'unknown': 'private_A'}}
+        b = {'state': self.state, 'localStorage': {THEME_KEY: 'dark', 'unknown': 'private_B'}}
+        delta = compare(inspect(a), inspect(b), left_snapshot=a, right_snapshot=b,
+                        allowed=load_shared_storage_keys(ROOT))
+        self.assertFalse(delta['changed'])
+        self.assertEqual(delta['shareable_storage']['preferences']['unchanged'], 1)
+        self.assertNotIn('private_', json.dumps(delta))
+        self.assertNotIn('unknown', json.dumps(delta))
+
+    def test_ambiguous_progress_review_never_reports_false_deltas(self):
+        a = inspect({'state': self.state, 'runtimeState': {**self.state, 'xp': 99}})
+        b = inspect({'state': self.state})
+        delta = compare(a, b)
+        self.assertEqual(delta['comparison_status'], 'review')
+        self.assertIsNone(delta['changed'])
+        self.assertIsNone(delta['shareable_storage'])
+        self.assertEqual(delta['collections'], {})
+
+    def test_nontext_shareable_storage_cli_is_blocked_and_redacted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = (Path(tmp) / n for n in ('a.json', 'b.json'))
+            a.write_text(json.dumps({'state': self.state, 'localStorage': {JOURNAL_KEY: {'text': 'PRIVATE'}}}))
+            b.write_text(json.dumps({'state': self.state}))
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(main([str(a), '--compare', str(b), '--json']), 2)
+            self.assertIn('invalid_shareable_storage_value', stdout.getvalue())
+            self.assertNotIn('PRIVATE', stdout.getvalue())
+
+    def test_cli_journal_only_change_does_not_print_text_or_hash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = (Path(tmp) / n for n in ('a.json', 'b.json'))
+            a.write_text(json.dumps({'state': self.state, 'localStorage': {JOURNAL_KEY: 'JOURNAL_FIXTURE_A'}}))
+            b.write_text(json.dumps({'state': self.state, 'localStorage': {JOURNAL_KEY: 'JOURNAL_FIXTURE_B'}}))
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(main([str(a), '--compare', str(b), '--json']), 0)
+            report = json.loads(stdout.getvalue())
+            self.assertTrue(report['delta']['changed'])
+            self.assertFalse(report['delta']['state_changed'])
+            self.assertEqual(report['delta']['shareable_storage']['journal'], 'modified')
+            self.assertNotIn('JOURNAL_FIXTURE', stdout.getvalue())
+            self.assertNotIn('shareable_storage', report['preflight'])
+
+    def test_policy_requires_real_source_and_rejects_malformed_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaisesRegex(ValueError, 'missing_shared_storage_contract'):
+                load_shared_storage_keys(root)
+            path = root / 'src/MichelsLife/frontend/index.html'
+            path.parent.mkdir(parents=True)
+            for keys in (
+                ['vida_rpg_personal_progress_v2', JOURNAL_KEY, {}],
+                ['vida_rpg_personal_progress_v2', JOURNAL_KEY, JOURNAL_KEY],
+                ['vida_rpg_personal_progress_v2'],
+            ):
+                path.write_text('const MLV_SHARED_STORAGE_KEYS=new Set('+json.dumps(keys)+');')
+                with self.assertRaisesRegex(ValueError, 'invalid_shared_storage_contract'):
+                    load_shared_storage_keys(root)
+            path.write_text('const MLV_SHARED_STORAGE_KEYS=new Set('+json.dumps(
+                ['vida_rpg_personal_progress_v2', JOURNAL_KEY, 'provider.auth.token'])+');')
+            with self.assertRaisesRegex(ValueError, 'unsafe_shared_storage_contract'):
+                load_shared_storage_keys(root)
 
     def test_boolean_id_requires_review(self):
         self.assertEqual(inspect({'state': {'missions': [{'id': True}]}})['status'], 'review')
