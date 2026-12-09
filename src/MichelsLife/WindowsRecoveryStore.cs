@@ -89,20 +89,27 @@ internal sealed class WindowsRecoveryStore
     // Called only after the owner explicitly confirms the current board.
     // Preserve exact bytes before releasing the hold, even for a damaged
     // old generation; a failed copy or check leaves the hold active.
-    internal async Task<string?> PreserveAndResumeAsync(string owner)
+    internal async Task<string?> PreserveAndResumeAsync(string owner,string replacement)
     {
+        Validate(replacement);
+        string scope=Scope(owner);
+        string packed=Pack(scope,replacement);
+        if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
         string dir=Folder(owner),marker=ReviewPath(dir);
         RejectReparsePoint(marker);
         if(!File.Exists(marker))return null;
-        string archive=Path.Combine(dir,"preserved-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(archive);
+        string suffix=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
+        string archive=Path.Combine(dir,"preserved-"+suffix);
+        string staging=Path.Combine(dir,".preserving-"+suffix);
+        Directory.CreateDirectory(staging);
+        string? validPrior=null;
         int preserved=0;
         foreach(string name in new[]{"latest.checkpoint","previous.checkpoint"})
         {
             string source=Path.Combine(dir,name);
             if(!File.Exists(source))continue;
             RejectReparsePoint(source);
-            string destination=Path.Combine(archive,name);
+            string destination=Path.Combine(staging,name);
             DateTime originalSaved=File.GetLastWriteTimeUtc(source);
             await using var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read);
             await using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
@@ -119,9 +126,25 @@ internal sealed class WindowsRecoveryStore
                 throw new IOException("Preserved recovery copy failed verification.");
             File.SetLastWriteTimeUtc(destination,originalSaved);
             preserved++;
+            // A corrupt generation is archived verbatim, not reintroduced as
+            // an active generation. IO failures still abort the operation.
+            if(validPrior is null&&new FileInfo(destination).Length<=MaxBytes*4)
+            {
+                string candidate=await File.ReadAllTextAsync(destination);
+                try{Unpack(scope,candidate);validPrior=candidate;}
+                catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
+            }
         }
         if(preserved==0)throw new InvalidDataException("No existing recovery generations to preserve.");
-        // Removing only a review marker, never the customer's checkpoint.
+        // Publish the archive only after all existing bytes have been checked.
+        // Keep the review marker through both verified writes. If interrupted,
+        // a subsequent review can still choose the untouched archived copies.
+        Directory.Move(staging,archive);
+        string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
+        await VerifiedBackupFile.WriteAsync(previous,validPrior??packed);
+        await VerifiedBackupFile.WriteAsync(latest,packed);
+        Unpack(scope,await File.ReadAllTextAsync(previous));
+        Unpack(scope,await File.ReadAllTextAsync(latest));
         File.Delete(marker);
         return archive;
     }

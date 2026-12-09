@@ -27,11 +27,14 @@ try{
  DateTime originalSaved=DateTime.UtcNow.AddDays(-7);
  File.SetLastWriteTimeUtc(Path.Combine(store.Folder(a),"latest.checkpoint"),originalSaved);
  originalSaved=File.GetLastWriteTimeUtc(Path.Combine(store.Folder(a),"latest.checkpoint"));
- string? preserved=await restarted.PreserveAndResumeAsync(a);
+ string priorLatest=File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint"));
+ string? preserved=await restarted.PreserveAndResumeAsync(a,Snapshot(3));
  Check(preserved is not null&&!restarted.ReviewPending(a)&&restarted.ReviewPending(b),"explicit resume scoped to one account");
- Check(File.ReadAllText(Path.Combine(preserved!,"latest.checkpoint"))==File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint")),"resumed account prior bytes archived");
+ Check(File.ReadAllText(Path.Combine(preserved!,"latest.checkpoint"))==priorLatest,"resumed account prior bytes archived");
  Check(File.GetLastWriteTimeUtc(Path.Combine(preserved!,"latest.checkpoint"))==originalSaved,"archive retains original checkpoint date");
- Check(await restarted.SaveAsync(a,Snapshot(3)),"reviewed account can checkpoint again");
+ Check((await restarted.ReadAsync(a,false)).Json==Snapshot(3),"resume promotes confirmed current board");
+ Check((await restarted.ReadAsync(a,true)).Json==Snapshot(2),"resume preserves last valid active generation");
+ Check(await restarted.SaveAsync(a,Snapshot(4)),"reviewed account can checkpoint again");
  var archived=restarted.ListCopies(a).Where(x=>x.Archive is not null).ToArray();
  Check(archived.Length==2&&restarted.ListCopies(b).All(x=>x.Archive is null),"preserved copies visible only in owning account");
  var archivedLatest=archived.Single(x=>!x.Previous);
@@ -48,6 +51,16 @@ try{
  File.Delete(cLatest);File.WriteAllText(cPrevious,"corrupt sole survivor");
  await Reject(()=>store.SaveAsync(c,Snapshot(13)),"corrupt sole previous blocks automatic replacement");
  Check(!File.Exists(cLatest)&&File.ReadAllText(cPrevious)=="corrupt sole survivor","no new latest or overwrite on corrupt survivor");
+ store.FreezeExisting();
+ await Reject(()=>store.PreserveAndResumeAsync(c,Snapshot(-1)),"invalid resume replacement rejected before archival");
+ Check(store.ReviewPending(c)&&File.ReadAllText(cPrevious)=="corrupt sole survivor","failed resume retains marker and bytes");
+ var repaired=await store.PreserveAndResumeAsync(c,Snapshot(14));
+ Check(repaired is not null&&File.ReadAllText(Path.Combine(repaired!,"previous.checkpoint"))=="corrupt sole survivor","explicit resume archives corrupt bytes verbatim");
+ Check(!store.ReviewPending(c)&&(await store.ReadAsync(c,false)).Json==Snapshot(14),"verified replacement activates after corrupt survivor archived");
+ Check(await store.SaveAsync(c,Snapshot(15))&&(await store.ReadAsync(c,true)).Json==Snapshot(14),"automatic rotation works after explicit repair");
+ // Existing review markers on other accounts remain intact.
+ Check(store.ReviewPending(a)&&store.ReviewPending(b),"repair does not release other accounts");
+ await store.PreserveAndResumeAsync(a,Snapshot(4));
  Check(!await restarted.SaveAsync(b,Snapshot(99)),"unreviewed account stays protected");
  var prior=File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint"));
  await Reject(()=>store.SaveAsync(a,Snapshot(-1)),"invalid XP rejected");

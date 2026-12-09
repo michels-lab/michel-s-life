@@ -208,8 +208,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||!Local()||snapshot.ValueKind!=JsonValueKind.Object||
                 snapshot.GetProperty("scope").GetString()!=chosenScope||
                 !snapshot.GetProperty("meaningful").GetBoolean())return;
-            WindowsRecoveryStore.Validate(snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload"));
-            await _store.PreserveAndResumeAsync(chosenScope);
+            string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
+            WindowsRecoveryStore.Validate(replacement);
+            await _store.PreserveAndResumeAsync(chosenScope,replacement);
             _review=false;_warningCode=null;
         }
         catch{Warn("failed");}
