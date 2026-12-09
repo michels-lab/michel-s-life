@@ -32,3 +32,7 @@ Reports output only counts, numeric XP, error codes and status. No user names, m
 - A passing synthetic job does not authorize a cloud upload or app production release. Developer Twin #134 and native Android build, Windows installers, existing `src/MichelsLife/frontend/index.html` in draft PR #156, and user-approved visual layouts are untouched.
 
 Related open issues: #55 privacy of legacy cloud archives, #108 cross-account isolation, #139 native emulator reliability, #131 Developer Twin. Keep private backup files on a trusted local device and review the backup before importing it into any logged-in account.
+
+### Privacy boundary follow-up (2026-12-08)
+
+The preflight and converter share a normalized sensitive-key predicate. JSON-shaped shareable preference/Journal values with credential-labelled fields are blocked, not silently stripped; ordinary legacy text is preserved. Arbitrary envelope version strings are not carried forward: only bounded numeric/dotted version identifiers are retained. Missing missions, oversized XP and ambiguous structured storage block conversion. Original bytes remain untouched. These checks are offline-only; runtime cloud/account acceptance remains separate.

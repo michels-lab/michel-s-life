@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -20,8 +21,30 @@ STORAGE_STATE_KEY = 'vida_rpg_personal_progress_v2'
 PRIVATE_STORAGE_WORDS = ('supabase.', 'google.auth', 'oauth', 'access_token',
                          'refresh_token', 'session', 'device', 'notification',
                          'credential', 'secret', 'password', 'cookie')
-PRIVATE_JSON_WORDS = ('access_token', 'refresh_token', 'id_token',
-                      'client_secret', 'private_key', 'password', 'authorization')
+# The converter and preflight must use the same field-name boundary. This
+# deliberately checks keys, not free-form personal text values.
+PRIVATE_JSON_KEYS = frozenset((
+    'accesstoken', 'refreshtoken', 'idtoken', 'apikey', 'clientsecret',
+    'privatekey', 'secretkey', 'authorization', 'bearer', 'password',
+    'passwd', 'credential', 'credentials', 'oauth', 'authtoken',
+    'sessiontoken', 'session', 'login', 'auth', 'secret',
+))
+PRIVATE_JSON_SUFFIXES = ('accesstoken', 'refreshtoken', 'idtoken',
+                         'sessiontoken', 'clientsecret', 'privatekey',
+                         'authtoken', 'password', 'apikey', 'authorization')
+MAX_SAFE_XP = 2**53 - 1
+
+
+def is_sensitive_key(key: Any) -> bool:
+    normalized = re.sub(r'[^a-z0-9]', '', str(key).lower())
+    return normalized in PRIVATE_JSON_KEYS or normalized.endswith(PRIVATE_JSON_SUFFIXES)
+
+
+def valid_xp(value: Any) -> bool:
+    # Bound before isfinite: converting a huge Python int to double may raise
+    # OverflowError; JS cannot preserve integers beyond the safe range.
+    return (not isinstance(value, bool) and isinstance(value, (int, float))
+            and 0 <= value <= MAX_SAFE_XP and math.isfinite(value))
 
 
 def digest(value: Any) -> str:
@@ -121,7 +144,7 @@ def inspect(snapshot: Any) -> dict[str, Any]:
             return
         if isinstance(node, dict):
             for key, value in node.items():
-                if any(secret in str(key).lower() for secret in PRIVATE_JSON_WORDS):
+                if is_sensitive_key(key):
                     note('error', 'credential_field_in_state', section)
                 if isinstance(value, (dict, list)):
                     scan_secrets(value, section, depth + 1)
@@ -131,6 +154,22 @@ def inspect(snapshot: Any) -> dict[str, Any]:
                     scan_secrets(item, section, depth + 1)
     for section, copy in copies:
         scan_secrets(copy, section)
+    # Inspect structured non-board storage values too. A key on the shareable
+    # list is not proof that its JSON value contains only preferences/Journal.
+    # Plain legacy text remains opaque and is never searched for token strings.
+    for key, value in local.items():
+        if key == STORAGE_STATE_KEY or not isinstance(value, str):
+            continue
+        if value.lstrip().startswith(('{', '[')):
+            try:
+                decoded = strict_json_loads(value)
+            except (ValueError, TypeError, RecursionError):
+                note('warning', 'unverified_structured_storage', 'localStorage')
+            else:
+                scan_secrets(decoded, 'localStorage')
+
+    if copies and not isinstance(state.get('missions'), list):
+        note('error', 'missing_restorable_missions', 'state')
 
     counts: dict[str, int] = {}
     fingerprints: dict[str, str] = {}
@@ -160,8 +199,7 @@ def inspect(snapshot: Any) -> dict[str, Any]:
         fingerprints[name] = digest(sorted(identifiers))
 
     xp = state.get('xp')
-    if xp is not None and (isinstance(xp, bool) or not isinstance(xp, (float, int))
-                           or not math.isfinite(xp) or xp < 0):
+    if xp is not None and not valid_xp(xp):
         note('error', 'invalid_xp', 'state')
     for section, copy in copies[1:]:
         if digest(state) != digest(copy):
@@ -176,7 +214,7 @@ def inspect(snapshot: Any) -> dict[str, Any]:
         'counts': counts,
         'state_fingerprint': digest(state),
         'identity_fingerprints': fingerprints,
-        'xp': xp if isinstance(xp, (int, float)) and not isinstance(xp, bool) and math.isfinite(xp) else None,
+        'xp': xp if valid_xp(xp) else None,
         'findings': sorted(findings, key=lambda f: (f['severity'], f['code'], f['section'])),
     }
 
@@ -217,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         blocked = any(r['status'] == 'blocked' or
                       (args.strict and r['status'] == 'review')
                       for r in [report] + ([second] if args.compare else []))
-    except (OSError, ValueError, RecursionError) as exc:
+    except (OSError, ValueError, OverflowError, RecursionError) as exc:
         # Never report exception details containing file paths or snapshot data.
         result = {'preflight': {'status': 'blocked', 'findings': [
             {'severity': 'error', 'code': str(exc) if isinstance(exc, ValueError) and str(exc) in {

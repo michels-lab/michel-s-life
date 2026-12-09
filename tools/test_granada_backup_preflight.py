@@ -138,6 +138,47 @@ class PreflightTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'nonfinite_json_number'):
                 read_snapshot(str(path))
 
+    def test_normalized_credential_keys_are_blocked_and_redacted(self):
+        for key in ('refreshToken', 'client-secret', 'providerIdToken', 'API_KEY',
+                    'sessionToken', 'googleAuthorization'):
+            report = inspect({'state': {**self.state, 'nested': {key: 'PRIVATE_TEST'}}})
+            self.assertEqual(report['status'], 'blocked', key)
+            self.assertIn('credential_field_in_state', str(report))
+            self.assertNotIn('PRIVATE_TEST', str(report))
+
+    def test_structured_shareable_storage_with_credentials_is_blocked(self):
+        for key in ('michelsLife.journal.v30184', 'michelsLife.theme.v342'):
+            report = inspect({'state': self.state, 'localStorage': {
+                key: json.dumps({'entry': [{'refreshToken': 'PRIVATE_TEST'}]})}})
+            self.assertEqual(report['status'], 'blocked')
+            self.assertNotIn('PRIVATE_TEST', str(report))
+        report = inspect({'state': self.state, 'localStorage': {
+            'michelsLife.journal.v30184': 'A personal note about access_token'}})
+        self.assertEqual(report['status'], 'pass')
+
+    def test_huge_xp_and_missing_missions_fail_closed(self):
+        for xp in (10**400, 2**53, -1, True, float('inf')):
+            # Non-finite input is rejected at the strict JSON boundary; use
+            # finite fixtures for inspect(), whose input is parsed JSON.
+            if xp == float('inf'):
+                continue
+            report = inspect({'state': {'missions': [], 'xp': xp}})
+            self.assertEqual(report['status'], 'blocked')
+            self.assertIsNone(report['xp'])
+        self.assertEqual(inspect({'state': {'xp': 3}})['status'], 'blocked')
+        self.assertEqual(inspect({'state': {'missions': [], 'xp': 2**53-1}})['status'], 'pass')
+
+    def test_huge_xp_cli_emits_redacted_json_instead_of_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'input.json'
+            path.write_text(json.dumps({'state': {'missions': [], 'xp': 10**400}}))
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(main([str(path), '--json']), 2)
+            report = json.loads(stdout.getvalue())['preflight']
+            self.assertEqual(report['status'], 'blocked')
+            self.assertIsNone(report['xp'])
+
     def test_boolean_id_requires_review(self):
         self.assertEqual(inspect({'state': {'missions': [{'id': True}]}})['status'], 'review')
 

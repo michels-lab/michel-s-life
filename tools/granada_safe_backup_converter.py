@@ -20,7 +20,8 @@ import sys
 import tempfile
 from typing import Any
 
-from granada_backup_preflight import MAX_BYTES, STORAGE_STATE_KEY, inspect, read_snapshot, strict_json_loads
+from granada_backup_preflight import (MAX_BYTES, STORAGE_STATE_KEY, inspect,
+                                      read_snapshot, strict_json_loads, is_sensitive_key)
 
 SHARED_PATTERN = re.compile(
     r"const MLV_SHARED_STORAGE_KEYS=new Set\((\[[^\]]+\])\);", re.DOTALL)
@@ -76,12 +77,6 @@ def rejects_sensitive_state_keys(node: Any) -> bool:
     # Do not treat user text VALUES as credentials. Inspect field names only.
     # Preserve actual mission titles and Journal text, but never serialize a
     # state subtree labelled like a provider token or login credential.
-    sensitive = frozenset((
-        "accesstoken", "refreshtoken", "idtoken", "apikey", "clientsecret",
-        "privatekey", "secretkey", "authorization", "bearer", "password",
-        "passwd", "credential", "credentials", "oauth", "authtoken",
-        "sessiontoken", "session", "login", "auth", "secret",
-    ))
     pending = [(node, 0)]
     seen = 0
     while pending:
@@ -91,11 +86,7 @@ def rejects_sensitive_state_keys(node: Any) -> bool:
             raise ConversionError("state_scan_limit")
         if isinstance(item, dict):
             for key, value in item.items():
-                normalized = re.sub(r"[^a-z0-9]", "", str(key).lower())
-                if normalized in sensitive or normalized.endswith(
-                    ("accesstoken", "refreshtoken", "sessiontoken", "clientsecret",
-                     "privatekey", "authtoken", "password", "apikey")
-                ):
+                if is_sensitive_key(key):
                     return True
                 if isinstance(value, (dict, list)):
                     pending.append((value, depth + 1))
@@ -174,12 +165,13 @@ def snapshot_to_safe(snapshot: Any, allowed: frozenset[str]) -> tuple[dict, dict
         "state": primary,
         "localStorage": safe_local,
     }
-    # The app allows only a few non-secret version hints. Never preserve any
-    # other top-level fields, auth structures, source metadata or paths.
-    if isinstance(snapshot.get("version"), (str, int)) and not isinstance(
-        snapshot["version"], bool
-    ):
-        result["version"] = snapshot["version"]
+    # Only a bounded version identifier is a non-secret version hint. Do
+    # not carry arbitrary strings supplied as envelope metadata into output.
+    version = snapshot.get("version")
+    if isinstance(version, str) and re.fullmatch(r"v?[0-9]{1,5}(?:\.[0-9]{1,5}){0,3}", version):
+        result["version"] = version
+    elif type(version) is int and 0 <= version <= 99999:
+        result["version"] = version
 
     # Check exact candidate again, including duplicated storage state.
     proof = inspect(result)
