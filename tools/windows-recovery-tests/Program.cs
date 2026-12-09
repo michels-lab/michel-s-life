@@ -16,6 +16,13 @@ try{
  Check(!await store.SaveAsync(a,Snapshot(1)),"unchanged data does not rotate");
  Check(await store.SaveAsync(a,Snapshot(2)),"changed account checkpoint");
  Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"prior generation preserved");
+ // Failed staging or stale expected current must not rotate either generation.
+ string rotateLatest=Path.Combine(store.Folder(a),"latest.checkpoint"),rotatePrevious=Path.Combine(store.Folder(a),"previous.checkpoint");
+ string beforeLatest=File.ReadAllText(rotateLatest),beforePrevious=File.ReadAllText(rotatePrevious);
+ await Reject(()=>VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,"{broken",beforeLatest),"malformed staged replacement rejected before rotation");
+ try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious);throw new Exception("stale expected current accepted");}
+ catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"stale current cannot rotate either generation");}
+ Check(!Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Any(),"failed stage cleaned without touching recovery generations");
  Check(await store.SaveAsync(b,Snapshot(8)),"separate account");
  Check(await store.SaveAsync("guest",Snapshot(3)),"separate guest");
  Check(store.Folder(a)!=store.Folder(b)&&!store.Folder(a).Contains(a)&&store.Exists("guest"),"scopes isolated and pseudonymous");
@@ -35,7 +42,7 @@ try{
  Check((await restarted.ReadAsync(a,false)).Json==Snapshot(3),"resume promotes confirmed current board");
  Check((await restarted.ReadAsync(a,true)).Json==Snapshot(2),"resume preserves last valid active generation");
  Check(await restarted.SaveAsync(a,Snapshot(4)),"reviewed account can checkpoint again");
- var archived=restarted.ListCopies(a).Where(x=>x.Archive is not null).ToArray();
+ var archived=(await restarted.ListVerifiedCopiesAsync(a)).Where(x=>x.Archive is not null).ToArray();
  Check(archived.Length==2&&restarted.ListCopies(b).All(x=>x.Archive is null),"preserved copies visible only in owning account");
  var archivedLatest=archived.Single(x=>!x.Previous);
  Check((await restarted.ReadAsync(a,false,archivedLatest.Archive)).Json==Snapshot(2),"archived latest independently restorable after rotation");
@@ -43,14 +50,22 @@ try{
  string exportRoot=Path.Combine(root,"external"); // use a separate directory outside the store in real application
  string external=Path.Combine(Path.GetTempPath(),"mlv-recovery-export-"+Guid.NewGuid().ToString("N")+".json");
  try{
-  await restarted.ExportCopyAsync(a,false,archivedLatest.Archive,external,archivedLatest.Saved);
+  await restarted.ExportCopyAsync(a,archivedLatest,external);
   Check(File.ReadAllText(external)==Snapshot(2),"verified archived copy exported as portable JSON");
-  try{await restarted.ExportCopyAsync(a,false,archivedLatest.Archive,external,archivedLatest.Saved);throw new Exception("overwrite accepted");}
+  try{await restarted.ExportCopyAsync(a,archivedLatest,external);throw new Exception("overwrite accepted");}
   catch(IOException){Check(File.ReadAllText(external)==Snapshot(2),"export never overwrites an existing file");}
-  await Reject(()=>restarted.ExportCopyAsync(a,false,archivedLatest.Archive,Path.Combine(exportRoot,"bad.json"),archivedLatest.Saved),"export inside native store rejected");
-  try{await restarted.ExportCopyAsync(a,false,archivedLatest.Archive,external+".new",archivedLatest.Saved.AddSeconds(1));throw new Exception("stale export accepted");}
+  await Reject(()=>restarted.ExportCopyAsync(a,archivedLatest,Path.Combine(exportRoot,"bad.json")),"export inside native store rejected");
+  try{await restarted.ExportCopyAsync(a,archivedLatest with {Saved=archivedLatest.Saved.AddSeconds(1)},external+".new");throw new Exception("stale export accepted");}
   catch(IOException){Check(!File.Exists(external+".new"),"changed selection cannot export");}
- }finally{File.Delete(external);}
+  // Replace a valid archived payload with different valid bytes and force
+  // the same timestamp; old timestamp-only UI would accept this selection.
+  string archivedFile=Path.Combine(store.Folder(a),archivedLatest.Archive!,"latest.checkpoint");
+  string original=File.ReadAllText(archivedFile);DateTime originalTime=File.GetLastWriteTimeUtc(archivedFile);
+  File.Copy(Path.Combine(store.Folder(a),"latest.checkpoint"),archivedFile,true);File.SetLastWriteTimeUtc(archivedFile,originalTime);
+  try{await restarted.ExportCopyAsync(a,archivedLatest,external+".new");throw new Exception("same-time different board accepted");}
+  catch(IOException){Check(!File.Exists(external+".new"),"same timestamp different board digest rejected");}
+  File.WriteAllText(archivedFile,original);File.SetLastWriteTimeUtc(archivedFile,originalTime);
+ }finally{File.Delete(external);File.Delete(external+".new");}
  await Reject(async()=>{_=await restarted.ReadAsync(a,false,"../bad");},"archive path traversal rejected");
  await Reject(async()=>{_=await restarted.ReadAsync(b,false,archivedLatest.Archive);},"another account archive not readable");
  string c="33333333-3333-3333-3333-333333333333";
@@ -125,6 +140,26 @@ try{
  var priorAlarm=alarmCopies.Single(x=>x.Archive==Path.GetFileName(archive)&&x.Generation=="previous.json");
  var preMerge=alarmCopies.Single(x=>x.Archive==Path.GetFileName(archive)&&x.Generation=="before-merge.json");
  Check(await alarmRestart.ReadCopyAsync(priorAlarm)==Alarm("one")&&await alarmRestart.ReadCopyAsync(preMerge)=="[]","archived alarms and pre-merge schedule selectable");
+ string alarmExport=Path.Combine(Path.GetTempPath(),"mlv-alarm-export-"+Guid.NewGuid().ToString("N")+".json");
+ try
+ {
+  await alarmRestart.ExportCopyAsync(priorAlarm,alarmExport);
+  Check(await alarmRestart.ReadExternalAsync(alarmExport)==Alarm("one"),"verified device alarm export/import roundtrip");
+  try{await alarmRestart.ExportCopyAsync(priorAlarm,alarmExport);throw new Exception("alarm export overwrite accepted");}
+  catch(IOException){Check(await alarmRestart.ReadExternalAsync(alarmExport)==Alarm("one"),"alarm export never overwrites");}
+  string archivedAlarm=Path.Combine(archive,"previous.json"),originalAlarm=File.ReadAllText(archivedAlarm);
+  DateTime alarmTime=File.GetLastWriteTimeUtc(archivedAlarm);
+  File.Copy(Path.Combine(archive,"latest.json"),archivedAlarm,true);File.SetLastWriteTimeUtc(archivedAlarm,alarmTime);
+  try{_=await alarmRestart.ReadCopyAsync(priorAlarm);throw new Exception("same-time different alarms accepted");}
+  catch(IOException){Check(true,"same timestamp different alarm digest rejected");}
+  File.WriteAllText(archivedAlarm,originalAlarm);File.SetLastWriteTimeUtc(archivedAlarm,alarmTime);
+  string originalExport=File.ReadAllText(alarmExport);
+  File.WriteAllText(alarmExport,originalExport.Replace("\"kind\":\"device-alarms-v1\"","\"kind\":\"device-alarms-v1\",\"extra\":\"not-allowed\""));
+  await Reject(()=>alarmRestart.ReadExternalAsync(alarmExport),"unknown alarm envelope state field rejected");
+  File.WriteAllText(alarmExport,Snapshot(5));
+  await Reject(()=>alarmRestart.ReadExternalAsync(alarmExport),"board backup cannot import as alarm archive");
+ }
+ finally{File.Delete(alarmExport);}
  await Reject(async()=>{_=await alarmRestart.ReadCopyAsync(priorAlarm with {Archive="../outside"});},"alarm archive traversal rejected");
  await Reject(async()=>{_=await alarmRestart.ReadCopyAsync(priorAlarm with {Generation="../outside.json"});},"alarm generation traversal rejected");
  try{_=await alarmRestart.ReadCopyAsync(priorAlarm with {Saved=priorAlarm.Saved.AddSeconds(1)});throw new Exception("stale alarm copy accepted");}

@@ -73,6 +73,9 @@ internal sealed class DeviceAlarmRecoveryStore
         using var doc=JsonDocument.Parse(packed);var r=doc.RootElement;
         if(r.ValueKind!=JsonValueKind.Object||r.EnumerateObject().Count()!=3||
             r.EnumerateObject().Select(x=>x.Name).Distinct(StringComparer.Ordinal).Count()!=3||
+            !new HashSet<string>(new[]{"state","payload","sha256"},StringComparer.Ordinal).SetEquals(r.EnumerateObject().Select(x=>x.Name))||
+            r.GetProperty("state").ValueKind!=JsonValueKind.Object||
+            r.GetProperty("state").EnumerateObject().Count()!=1||
             r.GetProperty("state").GetProperty("kind").GetString()!="device-alarms-v1")
             throw new InvalidDataException("Alarm recovery envelope");
         string raw=r.GetProperty("payload").GetString()??"";
@@ -85,7 +88,7 @@ internal sealed class DeviceAlarmRecoveryStore
         return await File.ReadAllTextAsync(path);
     }
     internal async Task<string> ReadAsync(bool previous=false)=>Unpack(await ReadPacked(PathFor(previous?"previous.json":"latest.json")));
-    internal sealed record Copy(string? Archive,string Generation,DateTime Saved);
+    internal sealed record Copy(string? Archive,string Generation,DateTime Saved,string Sha256);
     private string CopyPath(string? archive,string generation)
     {
         if(generation is not ("latest.json" or "previous.json" or "before-merge.json")||
@@ -105,7 +108,16 @@ internal sealed class DeviceAlarmRecoveryStore
         void Add(string? archive,string name)
         {
             string path=CopyPath(archive,name);
-            if(File.Exists(path))copies.Add(new Copy(archive,name,File.GetLastWriteTimeUtc(path)));
+            if(!File.Exists(path)||new FileInfo(path).Length>Limit*8)return;
+            try
+            {
+                DateTime saved=File.GetLastWriteTimeUtc(path);
+                string packed=File.ReadAllText(path);
+                _=Unpack(packed);
+                if(File.GetLastWriteTimeUtc(path)==saved)copies.Add(new Copy(archive,name,saved,VerifiedBackupFile.ContentDigest(packed)));
+            }
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or KeyNotFoundException or FormatException){}
+
         }
         Add(null,"latest.json");Add(null,"previous.json");
         if(Directory.Exists(_root))
@@ -125,10 +137,30 @@ internal sealed class DeviceAlarmRecoveryStore
     {
         string path=CopyPath(copy.Archive,copy.Generation);
         if(!File.Exists(path)||File.GetLastWriteTimeUtc(path)!=copy.Saved)throw new IOException("Alarm copy changed");
-        string payload=Unpack(await ReadPacked(path));
-        if(File.GetLastWriteTimeUtc(path)!=copy.Saved)throw new IOException("Alarm copy changed during read");
+        string packed=await ReadPacked(path);
+        string payload=Unpack(packed);
+        if(File.GetLastWriteTimeUtc(path)!=copy.Saved||VerifiedBackupFile.ContentDigest(packed)!=copy.Sha256)
+            throw new IOException("Alarm copy changed during read");
         return payload;
     }
+    internal async Task ExportCopyAsync(Copy copy,string destination)
+    {
+        string raw=await ReadCopyAsync(copy);
+        string target=ExternalPath(destination);
+        await VerifiedBackupFile.WriteAsync(target,Pack(raw),overwrite:false);
+        if(Unpack(await ReadPacked(target))!=raw)throw new IOException("Alarm export readback failed");
+    }
+    private string ExternalPath(string destination)
+    {
+        string target=Path.GetFullPath(destination);
+        string prefix=Path.TrimEndingDirectorySeparator(_root)+Path.DirectorySeparatorChar;
+        if(target.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)||string.Equals(target,_root,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Alarm export/import must use a file outside native recovery storage");
+        VerifiedBackupFile.RejectRedirect(target);
+        return target;
+    }
+    internal async Task<string> ReadExternalAsync(string source)
+        =>Unpack(await ReadPacked(ExternalPath(source)));
     internal async Task CaptureAsync(string? raw,bool missingAtBoot)
     {
         bool existing=Exists()||Exists(true);
@@ -144,8 +176,8 @@ internal sealed class DeviceAlarmRecoveryStore
         }
         catch(Exception ex) when(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {Hold();throw;}
-        if(old is not null)await VerifiedBackupFile.WriteAsync(previous,old);
-        await VerifiedBackupFile.WriteAsync(latest,Pack(raw));
+        if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,Pack(raw),old);
+        else await VerifiedBackupFile.WriteAsync(latest,Pack(raw),overwrite:false);
     }
     // Save the pre-merge schedule and both original generations before changing
     // the browser schedule. A failed/aborted merge leaves the hold and originals.

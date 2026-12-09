@@ -20,12 +20,60 @@ internal static class VerifiedBackupFile
             throw new InvalidDataException("Backup has no restorable state.");
     }
 
+    internal static async Task RotateAsync(string destination,string previous,string json,string expectedCurrent)
+    {
+        Validate(json);Validate(expectedCurrent);
+        string path=Path.GetFullPath(destination),prior=Path.GetFullPath(previous);
+        string parent=Path.GetDirectoryName(path)??throw new InvalidDataException("Backup path invalid.");
+        if(!string.Equals(parent,Path.GetDirectoryName(prior),StringComparison.OrdinalIgnoreCase)||
+           string.Equals(path,prior,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Recovery rotation requires distinct files in one directory.");
+        RejectRedirect(path);RejectRedirect(prior);
+        string staged=Path.Combine(parent,".mlv-rotate-"+Guid.NewGuid().ToString("N")+".part");
+        byte[] expected=SHA256.HashData(new UTF8Encoding(false,true).GetBytes(expectedCurrent));
+        byte[] next=SHA256.HashData(new UTF8Encoding(false,true).GetBytes(json));
+        try
+        {
+            // WriteAsync flushes to disk and verifies staging before touching
+            // either active generation. A changed current file is not rotated.
+            await WriteAsync(staged,json,overwrite:false);
+            RejectRedirect(path);RejectRedirect(prior);
+            if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),expected))
+                throw new IOException("Recovery changed before rotation.");
+            // Single filesystem replace: current is backed up to previous
+            // as the already verified staged file becomes current.
+            File.Replace(staged,path,prior,ignoreMetadataErrors:false);
+            if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),next)||
+               !CryptographicOperations.FixedTimeEquals(await DigestFileAsync(prior),expected))
+                throw new IOException("Recovery rotation readback failed.");
+        }
+        finally{try{File.Delete(staged);}catch{}}
+    }
+    private static async Task<byte[]> DigestFileAsync(string path)
+    {
+        RejectRedirect(path);
+        await using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+        return await SHA256.HashDataAsync(stream);
+    }
+    internal static void RejectRedirect(string path)
+    {
+        // Follow the textual ancestors, not just the final file. This also
+        // blocks export aliases through a parent directory junction.
+        for(string? current=Path.GetFullPath(path);current is not null;current=Path.GetDirectoryName(current))
+        {
+            if((File.Exists(current)||Directory.Exists(current))&&File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException("Backup path redirected.");
+        }
+    }
+    internal static string ContentDigest(string text)=>Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false,true).GetBytes(text))).ToLowerInvariant();
     internal static async Task WriteAsync(string destination, string json,bool overwrite=true)
     {
         Validate(json);
         var path = Path.GetFullPath(destination);
         var parent = Path.GetDirectoryName(path) ?? throw new InvalidDataException("Backup path invalid.");
+        RejectRedirect(path);
         Directory.CreateDirectory(parent);
+        RejectRedirect(path);
         var partial = Path.Combine(parent,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
         var bytes = new UTF8Encoding(false,true).GetBytes(json);
         try
@@ -40,6 +88,7 @@ internal static class VerifiedBackupFile
             await using (var input=File.OpenRead(partial)) actual=await SHA256.HashDataAsync(input);
             if (!CryptographicOperations.FixedTimeEquals(actual,SHA256.HashData(bytes)))
                 throw new IOException("Backup readback verification failed.");
+            RejectRedirect(path);
             File.Move(partial,path,overwrite:overwrite);
         }
         finally { try { File.Delete(partial); } catch { } }

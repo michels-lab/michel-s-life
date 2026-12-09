@@ -242,10 +242,11 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _selecting=true;
         try
         {
-            var copies=_store.ListCopies(chosenScope);
+            var copies=await _store.ListVerifiedCopiesAsync(chosenScope);
+            if(confirmedEpoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
             if(copies.Count==0)
             {
-                MessageBox.Show(owner,"No hay copias de la cuenta actual. / No copies for the current account.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                MessageBox.Show(owner,"No hay copias verificadas de la cuenta actual. Los archivos existentes se conservan. / No verified copies for the current account; existing files retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
                 return;
             }
             using var dialog=new Form {Text="Michel’s Life · Recuperación / Recovery",StartPosition=FormStartPosition.CenterParent,
@@ -282,15 +283,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 // Modal UI may outlive a sign-out or navigation. Recheck the
                 // live account without rotating the selected checkpoint.
                 if(confirmedEpoch!=_documentEpoch||!await IsCurrentScopeAsync(chosenScope)||confirmedEpoch!=_documentEpoch)return;
-                await _store.ExportCopyAsync(chosenScope,selected.Previous,selected.Archive,save.FileName,selected.Saved);
+                await _store.ExportCopyAsync(chosenScope,selected,save.FileName);
                 MessageBox.Show(owner,"Copia verificada exportada. Contiene información personal: guárdala en un lugar seguro. / Verified backup exported. Keep it private.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
                 return;
             }
-            var candidate=await _store.ReadAsync(chosenScope,selected.Previous,selected.Archive);
-            if(candidate.Saved!=selected.Saved)throw new IOException("Recovery copy changed; select again.");
-            _selecting=false;
-            await CaptureAsync();
-            if(_busy||_scope!=chosenScope||!Local()||_navigationId.HasValue||confirmedEpoch!=_documentEpoch)return;
+            var candidate=await _store.ReadCopyAsync(chosenScope,selected);
+            if(!await IsCurrentScopeAsync(chosenScope)||confirmedEpoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
             string argument=JsonSerializer.Serialize(new {scope=chosenScope,backupJson=candidate.Json,
                 fileName=selected.Archive is null?(selected.Previous?"previous recovery":"latest recovery"):"preserved recovery"});
             await _web.CoreWebView2.ExecuteScriptAsync("void window.MLV202ReleaseReadiness?.importRecovery?.("+argument+")");
@@ -310,8 +308,6 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         try
         {
             var copies=_alarms.ListCopies();
-            if(copies.Count==0)
-            {MessageBox.Show(owner,"No hay copias de alarmas locales. / No local alarm copies.","Michel’s Life");return;}
             using var dialog=new Form {Text="Michel’s Life · Alarmas / Alarms",StartPosition=FormStartPosition.CenterParent,
                 ClientSize=new System.Drawing.Size(570,330),MinimumSize=new System.Drawing.Size(420,250),
                 AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
@@ -327,13 +323,41 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4)};
             var cancel=new Button {Text="Cancelar / Cancel",AutoSize=true,DialogResult=DialogResult.Cancel};
             var select=new Button {Text="Recuperar / Recover",AutoSize=true,DialogResult=DialogResult.OK,Enabled=false};
-            list.SelectedIndexChanged+=(_,_)=>select.Enabled=list.SelectedIndex>=0;
-            buttons.Controls.Add(cancel);buttons.Controls.Add(select);
+            var export=new Button {Text="Exportar / Export",AutoSize=true,DialogResult=DialogResult.Retry,Enabled=false};
+            var import=new Button {Text="Importar archivo / Import file",AutoSize=true,DialogResult=DialogResult.Yes};
+            list.SelectedIndexChanged+=(_,_)=>select.Enabled=export.Enabled=list.SelectedIndex>=0;
+            buttons.Controls.Add(cancel);buttons.Controls.Add(select);buttons.Controls.Add(export);buttons.Controls.Add(import);
             dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
             dialog.AcceptButton=select;dialog.CancelButton=cancel;
-            if(dialog.ShowDialog(owner)!=DialogResult.OK||list.SelectedIndex<0)return;
-            if(!await RestoreAlarmCopyAsync(copies[list.SelectedIndex],epoch))
-                throw new InvalidOperationException("Alarm merge not confirmed");
+            var action=dialog.ShowDialog(owner);
+            if(epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+            if(action==DialogResult.Retry&&list.SelectedIndex>=0)
+            {
+                using var save=new SaveFileDialog{Title="Exportar alarmas locales / Export local alarms",Filter="Michel’s Life alarms (*.json)|*.json",DefaultExt="json",
+                    AddExtension=true,CheckPathExists=true,OverwritePrompt=false,RestoreDirectory=true,
+                    FileName="MichelsLife-Alarms-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json"};
+                if(save.ShowDialog(owner)!=DialogResult.OK||epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+                await _alarms.ExportCopyAsync(copies[list.SelectedIndex],save.FileName);
+                MessageBox.Show(owner,"Copia de alarmas verificada exportada. Guárdala en privado. / Verified alarm copy exported. Keep it private.","Michel’s Life");
+                return;
+            }
+            if(action==DialogResult.Yes)
+            {
+                using var open=new OpenFileDialog{Title="Importar alarmas locales / Import local alarms",Filter="Michel’s Life alarms (*.json)|*.json",CheckFileExists=true,Multiselect=false,RestoreDirectory=true};
+                if(open.ShowDialog(owner)!=DialogResult.OK||epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+                string external=await _alarms.ReadExternalAsync(open.FileName);
+                using var preview=JsonDocument.Parse(external);
+                int count=preview.RootElement.GetArrayLength();
+                if(epoch!=_documentEpoch||_navigationId.HasValue||!Local()||
+                    MessageBox.Show(owner,$"{count} alarmas en el archivo verificado. Se conservarán las actuales; solo se agregarán las faltantes y estarán desactivadas. / {count} alarms in the verified file. Existing alarms stay unchanged; only missing alarms are added disabled.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+                if(!await MergeAlarmSnapshotAsync(external,epoch))throw new InvalidOperationException("Alarm import not confirmed");
+            }
+            else if(action==DialogResult.OK&&list.SelectedIndex>=0)
+            {
+                if(!await RestoreAlarmCopyAsync(copies[list.SelectedIndex],epoch))
+                    throw new InvalidOperationException("Alarm merge not confirmed");
+            }
+            else return;
             MessageBox.Show(owner,"Copias preservadas. Revisa las alarmas recuperadas antes de activarlas. / Copies preserved. Review restored alarms before enabling.","Michel’s Life");
         }
         catch{MessageBox.Show(owner,"No se pudo completar la recuperación de alarmas. Las copias se conservaron. / Alarm recovery could not complete; copies retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
@@ -356,7 +380,17 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         try
         {
             string selected=await _alarms.ReadCopyAsync(copy);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+            return await MergeAlarmSnapshotAsync(selected,epoch);
+        }
+        finally{_selecting=wasSelecting;}
+    }
+    private async Task<bool> MergeAlarmSnapshotAsync(string selected,long epoch)
+    {
+        if(_alarms is null||_busy||_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+        DeviceAlarmRecoveryStore.Validate(selected);
+        bool wasSelecting=_selecting;_selecting=true;
+        try
+        {
             string raw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
             using var doc=JsonDocument.Parse(raw);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||doc.RootElement.ValueKind!=JsonValueKind.Object)return false;

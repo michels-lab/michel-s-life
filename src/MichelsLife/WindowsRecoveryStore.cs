@@ -32,7 +32,7 @@ internal sealed class WindowsRecoveryStore
         RejectReparsePoint(dir);
         return dir;
     }
-    internal sealed record RecoveryCopy(string? Archive,bool Previous,DateTime Saved);
+    internal sealed record RecoveryCopy(string? Archive,bool Previous,DateTime Saved,string? Sha256=null);
     private static bool IsArchiveId(string id)=>id.Length==57&&id.StartsWith("preserved-",StringComparison.Ordinal)&&
         id.Substring(10,14).All(c=>c>='0'&&c<='9')&&id[24]=='-'&&Guid.TryParseExact(id[25..],"N",out _);
     internal IReadOnlyList<RecoveryCopy> ListCopies(string owner)
@@ -54,6 +54,27 @@ internal sealed class WindowsRecoveryStore
             !File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint)).OrderByDescending(d=>Path.GetFileName(d),StringComparer.Ordinal))
             Add(folder,Path.GetFileName(folder));
         return result;
+    }
+    internal async Task<IReadOnlyList<RecoveryCopy>> ListVerifiedCopiesAsync(string owner)
+    {
+        var valid=new List<RecoveryCopy>();
+        foreach(var copy in ListCopies(owner))
+        {
+            try
+            {
+                var read=await ReadAsync(owner,copy.Previous,copy.Archive);
+                if(read.Saved==copy.Saved)valid.Add(copy with {Sha256=read.Sha256});
+            }
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException or KeyNotFoundException or InvalidOperationException or FormatException){}
+        }
+        return valid;
+    }
+    internal async Task<(string Json,DateTime Saved,string Sha256)> ReadCopyAsync(string owner,RecoveryCopy copy)
+    {
+        var candidate=await ReadAsync(owner,copy.Previous,copy.Archive);
+        if(candidate.Saved!=copy.Saved||candidate.Sha256!=copy.Sha256)
+            throw new IOException("Recovery copy changed; select again.");
+        return candidate;
     }
     internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.checkpoint"))||
         File.Exists(Path.Combine(Folder(owner),"previous.checkpoint"));
@@ -81,10 +102,9 @@ internal sealed class WindowsRecoveryStore
         string dir=Folder(owner);
         if(Exists(owner))MarkReview(dir);
     }
-    internal async Task ExportCopyAsync(string owner,bool previous,string? archive,string destination,DateTime expectedSaved)
+    internal async Task ExportCopyAsync(string owner,RecoveryCopy copy,string destination)
     {
-        var candidate=await ReadAsync(owner,previous,archive);
-        if(candidate.Saved!=expectedSaved)throw new IOException("Recovery copy changed; select again.");
+        var candidate=await ReadCopyAsync(owner,copy);
         string target=Path.GetFullPath(destination);
         string prefix=Path.TrimEndingDirectorySeparator(_root)+Path.DirectorySeparatorChar;
         if(target.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)||string.Equals(target,_root,StringComparison.OrdinalIgnoreCase))
@@ -315,14 +335,14 @@ internal sealed class WindowsRecoveryStore
         RejectReparsePoint(file);
         return file;
     }
-    internal async Task<(string Json,DateTime Saved)> ReadAsync(string owner,bool previous,string? archive=null)
+    internal async Task<(string Json,DateTime Saved,string Sha256)> ReadAsync(string owner,bool previous,string? archive=null)
     {
         string file=GenerationPath(owner,previous,archive);
         if(!File.Exists(file)||new FileInfo(file).Length>MaxBytes*4)throw new InvalidDataException("Recovery copy unavailable");
         DateTime saved=File.GetLastWriteTime(file);
         var raw=await File.ReadAllTextAsync(file);
         if(saved!=File.GetLastWriteTime(file))throw new IOException("Recovery copy changed during read.");
-        return (Unpack(Scope(owner),raw),saved);
+        return (Unpack(Scope(owner),raw),saved,VerifiedBackupFile.ContentDigest(raw));
     }
     internal async Task<bool> SaveAsync(string owner,string json)
     {
@@ -354,8 +374,8 @@ internal sealed class WindowsRecoveryStore
             RequireReview(owner);
             throw;
         }
-        if(old is not null)await VerifiedBackupFile.WriteAsync(previous,old);
-        await VerifiedBackupFile.WriteAsync(latest,packed);
+        if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,packed,old);
+        else await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false);
         return true;
     }
 }

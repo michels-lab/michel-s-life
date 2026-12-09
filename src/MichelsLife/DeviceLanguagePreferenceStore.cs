@@ -41,8 +41,13 @@ internal sealed class DeviceLanguagePreferenceStore
     {
         string raw=Pack(next);
         if(next==prior)return next;
-        if(prior is not null)await VerifiedBackupFile.WriteAsync(PathFor("language.previous.json"),Pack(prior));
-        await VerifiedBackupFile.WriteAsync(PathFor("language.json"),raw);
+        if(prior is not null)
+        {
+            string old=await File.ReadAllTextAsync(PathFor("language.json"));
+            if(Read()!=prior)throw new IOException("Device language changed before rotation");
+            await VerifiedBackupFile.RotateAsync(PathFor("language.json"),PathFor("language.previous.json"),raw,old);
+        }
+        else await VerifiedBackupFile.WriteAsync(PathFor("language.json"),raw,overwrite:false);
         if(Read()!=next)throw new IOException("Device language readback failed");
         return next;
     }
