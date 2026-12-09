@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+
+// Read only coarse, visible client-area colors of windows owned by the exact
+// synthetic process. No screenshots, window titles, text or other app pixels
+// are retained. A desktop/occluded window cannot produce accepted coverage.
+public static class MlvStartupFrameSampler
+{
+    [StructLayout(LayoutKind.Sequential)] private struct Rect{public int Left,Top,Right,Bottom;}
+    [StructLayout(LayoutKind.Sequential)] private struct Point{public int X,Y;}
+    private delegate bool EnumProc(IntPtr h,IntPtr state);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc cb,IntPtr state);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr h,out Rect r);
+    [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr h,ref Point p);
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point p);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr h,uint flags);
+    [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr h,IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern uint GetPixel(IntPtr dc,int x,int y);
+    public sealed class Frame
+    {
+        public string Kind {get;set;}
+        public int Valid {get;set;}
+        public int Distinct {get;set;}
+    }
+    public static Frame Sample(int pid)
+    {
+        IntPtr chosen=IntPtr.Zero;
+        Rect bounds=new Rect();
+        EnumWindows((h,_)=>{
+            uint owner;
+            GetWindowThreadProcessId(h,out owner);
+            Rect r;
+            if(owner!=(uint)pid||!IsWindowVisible(h)||IsIconic(h)||!GetClientRect(h,out r)||
+               r.Right-r.Left<300||r.Bottom-r.Top<200)return true;
+            chosen=h;bounds=r;return false;
+        },IntPtr.Zero);
+        if(chosen==IntPtr.Zero)return null;
+        var origin=new Point();
+        if(!ClientToScreen(chosen,ref origin))return null;
+        var dc=GetDC(IntPtr.Zero);
+        if(dc==IntPtr.Zero)return null;
+        try
+        {
+            int valid=0,white=0,black=0;
+            var colors=new HashSet<int>();
+            const int cols=12,rows=8;
+            for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)
+            {
+                var p=new Point{X=origin.X+(int)((bounds.Right-bounds.Left)*(0.08+0.84*(x+0.5)/cols)),
+                    Y=origin.Y+(int)((bounds.Bottom-bounds.Top)*(0.08+0.84*(y+0.5)/rows))};
+                var at=WindowFromPoint(p);
+                if(at==IntPtr.Zero||GetAncestor(at,2)!=chosen)continue;
+                uint rgb=GetPixel(dc,p.X,p.Y);
+                if(rgb==0xffffffff)continue;
+                int r=(int)(rgb&255),g=(int)((rgb>>8)&255),b=(int)((rgb>>16)&255);
+                valid++;
+                if(r>=245&&g>=245&&b>=245)white++;
+                if(r<=8&&g<=8&&b<=8)black++;
+                colors.Add((r>>4)<<8|(g>>4)<<4|(b>>4));
+            }
+            if(valid<cols*rows*0.75)return null;
+            string kind=white>=valid*0.95?"white":black>=valid*0.95?"black":colors.Count>=6?"content":"cover";
+            return new Frame{Kind=kind,Valid=valid,Distinct=colors.Count};
+        }
+        finally{ReleaseDC(IntPtr.Zero,dc);}
+    }
+}

@@ -2,7 +2,7 @@ import re,unittest,subprocess,tempfile,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
-VERSION="3.0.236"
+VERSION="3.0.237"
 class WindowsVersion(unittest.TestCase):
     def test_exact_desktop_identity_and_predecessor(self):
         cs=read("src/MichelsLife/MichelsLife.csproj")
@@ -10,26 +10,26 @@ class WindowsVersion(unittest.TestCase):
             self.assertIn(f"<{field}>{value}</{field}>",cs)
         for name in ("bump_frontend_version.py","materialize_host_source.py","validate_generated_index.py","validate_brand_identity.py","release_smoke_test.py"):
             self.assertIn(VERSION,read("tools/"+name),name)
-        self.assertIn('PREVIOUS_VERSIONS = ("3.0.235"',read("tools/bump_frontend_version.py"))
-        self.assertIn("LEGACY_APP_VERSIONS=('3.0.235'",read("tools/materialize_host_source.py"))
-        self.assertIn("'3.0.236'=@{version='3.0.235';tag='v3.0.235-android-v0.2.24'",read("tools/windows_upgrade_smoke.ps1"))
+        self.assertIn('PREVIOUS_VERSIONS = ("3.0.236"',read("tools/bump_frontend_version.py"))
+        self.assertIn("LEGACY_APP_VERSIONS=('3.0.236'",read("tools/materialize_host_source.py"))
+        self.assertIn("'3.0.237'=@{version='3.0.236';tag='v3.0.236'",read("tools/windows_upgrade_smoke.ps1"))
     def test_previous_frontend_transforms_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"index.html"
-            p.write_text("const VERSION='3.0.235'\nwindow.__MICHELS_LIFE_BUILD__='3.0.235'\nshell.dataset.v30171Canonical='3.0.235';")
+            p.write_text("const VERSION='3.0.236'\nwindow.__MICHELS_LIFE_BUILD__='3.0.236'\nshell.dataset.v30171Canonical='3.0.236';")
             cmd=[sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)]
             subprocess.run(cmd,check=True,capture_output=True)
             result=p.read_text()
             self.assertEqual(result.count(VERSION),3)
-            self.assertNotIn("3.0.235",result)
+            self.assertNotIn("3.0.236",result)
             subprocess.run(cmd,check=True,capture_output=True)
             self.assertEqual(p.read_text(),result)
     def test_incomplete_frontend_identity_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.235'")
+            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.236'")
             res=subprocess.run([sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)],capture_output=True)
             self.assertNotEqual(res.returncode,0)
-            self.assertEqual(p.read_text(),"const VERSION='3.0.235'")
+            self.assertEqual(p.read_text(),"const VERSION='3.0.236'")
     def test_android_version_remains_published(self):
         self.assertIn('versionName = "0.2.24"',read("android/app/build.gradle.kts"))
         self.assertIn("versionCode = 26",read("android/app/build.gradle.kts"))
