@@ -132,7 +132,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             LastCaptureOutcome=saved?"saved":_store.ReviewPending(scope)?"review-pending":"unchanged";
             _warningCode=null;
         }
-        catch(Exception ex){LastCaptureOutcome=FailureCode(ex);Warn("failed");}
+        catch(Exception ex)
+        {
+            LastCaptureOutcome=FailureCode(ex);
+            // The store marks only invalid existing generations for review.
+            // A malformed incoming snapshot does not change the saved copies.
+            Warn("failed");
+        }
         finally{_busy=false;}
     }
     internal async Task OpenCopiesAsync(Form owner)
@@ -168,12 +174,28 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4)};
             var cancel=new Button {Text="Cancelar / Cancel",AutoSize=true,DialogResult=DialogResult.Cancel};
             var select=new Button {Text="Revisar / Review",AutoSize=true,DialogResult=DialogResult.OK,Enabled=false};
-            list.SelectedIndexChanged+=(_,_)=>select.Enabled=list.SelectedIndex>=0;
-            buttons.Controls.Add(cancel);buttons.Controls.Add(select);
+            var export=new Button {Text="Exportar / Export",AutoSize=true,DialogResult=DialogResult.Retry,Enabled=false};
+            list.SelectedIndexChanged+=(_,_)=>select.Enabled=export.Enabled=list.SelectedIndex>=0;
+            buttons.Controls.Add(cancel);buttons.Controls.Add(select);buttons.Controls.Add(export);
             dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
             dialog.AcceptButton=select;dialog.CancelButton=cancel;
-            if(dialog.ShowDialog(owner)!=DialogResult.OK||list.SelectedIndex<0)return;
+            var action=dialog.ShowDialog(owner);
+            if(action is not (DialogResult.OK or DialogResult.Retry)||list.SelectedIndex<0)return;
             var selected=copies[list.SelectedIndex];
+            if(action==DialogResult.Retry)
+            {
+                using var save=new SaveFileDialog {Title="Exportar copia personal / Export personal backup",
+                    Filter="Michel’s Life JSON (*.json)|*.json",DefaultExt="json",AddExtension=true,
+                    FileName="MichelsLife-Recovery-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json",
+                    CheckPathExists=true,OverwritePrompt=true,RestoreDirectory=true};
+                if(save.ShowDialog(owner)!=DialogResult.OK)return;
+                // Modal UI may outlive a sign-out or navigation. Recheck the
+                // live account without rotating the selected checkpoint.
+                if(!await IsCurrentScopeAsync(chosenScope))return;
+                await _store.ExportCopyAsync(chosenScope,selected.Previous,selected.Archive,save.FileName,selected.Saved);
+                MessageBox.Show(owner,"Copia verificada exportada. Contiene información personal: guárdala en un lugar seguro. / Verified backup exported. Keep it private.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
             var candidate=await _store.ReadAsync(chosenScope,selected.Previous,selected.Archive);
             if(candidate.Saved!=selected.Saved)throw new IOException("Recovery copy changed; select again.");
             _selecting=false;
@@ -188,6 +210,16 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             MessageBox.Show(owner,"No se pudo verificar la copia. No se modificaron los archivos de recuperación. Elige otra copia o vuelve a intentarlo. / Copy could not be verified; recovery files were retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         finally{_selecting=false;}
+    }
+    private async Task<bool> IsCurrentScopeAsync(string scope)
+    {
+        if(_disposed||_navigationId.HasValue||!Local())return false;
+        long epoch=_documentEpoch;
+        string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        using var doc=JsonDocument.Parse(raw);
+        var snapshot=doc.RootElement;
+        return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&
+            snapshot.ValueKind==JsonValueKind.Object&&snapshot.GetProperty("scope").GetString()==scope;
     }
     internal async Task ResumeCopiesAsync(Form owner)
     {

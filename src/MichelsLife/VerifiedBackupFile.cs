@@ -20,7 +20,7 @@ internal static class VerifiedBackupFile
             throw new InvalidDataException("Backup has no restorable state.");
     }
 
-    internal static async Task WriteAsync(string destination, string json)
+    internal static async Task WriteAsync(string destination, string json,bool overwrite=true)
     {
         Validate(json);
         var path = Path.GetFullPath(destination);
@@ -40,7 +40,7 @@ internal static class VerifiedBackupFile
             await using (var input=File.OpenRead(partial)) actual=await SHA256.HashDataAsync(input);
             if (!CryptographicOperations.FixedTimeEquals(actual,SHA256.HashData(bytes)))
                 throw new IOException("Backup readback verification failed.");
-            File.Move(partial,path,overwrite:true);
+            File.Move(partial,path,overwrite:overwrite);
         }
         finally { try { File.Delete(partial); } catch { } }
     }

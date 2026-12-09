@@ -40,6 +40,17 @@ try{
  var archivedLatest=archived.Single(x=>!x.Previous);
  Check((await restarted.ReadAsync(a,false,archivedLatest.Archive)).Json==Snapshot(2),"archived latest independently restorable after rotation");
  Check((await restarted.ReadAsync(a,true,archivedLatest.Archive)).Json==Snapshot(1),"archived previous independently restorable after rotation");
+ string exportRoot=Path.Combine(root,"external"); // use a separate directory outside the store in real application
+ string external=Path.Combine(Path.GetTempPath(),"mlv-recovery-export-"+Guid.NewGuid().ToString("N")+".json");
+ try{
+  await restarted.ExportCopyAsync(a,false,archivedLatest.Archive,external,archivedLatest.Saved);
+  Check(File.ReadAllText(external)==Snapshot(2),"verified archived copy exported as portable JSON");
+  try{await restarted.ExportCopyAsync(a,false,archivedLatest.Archive,external,archivedLatest.Saved);throw new Exception("overwrite accepted");}
+  catch(IOException){Check(File.ReadAllText(external)==Snapshot(2),"export never overwrites an existing file");}
+  await Reject(()=>restarted.ExportCopyAsync(a,false,archivedLatest.Archive,Path.Combine(exportRoot,"bad.json"),archivedLatest.Saved),"export inside native store rejected");
+  try{await restarted.ExportCopyAsync(a,false,archivedLatest.Archive,external+".new",archivedLatest.Saved.AddSeconds(1));throw new Exception("stale export accepted");}
+  catch(IOException){Check(!File.Exists(external+".new"),"changed selection cannot export");}
+ }finally{File.Delete(external);}
  await Reject(async()=>{_=await restarted.ReadAsync(a,false,"../bad");},"archive path traversal rejected");
  await Reject(async()=>{_=await restarted.ReadAsync(b,false,archivedLatest.Archive);},"another account archive not readable");
  string c="33333333-3333-3333-3333-333333333333";
@@ -51,6 +62,7 @@ try{
  File.Delete(cLatest);File.WriteAllText(cPrevious,"corrupt sole survivor");
  await Reject(()=>store.SaveAsync(c,Snapshot(13)),"corrupt sole previous blocks automatic replacement");
  Check(!File.Exists(cLatest)&&File.ReadAllText(cPrevious)=="corrupt sole survivor","no new latest or overwrite on corrupt survivor");
+ Check(store.ReviewPending(c),"corruption alone enables explicit recovery review");
  store.FreezeExisting();
  await Reject(()=>store.PreserveAndResumeAsync(c,Snapshot(-1)),"invalid resume replacement rejected before archival");
  Check(store.ReviewPending(c)&&File.ReadAllText(cPrevious)=="corrupt sole survivor","failed resume retains marker and bytes");

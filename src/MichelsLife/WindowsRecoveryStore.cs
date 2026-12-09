@@ -68,6 +68,29 @@ internal sealed class WindowsRecoveryStore
     // Do not rotate a recovered account's only old copies into a new board.
     private static string ReviewPath(string folder)=>Path.Combine(folder,"review.pending");
     internal bool ReviewPending(string owner)=>File.Exists(ReviewPath(Folder(owner)));
+    private static void MarkReview(string dir)
+    {
+        var marker=ReviewPath(dir);
+        RejectReparsePoint(marker);
+        if(File.Exists(marker))return;
+        using var stream=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+        stream.Flush(flushToDisk:true);
+    }
+    internal void RequireReview(string owner)
+    {
+        string dir=Folder(owner);
+        if(Exists(owner))MarkReview(dir);
+    }
+    internal async Task ExportCopyAsync(string owner,bool previous,string? archive,string destination,DateTime expectedSaved)
+    {
+        var candidate=await ReadAsync(owner,previous,archive);
+        if(candidate.Saved!=expectedSaved)throw new IOException("Recovery copy changed; select again.");
+        string target=Path.GetFullPath(destination);
+        string prefix=Path.TrimEndingDirectorySeparator(_root)+Path.DirectorySeparatorChar;
+        if(target.StartsWith(prefix,StringComparison.OrdinalIgnoreCase)||string.Equals(target,_root,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Export must be outside native recovery storage.");
+        await VerifiedBackupFile.WriteAsync(target,candidate.Json,overwrite:false);
+    }
     internal void FreezeExisting()
     {
         RejectReparsePoint(_root);
@@ -79,11 +102,7 @@ internal sealed class WindowsRecoveryStore
             if(scope!="guest"&&(!scope.StartsWith("account-",StringComparison.Ordinal)||
                 scope.Length!=72||scope.Skip(8).Any(c=>!Uri.IsHexDigit(c))))continue;
             if(!File.Exists(Path.Combine(dir,"latest.checkpoint"))&&!File.Exists(Path.Combine(dir,"previous.checkpoint")))continue;
-            var marker=ReviewPath(dir);
-            RejectReparsePoint(marker);
-            if(File.Exists(marker))continue;
-            using var stream=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
-            stream.Flush(flushToDisk:true);
+            MarkReview(dir);
         }
     }
     // Called only after the owner explicitly confirms the current board.
@@ -312,19 +331,30 @@ internal sealed class WindowsRecoveryStore
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
         // A damaged sole survivor must remain untouched for explicit recovery.
-        if(File.Exists(previous))
+        string? old=null;
+        try
         {
-            if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
-            Unpack(scope,await File.ReadAllTextAsync(previous));
+            if(File.Exists(previous))
+            {
+                if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
+                Unpack(scope,await File.ReadAllTextAsync(previous));
+            }
+            if(File.Exists(latest))
+            {
+                if(new FileInfo(latest).Length>MaxBytes*4)throw new InvalidDataException("Existing recovery copy too large; retained");
+                old=await File.ReadAllTextAsync(latest);
+                var payload=Unpack(scope,old);
+                if(string.Equals(payload,json,StringComparison.Ordinal))return false;
+            }
         }
-        if(File.Exists(latest))
+        catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
-            if(new FileInfo(latest).Length>MaxBytes*4)throw new InvalidDataException("Existing recovery copy too large; retained");
-            var old=await File.ReadAllTextAsync(latest);
-            var payload=Unpack(scope,old); // Never overwrite a corrupt or foreign generation.
-            if(string.Equals(payload,json,StringComparison.Ordinal))return false;
-            await VerifiedBackupFile.WriteAsync(previous,old);
+            // Existing corrupt/foreign bytes remain untouched. Make explicit
+            // repair available even when corruption happens without profile loss.
+            RequireReview(owner);
+            throw;
         }
+        if(old is not null)await VerifiedBackupFile.WriteAsync(previous,old);
         await VerifiedBackupFile.WriteAsync(latest,packed);
         return true;
     }
