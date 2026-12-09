@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 595,
-  "classified_files_total": 591,
+  "tracked_files_total": 596,
+  "classified_files_total": 592,
   "docs_content_inspected": 140,
   "large_docs_skipped": 0,
   "excluded_reports": 4,
@@ -17,7 +17,7 @@
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
-    "release_intent": 27,
+    "release_intent": 28,
     "source": 163,
     "test": 79,
     "text_metadata": 1,
@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "8bf9ad4ddc15df61e47b5a24170bb0bdacc02817c6d5351547d37670815761d9",
-  "evidence_fingerprint": "5065553df5cbde38353e76ab93d5378e5b41dc2b8b13db297e467e116f509bf3",
+  "inventory_fingerprint": "19806342344d9b1cbc7ed5de935c8a22d0b750730d6a9128510cf2f10dcb182b",
+  "evidence_fingerprint": "3690c5ffe053d37832fc674d6e3a8c0376d09b590d2e17f987a9b01712a56ac5",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "33d36e3bb38cf07b0ed06ea148366c621fe7c2c9"
+      "blob": "d1701563ff59aae620245f66d6e13f64f8bf2885"
     },
     {
       "path": ".michelslab/project.yml",
@@ -809,6 +809,13 @@
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
       "blob": "03889c749acd127d01ceec79b5fa5d4c59b6e05f"
+    },
+    {
+      "path": ".michelslab/release-intents/windows-only-v3.0.238.txt",
+      "role": "release_intent",
+      "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
+      "certainty": "rule",
+      "blob": "31e4757b97a26349cdcb8885c2c5eab04e27d62a"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -4173,20 +4180,20 @@
   ],
   "findings": [
     {
-      "id": "a04640da6c33818b",
+      "id": "79636fddd7e65c4e",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "7 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, src/MichelsLife/DesktopShell.cs, src/MichelsLife/NativeDurableCheckpoint.cs, src/MichelsLife/NativeVisualProbe.cs, tools/materialize_host_source.py, tools/test_windows_recovery_contract.py",
+      "observation": "9 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .michelslab/project-progress.json, .michelslab/release-intents/windows-only-v3.0.238.txt, src/MichelsLife/DesktopShell.cs, src/MichelsLife/NativeDurableCheckpoint.cs, src/MichelsLife/NativeVisualProbe.cs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "c0f33c2c9b07cc9c",
+      "id": "0bee0be4939db82c",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "164 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
+      "observation": "165 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
