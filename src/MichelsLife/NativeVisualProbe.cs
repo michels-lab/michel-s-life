@@ -256,6 +256,64 @@ internal static class NativeVisualProbe
             checks.Add("native-floating-focus-pause-resume-dismiss-restore-hide");
             checks.Add("native-floating-focus-close-keeps-app-and-session");
 
+            stage="focus-completion-notification";
+            // Expire the actual canonical timer on an isolated synthetic
+            // profile; no parallel native deadline and no fabricated event.
+            var api = "window.FocusStoryV30162";
+            await core.ExecuteScriptAsync($"{api}.applyPreset('QA',25,5);{api}.focusState().v30165AutoBreak=false;{api}.startFocus()");
+            await Require(core,$"{api}.focusState().status==='running'","Completion fixture did not start");
+            form.Hide();
+            using(var notice=new NativeFocusCompletionNotice(form,()=>{form.Show();form.WindowState=FormWindowState.Normal;}))
+            {
+                await core.ExecuteScriptAsync($"{api}.focusState().deadlineAt=Date.now()-1");
+                async Task<JsonElement> TakeCompletion()
+                {
+                    for(int i=0;i<32;i++)
+                    {
+                        using var eventDoc=JsonDocument.Parse(await core.ExecuteScriptAsync(NativeFocusCompletionNotice.ReadEventScript));
+                        if(eventDoc.RootElement.ValueKind!=JsonValueKind.Object)break;
+                        var e=eventDoc.RootElement;
+                        if(e.GetProperty("type").GetString()=="completed")return e.Clone();
+                    }
+                    throw new InvalidOperationException("Canonical timer did not emit completion");
+                }
+                var completed=await TakeCompletion();
+                bool es=completed.GetProperty("spanish").GetBoolean();
+                if(!notice.TryShow(completed,es)||!notice.ProbeWindow.Visible||
+                    !notice.ProbeWindow.TopMost||notice.ProbeWindow.ShowInTaskbar||form.Visible||
+                    notice.ProbeTitle!=NativeFocusCompletionNotice.Copy("Sesión terminada: descanso listo",es).Title)
+                    throw new InvalidOperationException("Completion notice not visible with hidden app");
+                await Require(core,$"{api}.focusState().mode==='break' && {api}.focusState().status==='ready'","Completion changed phase incorrectly");
+                await Task.Delay(300);
+                var noticeBounds=notice.ProbeWindow.Bounds;
+                using(var bitmap=new System.Drawing.Bitmap(noticeBounds.Width,noticeBounds.Height))
+                {
+                    using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
+                        graphics.CopyFromScreen(noticeBounds.Location,System.Drawing.Point.Empty,noticeBounds.Size);
+                    bitmap.Save(Path.Combine(root,"windows-focus-completion.png"),System.Drawing.Imaging.ImageFormat.Png);
+                }
+                using(var drained=JsonDocument.Parse(await core.ExecuteScriptAsync(NativeFocusCompletionNotice.ReadEventScript)))
+                    if(drained.RootElement.ValueKind!=JsonValueKind.Null)
+                        throw new InvalidOperationException("Completion duplicated after event drain");
+                notice.ProbeDismiss.PerformClick();
+                if(notice.ProbeWindow.Visible||form.Visible||form.IsDisposed)
+                    throw new InvalidOperationException("Dismiss changed app lifetime");
+                await core.ExecuteScriptAsync($"{api}.startFocus();{api}.focusState().deadlineAt=Date.now()-1");
+                var rest=await TakeCompletion();
+                if(!notice.TryShow(rest,rest.GetProperty("spanish").GetBoolean())||
+                    notice.ProbeTitle!=NativeFocusCompletionNotice.Copy("Descanso terminado: nuevo bloque listo",es).Title)
+                    throw new InvalidOperationException("Break completion notice not distinct");
+                notice.ProbeOpen.PerformClick();
+                if(!form.Visible||notice.ProbeWindow.Visible||form.IsDisposed)
+                    throw new InvalidOperationException("Completion open action failed");
+                await Require(core,$"{api}.focusState().mode==='work' && {api}.focusState().status==='ready'","Break did not return to ready work");
+                if(await Eval(core,"!!document.querySelector('#mlv-desktop-focus-immersive:not([hidden])')"))
+                    await ClickVisible(core,"#mlv-desktop-focus-immersive [data-focus-action=minimize]","Completion fixture could not minimize Focus");
+            }
+            checks.Add("native-focus-completion-visible-while-hidden");
+            checks.Add("native-focus-completion-single-event-and-break-distinction");
+
+
             form.WindowState = FormWindowState.Normal;
             await Task.Delay(400);
             stage="display-capacity";
