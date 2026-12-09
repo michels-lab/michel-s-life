@@ -151,7 +151,10 @@
               };
               tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Music recovery failed'));tx.onabort=()=>reject(tx.error||Error('Music recovery conflict'));
             });
-          }else if(blob.size!==prior.size||blob.type!==prior.type)throw Error('Conflicting music bytes');
+          }else{
+            if(blob.size!==prior.size||blob.type!==prior.type)throw Error('Conflicting music bytes');
+            await native.verify(item.id,item.name,blob,prior.sha256);
+          }
         }else{
           if(!blob||blob.size!==item.size||blob.type!==(item.type||''))throw Error('Missing local music');
           await native.put(item.id,item.name,blob,false);

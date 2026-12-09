@@ -219,6 +219,31 @@ internal static class NativeVisualProbe
                     (file===legacy&&item.id!==legacyId)||!await equal(await read(db,'blobs',item.id),await digest(file)))throw Error('Focus audio bytes or identity mismatch');
                 }
               }finally{db.close();}
+              // Native originals and IDB copies deliberately share metadata;
+              // mutate only the isolated fixture's bytes, then check both
+              // recovery controllers detect divergence without replacing them.
+              if(seed){
+                const alteredTrack=make(legacy.name,11),alteredAlarm=make(newAlarm.name,13);
+                const f=await open('michelsLife.focus.personalAudio.v1'),a=await open('michelsLife.personalAlarmAudio.v1');
+                try{
+                  await write(f,['blobs'],tx=>tx.objectStore('blobs').put(alteredTrack,legacyId));
+                  await write(a,['audio'],tx=>tx.objectStore('audio').put({blob:alteredAlarm,name:newAlarm.name},'selected'));
+                  if(await focus.loadPersonalTracks())throw Error('same-metadata Focus conflict silently accepted');
+                  let rejected=false;try{await alarms.recoverCustomAudio();}catch(_){rejected=true;}
+                  if(!rejected)throw Error('same-metadata alarm conflict silently accepted');
+                  const localTrack=await read(f,'blobs',legacyId),localAlarm=await alarms.readCustomAudio();
+                  if(!await equal(localTrack,await digest(alteredTrack))||!await equal(localAlarm.blob,await digest(alteredAlarm)))throw Error('local conflict overwritten');
+                  const nativeTrack=await window.MLVNativeDeviceAudio.get(legacyId),nativeAlarm=await window.MLVNativeDeviceAudio.get('selected');
+                  if(!await equal(nativeTrack.blob,await digest(legacy))||!await equal(nativeAlarm.blob,await digest(newAlarm)))throw Error('native conflict overwritten');
+                }finally{
+                  // Reset only synthetic test fixture bytes so later recovery
+                  // and restart probes can exercise the original exact copies.
+                  await write(f,['blobs'],tx=>tx.objectStore('blobs').put(legacy,legacyId));
+                  await write(a,['audio'],tx=>tx.objectStore('audio').put({blob:newAlarm,name:newAlarm.name},'selected'));
+                  f.close();a.close();
+                }
+                if(!await focus.loadPersonalTracks()||!await alarms.recoverCustomAudio())throw Error('verified fixture did not reconcile again');
+              }
               const native=await window.MLVNativeDeviceAudio.list();
               if(native.length!==3||native.filter(x=>x.id==='selected').length!==1)throw Error('Native audio identity mismatch');
               window.__mlvSyntheticAudioProof='pass';
@@ -391,6 +416,7 @@ internal static class NativeVisualProbe
         checks.Add("native-recovery-two-verified-generations");
         await ExerciseDeviceAudioAsync(core,true);
         checks.Add("native-device-audio-import-and-legacy-migration");
+        checks.Add("native-device-audio-same-metadata-conflicts-preserved");
         string audioRoot=Path.Combine(root,"synthetic-device-audio");
         if(Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()!=2)throw new InvalidOperationException("Old alarm sound was not retained");
         await ExerciseAlarmAudioPickerAsync(core,root,checks);

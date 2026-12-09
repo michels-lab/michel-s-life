@@ -18,7 +18,8 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
     private readonly SemaphoreSlim _gate=new(1,1);
     private DeviceAudioRecoveryStore.Writer? _writer;
     private DeviceAudioRecoveryStore.Reader? _reader;
-    private string? _writeToken,_readToken;
+    private DeviceAudioRecoveryStore.Verifier? _verifier;
+    private string? _writeToken,_readToken,_verifyToken;
     private long _epoch,_sessionEpoch=-1;
     private bool _disposed,_navigating;
     private ulong? _navigationId;
@@ -59,7 +60,8 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
     {
         try{_writer?.Dispose();}catch{}
         try{_reader?.Dispose();}catch{}
-        _writer=null;_reader=null;_writeToken=null;_readToken=null;_sessionEpoch=_epoch;
+        try{_verifier?.Dispose();}catch{}
+        _writer=null;_reader=null;_verifier=null;_writeToken=null;_readToken=null;_verifyToken=null;_sessionEpoch=_epoch;
     }
     private bool Eligible(long epoch)=>!_disposed&&!_navigating&&epoch==_epoch&&Local(_core.Source);
     private async void OnMessage(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
@@ -87,10 +89,10 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
                 case "list":value=_store.List(Str("kind"));break;
                 case "listAlarmCopies":value=_store.ListAlarmCopies();break;
                 case "selectAlarmCopy":
-                    if(_reader is not null||_writer is not null)throw new InvalidOperationException("Audio transfer already open");
+                    if(_reader is not null||_writer is not null||_verifier is not null)throw new InvalidOperationException("Audio transfer already open");
                     value=await _store.SelectAlarmCopyAsync(Str("generation"),Str("sha256"));break;
                 case "exportAlarmCopy":
-                    if(_reader is not null||_writer is not null)throw new InvalidOperationException("Audio transfer already open");
+                    if(_reader is not null||_writer is not null||_verifier is not null)throw new InvalidOperationException("Audio transfer already open");
                     string gen=Str("generation"),sha=Str("sha256");
                     string suggested;
                     using(var candidate=await _store.OpenAlarmCopyAsync(gen,sha))
@@ -110,8 +112,25 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
                         await _store.ExportAlarmCopyAsync(gen,sha,dialog.FileName);value=true;
                     }
                     break;
+                case "beginVerify":
+                    if(_writer is not null||_reader is not null||_verifier is not null)throw new InvalidOperationException("Audio transfer already open");
+                    _verifier=await _store.BeginVerifyAsync(Str("id"),Str("name"),Num("size"),Str("type"),Str("sha256"));
+                    _verifyToken=Guid.NewGuid().ToString("N");value=_verifyToken;break;
+                case "compare":
+                    if(_verifier is null||Str("token")!=_verifyToken)throw new InvalidOperationException("Invalid audio verification token");
+                    string comparison=Str("data");
+                    if(comparison.Length>((DeviceAudioRecoveryStore.ChunkBytes+2)/3)*4)throw new InvalidDataException("Audio chunk too large");
+                    await _verifier.CompareAsync(Num("offset"),Convert.FromBase64String(comparison));value=true;break;
+                case "finishVerify":
+                    if(_verifier is null||Str("token")!=_verifyToken)throw new InvalidOperationException("Invalid audio verification token");
+                    try{value=_verifier.Finish();}
+                    finally{_verifier.Dispose();_verifier=null;_verifyToken=null;}
+                    break;
+                case "cancelVerify":
+                    if(_verifier is null||Str("token")!=_verifyToken)throw new InvalidOperationException("Invalid audio verification token");
+                    _verifier.Dispose();_verifier=null;_verifyToken=null;value=true;break;
                 case "beginWrite":
-                    if(_writer is not null||_reader is not null)throw new InvalidOperationException("Audio transfer already open");
+                    if(_writer is not null||_reader is not null||_verifier is not null)throw new InvalidOperationException("Audio transfer already open");
                     _writer=_store.Begin(Str("id"),Str("name"),Num("size"),Str("type"),p.GetProperty("replace").GetBoolean(),
                         p.TryGetProperty("preserve",out var preserve)&&preserve.GetBoolean());
                     _writeToken=Guid.NewGuid().ToString("N");value=_writeToken;break;
@@ -127,7 +146,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
                     break;
                 case "beginRead":
                 case "beginAlarmCopy":
-                    if(_reader is not null||_writer is not null)throw new InvalidOperationException("Audio transfer already open");
+                    if(_reader is not null||_writer is not null||_verifier is not null)throw new InvalidOperationException("Audio transfer already open");
                     _reader=action=="beginAlarmCopy"?await _store.OpenAlarmCopyAsync(Str("generation"),Str("sha256")):await _store.OpenAsync(Str("id"));
                     if(_reader is null){value=null;break;}
                     _readToken=Guid.NewGuid().ToString("N");value=new {token=_readToken,meta=_reader.Info};break;
@@ -199,6 +218,19 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             return result;
           }catch(error){try{await rpc('cancel',{token});}catch(_){}throw error;}
         });
+        const verify=(id,name,blob,sha256)=>serial(async()=>{
+          if(!(blob instanceof Blob)||!Number.isSafeInteger(blob.size)||blob.size<128||!/^[a-f0-9]{64}$/.test(sha256))throw Error('Invalid audio verification input');
+          const token=await rpc('beginVerify',{id,name,size:blob.size,type:blob.type||'',sha256});
+          try{
+            for(let offset=0;offset<blob.size;offset+=chunk){
+              const data=await encode(blob.slice(offset,Math.min(blob.size,offset+chunk)));
+              await rpc('compare',{token,offset,data});
+            }
+            const result=await rpc('finishVerify',{token});
+            if(result?.id!==id||result.name!==name||result.size!==blob.size||result.type!==(blob.type||'')||result.sha256!==sha256)throw Error('Audio verification mismatch');
+            return result;
+          }catch(error){try{await rpc('cancelVerify',{token});}catch(_){}throw error;}
+        });
         const get=(id,archive=null)=>serial(async()=>{
           const start=archive?await rpc('beginAlarmCopy',{generation:archive.generation,sha256:archive.sha256}):await rpc('beginRead',{id});if(start===null)return null;
           const {token,meta}=start;
@@ -219,6 +251,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
         });
         Object.defineProperty(window,'MLVNativeDeviceAudio',{value:Object.freeze({list:(kind='all')=>serial(()=>rpc('list',{kind})),
           put:(id,name,blob,replace=false)=>put(id,name,blob,replace),
+          verify,
           preserveAlarm:(name,blob)=>put('selected',name,blob,false,true),
           listAlarmCopies:()=>serial(()=>rpc('listAlarmCopies')),
           getAlarmCopy:(generation,sha256)=>get('selected',{generation,sha256}),

@@ -215,6 +215,42 @@ internal sealed class DeviceAudioRecoveryStore
         }
         catch{input.Dispose();throw;}
     }
+    // Read-only, bounded comparison with a verified immutable native copy.
+    // No staging file, no whole-file buffer and no promotion of the pointer.
+    internal async Task<Verifier> BeginVerifyAsync(string id,string name,long size,string type,string expectedHash)
+    {
+        Validate(id,name,size,type);
+        if(!Regex.IsMatch(expectedHash,@"\A[a-f0-9]{64}\z"))throw new InvalidDataException("Invalid audio verification identity");
+        var reader=await OpenAsync(id)??throw new InvalidDataException("Audio copy missing");
+        if(reader.Info!=new Item(id,name,size,type,expectedHash)){reader.Dispose();throw new InvalidDataException("Audio copy changed");}
+        return new Verifier(reader);
+    }
+    internal sealed class Verifier:IDisposable
+    {
+        private readonly Reader _reader;
+        private long _offset;
+        private bool _failed;
+        internal Verifier(Reader reader)=>_reader=reader;
+        internal async Task CompareAsync(long offset,byte[] bytes)
+        {
+            if(_failed||offset!=_offset||offset<0||offset>=_reader.Info.Size||
+               bytes.Length!=(int)Math.Min(ChunkBytes,_reader.Info.Size-offset))
+            { _failed=true;throw new InvalidDataException("Invalid audio comparison block"); }
+            try
+            {
+                byte[] expected=await _reader.ReadAsync(offset);
+                if(!expected.AsSpan().SequenceEqual(bytes))throw new InvalidDataException("Conflicting audio bytes");
+                _offset+=bytes.Length;
+            }
+            catch{_failed=true;throw;}
+        }
+        internal Item Finish()
+        {
+            if(_failed||_offset!=_reader.Info.Size)throw new InvalidDataException("Incomplete audio verification");
+            return _reader.Info;
+        }
+        public void Dispose()=>_reader.Dispose();
+    }
     internal sealed class Reader:IDisposable
     {
         private readonly FileStream _input;

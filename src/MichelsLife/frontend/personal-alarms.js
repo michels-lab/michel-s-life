@@ -123,6 +123,7 @@ function reconcileCustomBlob(){
    if(!saved)await native.put('selected',local.name,local.blob,false);
    else if(saved.name!==local.name||saved.size!==local.blob.size||saved.type!==(local.blob.type||''))
     throw Error('Conflicting alarm audio copies; original retained');
+   else await native.verify('selected',local.name,local.blob,saved.sha256);
    return local;
   }
   if(!saved)return null;

@@ -178,6 +178,28 @@ try{
  Check(originalTrack.Size==sound.Length&&audio.List().Count==1,"audio multi-chunk import is durable");
  Check((await GetAudio(new DeviceAudioRecoveryStore(audioRoot),track)).SequenceEqual(sound),"audio reopened store returns exact bytes");
  Check(await PutAudio(track,"Synthetic focus.wav",sound)==originalTrack,"same identity and content is idempotent");
+ using(var verifier=await audio.BeginVerifyAsync(track,originalTrack.Name,sound.Length,"audio/wav",originalTrack.Sha256))
+ {
+  await verifier.CompareAsync(0,sound[..DeviceAudioRecoveryStore.ChunkBytes]);
+  await verifier.CompareAsync(DeviceAudioRecoveryStore.ChunkBytes,sound[DeviceAudioRecoveryStore.ChunkBytes..]);
+  Check(verifier.Finish()==originalTrack,"read-only verification compares every byte in multiple chunks");
+ }
+ using(var verifier=await audio.BeginVerifyAsync(track,originalTrack.Name,sound.Length,"audio/wav",originalTrack.Sha256))
+ {
+  await Reject(()=>verifier.CompareAsync(0,second[..DeviceAudioRecoveryStore.ChunkBytes]),"same metadata different bytes fail read-only verification");
+  await Reject(()=>Task.Run(()=>verifier.Finish()),"failed comparison cannot report success");
+ }
+ using(var verifier=await audio.BeginVerifyAsync(track,originalTrack.Name,sound.Length,"audio/wav",originalTrack.Sha256))
+ {
+  await Reject(()=>verifier.CompareAsync(1,sound[..DeviceAudioRecoveryStore.ChunkBytes]),"comparison rejects skipped offset");
+ }
+ using(var verifier=await audio.BeginVerifyAsync(track,originalTrack.Name,sound.Length,"audio/wav",originalTrack.Sha256))
+ {
+  await verifier.CompareAsync(0,sound[..DeviceAudioRecoveryStore.ChunkBytes]);
+  await Reject(()=>Task.Run(()=>verifier.Finish()),"comparison cannot succeed on a prefix");
+ }
+ await Reject(()=>audio.BeginVerifyAsync(track,originalTrack.Name,sound.Length,"audio/wav",new string('0',64)),"comparison rejects stale expected digest");
+ Check(audio.List().Single()==originalTrack&&(await GetAudio(audio,track)).SequenceEqual(sound)&&!Directory.EnumerateDirectories(audioRoot,".pending-*").Any(),"verification leaves all native originals and staging untouched");
  await Reject(()=>PutAudio(track,"Synthetic focus.wav",second),"different bytes cannot overwrite a Focus identity");
  await Reject(()=>PutAudio(track,"Synthetic focus.wav",second,true),"Focus replacement is forbidden");
  await Reject(()=>Task.Run(()=>audio.Begin("../escape","bad.wav",128,"audio/wav",false)),"audio identity traversal rejected");
