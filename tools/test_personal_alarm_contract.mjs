@@ -368,7 +368,7 @@ test('actual import controller streams a 17 MiB MP3 and rolls back incomplete na
   class FileReader{readAsDataURL(part){this.result='data:audio/mpeg;base64,'+Buffer.alloc(part.size).toString('base64');this.onload();}}
   const window={MichelsLifeAndroid:native,alert:m=>alerted.push(m)};
   const code=alarms.slice(begin,end)+'\nwindow.runImport=importSound;';
-  const context={window,FileReader,screen:{},q:sel=>sel.includes('custom-file')?input:sel.includes('custom-name')?label:select,android:()=>true,tr:(en)=>en,storedCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
+  const context={window,FileReader,screen:{},q:sel=>sel.includes('custom-file')?input:sel.includes('custom-name')?label:select,android:()=>true,tr:(en)=>en,deviceAudioTask:null,readCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
   vm.runInNewContext(code,context);
   const size=17*1024*1024+123,file={name:'long.mp3',size,slice:(a,b)=>({size:b-a})};
   assert.equal(await window.runImport(file),true);assert.equal(length,size);assert.ok(parts>64);assert.equal(largest,256*1024);assert.equal(saved.blob,file);assert.equal(select.value,'custom');assert.equal(label.textContent,'long.mp3');assert.equal(input.disabled,false);
@@ -410,4 +410,30 @@ test('native local alarm recovery merges missing alarms disabled, retains active
  const rows=JSON.parse(merged.snapshot);assert.equal(rows[0].label,existing.label);assert.equal(rows[0].enabled,true);assert.equal(rows[1].enabled,false);
  assert.equal(ui.next(rows[1],Date.now()),0);assert.equal(ui.mergeWindowsRecovery(incoming,merged.snapshot).added,0);
  assert.equal(typeof runtime().mergeWindowsRecovery,'undefined');
+});
+
+// Exercise the actual changed import controller on Windows without changing
+// the existing Android streaming and rollback coverage.
+test('Windows alarm import requires durable confirmation and restores local original on failure',async()=>{
+ const begin=alarms.indexOf('function readDataURL(part)'),end=alarms.indexOf("/* Michel's Life exclusive alarm suite",begin);
+ const original={blob:{old:true},name:'original.mp3'},next={name:'new.mp3',size:200};
+ let saved=original,fail=true,attempts=0,alerts=[];
+ const window={MLVNativeDeviceAudio:{put:async(id,name,blob,replace)=>{assert.equal(id,'selected');assert.equal(name,next.name);assert.equal(blob,next);assert.equal(replace,true);attempts++;if(fail)throw Error('disk full');}},alert:x=>alerts.push(x)};
+ const label={textContent:original.name},input={disabled:false},select={value:'gentle'};
+ const context={window,screen:{},q:sel=>sel.includes('custom-file')?input:sel.includes('custom-name')?label:select,android:()=>false,tr:en=>en,
+  deviceAudioTask:null,readCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.runImport=importSound;',context);
+ assert.equal(await window.runImport(next),false);assert.equal(saved.blob,original.blob);assert.equal(saved.name,original.name);
+ assert.equal(label.textContent,original.name);assert.equal(select.value,'gentle');assert.equal(input.disabled,false);assert.equal(alerts.length,1);
+ fail=false;assert.equal(await window.runImport(next),true);assert.equal(saved.blob,next);assert.equal(saved.name,next.name);
+ assert.equal(label.textContent,next.name);assert.equal(select.value,'custom');assert.equal(attempts,2);
+});
+test('valid local alarm playback is not blocked by native recovery failure',async()=>{
+ const begin=alarms.indexOf('async function storedCustomBlob(){'),end=alarms.indexOf('function readDataURL(part)',begin);
+ const local={blob:{size:200},name:'local.mp3'};let called=0,value=local;
+ const window={MLVNativeDeviceAudio:{}};
+ const context={window,readCustomBlob:async()=>value,reconcileCustomBlob:async()=>{called++;throw Error('corrupt native');}};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.read=storedCustomBlob;',context);
+ assert.equal(await window.read(),local);assert.equal(called,0);
+ value=null;await assert.rejects(window.read(),/corrupt native/);assert.equal(called,1);
 });

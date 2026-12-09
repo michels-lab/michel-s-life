@@ -83,7 +83,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             object? value;
             switch(action)
             {
-                case "list":value=_store.List();break;
+                case "list":value=_store.List(Str("kind"));break;
                 case "beginWrite":
                     if(_writer is not null||_reader is not null)throw new InvalidOperationException("Audio transfer already open");
                     _writer=_store.Begin(Str("id"),Str("name"),Num("size"),Str("type"),p.GetProperty("replace").GetBoolean());
@@ -189,7 +189,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
             return {meta,blob};
           }finally{await rpc('closeRead',{token});}
         });
-        Object.defineProperty(window,'MLVNativeDeviceAudio',{value:Object.freeze({list:()=>serial(()=>rpc('list')),put,get}),writable:false,configurable:false});
+        Object.defineProperty(window,'MLVNativeDeviceAudio',{value:Object.freeze({list:(kind='all')=>serial(()=>rpc('list',{kind})),put,get}),writable:false,configurable:false});
         })()
         """;
 }

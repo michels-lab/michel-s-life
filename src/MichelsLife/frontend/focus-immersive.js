@@ -127,7 +127,7 @@
   async function recoverPersonalTracks(tracks){
     const native=window.MLVNativeDeviceAudio;
     if(!native)return;
-    const db=await personalDatabase(),remote=(await native.list()).filter(x=>/^my_[a-f0-9]{32}$/.test(x.id));
+    const db=await personalDatabase(),remote=(await native.list('focus')).filter(x=>/^my_[a-f0-9]{32}$/.test(x.id));
     const local=new Map(tracks.map(x=>[x.id,x])),known=new Map(remote.map(x=>[x.id,x]));
     let failed=false;
     // Seed existing installations one Blob at a time; no silent overwrite

@@ -168,7 +168,7 @@ internal static class NativeVisualProbe
                 for(let i=44;i<bytes.length;i++)bytes[i]=(i*variant)%251;
                 return new File([bytes],name,{type:'audio/wav'});
               };
-              const equal=async(a,b)=>a&&a.size===b.size&&a.type===b.type&&
+              const equal=async(a,b)=>a&&a.size===300044&&a.type==='audio/wav'&&
                 new Uint8Array(await crypto.subtle.digest('SHA-256',await a.arrayBuffer())).every((x,i)=>x===b[i]);
               const digest=async(file)=>new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));
               const open=name=>new Promise((resolve,reject)=>{const r=indexedDB.open(name,1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
@@ -182,7 +182,7 @@ internal static class NativeVisualProbe
               const legacyId='my_0123456789abcdef0123456789abcdef';
               if(seed){
                 if(!await focus.loadPersonalTracks())throw Error('initial Focus load failed');
-                await alarms.readCustomAudio();
+                await alarms.recoverCustomAudio();
                 const f=await open('michelsLife.focus.personalAudio.v1'),a=await open('michelsLife.personalAlarmAudio.v1');
                 try{
                   await write(f,['tracks','blobs'],tx=>{
@@ -191,7 +191,7 @@ internal static class NativeVisualProbe
                   });
                   await write(a,['audio'],tx=>tx.objectStore('audio').add({blob:oldAlarm,name:oldAlarm.name},'selected'));
                 }finally{f.close();a.close();}
-                if(!await focus.loadPersonalTracks()||!(await alarms.readCustomAudio()))throw Error('legacy audio migration failed');
+                if(!await focus.loadPersonalTracks()||!(await alarms.recoverCustomAudio()))throw Error('legacy audio migration failed');
                 if(!await focus.importPersonalTracks([imported])||!await alarms.importCustomAudio(newAlarm))throw Error('audio import failed');
               }
               if(!await focus.loadPersonalTracks())throw Error('Focus recovery failed');
@@ -212,9 +212,7 @@ internal static class NativeVisualProbe
               window.__mlvSyntheticAudioProof='pass';
             })().catch(()=>{window.__mlvSyntheticAudioProof='fail';});return true;})()
             """;
-        // Compare byte lengths to the actual fixture, and the full SHA to its
-        // expected digest. The script emits only a fixed status.
-        script=script.Replace("a.size===b.size&&a.type===b.type&&","a.size===300044&&a.type==='audio/wav'&&");
+        // Full digest comparison is against synthetic fixture bytes only.
         script=script.Replace("if(seed){","if("+(seed?"true":"false")+"){");
         if(!await Eval(core,script))throw new InvalidOperationException("Native audio fixture did not start");
         await Require(core,"window.__mlvSyntheticAudioProof!=='pending'","Native audio transfer timed out",90);

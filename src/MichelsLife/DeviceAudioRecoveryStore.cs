@@ -66,11 +66,15 @@ internal sealed class DeviceAudioRecoveryStore
         if(new FileInfo(data).Length!=item.Size)throw new InvalidDataException("Audio size mismatch");
         return item;
     }
-    internal IReadOnlyList<Item> List()
+    internal IReadOnlyList<Item> List(string kind="all")
     {
+        if(kind is not ("all" or "alarm" or "focus"))throw new InvalidDataException("Unknown audio library");
         var items=new List<Item>();
-        string? alarm=DirectoryFor("selected");if(alarm is not null)items.Add(ReadInfo(alarm,"selected"));
-        if(!Directory.Exists(_root))return items;
+        if(kind!="focus")
+        {
+            string? alarm=DirectoryFor("selected");if(alarm is not null)items.Add(ReadInfo(alarm,"selected"));
+        }
+        if(kind=="alarm"||!Directory.Exists(_root))return items;
         foreach(string dir in Directory.EnumerateDirectories(_root,"focus-*").OrderBy(x=>x,StringComparer.Ordinal))
         {
             string id=Path.GetFileName(dir)[6..];

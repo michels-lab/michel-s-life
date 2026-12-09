@@ -112,12 +112,12 @@ async function readCustomBlob(){
  finally{db.close();}
 }
 let deviceAudioTask=null;
-function storedCustomBlob(){
+function reconcileCustomBlob(){
  if(deviceAudioTask)return deviceAudioTask;
  const task=(async()=>{
   const local=await readCustomBlob(),native=window.MLVNativeDeviceAudio;
   if(!native)return local;
-  const items=await native.list(),saved=items.find(x=>x.id==='selected');
+  const items=await native.list('alarm'),saved=items.find(x=>x.id==='selected');
   if(local!==null){
    if(!local?.blob||typeof local.name!=='string'||local.blob.size<128)throw Error('Invalid local alarm audio');
    if(!saved)await native.put('selected',local.name,local.blob,false);
@@ -141,6 +141,15 @@ function storedCustomBlob(){
  })();
  deviceAudioTask=task;task.finally(()=>{if(deviceAudioTask===task)deviceAudioTask=null;}).catch(()=>{});
  return task;
+}
+async function storedCustomBlob(){
+ // Playback must not wait for a native backup/hash or lose a valid local
+ // tone because a separate recovery copy is damaged. Only missing data
+ // needs a native restore on the playback path.
+ const local=await readCustomBlob();
+ if(local?.blob)return local;
+ if(local!==null)throw Error('Invalid local alarm audio');
+ return window.MLVNativeDeviceAudio?reconcileCustomBlob():null;
 }
 function readDataURL(part){return new Promise((resolve,reject)=>{
  const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||Error('Could not read audio'));reader.readAsDataURL(part);
@@ -1016,7 +1025,7 @@ window.addEventListener?.('keydown',captureAlarmLauncher,true);
 function boot(){
  if(ready)return;ready=true;
  read();create();
- if(window.MLVNativeDeviceAudio)storedCustomBlob().then(saved=>{
+ if(window.MLVNativeDeviceAudio)reconcileCustomBlob().then(saved=>{
   if(saved&&!importingAudio){const label=screen&&q('#mlv-alarm-custom-name',screen);if(label)label.textContent=saved.name;}
  }).catch(()=>{
   const label=screen&&q('#mlv-alarm-custom-name',screen);
@@ -1058,6 +1067,7 @@ if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&
  // these are local-only user audio operations, never cloud/board state.
  window.MichelsLifeAlarms.importCustomAudio=importSound;
  window.MichelsLifeAlarms.readCustomAudio=storedCustomBlob;
+ window.MichelsLifeAlarms.recoverCustomAudio=reconcileCustomBlob;
  window.MichelsLifeAlarms.recoveryReady=()=>ready;
  window.MichelsLifeAlarms.recoverySnapshot=recoverySnapshot;
  window.MichelsLifeAlarms.mergeWindowsRecovery=(incoming,expected)=>{
