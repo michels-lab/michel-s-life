@@ -456,22 +456,34 @@
         ],
         "native_run": 48201812808,
         "source_run": 48201812653,
-        "state": "draft_exact_ci_pending",
-        "scope": "notification, actual startup evidence verdict and immediate child process exit guard; 90s cap, final three content frames, same flash/coverage thresholds, 8 synthetic PowerShell cases"
+        "state": "draft_source_and_focus_pass_native_and_ui_pending",
+        "scope": "notification, actual startup evidence verdict and immediate child process exit guard; 90s cap, final three content frames, same flash/coverage thresholds, 8 synthetic PowerShell cases",
+        "source_result": "success",
+        "focus_result": "success",
+        "powershell_regression_tests_passed": 8,
+        "windows_shell_compile": "success_0_errors_3_warnings",
+        "shell_job": 147955746702
       },
       "privacy_followup": {
         "pr": 256,
         "head": "9a6728eca3761b19ab832c7d4d10ddbf2601bdd3",
         "preflight_run": 48201363454,
         "converter_run": 48201363269,
-        "status": "draft_ci_pending",
-        "scope": "shared normalized credential names, structured local storage JSON checks, missing missions, huge XP, bounded version metadata; seven regression methods"
+        "status": "dedicated_ci_and_source_pass_ui_pending",
+        "scope": "shared normalized credential names, structured local storage JSON checks, missing missions, huge XP, bounded version metadata; seven regression methods",
+        "preflight_tests": 19,
+        "converter_combined_tests": 51,
+        "app_restore_contract": "PASS",
+        "source_run": 48201363439,
+        "source_result": "success"
       },
       "sources": {
         "pr": 250,
         "head": "50817aeae44f0d325cad45037c1486f392afc552",
         "run": 48201043570,
-        "status": "current combined tree UI validation pending; historic Holiday season untranslated, main translation exists and prior exact UI green; archived modules unchanged"
+        "status": "current combined tree UI validation pending; historic Holiday season untranslated, main translation exists and prior exact UI green; archived modules unchanged",
+        "source_run": 48201043668,
+        "source_result": "success"
       },
       "inventory": {
         "before": {
