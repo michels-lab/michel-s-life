@@ -105,11 +105,42 @@ async function saveCustomBlob(blob,name){
   tx.onerror=()=>reject(tx.error||Error('Audio save failed'));tx.onabort=()=>reject(tx.error||Error('Audio save aborted'));});}
  finally{db.close();}
 }
-async function storedCustomBlob(){
+async function readCustomBlob(){
  const db=await customDatabase();
  try{return await new Promise((resolve,reject)=>{const req=db.transaction('audio','readonly').objectStore('audio').get('selected');
   req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error('Audio load failed'));});}
  finally{db.close();}
+}
+let deviceAudioTask=null;
+function storedCustomBlob(){
+ if(deviceAudioTask)return deviceAudioTask;
+ const task=(async()=>{
+  const local=await readCustomBlob(),native=window.MLVNativeDeviceAudio;
+  if(!native)return local;
+  const items=await native.list(),saved=items.find(x=>x.id==='selected');
+  if(local!==null){
+   if(!local?.blob||typeof local.name!=='string'||local.blob.size<128)throw Error('Invalid local alarm audio');
+   if(!saved)await native.put('selected',local.name,local.blob,false);
+   else if(saved.name!==local.name||saved.size!==local.blob.size||saved.type!==(local.blob.type||''))
+    throw Error('Conflicting alarm audio copies; original retained');
+   return local;
+  }
+  if(!saved)return null;
+  const recovered=await native.get('selected');
+  if(!recovered||recovered.meta.sha256!==saved.sha256)throw Error('Alarm audio changed during recovery');
+  // Recheck before inserting; never overwrite a newly imported local sound.
+  const db=await customDatabase();
+  try{
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('audio','readwrite'),store=tx.objectStore('audio'),req=store.get('selected');
+    req.onsuccess=()=>{if(req.result===undefined)store.add({blob:recovered.blob,name:recovered.meta.name},'selected');else tx.abort();};
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Alarm audio recovery failed'));tx.onabort=()=>reject(tx.error||Error('Alarm audio changed during recovery'));
+   });
+  }finally{db.close();}
+  return {blob:recovered.blob,name:recovered.meta.name};
+ })();
+ deviceAudioTask=task;task.finally(()=>{if(deviceAudioTask===task)deviceAudioTask=null;}).catch(()=>{});
+ return task;
 }
 function readDataURL(part){return new Promise((resolve,reject)=>{
  const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||Error('Could not read audio'));reader.readAsDataURL(part);
@@ -147,9 +178,16 @@ async function importSound(file){
   }
   // IDB stores the File as a Blob, not a full base64 string or ArrayBuffer.
   // Both platforms are bounded by actual storage capacity, not a product limit.
-  previous=await storedCustomBlob();
+  // Explicit replacement preserves the old native generation. Use raw IDB
+  // for the previous value so a conflict in legacy copies cannot trap import.
+  if(deviceAudioTask)await deviceAudioTask.catch(()=>{});
+  previous=await readCustomBlob();
   await saveCustomBlob(file,file.name.slice(0,100));webSaved=true;
   if(token){nativeResult(native.finishCustomAlarmSound(token));committed=true;}
+  else if(window.MLVNativeDeviceAudio){
+   await window.MLVNativeDeviceAudio.put('selected',file.name.slice(0,100),file,true);
+   committed=true;
+  }
   const select=screen&&q('#mlv-alarm-sound',screen);if(select)select.value='custom';
   if(label)label.textContent=file.name.slice(0,100);
   return true;
@@ -978,6 +1016,12 @@ window.addEventListener?.('keydown',captureAlarmLauncher,true);
 function boot(){
  if(ready)return;ready=true;
  read();create();
+ if(window.MLVNativeDeviceAudio)storedCustomBlob().then(saved=>{
+  if(saved&&!importingAudio){const label=screen&&q('#mlv-alarm-custom-name',screen);if(label)label.textContent=saved.name;}
+ }).catch(()=>{
+  const label=screen&&q('#mlv-alarm-custom-name',screen);
+  if(label&&!importingAudio)label.textContent=tr('Audio recovery needs review. Existing files retained.','La recuperación de audio requiere revisión. Se conservaron los archivos.');
+ });
  rememberWallpaper();window.addEventListener('load',rememberWallpaper,{once:true});
  // Android receives a system notification; the page timer is only a foreground mirror.
  window.setInterval(tick,900);
@@ -1010,6 +1054,10 @@ if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&
    return canonical===JSON.stringify(records)?canonical:null;
   }catch(_){return null;}
  }
+ // Synthetic installed QA exercises the same import/storage functions;
+ // these are local-only user audio operations, never cloud/board state.
+ window.MichelsLifeAlarms.importCustomAudio=importSound;
+ window.MichelsLifeAlarms.readCustomAudio=storedCustomBlob;
  window.MichelsLifeAlarms.recoveryReady=()=>ready;
  window.MichelsLifeAlarms.recoverySnapshot=recoverySnapshot;
  window.MichelsLifeAlarms.mergeWindowsRecovery=(incoming,expected)=>{

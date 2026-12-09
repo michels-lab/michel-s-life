@@ -116,6 +116,61 @@
     if(!item||!/^my_[a-f0-9]{32}$/.test(item.id)||typeof item.name!=='string'||!item.name.trim())return false;
     ambientScenes[item.id]={en:item.name,es:item.name,group:'Personal',recorded:true,personal:true};return true;
   }
+  async function persistPersonal(db,item,blob){
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(['tracks','blobs'],'readwrite');
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Audio write failed'));tx.onabort=()=>reject(tx.error||Error('Audio write interrupted'));
+      try{tx.objectStore('tracks').add(item);tx.objectStore('blobs').add(blob,item.id);}
+      catch(error){try{tx.abort();}catch(_){}reject(error);}
+    });
+  }
+  async function recoverPersonalTracks(tracks){
+    const native=window.MLVNativeDeviceAudio;
+    if(!native)return;
+    const db=await personalDatabase(),remote=(await native.list()).filter(x=>/^my_[a-f0-9]{32}$/.test(x.id));
+    const local=new Map(tracks.map(x=>[x.id,x])),known=new Map(remote.map(x=>[x.id,x]));
+    let failed=false;
+    // Seed existing installations one Blob at a time; no silent overwrite
+    // when metadata or bytes disagree. Preserve the original IndexedDB.
+    for(const item of tracks){
+      if(!/^my_[a-f0-9]{32}$/.test(item.id)){failed=true;continue;}
+      try{
+        const prior=known.get(item.id),blob=await personalRead('blobs',item.id);
+        if(prior){
+          if(prior.name!==item.name||prior.size!==item.size||prior.type!==(item.type||''))throw Error('Conflicting music copies');
+          if(!blob){
+            const recovered=await native.get(item.id);
+            if(!recovered||recovered.meta.sha256!==prior.sha256)throw Error('Music copy changed');
+            await new Promise((resolve,reject)=>{
+              const tx=db.transaction(['tracks','blobs'],'readwrite'),rows=tx.objectStore('tracks'),blobs=tx.objectStore('blobs'),request=rows.get(item.id);
+              request.onsuccess=()=>{
+                const current=request.result;
+                if(!current||current.id!==item.id||current.name!==item.name||current.size!==item.size||current.type!==item.type){tx.abort();return;}
+                const missing=blobs.get(item.id);
+                missing.onsuccess=()=>{if(missing.result===undefined)blobs.add(recovered.blob,item.id);else tx.abort();};
+              };
+              tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Music recovery failed'));tx.onabort=()=>reject(tx.error||Error('Music recovery conflict'));
+            });
+          }else if(blob.size!==prior.size||blob.type!==prior.type)throw Error('Conflicting music bytes');
+        }else{
+          if(!blob||blob.size!==item.size||blob.type!==(item.type||''))throw Error('Missing local music');
+          await native.put(item.id,item.name,blob,false);
+        }
+      }catch(_){failed=true;}
+    }
+    // Restore only identities missing locally; IDB add (not put) prevents
+    // replacing an existing track or orphaned Blob during a concurrent write.
+    for(const item of remote){
+      if(local.has(item.id))continue;
+      try{
+        const recovered=await native.get(item.id);
+        if(!recovered||recovered.meta.sha256!==item.sha256)throw Error('Music copy changed');
+        const row={id:item.id,name:item.name,size:item.size,type:item.type};
+        await persistPersonal(db,row,recovered.blob);registerPersonal(row);
+      }catch(_){failed=true;}
+    }
+    if(failed)throw Error('Some music copies need review');
+  }
   let personalLoadPromise=null,personalLoadFailed=false;
   function loadPersonalTracks(){
     if(personalLoadPromise)return personalLoadPromise;
@@ -126,11 +181,12 @@
         const tracks=await personalRead('tracks');
         if(!Array.isArray(tracks))throw Error('Invalid audio library');
         for(const item of tracks)registerPersonal(item);
+        await recoverPersonalTracks(tracks);
         personalStatus='';
         return true;
       }catch(_){
         personalLoadFailed=true;
-        personalStatus=lang('Music library unavailable. Close other app windows and retry.','Biblioteca no disponible. Cierra otras ventanas de la app e inténtalo de nuevo.');
+        personalStatus=lang('Music library or recovery unavailable. Existing files retained; retry after checking storage.','Biblioteca o recuperación no disponible. Se conservaron los archivos; revisa el almacenamiento y reintenta.');
         return false;
       }
     })();
@@ -160,12 +216,11 @@
           const item={id,name:file.name.slice(0,160),size:file.size,type:file.type||''};
           // Metadata and Blob commit together. Abort explicitly if the second
           // put throws synchronously; never publish metadata for a missing file.
-          await new Promise((resolve,reject)=>{
-            const tx=db.transaction(['tracks','blobs'],'readwrite');
-            tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Audio write failed'));tx.onabort=()=>reject(tx.error||Error('Audio write interrupted'));
-            try{tx.objectStore('tracks').add(item);tx.objectStore('blobs').add(file,id);}
-            catch(error){try{tx.abort();}catch(_){}reject(error);}
-          });
+          // On Windows, verify the durable bytes before the IndexedDB
+          // transaction. If IDB fails, the verified native copy is retained
+          // and a subsequent library load can recover it by the same ID.
+          if(window.MLVNativeDeviceAudio)await window.MLVNativeDeviceAudio.put(id,item.name,file,false);
+          await persistPersonal(db,item,file);
           registerPersonal(item);added++;
         }catch(_){failed++;}
       }

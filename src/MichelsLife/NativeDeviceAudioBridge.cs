@@ -20,6 +20,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
     private string? _writeToken,_readToken;
     private long _epoch,_sessionEpoch=-1;
     private bool _disposed,_navigating;
+    private ulong? _navigationId;
     internal static void Attach(Form form,WebView2 web,string root)
     {
         var bridge=new NativeDeviceAudioBridge(web.CoreWebView2,new DeviceAudioRecoveryStore(root));
@@ -29,6 +30,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
     {
         _core=core;_store=store;
         core.NavigationStarting+=OnNavigation;
+        core.ContentLoading+=OnContent;
         core.NavigationCompleted+=OnCompleted;
         core.WebMessageReceived+=OnMessage;
     }
@@ -43,8 +45,9 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
                 channel.ValueKind==JsonValueKind.String&&channel.GetString()==Channel;
         }catch{return false;}
     }
-    private void OnNavigation(object? sender,CoreWebView2NavigationStartingEventArgs e){_epoch++;_navigating=true;Retire();}
-    private void OnCompleted(object? sender,CoreWebView2NavigationCompletedEventArgs e){_navigating=false;}
+    private void OnNavigation(object? sender,CoreWebView2NavigationStartingEventArgs e){_epoch++;_navigating=true;_navigationId=e.NavigationId;Retire();}
+    private void OnContent(object? sender,CoreWebView2ContentLoadingEventArgs e){if(_navigationId==e.NavigationId)_navigating=false;}
+    private void OnCompleted(object? sender,CoreWebView2NavigationCompletedEventArgs e){if(_navigationId==e.NavigationId){_navigating=false;_navigationId=null;}}
     private async void Retire()
     {
         await _gate.WaitAsync();
@@ -57,10 +60,10 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
         try{_reader?.Dispose();}catch{}
         _writer=null;_reader=null;_writeToken=null;_readToken=null;_sessionEpoch=_epoch;
     }
-    private bool Eligible(long epoch)=>!_disposed&&epoch==_epoch&&Local(_core.Source);
+    private bool Eligible(long epoch)=>!_disposed&&!_navigating&&epoch==_epoch&&Local(_core.Source);
     private async void OnMessage(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
     {
-        if(_disposed||!Local(e.Source)||!Local(_core.Source)||!IsMessage(e))return;
+        if(_disposed||_navigating||!Local(e.Source)||!Local(_core.Source)||!IsMessage(e))return;
         string raw=e.WebMessageAsJson;
         if(raw.Length>DeviceAudioRecoveryStore.ChunkBytes*2) return;
         string request="";
@@ -128,7 +131,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
     public void Dispose()
     {
         if(_disposed)return;_disposed=true;_epoch++;
-        try{_core.NavigationStarting-=OnNavigation;_core.NavigationCompleted-=OnCompleted;_core.WebMessageReceived-=OnMessage;}catch{}
+        try{_core.NavigationStarting-=OnNavigation;_core.ContentLoading-=OnContent;_core.NavigationCompleted-=OnCompleted;_core.WebMessageReceived-=OnMessage;}catch{}
         Retire();
     }
 

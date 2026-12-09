@@ -65,7 +65,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                 // above will apply the installer language on the next navigation.
             }
 '''
-        desktop_shell='            MichelsLife.DesktopShell.Attach(this, _webView);\n            if (!NativeVisualProbe.Active || NativeVisualProbe.RestartRecovery) await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(NativeDurableCheckpoint.BootScript);\n'
+        desktop_shell='            MichelsLife.DesktopShell.Attach(this, _webView);\n            if (!NativeVisualProbe.Active || NativeVisualProbe.RestartRecovery) await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(NativeDurableCheckpoint.BootScript);\n            await _webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(NativeDeviceAudioBridge.BootScript);\n            NativeDeviceAudioBridge.Attach(this, _webView, NativeVisualProbe.Active ? Path.Combine(Path.GetDirectoryName(NativeVisualProbe.DataDirectory!)!, "synthetic-device-audio") : DeviceAudioRecoveryStore.DefaultRoot);\n'
         text=text.replace(webview_anchor,webview_anchor+desktop_shell+language_bridge)
         if '__MICHELSLIFE_INSTALL_LANGUAGE__' not in text:
             raise SystemExit('Program.cs installer-language bridge injection failed')
@@ -202,7 +202,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('            MichelsLife.DesktopShell.Attach(this, _webView);',
                      '            if (!NativeVisualProbe.Active) MichelsLife.DesktopShell.Attach(this, _webView);')
         replace_once('            _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);',
-                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => { if (!NativeDurableCheckpoint.IsHint(args)) await HandleWebMessageAsync(args); };\n            else NativeVisualProbe.Attach(this, _webView, _startupSurface);')
+                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => { if (!NativeDurableCheckpoint.IsHint(args) && !NativeDeviceAudioBridge.IsMessage(args)) await HandleWebMessageAsync(args); };\n            else NativeVisualProbe.Attach(this, _webView, _startupSurface);')
         replace_once('                args.Handled = true;\n                try', '                args.Handled = true;\n                if (NativeVisualProbe.Active) return;\n                try')
         replace_once('        FormClosing += async (_, _) => await AutoBackupOnCloseAsync();',
                      '        FormClosing += async (_, _) => { if (!NativeVisualProbe.Active) await AutoBackupOnCloseAsync(); };')
