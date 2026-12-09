@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 candidate #259: recovery history, safe rotation, navigation/exit durability, real installed cleanup gate and exact predecessor pinned; final CI pending.",
+  "current_phase": "Windows 3.0.238 #259 recovery candidate: source 18/20 successful, installed build successful; UI/installed visual and upgrade pending; destination #34 2/2 verified, draft, no release intent.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -86,12 +86,13 @@
       "Reject corrupt sole previous, preserve valid survivor, restrict reparse points and keep original archive time",
       "Initial 2s readiness polling, serialized final capture, navigation-epoch protection and guarded copy selection",
       "Installed WebView2 Local Storage/IndexedDB cleaning only inside disposable synthetic probe, canonical mission/XP/Journal restore and reload gate; UI import transaction covered separately",
-      "3.0.238 source version contract and actual previous release Setup/sidecar digest pin"
+      "3.0.238 source version contract and actual previous release Setup/sidecar digest pin",
+      "Destination publisher and independent verifier reject missing native recovery/brand evidence, pin 3.0.237 Setup/Portable; exact draft CI 2/2 PASS"
     ],
     "latest_ci_observed": {
-      "success": 9,
+      "success": 18,
       "total": 20,
-      "pending": 11,
+      "pending": 2,
       "failed": 0,
       "cancelled": 0
     },
@@ -143,12 +144,30 @@
       "Exact 3.0.238 source and installed QA including storage purge, visual review and upgrade from 3.0.237; reconcile latest main and exact SHA before merge",
       "Actual full profile folder deletion and process restart, confirmed native restore UI and explicit resume across restart; CCleaner real not tested",
       "Independent authoritative data store, device-local alarms/preferences and imported personal IndexedDB media not yet migrated; periodic crash window remains",
-      "Publisher pin/manifest and independent verification; next-release hold remains",
+      "Publisher #34 draft exact CI 2/2 PASS; reconcile main and merge only after source/P0 acceptance; independent verification of actual 3.0.238 publication still pending; no release intent.",
       "Physical Windows and real provider acceptance; Android suspended"
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Central consulted; no active Life claim; no CLI claim or external agents."
+    "claims": "Central consulted; no active Life claim; no CLI claim or external agents.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
+      },
+      "preflight_run": 48301344034,
+      "independent_verifier_run": 48301344033,
+      "commits": [
+        "3b79de579abcd1a99c013b630709a4e2e97623f9",
+        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
+      ],
+      "files": 5,
+      "publication_intent": false,
+      "new_release_published": false
+    }
   },
   "note": "53%=8/15 integral acceptance milestones, no increment for candidate-only work. Windows stable 3.0.237, Android preserved.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
@@ -270,17 +289,35 @@
       "Exact 3.0.238 source and installed QA including storage purge, visual review and upgrade from 3.0.237; reconcile latest main and exact SHA before merge",
       "Actual full profile folder deletion and process restart, confirmed native restore UI and explicit resume across restart; CCleaner real not tested",
       "Independent authoritative data store, device-local alarms/preferences and imported personal IndexedDB media not yet migrated; periodic crash window remains",
-      "Publisher pin/manifest and independent verification; next-release hold remains",
+      "Publisher #34 draft exact CI 2/2 PASS; reconcile main and merge only after source/P0 acceptance; independent verification of actual 3.0.238 publication still pending; no release intent.",
       "Physical Windows and real provider acceptance; Android suspended"
     ],
     "latest_ci_observed": {
-      "success": 9,
+      "success": 18,
       "total": 20,
-      "pending": 11,
+      "pending": 2,
       "failed": 0,
       "cancelled": 0
     },
-    "new_release_published": false
+    "new_release_published": false,
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
+      },
+      "preflight_run": 48301344034,
+      "independent_verifier_run": 48301344033,
+      "commits": [
+        "3b79de579abcd1a99c013b630709a4e2e97623f9",
+        "efdab9cbbc82aa5d6e3c3fb8a46defd756d088fe"
+      ],
+      "files": 5,
+      "publication_intent": false,
+      "new_release_published": false
+    }
   },
   "owner_feedback_4b": {
     "release": "v3.0.234-android-v0.2.23",
