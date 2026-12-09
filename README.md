@@ -15,6 +15,10 @@ Michel explicitly prioritizes a dependable Windows desktop release before furthe
 
 **Android Direct 0.2.24 (versionCode 26)** remains suspended and unchanged on [the existing paired 3.0.235 release](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.235-android-v0.2.24), 13 assets and repository-wide latest feed preserved. No Developer Edition. [Handoff](docs/CURRENT_HANDOFF.md), [progress](docs/PROJECT_PROGRESS.md), [audit](GIT_AUDIT_LOG.md).
 
+## Próxima estable Windows — 3.0.237 (integrada, no publicada)
+
+[Notificación de Pomodoro y arranque](docs/audit/2026-12-08-windows-pomodoro-completion-notice.md), [PR #255](https://github.com/michels-lab/michel-s-life/pull/255) integrado, 6/6 checks del PR y prueba real de actualización/arranque limpio. [Nueva validación exacta main](https://github.com/michels-lab/michel-s-life/actions/runs/48281504191) en curso; no confundir con la versión pública 3.0.236. [Sources v2.0](docs/chatgpt-sources/README.md) archivadas; [preflight de respaldo](docs/BACKUP_PREFLIGHT.md) y [convertidor offline](docs/SAFE_LEGACY_BACKUP_CONVERSION.md) reforzados e integrados. Android sigue suspendido.
+
 ## Historial — estable verificada el 23 de noviembre de 2026
 
 **Windows 3.0.231 + Android Direct 0.2.20 (versionCode22)** fue la [release pública oficial de ese corte](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.231-android-v0.2.20). Publicada **2026-11-23 20:13:17 UTC (14:13 Saltillo)**, `draft=false`, `prerelease=false`, **13 assets** con manifiesto, checksums y certificado Android de producción.

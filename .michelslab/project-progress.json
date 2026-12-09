@@ -1,6 +1,6 @@
 {
   "schema": "michels-lab-product-progress-v1",
-  "as_of": "2026-12-08",
+  "as_of": "2026-12-09",
   "repository": "michels-lab/michel-s-life",
   "scope": "Cierre funcional y aceptación de la siguiente estable unificada Windows/Android Michel's Life; pruebas de fuente y CI separadas de aceptación física",
   "state": "measured",
@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.237 exact 32f00faf rejected: 242 cover samples, zero content, cold launch error masked by later native visual PASS. #255 incorporates fail-closed startup validation and completion notice; new exact CI pending. #254 backup integrated; #256 P0 offline privacy follow-up and #250 archive QA pending. Public Windows 3.0.236.",
+  "current_phase": "Windows 3.0.237: integrated #255 after exact PR 6/6 incl actual cold startup, native notice, in-place upgrade retry. P0 offline #256 and Sources #250 merged. Destination #33 merged with notification provenance and final startup content gate. New exact-main a6e181e4 in QA; stable public remains 3.0.236.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -41,7 +41,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/252",
     "https://github.com/michels-lab/michel-s-life/pull/254",
     "https://github.com/michels-lab/michel-s-life/pull/255",
-    "https://github.com/michels-lab/michel-s-life/pull/256"
+    "https://github.com/michels-lab/michel-s-life/pull/256",
+    "https://github.com/michels-lab/michel-s-life/pull/250"
   ],
   "latest_public_release": "v3.0.236",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.236",
@@ -49,12 +50,12 @@
   "owner_acceptance": false,
   "release_hold": false,
   "last_granada": {
-    "date": "2026-12-08",
+    "date": "2026-12-09",
     "progress_before": 53,
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "old_exact_main_rejected_cold_evidence",
+    "source_status": "integrated_new_exact_main_in_qa",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/252",
     "candidate_sha": "f84afd216800d20acbe649c2cf76c95fd42b184c",
     "commits": [
@@ -98,7 +99,7 @@
     },
     "public_stable": "v3.0.236",
     "new_release_published": false,
-    "open_source_prs": 5,
+    "open_source_prs": 2,
     "open_issues": 14,
     "remaining": [
       "physical owner Windows installation/visual/audio/data acceptance",
@@ -509,6 +510,137 @@
       "physical_acceptance": false,
       "private_data_used": false,
       "claim": "central inspected no active Life claim; no CLI claim because local checkout unavailable; no external agents"
+    },
+    "windows_convergence_20261209": {
+      "date": "2026-12-09",
+      "progress_before": 53,
+      "progress_after": 53,
+      "verified": 8,
+      "total": 15,
+      "new_release_published": false,
+      "public_windows": "v3.0.236",
+      "preserved_android": "v3.0.235-android-v0.2.24",
+      "integrations": [
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 256,
+          "head": "9a6728eca3761b19ab832c7d4d10ddbf2601bdd3",
+          "merge": "bd11a941d0ecbf3f6d1b7636008dd115e5b3e40e",
+          "applicable_workflows": "5/5 success",
+          "combined_tests": 51,
+          "preflight_tests": 19,
+          "real_provider_verified": false
+        },
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 250,
+          "head": "50817aeae44f0d325cad45037c1486f392afc552",
+          "merge": "9dc6d21283b6d73f692c7da0cf86b1756f774567",
+          "applicable_workflows": "3/3 success",
+          "archived_modules_verified": 8
+        },
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 255,
+          "head": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+          "merge": "1d66ae0ecc19e04472034dbbef10877ee1967b1e",
+          "workflows": "6/6 success",
+          "native_run": 48201812808,
+          "upgrade_cancelled_job": 147959189852,
+          "rerun_job": 148222597929,
+          "upgrade_result": "success"
+        },
+        {
+          "repo": "michels-lab/michel-s-life-releases",
+          "pr": 33,
+          "head": "35b920ca464bc3218947b19259bd89c0f3f605c8",
+          "merge": "33b466614d489b7c15394698a21a54921628d04b",
+          "workflows": "2/2 success",
+          "runs": [
+            48281149485,
+            48281149535
+          ],
+          "combined_tests": 73
+        }
+      ],
+      "native": {
+        "source": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+        "visual_artifact": 16236662877,
+        "visual_zip_sha256": "ea02196679447c0008a7183737e6db700728f2567df5cab5bb632034eeb06178",
+        "upgrade_artifact": 16270959017,
+        "upgrade_zip_sha256": "0744a8fb53cba5e684671c9bb8900f72bdadee6671c7a627b58c2c9338220f24",
+        "setup_sha256": "620498ed3c772f42dabbef7b5a0873a67e28a2b90df35a49dea9cf08cc7f1635",
+        "portable_sha256": "1c119043dbbd2ce9fea35e376ad08d44862e5a7d23bf24b992874170a8b9c4a1",
+        "six_pngs_hash_decode_review": true,
+        "mini": {
+          "width": 308,
+          "height": 142,
+          "sha256": "5a533709b219ce85848285f958eadcf226f69e9e9d9249ef20192a8ae1cc532c"
+        },
+        "notice": {
+          "width": 360,
+          "height": 160,
+          "sha256": "65acba359d98adc8b3b8903abd4bbbe9fe8e913ba66f884049c825219f6f704a",
+          "navy": 4487,
+          "cyan": 499,
+          "review": "visible topmost English native notice; both real completion checkpoints and break distinction; no duplicate event; owner Spanish visual/audio not physical tested"
+        },
+        "startup": {
+          "prior": {
+            "samples": 228,
+            "white": 51,
+            "black": 0,
+            "content": 138,
+            "max_gap_ms": 214
+          },
+          "cold": {
+            "samples": 227,
+            "white": 0,
+            "black": 0,
+            "content": 85,
+            "max_gap_ms": 167
+          },
+          "updated": {
+            "samples": 221,
+            "white": 0,
+            "black": 0,
+            "content": 159,
+            "max_gap_ms": 323
+          }
+        },
+        "final_three_content": true,
+        "upgrade_profile_files": 3,
+        "synthetic_backup_preserved": true,
+        "compact_about_lower_legal_overlap": "preexisting; persists"
+      },
+      "exact_main": {
+        "sha": "a6e181e499851116f0852d189db28077a3e2d424",
+        "run": 48281504191,
+        "success": 13,
+        "total": 15,
+        "pending": 2,
+        "failed": 0
+      },
+      "inventory": {
+        "source_before": 5,
+        "source_after": 2,
+        "drafts_before": 3,
+        "drafts_after": 1,
+        "stacked": 0,
+        "issues_before": 14,
+        "issues_after": 14,
+        "destination_before": 0,
+        "destination_after": 0,
+        "source_merged": 3,
+        "destination_new_and_merged": 1,
+        "android_parked": [
+          244,
+          166
+        ]
+      },
+      "private_data_used": false,
+      "physical_owner_acceptance": false,
+      "claims": "central consulted; no Life claim active; no CLI claim or separate agents"
     }
   },
   "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
@@ -518,11 +650,11 @@
   "latest_public_release_utc": "2026-12-08T23:49:34Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_convergence_exact_ci_pending",
+    "status": "integrated_exact_main_in_qa",
     "source_prs": [
+      "https://github.com/michels-lab/michel-s-life/pull/250",
       "https://github.com/michels-lab/michel-s-life/pull/255",
-      "https://github.com/michels-lab/michel-s-life/pull/256",
-      "https://github.com/michels-lab/michel-s-life/pull/250"
+      "https://github.com/michels-lab/michel-s-life/pull/256"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
     "runtime_issue_state": "closed",
@@ -586,21 +718,21 @@
     "physical_owner_acceptance": false,
     "distribution_docs_commit": "bbb078ef733b09ccb7b5b5bdcde792cd86bf7612"
   },
-  "next_audit": "Verify #255 exact 884ff5e6 source/real Windows install including actual startup tail and notice screenshot, preserve 3.0.237 candidate version, merge only with all applicable gates, create fresh source intent and destination-only publication only if eligible. Never publish run 48197493996. Review #256 and #250 exact CI; no Android native development.",
+  "next_audit": "Finish exact main a6e181e4 (run 48281504191), inspect same-run actual visual/upgrade artifacts, then isolated destination publication intent and verify public nine assets if every gate passes. Do not publish rejected run 48197493996. Android paused.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/255",
-    "head": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
-    "status": "old_exact_main_rejected_new_pr_in_qa",
+    "head": "a6e181e499851116f0852d189db28077a3e2d424",
+    "status": "integrated_new_exact_main_in_qa",
     "progress_percent": 53,
-    "build_run": 48201812808,
+    "build_run": 48281504191,
     "remaining": [
       "physical owner Windows installation/visual/audio/data acceptance",
       "real provider accounts and remaining integral acceptance; Android parked"
     ],
     "latest_ci_observed": {
-      "success": 0,
-      "total": 6,
-      "pending": 6,
+      "success": 13,
+      "total": 15,
+      "pending": 2,
       "failed": 0
     },
     "publisher_about_pr": 28,
@@ -1228,8 +1360,8 @@
   "latest_granada_working_candidate": {
     "date": "2026-12-08",
     "candidate_version": "3.0.237",
-    "head": "f84afd216800d20acbe649c2cf76c95fd42b184c",
-    "pr": 252,
+    "head": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+    "pr": 255,
     "issues": [
       251,
       253
@@ -1283,9 +1415,9 @@
     "publication": false,
     "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes",
     "merge_sha": "1b14c075641890806f362692b66aa5b4f5e9945f",
-    "source_intent_sha": "32f00fafb31fa62254e924db95cd180748985aff",
-    "main_native_run": 48197493996,
-    "status": "superseded_unpublishable_cold_coverage",
+    "source_intent_sha": "a6e181e499851116f0852d189db28077a3e2d424",
+    "main_native_run": 48281504191,
+    "status": "integrated_notice_clean_startup_upgrade_verified_pr",
     "pr_workflows": {
       "success": 6,
       "total": 6
@@ -1356,6 +1488,137 @@
       "source_run": 48201812653,
       "state": "draft_exact_ci_pending",
       "scope": "notification, actual startup evidence verdict and immediate child process exit guard; 90s cap, final three content frames, same flash/coverage thresholds, 8 synthetic PowerShell cases"
+    },
+    "latest_convergence": {
+      "date": "2026-12-09",
+      "progress_before": 53,
+      "progress_after": 53,
+      "verified": 8,
+      "total": 15,
+      "new_release_published": false,
+      "public_windows": "v3.0.236",
+      "preserved_android": "v3.0.235-android-v0.2.24",
+      "integrations": [
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 256,
+          "head": "9a6728eca3761b19ab832c7d4d10ddbf2601bdd3",
+          "merge": "bd11a941d0ecbf3f6d1b7636008dd115e5b3e40e",
+          "applicable_workflows": "5/5 success",
+          "combined_tests": 51,
+          "preflight_tests": 19,
+          "real_provider_verified": false
+        },
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 250,
+          "head": "50817aeae44f0d325cad45037c1486f392afc552",
+          "merge": "9dc6d21283b6d73f692c7da0cf86b1756f774567",
+          "applicable_workflows": "3/3 success",
+          "archived_modules_verified": 8
+        },
+        {
+          "repo": "michels-lab/michel-s-life",
+          "pr": 255,
+          "head": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+          "merge": "1d66ae0ecc19e04472034dbbef10877ee1967b1e",
+          "workflows": "6/6 success",
+          "native_run": 48201812808,
+          "upgrade_cancelled_job": 147959189852,
+          "rerun_job": 148222597929,
+          "upgrade_result": "success"
+        },
+        {
+          "repo": "michels-lab/michel-s-life-releases",
+          "pr": 33,
+          "head": "35b920ca464bc3218947b19259bd89c0f3f605c8",
+          "merge": "33b466614d489b7c15394698a21a54921628d04b",
+          "workflows": "2/2 success",
+          "runs": [
+            48281149485,
+            48281149535
+          ],
+          "combined_tests": 73
+        }
+      ],
+      "native": {
+        "source": "884ff5e6d2c2d9da9aa4a3205b90e10d710fcb1f",
+        "visual_artifact": 16236662877,
+        "visual_zip_sha256": "ea02196679447c0008a7183737e6db700728f2567df5cab5bb632034eeb06178",
+        "upgrade_artifact": 16270959017,
+        "upgrade_zip_sha256": "0744a8fb53cba5e684671c9bb8900f72bdadee6671c7a627b58c2c9338220f24",
+        "setup_sha256": "620498ed3c772f42dabbef7b5a0873a67e28a2b90df35a49dea9cf08cc7f1635",
+        "portable_sha256": "1c119043dbbd2ce9fea35e376ad08d44862e5a7d23bf24b992874170a8b9c4a1",
+        "six_pngs_hash_decode_review": true,
+        "mini": {
+          "width": 308,
+          "height": 142,
+          "sha256": "5a533709b219ce85848285f958eadcf226f69e9e9d9249ef20192a8ae1cc532c"
+        },
+        "notice": {
+          "width": 360,
+          "height": 160,
+          "sha256": "65acba359d98adc8b3b8903abd4bbbe9fe8e913ba66f884049c825219f6f704a",
+          "navy": 4487,
+          "cyan": 499,
+          "review": "visible topmost English native notice; both real completion checkpoints and break distinction; no duplicate event; owner Spanish visual/audio not physical tested"
+        },
+        "startup": {
+          "prior": {
+            "samples": 228,
+            "white": 51,
+            "black": 0,
+            "content": 138,
+            "max_gap_ms": 214
+          },
+          "cold": {
+            "samples": 227,
+            "white": 0,
+            "black": 0,
+            "content": 85,
+            "max_gap_ms": 167
+          },
+          "updated": {
+            "samples": 221,
+            "white": 0,
+            "black": 0,
+            "content": 159,
+            "max_gap_ms": 323
+          }
+        },
+        "final_three_content": true,
+        "upgrade_profile_files": 3,
+        "synthetic_backup_preserved": true,
+        "compact_about_lower_legal_overlap": "preexisting; persists"
+      },
+      "exact_main": {
+        "sha": "a6e181e499851116f0852d189db28077a3e2d424",
+        "run": 48281504191,
+        "success": 13,
+        "total": 15,
+        "pending": 2,
+        "failed": 0
+      },
+      "inventory": {
+        "source_before": 5,
+        "source_after": 2,
+        "drafts_before": 3,
+        "drafts_after": 1,
+        "stacked": 0,
+        "issues_before": 14,
+        "issues_after": 14,
+        "destination_before": 0,
+        "destination_after": 0,
+        "source_merged": 3,
+        "destination_new_and_merged": 1,
+        "android_parked": [
+          244,
+          166
+        ]
+      },
+      "private_data_used": false,
+      "physical_owner_acceptance": false,
+      "claims": "central consulted; no Life claim active; no CLI claim or separate agents"
     }
   },
   "floating_pomodoro_candidate": {
