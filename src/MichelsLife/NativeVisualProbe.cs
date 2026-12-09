@@ -279,7 +279,7 @@ internal static class NativeVisualProbe
             }
             finally{_archiveAnswer=null;}
             if(accept)
-                await Require(core,"(()=>{const t=document.querySelector('#mlv-alarm-audio-recovery-status')?.textContent||'';return t==='Sound restored. Previous files retained.'||t==='Sonido recuperado. Se conservaron los archivos anteriores.';})()","Archive restore did not complete",60);
+                await Require(core,"(()=>{const s=document.querySelector('#mlv-alarm-audio-recovery-status'),list=document.querySelector('#mlv-alarm-audio-copies');return s?.dataset.operation==='success'&&!list?.disabled&&list.selectedIndex===-1&&Array.from(list.options).some(o=>o.value==="+id+"&&o.dataset.current==='true');})()","Archive restore did not complete for the requested generation",60);
             else await Task.Delay(300);
         }
         async Task VerifySelected(DeviceAudioRecoveryStore.AlarmCopy expected)
@@ -296,8 +296,10 @@ internal static class NativeVisualProbe
         }
         await Choose(old,false);
         await VerifySelected(current);
+        checks.Add("native-device-audio-archive-cancel-keeps-selected");
         await Choose(old,true);
         await VerifySelected(old);
+        checks.Add("native-device-audio-archive-first-restore-verified");
         // Restore the fixture's second selected sound; the later complete
         // profile restart expects that same tone and exactly two generations.
         await Choose(current,true);

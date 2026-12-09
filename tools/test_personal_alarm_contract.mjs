@@ -450,3 +450,17 @@ test('archive restoration rejects stale identity and delegates to normal import 
  stale=false;assert.equal(await context.window.restore(copy),true);assert.equal(calls.length,1);assert.equal(calls[0].name,'old.wav');
  assert.equal(await context.window.restore({...copy,generation:'../outside'}),false);assert.equal(calls.length,1);
 });
+
+test('archive restoration clears stale success synchronously and fails explicitly on rejected import',async()=>{
+ const begin=alarms.indexOf('async function restoreAlarmAudioCopy(copy)'),end=alarms.indexOf("/* Michel's Life exclusive alarm suite",begin);
+ const copy={generation:'a'.repeat(32),meta:{sha256:'b'.repeat(64),name:'old.wav',size:200,type:'audio/wav'}};
+ const status={dataset:{operation:'success'},textContent:'Sound restored. Previous files retained.'};
+ const controls={disabled:false,selectedIndex:0};let finish;
+ const context={window:{MLVNativeDeviceAudio:{getAlarmCopy:()=>new Promise(resolve=>{finish=resolve;})}},screen:{},q:id=>id.includes('recovery-status')?status:controls,tr:en=>en,importingAudio:false,alarmAudioRestoring:false,File:class{},importSound:async()=>false};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.restore=restoreAlarmAudioCopy;',context);
+ const result=context.window.restore(copy);
+ assert.equal(status.dataset.operation,'pending');assert.notEqual(status.textContent,'Sound restored. Previous files retained.');
+ assert.equal(controls.disabled,true);assert.equal(await context.window.restore(copy),false);
+ finish({meta:copy.meta,blob:{size:200}});
+ assert.equal(await result,false);assert.equal(status.dataset.operation,'failed');assert.equal(controls.disabled,false);
+});

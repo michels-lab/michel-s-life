@@ -229,7 +229,7 @@ async function loadAlarmAudioCopies(){
   select.replaceChildren();
   for(const copy of alarmAudioCopies){
    if(!/^[a-f0-9]{32}$/.test(copy.generation)||!/^[a-f0-9]{64}$/.test(copy.meta?.sha256)||typeof copy.meta?.name!=='string')throw Error('Invalid audio archive identity');
-   const option=document.createElement('option');option.value=copy.generation;
+   const option=document.createElement('option');option.value=copy.generation;option.dataset.current=String(copy.selected===true);
    const saved=new Date(copy.savedUtc);
    option.textContent=(copy.selected?tr('Current','Actual'):tr('Preserved','Preservado'))+' · '+copy.meta.name+' · '+(Number.isFinite(saved.getTime())?saved.toLocaleString():tr('Unknown date','Fecha desconocida'));
    select.append(option);
@@ -249,6 +249,7 @@ async function restoreAlarmAudioCopy(copy){
  const input=screen&&q('#mlv-alarm-custom-file',screen),status=screen&&q('#mlv-alarm-audio-recovery-status',screen);
  const restore=screen&&q('#mlv-alarm-audio-restore',screen),select=screen&&q('#mlv-alarm-audio-copies',screen),refresh=screen&&q('#mlv-alarm-audio-refresh',screen),exportButton=screen&&q('#mlv-alarm-audio-export',screen);
  if(input)input.disabled=true;if(restore)restore.disabled=true;if(select)select.disabled=true;if(refresh)refresh.disabled=true;if(exportButton)exportButton.disabled=true;
+ if(status){status.dataset.operation='pending';status.textContent=tr('Restoring verified sound…','Recuperando sonido verificado…');}
  try{
   const recovered=await native.getAlarmCopy(copy.generation,copy.meta.sha256);
   if(!recovered||recovered.meta.sha256!==copy.meta.sha256||recovered.meta.name!==copy.meta.name||
@@ -256,10 +257,9 @@ async function restoreAlarmAudioCopy(copy){
   // Restore through the normal import transaction; never arm a schedule or
   // play a tone automatically. Existing identical archive bytes are reused.
   const file=new File([recovered.blob],recovered.meta.name,{type:recovered.meta.type});
-  if(!await importSound(file))return false;
-  if(status)status.textContent=tr('Sound restored. Previous files retained.','Sonido recuperado. Se conservaron los archivos anteriores.');
+  if(!await importSound(file))throw Error('Audio import failed');
   return true;
- }catch(_){if(status)status.textContent=tr('Recovery failed. Existing files retained.','No se pudo recuperar el audio. Se conservaron los archivos.');return false;}
+ }catch(_){if(status){status.dataset.operation='failed';status.textContent=tr('Recovery failed. Existing files retained.','No se pudo recuperar el audio. Se conservaron los archivos.');}return false;}
  finally{alarmAudioRestoring=false;if(input)input.disabled=false;if(select)select.disabled=false;if(refresh)refresh.disabled=false;if(restore)restore.disabled=!select||select.selectedIndex<0;if(exportButton)exportButton.disabled=!select||select.selectedIndex<0;}
 }
 async function exportAlarmAudioCopy(){
@@ -793,11 +793,16 @@ function create(){
  q('#mlv-alarm-audio-export',screen).addEventListener('click',exportAlarmAudioCopy);
  q('#mlv-alarm-audio-restore',screen).addEventListener('click',async()=>{
   const generation=q('#mlv-alarm-audio-copies',screen).value,copy=alarmAudioCopies.find(x=>x.generation===generation);
-  if(!copy||alarmAudioRestoring||importingAudio)return;
+  if(!copy||alarmAudioRestoring||alarmAudioListing||importingAudio)return;
   if(!window.confirm(tr('Restore the selected sound? Current audio copies will be retained.','¿Recuperar el sonido seleccionado? Se conservarán las copias actuales.')))return;
   if(await restoreAlarmAudioCopy(copy)){
-   await loadAlarmAudioCopies();
-   q('#mlv-alarm-audio-recovery-status',screen).textContent=tr('Sound restored. Previous files retained.','Sonido recuperado. Se conservaron los archivos anteriores.');
+   const refreshed=await loadAlarmAudioCopies();
+   const status=q('#mlv-alarm-audio-recovery-status',screen);
+   if(refreshed&&alarmAudioCopies.filter(x=>x.selected).length===1&&alarmAudioCopies.some(x=>x.selected&&x.generation===copy.generation&&x.meta.sha256===copy.meta.sha256)){
+    status.dataset.operation='success';status.textContent=tr('Sound restored. Previous files retained.','Sonido recuperado. Se conservaron los archivos anteriores.');
+   }else{
+    status.dataset.operation='failed';status.textContent=tr('Sound saved, but archive selection could not be verified. Refresh the list.','Sonido guardado, pero no se pudo verificar la selección. Actualiza la lista.');
+   }
   }
  });
  q('#mlv-alarm-repeat',screen).addEventListener('change',updateForm);
