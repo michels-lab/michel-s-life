@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Web.WebView2.Core;
 
 namespace MichelsLife;
 
@@ -12,6 +13,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private bool _busy,_disposed,_review,_bootChecked;
     private string? _scope,_warningCode;
     private Task? _capture;
+    private ulong? _navigationId;
+    private long _documentEpoch;
+    private bool _selecting;
     // The boot flag is set BEFORE app scripts initialize default state; it is
     // not based on a later empty/default board which can hide profile loss.
     internal const string BootScript="""
@@ -50,8 +54,22 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     internal NativeDurableCheckpoint(WebView2 web,WindowsRecoveryStore store,Action<string> warning)
     {
         _web=web;_store=store;_warning=warning;
+        _web.CoreWebView2.NavigationStarting+=OnNavigationStarting;
+        _web.CoreWebView2.NavigationCompleted+=OnNavigationCompleted;
         _timer.Tick+=async (_,_)=>await CaptureAsync();
         _timer.Start();
+    }
+    private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)
+    {
+        _navigationId=e.NavigationId;
+        _documentEpoch++;
+        _bootChecked=false;
+        _scope=null;
+        _timer.Interval=2000;
+    }
+    private void OnNavigationCompleted(object? sender,CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if(_navigationId==e.NavigationId)_navigationId=null;
     }
     private bool Local()=>Uri.TryCreate(_web.CoreWebView2?.Source,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host=="michelslife.local"&&u.IsDefaultPort&&string.IsNullOrEmpty(u.UserInfo)&&u.AbsolutePath=="/index.html";
     private void Warn(string code){if(_warningCode==code)return;_warningCode=code;_warning(code);}
@@ -70,12 +88,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     }
     private async Task CaptureCoreAsync()
     {
-        if(_disposed||_busy||!Local())return;
+        if(_disposed||_busy||_selecting||_navigationId.HasValue||!Local())return;
+        long epoch=_documentEpoch;
         _busy=true;_scope=null;
         try
         {
             var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            if(_disposed||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return;
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return;
             using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
             if(r.ValueKind!=JsonValueKind.Object)return;
             string scope=r.GetProperty("scope").GetString()??"";
@@ -99,12 +118,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     internal async Task OpenCopiesAsync(Form owner)
     {
         await CaptureAsync();
-        if(_busy||_scope is null||!Local())
+        if(_busy||_selecting||_scope is null||!Local())
         {
             MessageBox.Show(owner,"No hay copias de la cuenta actual. Inicia sesión en la misma cuenta antes de recuperar. / No copies for the current account.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
             return;
         }
         string chosenScope=_scope;
+        _selecting=true;
         try
         {
             var copies=_store.ListCopies(chosenScope);
@@ -136,6 +156,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             var selected=copies[list.SelectedIndex];
             var candidate=await _store.ReadAsync(chosenScope,selected.Previous,selected.Archive);
             if(candidate.Saved!=selected.Saved)throw new IOException("Recovery copy changed; select again.");
+            _selecting=false;
             await CaptureAsync();
             if(_busy||_scope!=chosenScope||!Local())return;
             string argument=JsonSerializer.Serialize(new {scope=chosenScope,backupJson=candidate.Json,
@@ -146,11 +167,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         {
             MessageBox.Show(owner,"No se pudo verificar la copia. No se modificaron los archivos de recuperación. Elige otra copia o vuelve a intentarlo. / Copy could not be verified; recovery files were retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
+        finally{_selecting=false;}
     }
     internal async Task ResumeCopiesAsync(Form owner)
     {
         await CaptureAsync();
-        if(_busy||_scope is null||!Local()||!_store.ReviewPending(_scope))return;
+        if(_busy||_selecting||_scope is null||!Local()||!_store.ReviewPending(_scope))return;
         string chosenScope=_scope;
         if(MessageBox.Show(owner,
             "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
@@ -174,5 +196,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         finally{_busy=false;}
         await CaptureAsync();
     }
-    public void Dispose(){_disposed=true;_timer.Stop();_timer.Dispose();}
+    public void Dispose()
+    {
+        _disposed=true;_timer.Stop();_timer.Dispose();
+        if(_web.CoreWebView2 is { } core)
+        {
+            core.NavigationStarting-=OnNavigationStarting;
+            core.NavigationCompleted-=OnNavigationCompleted;
+        }
+    }
 }

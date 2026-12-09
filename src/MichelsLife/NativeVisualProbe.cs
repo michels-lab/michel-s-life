@@ -158,7 +158,7 @@ internal static class NativeVisualProbe
             using var doc=JsonDocument.Parse(payload);
             var board=doc.RootElement.GetProperty("state");
             if(board.GetProperty("xp").GetInt32()!=xp||
-                !board.GetProperty("missions").EnumerateArray().Any(m=>m.GetProperty("id").GetString()=="synthetic-native-recovery"))
+                !board.GetProperty("missions").EnumerateArray().Any(m=>m.TryGetProperty("id",out var id)&&id.ValueKind==JsonValueKind.String&&id.GetString()=="synthetic-native-recovery"))
                 throw new InvalidOperationException("Recovery mission or XP not preserved.");
             using var journal=JsonDocument.Parse(doc.RootElement.GetProperty("localStorage").GetProperty("michelsLife.journal.v30184").GetString()!);
             if(journal.RootElement.GetProperty("2026-01-01").GetProperty("body").GetString()!="Synthetic recovery fixture")
@@ -173,15 +173,13 @@ internal static class NativeVisualProbe
             localStorage.setItem('michelsLife.journal.v30184',JSON.stringify({'2026-01-01':{title:'Synthetic recovery',body:'Synthetic recovery fixture'}}));
             return true;})()
             """))throw new InvalidOperationException("Could not create synthetic recovery fixture.");
-        using(var checkpoint=new NativeDurableCheckpoint(web,store,_=>{}))
-        {
-            await checkpoint.FlushAsync();
-            Verify((await store.ReadAsync("guest",false)).Json,137);
-            if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
-            await checkpoint.FlushAsync();
-            Verify((await store.ReadAsync("guest",false)).Json,138);
-            Verify((await store.ReadAsync("guest",true)).Json,137);
-        }
+        using var checkpoint=new NativeDurableCheckpoint(web,store,_=>{});
+        await checkpoint.FlushAsync();
+        Verify((await store.ReadAsync("guest",false)).Json,137);
+        if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
+        await checkpoint.FlushAsync();
+        Verify((await store.ReadAsync("guest",false)).Json,138);
+        Verify((await store.ReadAsync("guest",true)).Json,137);
         checks.Add("native-recovery-two-verified-generations");
         string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
         // Unload the app first so no page timer can repopulate cleared storage.
@@ -190,13 +188,12 @@ internal static class NativeVisualProbe
         await Navigate(original);
         await AwaitCaptureReady();
         await Require(core,"window.__MLVRecoveryMissingAtBoot===true","WebView2 storage loss was not observed before initialization");
-        using(var recovered=new NativeDurableCheckpoint(web,store,_=>{}))
-        {
-            await recovered.FlushAsync();
-            if(!store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||
-                (await store.ReadAsync("guest",true)).Json!=previous)
-                throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
-        }
+        // Same live checkpoint object: a reload after cleaning must not rely
+        // on the process being restarted to invalidate the previous boot check.
+        await checkpoint.FlushAsync();
+        if(!store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||
+            (await store.ReadAsync("guest",true)).Json!=previous)
+            throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
         checks.Add("native-webview-storage-clean-freezes-recovery");
         // The real shared-storage policy restores only the isolated fixture.
         // Do not claim the production confirmation/backup bridge was exercised.
