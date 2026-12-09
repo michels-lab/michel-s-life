@@ -55,7 +55,10 @@ internal static class VerifiedBackupFile
                 string copy=Path.Combine(archive,name);
                 if(!File.Exists(copy)||File.GetAttributes(copy).HasFlag(FileAttributes.ReparsePoint)||new FileInfo(copy).Length!=length)continue;
                 digest??=await DigestFileAsync(stage);
-                if(CryptographicOperations.FixedTimeEquals(digest,await DigestFileAsync(copy)))
+                // Materialize both digests before converting to spans; .NET 8
+                // cannot carry the first ReadOnlySpan across an await.
+                byte[] copyDigest=await DigestFileAsync(copy);
+                if(CryptographicOperations.FixedTimeEquals(digest,copyDigest))
                 {preserved=true;break;}
             }
             if(!preserved)return true;
