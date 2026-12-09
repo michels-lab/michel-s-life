@@ -120,6 +120,14 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('Remove-Item -LiteralPath $profile -Recurse -Force',runner)
   self.assertIn('profile_removed_before_restart=$true',runner)
   self.assertIn('$restart.pid -eq $firstPid',runner)
+  self.assertIn('$p.Kill($true)',runner)
+  self.assertIn('$p.ExitCode -eq 0',runner)
+  self.assertIn('interruption-proof.json',probe)
+  self.assertIn('interruption-proof.json',runner)
+  self.assertIn('VerifiedBackupFile.StageRotationAsync(boardFile',probe)
+  for cp in ('native-recovery-verified-staging-before-interruption','native-interrupted-write-recovery-after-forced-process-stop'):
+   self.assertIn(cp,probe)
+   self.assertIn(cp,runner)
   self.assertLess(runner.index('Remove-Item -LiteralPath $profile'),runner.index("'--native-recovery-restart-probe'"))
   for cp in ('native-full-profile-restart-preserves-generations','native-full-profile-restart-restores-and-reloads'):
    self.assertIn(cp,probe)

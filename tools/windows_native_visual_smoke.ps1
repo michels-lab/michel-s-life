@@ -19,10 +19,13 @@ $report=[ordered]@{schema='michelslab-windows-native-webview2-v2';source_commit=
 $p=$null
 try {
     $p=Start-Process -FilePath $exe -ArgumentList @('--native-visual-probe',('"' + $probe + '"')) -PassThru
-    if(-not $p.WaitForExit(240000)){throw 'Native WebView2 capture timed out.'}
     $resultPath=Join-Path $probe 'probe-result.json'
-    if(-not (Test-Path $resultPath)){throw 'No native host probe result.'}
-    $result=Get-Content $resultPath -Raw | ConvertFrom-Json
+    $deadline=[DateTime]::UtcNow.AddSeconds(240)
+    while(-not (Test-Path -LiteralPath $resultPath)){
+        if($p.HasExited -or [DateTime]::UtcNow -ge $deadline){throw 'Native WebView2 capture did not publish its result.'}
+        Start-Sleep -Milliseconds 150
+    }
+    $result=Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
     # The host report contains only synthetic checkpoint names, booleans and
     # bounded capture metadata, never the profile, alarm contents or dialog copy.
     $report.checks=@($result.checks)
@@ -36,7 +39,7 @@ try {
     # Retain exact bounded metadata even if a later validation fails.
     $report.captures=@($result.captures)
     Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
-    if($p.ExitCode -ne 0 -or $result.status -ne 'PASS'){
+    if($result.status -ne 'PASS'){
         # Retain the actual synthetic mini image for diagnostics even if a
         # later navigation checkpoint fails. Never mark it as accepted proof.
         $diagnosticMini=Join-Path $probe 'windows-mini-pomodoro.png'
@@ -45,6 +48,15 @@ try {
         throw ("Native host probe failed: "+$result.error)
     }
     if($result.onboarding_confirmed -ne $true -or $result.unexpected_dialog -ne $false){throw 'Invalid native onboarding evidence.'}
+    # Stop the actual isolated process after verified stage publication, before
+    # any graceful close/flush. Never target a process by name or a user profile.
+    if($p.HasExited -or $result.pid -ne $p.Id -or $result.recovery_profile -cne 'synthetic-profile/WebView2Profile' -or
+       $result.checks -notcontains 'native-recovery-verified-staging-before-interruption' -or
+       [IO.Path]::GetFullPath($p.MainModule.FileName) -ne $exe){throw 'Interrupted process provenance invalid.'}
+    $p.Kill($true)
+    if(-not $p.WaitForExit(15000) -or $p.ExitCode -eq 0){throw 'Forced installed-process termination not confirmed.'}
+    $report.interruption=[ordered]@{pid=$p.Id;forced_termination=$true;exit_code=$p.ExitCode;stage_verified_before_stop=$true}
+    @{pid=$p.Id;forced_termination=$true} | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $probe 'interruption-proof.json') -Encoding utf8
     $startup=$result.startup_metrics
     if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
     $checks=@($result.checks)
@@ -99,7 +111,7 @@ try {
     }finally{$noticeBitmap.Dispose()}
     Copy-Item $noticePath (Join-Path $out 'windows-focus-completion.png')
     if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
-    foreach($checkpoint in @('native-recovery-two-verified-generations','native-recovery-exact-content-selection-and-export','native-device-alarm-external-roundtrip-disabled-idempotent','native-device-alarm-schedule-dialog-compact-cancel-export-import','native-webview-storage-clean-freezes-recovery','native-recovery-canonical-restore-and-reload','native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads','native-save-hint-checkpoint-without-periodic-flush','native-device-audio-import-and-legacy-migration','native-device-audio-idb-clean-recovery','native-device-audio-archive-cancel-keeps-selected','native-device-audio-archive-first-restore-verified','native-device-audio-archive-confirm-cancel-restore','native-device-audio-archive-reuses-generations-and-keeps-schedules','native-device-audio-same-metadata-conflicts-preserved','native-device-focus-damaged-neighbor-isolated','native-device-focus-export-dialog-cancel-save-verified','native-device-alarm-export-dialog-cancel-save-verified','native-device-language-explicit-choice-persisted','native-device-language-localstorage-clean-recovery')){
+    foreach($checkpoint in @('native-recovery-two-verified-generations','native-recovery-exact-content-selection-and-export','native-device-alarm-external-roundtrip-disabled-idempotent','native-device-alarm-schedule-dialog-compact-cancel-export-import','native-webview-storage-clean-freezes-recovery','native-recovery-canonical-restore-and-reload','native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads','native-recovery-verified-staging-before-interruption','native-save-hint-checkpoint-without-periodic-flush','native-device-audio-import-and-legacy-migration','native-device-audio-idb-clean-recovery','native-device-audio-archive-cancel-keeps-selected','native-device-audio-archive-first-restore-verified','native-device-audio-archive-confirm-cancel-restore','native-device-audio-archive-reuses-generations-and-keeps-schedules','native-device-audio-same-metadata-conflicts-preserved','native-device-focus-damaged-neighbor-isolated','native-device-focus-export-dialog-cancel-save-verified','native-device-alarm-export-dialog-cancel-save-verified','native-device-language-explicit-choice-persisted','native-device-language-localstorage-clean-recovery')){
         if($checks -notcontains $checkpoint){throw ('Native recovery evidence missing: '+$checkpoint)}
     }
     Add-Type -AssemblyName System.Drawing
@@ -152,7 +164,7 @@ try {
     $restart=Get-Content -LiteralPath $restartPath -Raw | ConvertFrom-Json
     if($p.ExitCode -ne 0 -or $restart.status -ne 'PASS' -or $restart.pid -ne $p.Id -or $restart.pid -eq $firstPid -or
         $restart.onboarding_confirmed -ne $true -or $restart.unexpected_dialog -ne $false){throw ('Native restart failed: '+$restart.error)}
-    $restartChecks=@('native-full-profile-restart-preserves-generations','native-full-profile-restart-restores-and-reloads','native-device-audio-full-profile-restart','native-device-language-full-profile-restart')
+    $restartChecks=@('native-full-profile-restart-preserves-generations','native-full-profile-restart-restores-and-reloads','native-device-audio-full-profile-restart','native-device-language-full-profile-restart','native-interrupted-write-recovery-after-forced-process-stop')
     if(@($restart.checks).Count -ne $restartChecks.Count -or @($restartChecks|Where-Object {$restart.checks -notcontains $_}).Count -ne 0){throw 'Native restart checkpoint evidence missing.'}
     if(-not (Test-Path -LiteralPath $profile)){throw 'Restart did not recreate synthetic WebView2 profile.'}
     $report.recovery_restart=[ordered]@{first_pid=$firstPid;second_pid=$p.Id;profile_removed_before_restart=$true;profile_recreated=$true;checks=$restartChecks}

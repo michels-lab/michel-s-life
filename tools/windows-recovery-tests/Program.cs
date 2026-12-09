@@ -151,7 +151,8 @@ try{
  File.WriteAllText(Path.Combine(store.Folder(b),"latest.checkpoint"),packed.ToJsonString());
  await Reject(async()=>{_=await store.ReadAsync(b,false);},"tampered payload digest rejected");
  Check(!Directory.Exists(browser),"no browser data recreated by native store");
- var device=new DeviceAlarmRecoveryStore(Path.Combine(root,"device-alarms"));
+ string alarmRoot=Path.Combine(root,"device-alarms");
+ var device=new DeviceAlarmRecoveryStore(alarmRoot);
  string Alarm(string id,bool enabled=true)=>JsonSerializer.Serialize(new[]{new{id,label="Synthetic alarm",time="09:00",repeat="daily",date="",days=Array.Empty<int>(),sound="gentle",dueAt=0,enabled}});
  await device.CaptureAsync(Alarm("one"),false);await device.CaptureAsync(Alarm("two"),false);
  Check(await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"device alarm generations verified");

@@ -54,7 +54,12 @@ internal static class NativeVisualProbe
                 if(previous.RootElement.GetProperty("status").GetString()!="PASS"||
                     previous.RootElement.GetProperty("pid").GetInt32()==Environment.ProcessId||
                     previous.RootElement.GetProperty("recovery_profile").GetString()!="synthetic-profile/WebView2Profile"||
-                    !previous.RootElement.GetProperty("checks").EnumerateArray().Any(x=>x.GetString()=="native-recovery-confirmed-resume-rotates-and-reloads"))return false;
+                    !previous.RootElement.GetProperty("checks").EnumerateArray().Any(x=>x.GetString()=="native-recovery-verified-staging-before-interruption"))return false;
+                string receipt=Path.Combine(root,"interruption-proof.json");
+                if(!File.Exists(receipt)||File.GetAttributes(receipt).HasFlag(FileAttributes.ReparsePoint)||new FileInfo(receipt).Length>1024)return false;
+                using var interrupted=JsonDocument.Parse(File.ReadAllText(receipt));
+                if(interrupted.RootElement.GetProperty("pid").GetInt32()!=previous.RootElement.GetProperty("pid").GetInt32()||
+                    !interrupted.RootElement.GetProperty("forced_termination").GetBoolean())return false;
                 RestartRecovery=true;
             }
             else
@@ -802,6 +807,29 @@ internal static class NativeVisualProbe
         await Require(core,journal,"Post-resume Journal missing after reload");
         if(store.ReviewPending("guest"))throw new InvalidOperationException("Review unexpectedly returned after verified resume");
         checks.Add("native-recovery-confirmed-resume-rotates-and-reloads");
+        // Prepare the next synthetic board and alarm write through the exact
+        // production staging primitive; leave the verified bytes unpublished.
+        // The runner terminates this actual installed process before restart.
+        var nextBoard=System.Text.Json.Nodes.JsonNode.Parse((await store.ReadAsync("guest",false)).Json)!;
+        nextBoard["state"]!["xp"]=141;
+        var embedded=System.Text.Json.Nodes.JsonNode.Parse(nextBoard["localStorage"]!["vida_rpg_personal_progress_v2"]!.GetValue<string>())!;
+        embedded["xp"]=141;nextBoard["localStorage"]!["vida_rpg_personal_progress_v2"]=embedded.ToJsonString();
+        string next=nextBoard.ToJsonString();WindowsRecoveryStore.Validate(next);
+        string boardFile=Path.Combine(store.Folder("guest"),"latest.checkpoint");
+        await VerifiedBackupFile.StageRotationAsync(boardFile,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope("guest"),next));
+        string invalidStage=Path.Combine(store.Folder("guest"),".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
+        File.WriteAllText(invalidStage,"{synthetic-incomplete");
+        var nextAlarms=System.Text.Json.Nodes.JsonNode.Parse(await alarmStore.ReadAsync())!.AsArray();
+        var newAlarm=nextAlarms[0]!.DeepClone();
+        newAlarm["id"]="synthetic-interrupted-alarm";newAlarm["enabled"]=true;
+        nextAlarms.Add(newAlarm);
+        string nextAlarmPayload=nextAlarms.ToJsonString();DeviceAlarmRecoveryStore.Validate(nextAlarmPayload);
+        await VerifiedBackupFile.StageRotationAsync(Path.Combine(root,"synthetic-alarm-recovery","latest.json"),DeviceAlarmRecoveryStore.Pack(nextAlarmPayload));
+        var available=(await store.ListVerifiedCopiesAsync("guest")).Where(c=>c.Interrupted is not null).ToArray();
+        if(available.Length!=1||(await store.ReadCopyAsync("guest",available[0])).Json!=next||
+            (await store.ReadAsync("guest",false)).Json==next||alarmStore.ListCopies().Count(c=>VerifiedBackupFile.IsStageName(c.Generation))!=1)
+            throw new InvalidOperationException("Verified staging fixture did not preserve active generations");
+        checks.Add("native-recovery-verified-staging-before-interruption");
     }
 
     // Second process after the runner removed the entire disposable WebView2
@@ -847,8 +875,22 @@ internal static class NativeVisualProbe
                 await alarmStore.ReadAsync()!=alarmPayload)
                 throw new InvalidOperationException("Restart replaced pre-cleanup recovery data");
             checks.Add("native-full-profile-restart-preserves-generations");
-            if(!await checkpoint.RestoreAlarmCopyAsync(false))throw new InvalidOperationException("Restart alarm restore failed");
-            string payload=JsonSerializer.Serialize(latest);
+            var staged=(await store.ListVerifiedCopiesAsync("guest")).Where(c=>c.Interrupted is not null&&c.Archive is null).ToArray();
+            if(staged.Length!=1)throw new InvalidOperationException("Interrupted board not independently recoverable");
+            string interruptedBoard=(await store.ReadCopyAsync("guest",staged[0])).Json;
+            using(var recovered=JsonDocument.Parse(interruptedBoard))
+                if(recovered.RootElement.GetProperty("state").GetProperty("xp").GetInt32()!=141)
+                    throw new InvalidOperationException("Interrupted board generation changed");
+            string exported=Path.Combine(root,"synthetic-interrupted-board-export.json");
+            await store.ExportCopyAsync("guest",staged[0],exported);
+            if(await File.ReadAllTextAsync(exported)!=interruptedBoard||
+                !VerifiedBackupFile.StageNames(store.Folder("guest")).Any(x=>File.ReadAllText(Path.Combine(store.Folder("guest"),x))=="{synthetic-incomplete"))
+                throw new InvalidOperationException("Interrupted export or incomplete stage preservation failed");
+            var stagedAlarm=alarmStore.ListCopies().Single(c=>c.Archive is null&&VerifiedBackupFile.IsStageName(c.Generation));
+            string interruptedAlarms=await alarmStore.ReadCopyAsync(stagedAlarm);
+            if(!await checkpoint.RestoreAlarmCopyAsync(stagedAlarm))throw new InvalidOperationException("Restart interrupted alarm restore failed");
+            checks.Add("native-interrupted-write-recovery-after-forced-process-stop");
+            string payload=JsonSerializer.Serialize(interruptedBoard);
             if(!await Eval(core,"(()=>{const b=JSON.parse("+payload+");window.MLVCloudSharedStorageV30216.restoreNative(b.localStorage,b.state);save();return true;})()"))
                 throw new InvalidOperationException("Restart board restore failed");
             var loaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -856,9 +898,9 @@ internal static class NativeVisualProbe
             core.NavigationCompleted+=onReload;
             try{core.Reload();if(!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(45)))throw new InvalidOperationException("Restart restore reload failed");}
             finally{core.NavigationCompleted-=onReload;}
-            await Require(core,"state.xp===140&&state.missions.some(m=>m.id==='synthetic-native-recovery')","Restart board missing after reload");
+            await Require(core,"state.xp===141&&state.missions.some(m=>m.id==='synthetic-native-recovery')","Restart interrupted board missing after reload");
             await Require(core,"JSON.parse(localStorage.getItem('michelsLife.journal.v30184')||'{}')['2026-01-01']?.body==='Synthetic recovery fixture'","Restart journal missing");
-            using var alarms=JsonDocument.Parse(alarmPayload);
+            using var alarms=JsonDocument.Parse(interruptedAlarms);
             string ids=JsonSerializer.Serialize(alarms.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()));
             await Require(core,"(()=>{const expected="+ids+";const rows=window.MichelsLifeAlarms?.records?.()||[];return expected.length>0&&rows.length===expected.length&&expected.every(id=>rows.some(x=>x.id===id&&!x.enabled));})()","Restart recovered alarm schedule missing");
             if(!store.ReviewPending("guest")||alarmStore.ReviewPending)throw new InvalidOperationException("Restart review state invalid");
@@ -1207,9 +1249,11 @@ internal static class NativeVisualProbe
         catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
         finally
         {
-            File.WriteAllText(Path.Combine(root,"probe-result.json"),
+            string stagedResult=Path.Combine(root,"probe-result.pending");
+            File.WriteAllText(stagedResult,
                 JsonSerializer.Serialize(new {status,error,stage,checks,captures,pid=Environment.ProcessId,recovery_profile="synthetic-profile/WebView2Profile",resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected,startup_metrics=startup.Evidence}, new JsonSerializerOptions{WriteIndented=true}));
-            form.BeginInvoke(new Action(form.Close));
+            File.Move(stagedResult,Path.Combine(root,"probe-result.json"),overwrite:false);
+            if(status!="PASS")form.BeginInvoke(new Action(form.Close));
         }
 
         async Task Capture(string surface,string viewport)
