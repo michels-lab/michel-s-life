@@ -101,6 +101,7 @@ internal sealed class WindowsRecoveryStore
             if(!File.Exists(source))continue;
             RejectReparsePoint(source);
             string destination=Path.Combine(archive,name);
+            DateTime originalSaved=File.GetLastWriteTimeUtc(source);
             await using var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read);
             await using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {
@@ -110,10 +111,11 @@ internal sealed class WindowsRecoveryStore
             }
             input.Position=0;
             byte[] expected=await SHA256.HashDataAsync(input);
-            await using var check=File.OpenRead(destination);
-            byte[] actual=await SHA256.HashDataAsync(check);
+            byte[] actual;
+            await using(var check=File.OpenRead(destination))actual=await SHA256.HashDataAsync(check);
             if(!CryptographicOperations.FixedTimeEquals(expected,actual))
                 throw new IOException("Preserved recovery copy failed verification.");
+            File.SetLastWriteTimeUtc(destination,originalSaved);
             preserved++;
         }
         if(preserved==0)throw new InvalidDataException("No existing recovery generations to preserve.");

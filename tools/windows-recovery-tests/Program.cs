@@ -24,9 +24,13 @@ try{
  Check(restarted.ReviewPending(a)&&restarted.ReviewPending(b)&&restarted.ReviewPending("guest"),"recovery review survives reopening store");
  Check(!await restarted.SaveAsync(a,Snapshot(99)),"review prevents automatic rotation across restart");
  Check((await restarted.ReadAsync(a,false)).Json==Snapshot(2),"review preserves current generation");
+ DateTime originalSaved=DateTime.UtcNow.AddDays(-7);
+ File.SetLastWriteTimeUtc(Path.Combine(store.Folder(a),"latest.checkpoint"),originalSaved);
+ originalSaved=File.GetLastWriteTimeUtc(Path.Combine(store.Folder(a),"latest.checkpoint"));
  string? preserved=await restarted.PreserveAndResumeAsync(a);
  Check(preserved is not null&&!restarted.ReviewPending(a)&&restarted.ReviewPending(b),"explicit resume scoped to one account");
  Check(File.ReadAllText(Path.Combine(preserved!,"latest.checkpoint"))==File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint")),"resumed account prior bytes archived");
+ Check(File.GetLastWriteTimeUtc(Path.Combine(preserved!,"latest.checkpoint"))==originalSaved,"archive retains original checkpoint date");
  Check(await restarted.SaveAsync(a,Snapshot(3)),"reviewed account can checkpoint again");
  var archived=restarted.ListCopies(a).Where(x=>x.Archive is not null).ToArray();
  Check(archived.Length==2&&restarted.ListCopies(b).All(x=>x.Archive is null),"preserved copies visible only in owning account");

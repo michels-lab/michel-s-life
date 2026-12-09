@@ -64,7 +64,9 @@ internal static class NativeVisualProbe
             if (Onboarding.Observe(e.Kind == CoreWebView2ScriptDialogKind.Confirm, e.Message))
                 e.Accept();
         };
-        core.NavigationStarting += (_, e) => { if (!Local(e.Uri)) e.Cancel = true; };
+        // about:blank is an isolated, inert document for the synthetic profile
+        // cleaning test; no external origins are allowed.
+        core.NavigationStarting += (_, e) => { if (!Local(e.Uri)&&e.Uri!="about:blank") e.Cancel = true; };
         core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
         core.WebResourceRequested += (_, e) =>
         {
@@ -117,6 +119,94 @@ internal static class NativeVisualProbe
             await Task.Delay(300);
         }
         throw new InvalidOperationException(label);
+    }
+
+    // Real installed WebView2 data removal, not a mock, performed only in the
+    // explicitly generated disposable native-probe profile. The ordinary
+    // production host bridge remains disabled here; the confirmed import UI is
+    // covered independently by the existing transactional browser regression.
+    private static async Task ExerciseRecoveryAsync(CoreWebView2 core,WebView2 web,string root,List<string> checks)
+    {
+        string allowed=Path.GetFullPath(DataDirectory!);
+        string profile=Path.GetFullPath(core.Environment.UserDataFolder);
+        if(!Active||(!string.Equals(profile,allowed,StringComparison.OrdinalIgnoreCase)&&
+            !profile.StartsWith(allowed+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Recovery probe is outside its disposable profile.");
+        string original=core.Source;
+        if(!Local(original))throw new InvalidOperationException("Recovery probe origin invalid.");
+        var store=new WindowsRecoveryStore(Path.Combine(root,"synthetic-recovery"));
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(NativeDurableCheckpoint.BootScript);
+        async Task Navigate(string url)
+        {
+            var completed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler<CoreWebView2NavigationCompletedEventArgs> handler=(_,e)=>completed.TrySetResult(e.IsSuccess);
+            core.NavigationCompleted+=handler;
+            try
+            {
+                core.Navigate(url);
+                if(!await completed.Task.WaitAsync(TimeSpan.FromSeconds(45)))
+                    throw new InvalidOperationException("Recovery probe navigation failed.");
+            }
+            finally {core.NavigationCompleted-=handler;}
+        }
+        async Task AwaitCaptureReady()
+        {
+            await Require(core,"("+NativeDurableCheckpoint.ReadScript+")!==null","Recovery capture not ready",45);
+        }
+        static void Verify(string payload,int xp)
+        {
+            using var doc=JsonDocument.Parse(payload);
+            var board=doc.RootElement.GetProperty("state");
+            if(board.GetProperty("xp").GetInt32()!=xp||
+                !board.GetProperty("missions").EnumerateArray().Any(m=>m.GetProperty("id").GetString()=="synthetic-native-recovery"))
+                throw new InvalidOperationException("Recovery mission or XP not preserved.");
+            using var journal=JsonDocument.Parse(doc.RootElement.GetProperty("localStorage").GetProperty("michelsLife.journal.v30184").GetString()!);
+            if(journal.RootElement.GetProperty("2026-01-01").GetProperty("body").GetString()!="Synthetic recovery fixture")
+                throw new InvalidOperationException("Recovery journal not preserved.");
+        }
+        await Navigate(original);
+        await AwaitCaptureReady();
+        await Require(core,"window.__MLVRecoveryMissingAtBoot===false","Original synthetic board missing before cleaning");
+        if(!await Eval(core,"""
+            (()=>{const m=makeMission('Synthetic recovery fixture','order','daily','easy',[1,2,3,4,5]);m.id='synthetic-native-recovery';
+            state.missions.push(m);state.xp=137;save();
+            localStorage.setItem('michelsLife.journal.v30184',JSON.stringify({'2026-01-01':{title:'Synthetic recovery',body:'Synthetic recovery fixture'}}));
+            return true;})()
+            """))throw new InvalidOperationException("Could not create synthetic recovery fixture.");
+        using(var checkpoint=new NativeDurableCheckpoint(web,store,_=>{}))
+        {
+            await checkpoint.FlushAsync();
+            Verify((await store.ReadAsync("guest",false)).Json,137);
+            if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
+            await checkpoint.FlushAsync();
+            Verify((await store.ReadAsync("guest",false)).Json,138);
+            Verify((await store.ReadAsync("guest",true)).Json,137);
+        }
+        checks.Add("native-recovery-two-verified-generations");
+        string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
+        // Unload the app first so no page timer can repopulate cleared storage.
+        await Navigate("about:blank");
+        await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.LocalStorage|CoreWebView2BrowsingDataKinds.IndexedDb);
+        await Navigate(original);
+        await AwaitCaptureReady();
+        await Require(core,"window.__MLVRecoveryMissingAtBoot===true","WebView2 storage loss was not observed before initialization");
+        using(var recovered=new NativeDurableCheckpoint(web,store,_=>{}))
+        {
+            await recovered.FlushAsync();
+            if(!store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||
+                (await store.ReadAsync("guest",true)).Json!=previous)
+                throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
+        }
+        checks.Add("native-webview-storage-clean-freezes-recovery");
+        // The real shared-storage policy restores only the isolated fixture.
+        // Do not claim the production confirmation/backup bridge was exercised.
+        string payload=JsonSerializer.Serialize(latest);
+        if(!await Eval(core,"(()=>{const b=JSON.parse("+payload+");window.MLVCloudSharedStorageV30216.restore(b.localStorage,{incomingState:b.state,replace:true});return true;})()"))
+            throw new InvalidOperationException("Native canonical storage restore failed.");
+        await Navigate(original);
+        await Require(core,"state.xp===138&&state.missions.some(m=>m.id==='synthetic-native-recovery')&&JSON.parse(localStorage.getItem('michelsLife.journal.v30184')||'{}')['2026-01-01']?.body==='Synthetic recovery fixture'","Restored native mission, XP or Journal missing after reload");
+        if(!store.ReviewPending("guest"))throw new InvalidOperationException("Review marker did not survive native restore reload.");
+        checks.Add("native-recovery-canonical-restore-and-reload");
     }
 
     private static async Task RunAsync(Form form, WebView2 web, StartupSurface startup, bool navigationSucceeded)
@@ -438,6 +528,8 @@ internal static class NativeVisualProbe
                 await Capture("about",size.Id);
             }
             if (captures.Count != 4 || Onboarding.Unexpected) throw new InvalidOperationException("Incomplete native capture or unexpected dialog");
+            stage="native-recovery-storage-clean";
+            await ExerciseRecoveryAsync(core,web,root,checks);
             stage = "complete";
             status = "PASS";
             Environment.ExitCode = 0;

@@ -33,5 +33,13 @@ class RecoveryContract(unittest.TestCase):
   self.assertLess(bridge.index('_store.FreezeExisting()'),bridge.index('_bootChecked=true'))
   self.assertIn('await _recovery.FlushAsync()', (ROOT/'src/MichelsLife/DesktopShell.cs').read_text())
   self.assertIn('nativeRecovery.scope!==scope',html)
+  probe=(ROOT/'src/MichelsLife/NativeVisualProbe.cs').read_text()
+  runner=(ROOT/'tools/windows_native_visual_smoke.ps1').read_text()
+  self.assertIn('core.Environment.UserDataFolder',probe)
+  self.assertIn('Recovery probe is outside its disposable profile',probe)
+  self.assertIn('CoreWebView2BrowsingDataKinds.LocalStorage|CoreWebView2BrowsingDataKinds.IndexedDb',probe)
+  for checkpoint in ('native-recovery-two-verified-generations','native-webview-storage-clean-freezes-recovery','native-recovery-canonical-restore-and-reload'):
+   self.assertIn(checkpoint,probe)
+   self.assertIn(checkpoint,runner)
   self.assertIn("const r=nativeRecovery===null?await bridge('importPortable'):nativeRecovery",html)
 if __name__=='__main__':unittest.main()
