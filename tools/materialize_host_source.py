@@ -203,7 +203,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('            MichelsLife.DesktopShell.Attach(this, _webView);',
                      '            if (!NativeVisualProbe.Active) MichelsLife.DesktopShell.Attach(this, _webView);')
         replace_once('            _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);',
-                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => { if (!NativeDurableCheckpoint.IsHint(args) && !NativeDeviceAudioBridge.IsMessage(args) && !NativeDeviceLanguagePreference.IsMessage(args)) await HandleWebMessageAsync(args); };\n            else NativeVisualProbe.Attach(this, _webView, _startupSurface);')
+                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => { if (!NativeDurableCheckpoint.IsHint(args) && !NativeDeviceAudioBridge.IsMessage(args) && !NativeDeviceLanguagePreference.IsMessage(args)) await HandleWebMessageAsync(args); };\n            else { NativeVisualProbe.Attach(this, _webView, _startupSurface); _webView.CoreWebView2.WebMessageReceived += async (_, args) => { if (NativeVisualProbe.AllowSyntheticRestorePoint(args, _webView.CoreWebView2, _backupDir)) await HandleWebMessageAsync(args); }; }')
         replace_once('                args.Handled = true;\n                try', '                args.Handled = true;\n                if (NativeVisualProbe.Active) return;\n                try')
         replace_once('        FormClosing += async (_, _) => await AutoBackupOnCloseAsync();',
                      '        FormClosing += async (_, _) => { if (!NativeVisualProbe.Active) await AutoBackupOnCloseAsync(); };')
@@ -241,7 +241,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('        await File.WriteAllTextAsync(dialog.FileName, backupJson, Encoding.UTF8);',
                      '        await VerifiedBackupFile.WriteAsync(dialog.FileName, backupJson);')
         replace_once('        await File.WriteAllTextAsync(path, backupJson);',
-                     '        await VerifiedBackupFile.WriteAsync(path, backupJson);')
+                     '        await VerifiedBackupFile.WriteAsync(path, backupJson, overwrite:false);\n        if (await File.ReadAllTextAsync(path) != backupJson) throw new IOException("Restore point readback failed.");')
         replace_once('            await File.WriteAllTextAsync(file, backupJson);',
                      '            await VerifiedBackupFile.WriteAsync(file, backupJson);')
     data=text.encode('utf-8')
