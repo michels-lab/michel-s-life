@@ -463,7 +463,12 @@ internal static class NativeVisualProbe
         await core.ExecuteScriptAsync("window.MichelsLifeAlarms.close()");
     }
 
-    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent,Func<IntPtr,IntPtr,bool> callback,IntPtr parameter);
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private delegate bool ChildWindowCallback(IntPtr child,IntPtr parameter);
+    [DllImport("user32.dll")]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumChildWindows(IntPtr parent,ChildWindowCallback callback,IntPtr parameter);
     private static IntPtr ProbeDialog(string title)
     {
         if(!Active||RestartRecovery)return IntPtr.Zero;
