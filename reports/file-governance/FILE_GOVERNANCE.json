@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 565,
-  "classified_files_total": 561,
-  "docs_content_inspected": 127,
+  "tracked_files_total": 575,
+  "classified_files_total": 571,
+  "docs_content_inspected": 136,
   "large_docs_skipped": 0,
   "excluded_reports": 4,
   "roles": {
@@ -11,11 +11,11 @@
     "asset": 48,
     "bitacora": 4,
     "build_script": 7,
-    "config": 30,
+    "config": 31,
     "database_migration": 3,
-    "document": 119,
+    "document": 127,
     "encoded_source": 2,
-    "index": 4,
+    "index": 5,
     "installer_metadata": 1,
     "release_intent": 27,
     "source": 152,
@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "ea090c9777bded3a42c642c4a8d57587a2b38b03b1cc5fc458431c36b6a46556",
-  "evidence_fingerprint": "11ae4aeab34bacee94bee43afefe5bc6a5b49869d09b7073828e273722aa6865",
+  "inventory_fingerprint": "1e6fe5d2ea211dd0adbac822592de8d0bb583b0077bb3a4a7e6aca5eca0cf2b0",
+  "evidence_fingerprint": "a166fa9af4f242d00a7d05967d0deee559a2f0f8bb28267cc8e36aa9cb8fca96",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -1802,7 +1802,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "dfe9d31a3bb249ccf218c3da38788d4327db8ccc"
+      "blob": "d59fbcc537dfb243a609abefb38d60630faa27ca"
     },
     {
       "path": "docs/BASELINE_3.0.207.md",
@@ -1879,7 +1879,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "129f8dcf63bed1893c18c9c22abeff91eb1c6540"
+      "blob": "29eac557a2fa528da14113f5d5b9c232ce1e4cb0"
     },
     {
       "path": "docs/audio/CINEMATIC_LIBRARY_RIGHTS.md",
@@ -2167,6 +2167,76 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "21258e36270afe682767c66d4053682ef87bc3f8"
+    },
+    {
+      "path": "docs/chatgpt-sources/README.md",
+      "role": "index",
+      "purpose": "navigation/onboarding",
+      "certainty": "rule",
+      "blob": "98f51a0d3645391c34e76a13b13520ac3d5183ce"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/00_MASTER_CONTEXT.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e487df0505398efcf2b2f18c4f72cb08f2c5628e"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/01_ARCHITECTURE.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "0bc6db5cd3a2de7a0ec5a804ae271a1aacaae295"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/02_OWNER_REQUIREMENTS.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "c0ef2c256ee6c652c4c629a8216638232ce96651"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/03_GRANADA_PROTOCOL.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "eada6de19d9ce87b55418f6e9574c5171ecbcbda"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/04_AGENT_COORDINATION.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "56f0877993eaa560a652385a1aa66601e4c32660"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/05_QA_AND_RELEASES.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "abac822f70a7516403a2e15c8f7516bcc16243fd"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/06_HISTORICAL_LESSONS.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "e3ab3e7267e63bcea77ec870bc15cd3e08ae790d"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/07_GITHUB_NAVIGATION.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "48d91edaf0ba9965e43c652c3080491a644be81f"
+    },
+    {
+      "path": "docs/chatgpt-sources/v2.0/manifest.json",
+      "role": "config",
+      "purpose": "machine-readable configuration",
+      "certainty": "rule",
+      "blob": "cb9785eca334f96dfa25a0f52a04df6ddf8f5a16"
     },
     {
       "path": "docs/granada/2026-10-21-android-evidence-contract.md",
@@ -2894,7 +2964,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6266c76d15cecc8ee58cb2b920e3477b051f7ca5"
+      "blob": "0fa8d0da34380fdcd9b68026784732b407d14cff"
     },
     {
       "path": "tools/granada_mission_ledger_core.mjs",
@@ -2915,7 +2985,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "56ea10e0a778ca94ce6e607ab43d6846f7e7281b"
+      "blob": "439d334641c3a264f9cc78666f2e9b48029fb00f"
     },
     {
       "path": "tools/granada_story_diagnostic_core.mjs",
@@ -3223,7 +3293,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "bdd3ea2c30edeed064887bf64cdca795ee1376a1"
+      "blob": "81ec16e41bce6dcd4ef7da0b2539470fde937994"
     },
     {
       "path": "tools/test_granada_classical_focus.mjs",
@@ -3286,7 +3356,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "44acff89f070874677d84c096be86fd831890c24"
+      "blob": "3b6c39a36acd38571385b41b0dd34116957d80b3"
     },
     {
       "path": "tools/test_granada_story_bundle_paths.mjs",
@@ -3963,20 +4033,20 @@
   ],
   "findings": [
     {
-      "id": "41633b621b15e956",
+      "id": "cfa8b75ae9e6eec2",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "1 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json",
+      "observation": "6 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json, docs/chatgpt-sources/v2.0/manifest.json, tools/granada_backup_preflight.py, tools/granada_safe_backup_converter.py, tools/test_granada_backup_preflight.py, tools/test_granada_safe_backup_converter.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "fcf63430d1ea82c6",
+      "id": "82f2bf8b8ce66a7a",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "146 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
+      "observation": "147 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
