@@ -309,9 +309,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         {
             var copies=_alarms.ListCopies();
             using var dialog=new Form {Text="Michel’s Life · Alarmas / Alarms",StartPosition=FormStartPosition.CenterParent,
-                ClientSize=new System.Drawing.Size(570,330),MinimumSize=new System.Drawing.Size(420,250),
+                ClientSize=new System.Drawing.Size(570,360),MinimumSize=new System.Drawing.Size(420,300),
                 AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
-            var label=new Label {Text="Elige una copia de este dispositivo. Las alarmas actuales no se reemplazan; las recuperadas estarán desactivadas. / Choose a device copy. Existing alarms stay unchanged; recovered alarms are disabled.",
+            var label=new Label {Text="Elige una copia verificada o importa un archivo. Las alarmas actuales se conservan; las recuperadas quedan desactivadas. / Choose a verified copy or import a file. Existing alarms stay unchanged; recovered alarms are disabled.",
                 Dock=DockStyle.Top,Height=65,Padding=new Padding(8)};
             var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
             foreach(var copy in copies)
@@ -320,13 +320,15 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 string generation=copy.Generation switch {"latest.json"=>"Última / Latest","previous.json"=>"Anterior / Previous",_=>"Antes de combinar / Before merge"};
                 list.Items.Add($"{kind} · {generation} · {copy.Saved.ToLocalTime():g}");
             }
-            var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4)};
-            var cancel=new Button {Text="Cancelar / Cancel",AutoSize=true,DialogResult=DialogResult.Cancel};
-            var select=new Button {Text="Recuperar / Recover",AutoSize=true,DialogResult=DialogResult.OK,Enabled=false};
-            var export=new Button {Text="Exportar / Export",AutoSize=true,DialogResult=DialogResult.Retry,Enabled=false};
-            var import=new Button {Text="Importar archivo / Import file",AutoSize=true,DialogResult=DialogResult.Yes};
+            var buttons=new TableLayoutPanel {Dock=DockStyle.Bottom,Height=88,ColumnCount=2,RowCount=2,Padding=new Padding(4)};
+            buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+            buttons.RowStyles.Add(new RowStyle(SizeType.Percent,50));buttons.RowStyles.Add(new RowStyle(SizeType.Percent,50));
+            var cancel=new Button {Text="Cancelar / Cancel",Dock=DockStyle.Fill,DialogResult=DialogResult.Cancel};
+            var select=new Button {Text="Recuperar / Recover",Dock=DockStyle.Fill,DialogResult=DialogResult.OK,Enabled=false};
+            var export=new Button {Text="Exportar / Export",Dock=DockStyle.Fill,DialogResult=DialogResult.Retry,Enabled=false};
+            var import=new Button {Text="Importar archivo / Import file",Dock=DockStyle.Fill,DialogResult=DialogResult.Yes};
             list.SelectedIndexChanged+=(_,_)=>select.Enabled=export.Enabled=list.SelectedIndex>=0;
-            buttons.Controls.Add(cancel);buttons.Controls.Add(select);buttons.Controls.Add(export);buttons.Controls.Add(import);
+            buttons.Controls.Add(export,0,0);buttons.Controls.Add(import,1,0);buttons.Controls.Add(cancel,0,1);buttons.Controls.Add(select,1,1);
             dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
             dialog.AcceptButton=select;dialog.CancelButton=cancel;
             var action=dialog.ShowDialog(owner);

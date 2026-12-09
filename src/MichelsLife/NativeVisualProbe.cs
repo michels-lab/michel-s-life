@@ -463,6 +463,104 @@ internal static class NativeVisualProbe
         await core.ExecuteScriptAsync("window.MichelsLifeAlarms.close()");
     }
 
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr parent,Func<IntPtr,IntPtr,bool> callback,IntPtr parameter);
+    private static IntPtr ProbeDialog(string title)
+    {
+        if(!Active||RestartRecovery)return IntPtr.Zero;
+        IntPtr h=GetForegroundWindow();
+        if(h==IntPtr.Zero||GetWindowThreadProcessId(h,out uint pid)==0||pid!=(uint)Environment.ProcessId)return IntPtr.Zero;
+        var name=new StringBuilder(128);var kind=new StringBuilder(64);
+        GetWindowText(h,name,name.Capacity);GetClassName(h,kind,kind.Capacity);
+        return name.ToString()==title&&kind.ToString()=="#32770"?h:IntPtr.Zero;
+    }
+    private static bool DialogTextContains(IntPtr dialog,string expected)
+    {
+        bool found=false;
+        EnumChildWindows(dialog,(child,_)=>{
+            var text=new StringBuilder(2048);
+            GetWindowText(child,text,text.Capacity);
+            if(text.ToString().Contains(expected,StringComparison.Ordinal)){found=true;return false;}
+            return true;
+        },IntPtr.Zero);
+        return found;
+    }
+    // Drive only this process's own explicitly named WinForms recovery form
+    // and native file dialogs. No generic input or owner profile is accepted.
+    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel)
+    {
+        string expected=Path.Combine(_root!,"synthetic-alarm-schedule-export.json");
+        if(!Active||RestartRecovery||!string.Equals(Path.GetFullPath(target),expected,StringComparison.OrdinalIgnoreCase)||
+           !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z")||
+           (export?File.Exists(target):!File.Exists(target)))throw new InvalidOperationException("Unsafe alarm archive probe target");
+        int stage=0;string? failure=null;
+        string picker=export?"Exportar alarmas locales / Export local alarms":"Importar alarmas locales / Import local alarms";
+        var deadline=DateTime.UtcNow.AddSeconds(35);
+        using var timer=new System.Windows.Forms.Timer{Interval=100};
+        bool driving=false;
+        timer.Tick+=(_,_)=>{
+            if(driving)return;driving=true;
+            try
+            {
+                if(DateTime.UtcNow>=deadline)
+                {
+                    failure="Native alarm archive dialog timed out";
+                    timer.Stop();
+                    IntPtr h=ProbeDialog(picker);
+                    if(h!=IntPtr.Zero)SendKeys.SendWait("{ESC}");
+                    var opened=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);
+                    opened?.Close();return;
+                }
+                if(stage==0)
+                {
+                    var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Visible&&f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);
+                    if(dialog is null||GetWindowThreadProcessId(dialog.Handle,out uint pid)==0||pid!=(uint)Environment.ProcessId)return;
+                    dialog.Size=dialog.MinimumSize;dialog.PerformLayout();
+                    var panel=dialog.Controls.OfType<TableLayoutPanel>().Single();
+                    var buttons=panel.Controls.OfType<Button>().ToArray();
+                    if(buttons.Length!=4||buttons.Any(b=>!b.Visible||b.Bounds.Left<0||b.Bounds.Top<0||
+                        b.Bounds.Right>panel.ClientSize.Width||b.Bounds.Bottom>panel.ClientSize.Height||b.Width<80||b.Height<24))
+                        throw new InvalidOperationException("Compact native alarm archive controls clipped");
+                    if(export)
+                    {
+                        var list=dialog.Controls.OfType<ListBox>().Single();
+                        int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true,-1);
+                        if(index<0)throw new InvalidOperationException("Latest verified schedule missing from dialog");
+                        list.SelectedIndex=index;
+                    }
+                    Button action=buttons.Single(b=>b.DialogResult==(export?DialogResult.Retry:DialogResult.Yes));
+                    if(!action.Enabled)throw new InvalidOperationException("Native alarm archive action disabled");
+                    stage=1;action.PerformClick();return;
+                }
+                if(stage==1)
+                {
+                    IntPtr h=ProbeDialog(picker);if(h==IntPtr.Zero)return;
+                    stage=cancel?4:2;
+                    void Send(string keys)
+                    {
+                        if(ProbeDialog(picker)!=h)throw new InvalidOperationException("Alarm archive picker lost focus");
+                        SendKeys.SendWait(keys);
+                    }
+                    if(cancel)Send("{ESC}");
+                    else{Send("%n");Send("^a");Send(target);Send("{ENTER}");}
+                    return;
+                }
+                IntPtr message=ProbeDialog("Michel’s Life");if(message==IntPtr.Zero)return;
+                if(stage==2&&!export&&DialogTextContains(message,"solo se agregarán las faltantes y estarán desactivadas"))
+                {stage=3;SendKeys.SendWait("{ENTER}");return;}
+                if((stage==2&&export&&DialogTextContains(message,"Copia de alarmas verificada exportada"))||
+                   (stage==3&&!export&&DialogTextContains(message,"Copias preservadas. Revisa las alarmas recuperadas")))
+                {stage=4;SendKeys.SendWait("{ENTER}");return;}
+                if(DialogTextContains(message,"No se pudo completar la recuperación de alarmas"))
+                {failure="Native alarm archive dialog reported failure";stage=-1;SendKeys.SendWait("{ENTER}");}
+            }
+            catch(Exception ex){failure=ex.GetType().Name;var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);dialog?.Close();}
+            finally{driving=false;}
+        };
+        timer.Start();
+        await checkpoint.OpenAlarmCopiesAsync(owner);
+        timer.Stop();
+        if(failure is not null||stage!=4)throw new InvalidOperationException(failure??"Native alarm archive dialog did not complete");
+    }
     private static async Task ExerciseRecoveryAsync(CoreWebView2 core,WebView2 web,string root,List<string> checks)
     {
         string allowed=Path.GetFullPath(DataDirectory!);
@@ -578,8 +676,11 @@ internal static class NativeVisualProbe
         using var originalAlarms=JsonDocument.Parse(alarmsBefore);
         if(originalAlarms.RootElement.GetArrayLength()==0)throw new InvalidOperationException("Device alarm fixture missing");
         string alarmExport=Path.Combine(root,"synthetic-alarm-schedule-export.json");
-        var alarmSelection=alarmStore.ListCopies().Single(c=>c.Archive is null&&c.Generation=="latest.json");
-        await alarmStore.ExportCopyAsync(alarmSelection,alarmExport);
+        var alarmOwner=web.FindForm()??throw new InvalidOperationException("Native alarm archive owner missing");
+        await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,true);
+        if(File.Exists(alarmExport)||await alarmStore.ReadAsync()!=alarmsBefore)
+            throw new InvalidOperationException("Canceled schedule export modified files");
+        await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,false);
         if(await alarmStore.ReadExternalAsync(alarmExport)!=alarmsBefore)
             throw new InvalidOperationException("Alarm schedule export was not an exact roundtrip");
         string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
@@ -604,11 +705,15 @@ internal static class NativeVisualProbe
         await checkpoint.FlushAsync();
         if(!alarmStore.ReviewPending||await alarmStore.ReadAsync()!=alarmsBefore)
             throw new InvalidOperationException("Device alarm copies not protected after cleaning");
-        // Exercise the actual external import's strict reader and confirmed
-        // merge against the cleaned installed profile (no real user dialog).
+        // Exercise the actual native import file picker and confirmation in
+        // this hosted synthetic profile, never in the owner's production data.
+        string beforeExternal=await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()");
+        await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,true);
+        if(await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=beforeExternal||await alarmStore.ReadAsync()!=alarmsBefore)
+            throw new InvalidOperationException("Canceled alarm import modified live or durable schedule");
         string importedAlarms=await alarmStore.ReadExternalAsync(alarmExport);
-        if(importedAlarms!=alarmsBefore||!await checkpoint.MergeAlarmSnapshotAsync(importedAlarms))
-            throw new InvalidOperationException("Native external alarm file merge not confirmed");
+        if(importedAlarms!=alarmsBefore)throw new InvalidOperationException("External alarm copy changed");
+        await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,false);
         string restoredAlarms=await alarmStore.ReadAsync();
         using var alarmResult=JsonDocument.Parse(restoredAlarms);
         if(alarmResult.RootElement.GetArrayLength()!=originalAlarms.RootElement.GetArrayLength()||
@@ -621,6 +726,7 @@ internal static class NativeVisualProbe
             throw new InvalidOperationException("Repeated external alarm import not confirmed");
         await Require(core,alarmProof,"Repeated external file import duplicated or enabled a schedule");
         checks.Add("native-device-alarm-external-roundtrip-disabled-idempotent");
+        checks.Add("native-device-alarm-schedule-dialog-compact-cancel-export-import");
         DeviceAlarmRecoveryStore.Copy? preservedAlarm=null;
         foreach(var copy in alarmStore.ListCopies().Where(x=>x.Archive is not null&&x.Generation=="latest.json"))
         {

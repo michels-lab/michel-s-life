@@ -87,7 +87,10 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('await CaptureFixture(137,false)',probe)
   self.assertIn('await CaptureFixture(138,true)',probe)
   self.assertIn('currentSelection.Saved!=oldSelection.Saved||currentSelection.Sha256==oldSelection.Sha256',probe)
-  self.assertIn('await checkpoint.MergeAlarmSnapshotAsync(importedAlarms)',probe)
+  self.assertIn('await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,false)',probe)
+  self.assertIn('Compact native alarm archive controls clipped',probe)
+  self.assertIn('native-device-alarm-schedule-dialog-compact-cancel-export-import',probe)
+  self.assertIn('native-device-alarm-schedule-dialog-compact-cancel-export-import',runner)
   self.assertIn('await alarmStore.ReadExternalAsync(alarmExport)',probe)
   for cp in ('native-recovery-exact-content-selection-and-export','native-device-alarm-external-roundtrip-disabled-idempotent'):
    self.assertIn(cp,probe)
