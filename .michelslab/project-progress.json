@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Approved Windows 3.0.236 remains public; next 3.0.237 draft #252 includes startup and native floating Pomodoro hide-only close. Prior mini checks passed, corrected later QA failures; destination #32 integrated, exact CI pending.",
+  "current_phase": "Windows 3.0.237 integrated #252; exact PR 6/6 and native build/visual/upgrade PASS. Final exact-main gates running; 3.0.236 remains public.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -50,9 +50,9 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "draft_237_exact_ci_pending",
-    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/248",
-    "candidate_sha": "574037c761f9aea891b25bfc1d2d7987546028bf",
+    "source_status": "integrated_exact_main_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/252",
+    "candidate_sha": "f84afd216800d20acbe649c2cf76c95fd42b184c",
     "commits": [
       "574037c761f9aea891b25bfc1d2d7987546028bf",
       "812a39ca42ea8637eb513f8b0cf2adc0810193c0"
@@ -95,7 +95,7 @@
     "public_stable": "v3.0.236",
     "new_release_published": false,
     "open_source_prs": 3,
-    "open_issues": 12,
+    "open_issues": 14,
     "remaining": [
       "physical owner Windows installation/visual/audio/data acceptance",
       "real provider accounts and remaining integral acceptance; Android parked"
@@ -271,7 +271,7 @@
         251,
         253
       ],
-      "state": "draft_exact_ci_pending",
+      "state": "integrated_exact_main_pending",
       "source_run": 48196164366,
       "native_run": 48196164537,
       "baseline": "v3.0.236",
@@ -318,7 +318,45 @@
       },
       "design": "308×142 logical px native dark branded, focus/break accents, clock/progress, draggable, pause/resume, open, close mini only; tray toggle/reopen, same engine/audio, no second process",
       "publication": false,
-      "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes"
+      "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes",
+      "merge_sha": "1b14c075641890806f362692b66aa5b4f5e9945f",
+      "source_intent_sha": "32f00fafb31fa62254e924db95cd180748985aff",
+      "main_native_run": 48197493996,
+      "status": "integrated_exact_main_pending",
+      "pr_workflows": {
+        "success": 6,
+        "total": 6
+      },
+      "visual_artifact": 16232608920,
+      "visual_archive_sha256": "94bba7ede35aa97b58849c8dc02a78ec7a947b48f0557ab309e2c8f7cbb5b38e",
+      "upgrade_artifact": 16234167320,
+      "upgrade_archive_sha256": "7ae53a7232b345faeaf3829a1b1c20595d9795d9c11ce92bfd54f2ee0ae3107d",
+      "setup_sha256": "e51037bd7db3879d463aaa0f7b5ce6c3acd12605f28317321e0f25f88cc5c925",
+      "startup": {
+        "prior": {
+          "samples": 229,
+          "white": 50,
+          "black": 0,
+          "max_gap_ms": 118
+        },
+        "cold": {
+          "samples": 238,
+          "white": 0,
+          "black": 0,
+          "max_gap_ms": 109
+        },
+        "upgraded": {
+          "samples": 227,
+          "white": 0,
+          "black": 0,
+          "max_gap_ms": 274
+        }
+      },
+      "native_review": "Five PNGs decoded/hash verified; mini 308x142, pause/open/X visible; About identity wide/compact. Preexisting compact legal overlay persists; capture English, source Spanish labels. No physical acceptance.",
+      "upgrade": "3.0.236→3.0.237 installed; three profile files and synthetic backup preserved",
+      "public_release": "v3.0.236",
+      "new_release_published": false,
+      "physical_acceptance": false
     }
   },
   "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
@@ -328,11 +366,9 @@
   "latest_public_release_utc": "2026-12-08T23:49:34Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_first_candidate_unmerged_distribution_integrated",
+    "status": "integrated_exact_main_pending",
     "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/248",
-      "https://github.com/michels-lab/michel-s-life/pull/249",
-      "https://github.com/michels-lab/michel-s-life/pull/244"
+      "https://github.com/michels-lab/michel-s-life/pull/252"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
     "runtime_issue_state": "closed",
@@ -396,13 +432,13 @@
     "physical_owner_acceptance": false,
     "distribution_docs_commit": "bbb078ef733b09ccb7b5b5bdcde792cd86bf7612"
   },
-  "next_audit": "Exact f84afd21 run 48196164537: inspect cold/warm frame samples, native mini screenshot/session/close, Home/About, upgrade from 3.0.236; only merge and publish with all applicable gates. Android suspended.",
+  "next_audit": "Exact main 32f00faf run 48197493996: require all applicable Windows/shared gates, review native artifacts, then separate destination intent if eligible. Android suspended.",
   "active_candidate": {
-    "pr": "https://github.com/michels-lab/michel-s-life/pull/248",
-    "head": "f700af1d471586e66bdfd8db6e99b90d5b520c10",
-    "status": "published_verified",
+    "pr": "https://github.com/michels-lab/michel-s-life/pull/252",
+    "head": "32f00fafb31fa62254e924db95cd180748985aff",
+    "status": "integrated_exact_main_pending",
     "progress_percent": 53,
-    "build_run": 48188606152,
+    "build_run": 48197493996,
     "remaining": [
       "physical owner Windows installation/visual/audio/data acceptance",
       "real provider accounts and remaining integral acceptance; Android parked"
@@ -475,7 +511,8 @@
       "physical_owner_acceptance": false,
       "distribution_docs_commit": "bbb078ef733b09ccb7b5b5bdcde792cd86bf7612"
     },
-    "publisher_dependency_status": "merged"
+    "publisher_dependency_status": "merged",
+    "new_release_published": false
   },
   "owner_feedback_4b": {
     "release": "v3.0.234-android-v0.2.23",
@@ -1043,7 +1080,7 @@
       251,
       253
     ],
-    "state": "draft_exact_ci_pending",
+    "state": "integrated_exact_main_pending",
     "source_run": 48196164366,
     "native_run": 48196164537,
     "baseline": "v3.0.236",
@@ -1090,7 +1127,45 @@
     },
     "design": "308×142 logical px native dark branded, focus/break accents, clock/progress, draggable, pause/resume, open, close mini only; tray toggle/reopen, same engine/audio, no second process",
     "publication": false,
-    "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes"
+    "limitations": "exact candidate CI and native mini image review pending; no owner visual or physical data acceptance; no Android native changes",
+    "merge_sha": "1b14c075641890806f362692b66aa5b4f5e9945f",
+    "source_intent_sha": "32f00fafb31fa62254e924db95cd180748985aff",
+    "main_native_run": 48197493996,
+    "status": "integrated_exact_main_pending",
+    "pr_workflows": {
+      "success": 6,
+      "total": 6
+    },
+    "visual_artifact": 16232608920,
+    "visual_archive_sha256": "94bba7ede35aa97b58849c8dc02a78ec7a947b48f0557ab309e2c8f7cbb5b38e",
+    "upgrade_artifact": 16234167320,
+    "upgrade_archive_sha256": "7ae53a7232b345faeaf3829a1b1c20595d9795d9c11ce92bfd54f2ee0ae3107d",
+    "setup_sha256": "e51037bd7db3879d463aaa0f7b5ce6c3acd12605f28317321e0f25f88cc5c925",
+    "startup": {
+      "prior": {
+        "samples": 229,
+        "white": 50,
+        "black": 0,
+        "max_gap_ms": 118
+      },
+      "cold": {
+        "samples": 238,
+        "white": 0,
+        "black": 0,
+        "max_gap_ms": 109
+      },
+      "upgraded": {
+        "samples": 227,
+        "white": 0,
+        "black": 0,
+        "max_gap_ms": 274
+      }
+    },
+    "native_review": "Five PNGs decoded/hash verified; mini 308x142, pause/open/X visible; About identity wide/compact. Preexisting compact legal overlay persists; capture English, source Spanish labels. No physical acceptance.",
+    "upgrade": "3.0.236→3.0.237 installed; three profile files and synthetic backup preserved",
+    "public_release": "v3.0.236",
+    "new_release_published": false,
+    "physical_acceptance": false
   },
   "floating_pomodoro_candidate": {
     "sha": "dbe564a3ae408fbb089212cd7b7df5cdad263c31",
