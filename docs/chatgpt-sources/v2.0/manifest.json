@@ -1,0 +1,59 @@
+{
+  "schema": "michels-lab-chatgpt-sources-v1",
+  "project": "Michel's Life",
+  "repository": "michels-lab/michel-s-life",
+  "sources_version": "2.0",
+  "date": "2026-12-08",
+  "reference_commit": "7891cd9458545a0c60d635047cc43ad43dea4e2c",
+  "master_reference_commit": "fc878b91a817058e842e0eaf40a1530835730237",
+  "files": [
+    {
+      "name": "00_MASTER_CONTEXT.md",
+      "bytes": 6471,
+      "sha256": "3de2103e4155cc83284413c69eec454f011357e743d3fc000394cd3b9d663200",
+      "git_blob_sha": "e487df0505398efcf2b2f18c4f72cb08f2c5628e"
+    },
+    {
+      "name": "01_ARCHITECTURE.md",
+      "bytes": 9122,
+      "sha256": "fbd3c222d0c596816b71a0baed02bc2617c986ee2ee152f11bea1f76fd6ba370",
+      "git_blob_sha": "0bc6db5cd3a2de7a0ec5a804ae271a1aacaae295"
+    },
+    {
+      "name": "02_OWNER_REQUIREMENTS.md",
+      "bytes": 6957,
+      "sha256": "e16078a4d31360447e54c516e8b34fc5d786781a26a41b191ea2ac919fdc2441",
+      "git_blob_sha": "c0ef2c256ee6c652c4c629a8216638232ce96651"
+    },
+    {
+      "name": "03_GRANADA_PROTOCOL.md",
+      "bytes": 10760,
+      "sha256": "420c9141ab6e400da30d41e006f1731eac5d666da4ed0f290b77eda5d4a57c8d",
+      "git_blob_sha": "eada6de19d9ce87b55418f6e9574c5171ecbcbda"
+    },
+    {
+      "name": "04_AGENT_COORDINATION.md",
+      "bytes": 8681,
+      "sha256": "468ea2860ee3767d9d1114618185c6c04ed23c484df3298777b6a64a13b9ad0b",
+      "git_blob_sha": "56f0877993eaa560a652385a1aa66601e4c32660"
+    },
+    {
+      "name": "05_QA_AND_RELEASES.md",
+      "bytes": 11212,
+      "sha256": "8728953f6a9945ef26be371fde3a51d92615d42aa3d052ec4b72ba72ecd1ee9c",
+      "git_blob_sha": "abac822f70a7516403a2e15c8f7516bcc16243fd"
+    },
+    {
+      "name": "06_HISTORICAL_LESSONS.md",
+      "bytes": 6599,
+      "sha256": "a4e94aa59176f571bc083df6ec8472f8dae6e6c9277481c2c5b46b44590e7cab",
+      "git_blob_sha": "e3ab3e7267e63bcea77ec870bc15cd3e08ae790d"
+    },
+    {
+      "name": "07_GITHUB_NAVIGATION.md",
+      "bytes": 7821,
+      "sha256": "c510418b94fe2af6fd1313e8ebfba8f6588192725926d357efbdb81654e3a044",
+      "git_blob_sha": "48d91edaf0ba9965e43c652c3080491a644be81f"
+    }
+  ]
+}
