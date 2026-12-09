@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.237 integrated #252; final exact-main build PASS, remaining gates pending. Independent offline backup safety PR #254 drafted, CI pending. 3.0.236 public.",
+  "current_phase": "Windows 3.0.237 integrated #252; exact-main 12/15 PASS, installer built, upgrade/visual pending. Offline backup #254 preflight 15/15 PASS; converter CI pending. Public 3.0.236.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -361,20 +361,21 @@
     "offline_backup_integrity": {
       "pr": 254,
       "sha": "fb04eca5aa319d58686b4db29927eaecd15bdc66",
-      "state": "draft_ci_pending",
+      "state": "draft_partial_ci_pass",
       "regression_methods_added": 9,
       "preflight_run": 48198316433,
       "converter_run": 48198316471,
-      "real_data_used": false
+      "real_data_used": false,
+      "preflight_result": "success_15_tests"
     },
     "exact_main_observed": {
       "sha": "32f00fafb31fa62254e924db95cd180748985aff",
-      "success": 11,
+      "success": 12,
       "total": 15,
-      "pending": 4,
+      "pending": 3,
       "failed": 0,
       "native_build": "success",
-      "native_upgrade": "queued",
+      "native_upgrade": "in_progress",
       "native_visual": "queued"
     }
   },
