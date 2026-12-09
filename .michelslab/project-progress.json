@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #259: previous 49ccd496 20/20 installed upgrade/native + seven actual screenshots verified; new device-private personal audio native generations/migration/import/recovery implemented, 98 store assertions and source PASS, distribution #34 2/2 PASS. Final exact installed audio gates pending.",
+  "current_phase": "Windows 3.0.238 #259: previous 76c0e50e 20/20 installed audio/upgrade and seven actual PNGs verified; new archived sound selector, conflict preservation, verified export, and explicit EN/ES device preference recovery. Destination #34 2/2 PASS; final source/installed QA pending after C# test shadowing correction.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,21 +59,23 @@
     "total": 15,
     "source_status": "draft_exact_installed_qa_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "candidate_sha": "76c0e50e02adc05d9a982a3c5f7747505542c3c4",
+    "candidate_sha": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
     "open_source_prs": 3,
     "open_issues": 15,
-    "source_commits": 30,
-    "changed_files": 39,
-    "additions": 2816,
-    "deletions": 96,
+    "source_commits": 36,
+    "changed_files": 42,
+    "additions": 3439,
+    "deletions": 98,
     "commits_this_granada": [
-      "112ff225161b0a35ea499fc42844dfbfc375e6ba",
-      "0e70f26fc69879b20cace8b9e31b393c47c98485",
-      "290fe4310b0db47b9b0aa58f110469ffa420c6d2",
-      "76c0e50e02adc05d9a982a3c5f7747505542c3c4"
+      "644e2e5eb7a1645195de2848ff0abef44ebee9e1",
+      "7c5ef55bb29b2cd0b3d9a716f24c941f5d9d8c28",
+      "695f49932939f161365268504deed6dac817436e",
+      "36dadeb466ea23397f506b9d9a147ddb70f28e6e",
+      "1d743458d788a3e8dea81a39667899b555364cb6",
+      "ecb6c5b28252c0efeec478c27e837d2cf0b07a10"
     ],
     "issues": [
       258,
@@ -82,101 +84,133 @@
       224
     ],
     "deliverables": [
-      "Device-local immutable Focus audio identities, verified SHA-256, bounded exact offset chunks, incomplete/corrupt writes fail closed; selected alarm pointer atomically promotes verified generation and preserves old versions.",
-      "Restricted local WebView2 bridge with navigation epoch, independent data-free from cloud/shared state, no filesystem path commands; actual focus and alarm import/migration/recovery connected; existing library conflicts retained, missing only restored.",
-      "Standalone native store assertions expanded 77 to 98; real installed synthetic >256 KiB WAV legacy migration, replacement, clear IndexedDB and full-profile second process digest checks implemented. Actual new installed proof pending.",
-      "Preserve valid local alarm playback on native corruption, correct extracted import test fixture after earlier failures and add Windows rollback + playback independent negative tests; exact source validation PASS.",
-      "Distribution #34 requires new 3 audio checkpoints and second-process audio evidence; old no-audio manifest rejected, publisher/independent verifier PASS."
+      "Archived alarm sound identities, date/current labels, verified read by opaque generation+SHA, actual EN/ES UI picker and explicit confirmation, no schedule mutations.",
+      "Preserve local-only/conflicting current alarm audio before replacement; archive-only transfer does not change pointer. Reuse verified matching immutable generation, no duplicate durable files on repeated selections.",
+      "Native SaveFileDialog export independent of selected pointer; stream with exact offsets and hash readback, no browser-provided destination and never overwrite existing file.",
+      "Installed real UI cancellation/confirmation probe, exact native generation and browser digest, no duplicate files and unchanged schedules; native/JS negative cases. Intermediate C# test shadowing corrected on final head.",
+      "Device-local explicit EN/ES preference persists outside WebView2, guarded missing-only bootstrap, legacy migration without native override, new installer base invalidates old choice; installed cleanup/restart tests added.",
+      "Distribution #34 enforces five new archive/language checkpoints with exact restart schema and negative older manifests; final 2/2 workflows passed."
     ],
     "latest_ci_observed": {
-      "success": 14,
+      "success": 9,
       "total": 20,
-      "pending": 6,
+      "pending": 11,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48327512767,
-    "native_run": 48327512667,
-    "ui_run": 48327513087,
+    "source_run": 48335618987,
+    "native_run": 48335619033,
+    "ui_run": 48335619028,
     "source_validation": {
-      "status": "success",
-      "native_store_job": 148386573162,
-      "smoke_job": 148386574051,
-      "recovery_store_assertions": 98,
-      "host_build": "success"
+      "status": "pending",
+      "jobs": [
+        {
+          "id": 148415724047,
+          "name": "smoke",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148415724963,
+          "name": "windows-alarm-shell",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148415727762,
+          "name": "windows-icon-smoke",
+          "status": "completed",
+          "conclusion": "skipped"
+        }
+      ],
+      "prior_recovery_store_assertions": 98
+    },
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148415723087,
+          "name": "installed-windows / build",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
     },
     "previous_verified_head": {
-      "head": "49ccd496d1ec6caa51f2fa2b782607ba7f98186c",
+      "head": "76c0e50e02adc05d9a982a3c5f7747505542c3c4",
       "workflows": {
         "success": 20,
         "total": 20
       },
-      "source_run": 48318894910,
-      "native_run": 48318895330,
+      "source_run": 48327512767,
+      "native_run": 48327512667,
       "native_jobs": {
-        "build": 148355693370,
-        "visual": 148358242347,
-        "upgrade": 148358242219
+        "build": 148386573340,
+        "visual": 148391675172,
+        "upgrade": 148391675350
       },
       "status": "verified_previous_head",
-      "visual_artifact_id": 16294216463,
-      "visual_zip_sha256": "8f1ef15467c5129c87fe71c9e4c809ade1c307b3e46d301bb494ffeff356c67e",
-      "upgrade_artifact_id": 16294027336,
-      "upgrade_zip_sha256": "877265e129791a2f4532aa4a591928defe9f69439eaea6ba7eb8eeef01e88716",
-      "setup_sha256": "34b3e7a1944ecc56b3911516a95f370eef37d1c0307e53088c8122d8204e9c4f",
-      "installed_executable_sha256": "f713eb147687297de003ba02fc06bb5a983bf4ecc79b848de1cb3a6ff331c202",
+      "visual_artifact_id": 16297772510,
+      "visual_zip_sha256": "615d19e83a54e03d26e02525449f34463e1ed168be271c4a0b4c298a6d944338",
+      "upgrade_artifact_id": 16297792672,
+      "upgrade_zip_sha256": "cc8268d436e30dad1a1b5949bd5dde65573e7ea020dbe43b994dc5b3574cbf60",
+      "setup_sha256": "6096df261eaacfe886983e9e5b8274bd893fdd85bb62341bf69ce0b0f7e5bc03",
+      "installed_executable_sha256": "ad9de5e1239bb7686967a4045521abb1f2b0afd0a39e192f22e6ed6374599e10",
       "actual_pngs_hash_verified": 7,
-      "actual_visual_review": "Inspected downloaded real 4 WebView2 renders + startup brand + mini timer + completion notice; wide 1484x911 compact 1184x761; no blank content; English synthetic fixture, not owner visual acceptance.",
+      "actual_visual_review": "Downloaded both ZIPs, decoded and inspected actual 4 WebView2 renders + startup brand + mini timer + completion notice; wide 1484x911 compact 1184x761; English synthetic fixture, not owner visual acceptance.",
       "full_profile_restart": {
-        "first_pid": 3464,
-        "second_pid": 8240,
+        "first_pid": 5392,
+        "second_pid": 7768,
         "removed": true,
-        "recreated": true
+        "recreated": true,
+        "audio": "PASS"
       },
       "upgrade": "PASS from actual pinned public 3.0.237 Setup; profile files verified=3, backup survives upgrade and uninstall; candidate setup digest matches visual manifest.",
-      "limit": "Prior SHA only; new audio functionality not certified."
+      "limit": "Prior SHA only; new archive picker and device language not certified."
     },
     "intermediate_failures": {
-      "head": "0e70f26fc69879b20cace8b9e31b393c47c98485",
-      "runs": [
-        48326793055,
-        48326793099,
-        48326793034
+      "heads": [
+        "36dadeb466ea23397f506b9d9a147ddb70f28e6e",
+        "1d743458d788a3e8dea81a39667899b555364cb6"
       ],
-      "reason": "Extracted 17 MiB alarm import controller fixture still supplied storedCustomBlob, new controller required readCustomBlob and deviceAudioTask. Exact final source validation and Chapter/alarms regression passed after fixture and local playback protection correction.",
-      "fixed_by": "76c0e50e02adc05d9a982a3c5f7747505542c3c4"
+      "runs": [
+        48333636689,
+        48335285991
+      ],
+      "reason": "Native C# regression test declared archived inside outer scope already containing archived (CS0136). Smoke passed in both intermediate runs. Renamed both inner locals and references in ecb6c5b2; final exact rerun required.",
+      "fixed_by": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10"
     },
-    "base_observed": "c3455e57d151b2c427831b0066447479dcd20b4b",
-    "base_note": "Latest main only four ledger/documentation paths since merge base; no product code overlap. No CI reset for ledger-only merge.",
+    "base_observed": "208ca96484f346c5f1ff213bc9dd1a437ee1dac1",
+    "base_note": "Latest main only four ledger/documentation paths since merge base; no product overlap. No CI reset for ledger-only merge.",
     "remaining": [
-      "Final exact installed build, native WAV import/migration/recovery after IndexedDB clear and full-profile second process, upgrade and visual artifacts; do not transfer 49ccd496 evidence to new SHA.",
-      "Production board restoration confirmation, physical Windows/CCleaner version/options, real providers and owner acceptance remain unverified.",
-      "Prior alarm audio generations preserved on disk but not yet selectable in native recovery UI. Whole-file browser Blob restore uses memory; large-library/actual storage stress not verified. Local playback remains available when native backup fails.",
-      "Other device-only preferences and independent authoritative state, crash-loss window remain unresolved. No release intent; Android suspended."
+      "Final exact source and hosted installed QA, including actual archive picker cancel/confirm, schedule invariance, language override after cleanup/restart, update from stable, exact visual artifacts. Do not promote earlier SHA evidence.",
+      "Actual native export SaveFileDialog automation is not implemented; standalone export bytes, stale digest and no-overwrite regression added. A corrupt selected pointer remains fail-closed for restore; export available independent of pointer.",
+      "Other device-only preferences (beyond explicit language choice), same-metadata divergent audio detected only at explicit replacement, large-library memory stress and authoritative persistence/crash-loss window remain unresolved. Production board restore confirmation, physical CCleaner, real providers and owner acceptance pending.",
+      "Destination #34 final exact 2/2 PASS; no publication intent. Source remains draft, Android suspended."
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false,
-    "claims": "Exclusive canonical source claim. Destination dependency checked for conflicts; no separate tracked destination audio/recovery task. No local Windows or external agents.",
+    "claims": "Exclusive canonical source claim. Destination dependency checked for conflicts; no separate tracked destination audio/language recovery task. No local Windows or external agents. No analyst/Claude log found in exact tree at intake.",
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "4b9bdd1f6ab7ded2f1c9f68ad135435c1eee1207",
+      "head": "5a17fbc03ec9f1160b09193a3ddc83530ead2384",
       "status": "draft_ci_verified_no_release_intent",
       "workflows": {
         "success": 2,
         "total": 2
       },
-      "preflight_run": 48327614786,
-      "independent_verifier_run": 48327614766,
-      "preflight_test_executions": 86,
+      "preflight_run": 48335445934,
+      "independent_verifier_run": 48335445892,
+      "preflight_test_executions": 88,
       "independent_test_executions": 24,
       "publication_intent": false,
       "new_release_published": false,
       "commits_this_granada": [
-        "4b9bdd1f6ab7ded2f1c9f68ad135435c1eee1207"
+        "e60a75eebfd100a4983a003200fa84920029efd8",
+        "5a17fbc03ec9f1160b09193a3ddc83530ead2384"
       ]
     }
   },
-  "note": "53%=8/15 integral acceptance milestones; previous installed proof and candidate-only audio implementation do not promote milestones. Windows stable 3.0.237, Android preserved.",
+  "note": "53%=8/15 integral acceptance milestones; previous installed proof and candidate-only archive/language implementation do not promote milestones. Windows stable 3.0.237, Android preserved.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
@@ -285,43 +319,44 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Final exact installed build, native WAV import/migration/recovery after IndexedDB clear and full-profile second process, upgrade and visual artifacts; do not transfer 49ccd496 evidence to new SHA.",
+  "next_audit": "Final exact source and hosted installed QA, including actual archive picker cancel/confirm, schedule invariance, language override after cleanup/restart, update from stable, exact visual artifacts. Do not promote earlier SHA evidence.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/259",
-    "head": "76c0e50e02adc05d9a982a3c5f7747505542c3c4",
+    "head": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
     "status": "draft_exact_installed_qa_pending",
     "progress_percent": 53,
-    "build_run": 48327512667,
+    "build_run": 48335619033,
     "remaining": [
-      "Final exact installed build, native WAV import/migration/recovery after IndexedDB clear and full-profile second process, upgrade and visual artifacts; do not transfer 49ccd496 evidence to new SHA.",
-      "Production board restoration confirmation, physical Windows/CCleaner version/options, real providers and owner acceptance remain unverified.",
-      "Prior alarm audio generations preserved on disk but not yet selectable in native recovery UI. Whole-file browser Blob restore uses memory; large-library/actual storage stress not verified. Local playback remains available when native backup fails.",
-      "Other device-only preferences and independent authoritative state, crash-loss window remain unresolved. No release intent; Android suspended."
+      "Final exact source and hosted installed QA, including actual archive picker cancel/confirm, schedule invariance, language override after cleanup/restart, update from stable, exact visual artifacts. Do not promote earlier SHA evidence.",
+      "Actual native export SaveFileDialog automation is not implemented; standalone export bytes, stale digest and no-overwrite regression added. A corrupt selected pointer remains fail-closed for restore; export available independent of pointer.",
+      "Other device-only preferences (beyond explicit language choice), same-metadata divergent audio detected only at explicit replacement, large-library memory stress and authoritative persistence/crash-loss window remain unresolved. Production board restore confirmation, physical CCleaner, real providers and owner acceptance pending.",
+      "Destination #34 final exact 2/2 PASS; no publication intent. Source remains draft, Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 14,
+      "success": 9,
       "total": 20,
-      "pending": 6,
+      "pending": 11,
       "failed": 0,
       "cancelled": 0
     },
     "new_release_published": false,
     "destination_candidate": {
       "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
-      "head": "4b9bdd1f6ab7ded2f1c9f68ad135435c1eee1207",
+      "head": "5a17fbc03ec9f1160b09193a3ddc83530ead2384",
       "status": "draft_ci_verified_no_release_intent",
       "workflows": {
         "success": 2,
         "total": 2
       },
-      "preflight_run": 48327614786,
-      "independent_verifier_run": 48327614766,
-      "preflight_test_executions": 86,
+      "preflight_run": 48335445934,
+      "independent_verifier_run": 48335445892,
+      "preflight_test_executions": 88,
       "independent_test_executions": 24,
       "publication_intent": false,
       "new_release_published": false,
       "commits_this_granada": [
-        "4b9bdd1f6ab7ded2f1c9f68ad135435c1eee1207"
+        "e60a75eebfd100a4983a003200fa84920029efd8",
+        "5a17fbc03ec9f1160b09193a3ddc83530ead2384"
       ]
     },
     "previous_exact_installed_evidence": {
@@ -362,7 +397,6 @@
       "failure": "native-recovery-storage-clean: InvalidDataException: Recovery copy unavailable; no three recovery checkpoints accepted",
       "visual_checks_passed": 9
     },
-    "recovery_store_assertions": 98,
     "prior_diagnostic": {
       "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
       "workflows": {
@@ -393,42 +427,70 @@
       "limit": "Before semantic boot guard; not proof of final installed restart"
     },
     "source_validation": {
-      "status": "success",
-      "native_store_job": 148386573162,
-      "smoke_job": 148386574051,
-      "recovery_store_assertions": 98,
-      "host_build": "success"
+      "status": "pending",
+      "jobs": [
+        {
+          "id": 148415724047,
+          "name": "smoke",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148415724963,
+          "name": "windows-alarm-shell",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148415727762,
+          "name": "windows-icon-smoke",
+          "status": "completed",
+          "conclusion": "skipped"
+        }
+      ],
+      "prior_recovery_store_assertions": 98
     },
     "previous_verified_head": {
-      "head": "49ccd496d1ec6caa51f2fa2b782607ba7f98186c",
+      "head": "76c0e50e02adc05d9a982a3c5f7747505542c3c4",
       "workflows": {
         "success": 20,
         "total": 20
       },
-      "source_run": 48318894910,
-      "native_run": 48318895330,
+      "source_run": 48327512767,
+      "native_run": 48327512667,
       "native_jobs": {
-        "build": 148355693370,
-        "visual": 148358242347,
-        "upgrade": 148358242219
+        "build": 148386573340,
+        "visual": 148391675172,
+        "upgrade": 148391675350
       },
       "status": "verified_previous_head",
-      "visual_artifact_id": 16294216463,
-      "visual_zip_sha256": "8f1ef15467c5129c87fe71c9e4c809ade1c307b3e46d301bb494ffeff356c67e",
-      "upgrade_artifact_id": 16294027336,
-      "upgrade_zip_sha256": "877265e129791a2f4532aa4a591928defe9f69439eaea6ba7eb8eeef01e88716",
-      "setup_sha256": "34b3e7a1944ecc56b3911516a95f370eef37d1c0307e53088c8122d8204e9c4f",
-      "installed_executable_sha256": "f713eb147687297de003ba02fc06bb5a983bf4ecc79b848de1cb3a6ff331c202",
+      "visual_artifact_id": 16297772510,
+      "visual_zip_sha256": "615d19e83a54e03d26e02525449f34463e1ed168be271c4a0b4c298a6d944338",
+      "upgrade_artifact_id": 16297792672,
+      "upgrade_zip_sha256": "cc8268d436e30dad1a1b5949bd5dde65573e7ea020dbe43b994dc5b3574cbf60",
+      "setup_sha256": "6096df261eaacfe886983e9e5b8274bd893fdd85bb62341bf69ce0b0f7e5bc03",
+      "installed_executable_sha256": "ad9de5e1239bb7686967a4045521abb1f2b0afd0a39e192f22e6ed6374599e10",
       "actual_pngs_hash_verified": 7,
-      "actual_visual_review": "Inspected downloaded real 4 WebView2 renders + startup brand + mini timer + completion notice; wide 1484x911 compact 1184x761; no blank content; English synthetic fixture, not owner visual acceptance.",
+      "actual_visual_review": "Downloaded both ZIPs, decoded and inspected actual 4 WebView2 renders + startup brand + mini timer + completion notice; wide 1484x911 compact 1184x761; English synthetic fixture, not owner visual acceptance.",
       "full_profile_restart": {
-        "first_pid": 3464,
-        "second_pid": 8240,
+        "first_pid": 5392,
+        "second_pid": 7768,
         "removed": true,
-        "recreated": true
+        "recreated": true,
+        "audio": "PASS"
       },
       "upgrade": "PASS from actual pinned public 3.0.237 Setup; profile files verified=3, backup survives upgrade and uninstall; candidate setup digest matches visual manifest.",
-      "limit": "Prior SHA only; new audio functionality not certified."
+      "limit": "Prior SHA only; new archive picker and device language not certified."
+    },
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148415723087,
+          "name": "installed-windows / build",
+          "status": "in_progress",
+          "conclusion": null
+        }
+      ]
     }
   },
   "owner_feedback_4b": {
@@ -2722,6 +2784,131 @@
       "new_release_published": false,
       "commits_this_granada": [
         "cb16335b3a0ad74c9b56a4c3830d0dd3ae61cc1c"
+      ]
+    }
+  },
+  "previous_granada_device_audio_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_installed_qa_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/259",
+    "candidate_sha": "76c0e50e02adc05d9a982a3c5f7747505542c3c4",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 3,
+    "open_issues": 15,
+    "source_commits": 30,
+    "changed_files": 39,
+    "additions": 2816,
+    "deletions": 96,
+    "commits_this_granada": [
+      "112ff225161b0a35ea499fc42844dfbfc375e6ba",
+      "0e70f26fc69879b20cace8b9e31b393c47c98485",
+      "290fe4310b0db47b9b0aa58f110469ffa420c6d2",
+      "76c0e50e02adc05d9a982a3c5f7747505542c3c4"
+    ],
+    "issues": [
+      258,
+      251,
+      253,
+      224
+    ],
+    "deliverables": [
+      "Device-local immutable Focus audio identities, verified SHA-256, bounded exact offset chunks, incomplete/corrupt writes fail closed; selected alarm pointer atomically promotes verified generation and preserves old versions.",
+      "Restricted local WebView2 bridge with navigation epoch, independent data-free from cloud/shared state, no filesystem path commands; actual focus and alarm import/migration/recovery connected; existing library conflicts retained, missing only restored.",
+      "Standalone native store assertions expanded 77 to 98; real installed synthetic >256 KiB WAV legacy migration, replacement, clear IndexedDB and full-profile second process digest checks implemented. Actual new installed proof pending.",
+      "Preserve valid local alarm playback on native corruption, correct extracted import test fixture after earlier failures and add Windows rollback + playback independent negative tests; exact source validation PASS.",
+      "Distribution #34 requires new 3 audio checkpoints and second-process audio evidence; old no-audio manifest rejected, publisher/independent verifier PASS."
+    ],
+    "latest_ci_observed": {
+      "success": 14,
+      "total": 20,
+      "pending": 6,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48327512767,
+    "native_run": 48327512667,
+    "ui_run": 48327513087,
+    "source_validation": {
+      "status": "success",
+      "native_store_job": 148386573162,
+      "smoke_job": 148386574051,
+      "recovery_store_assertions": 98,
+      "host_build": "success"
+    },
+    "previous_verified_head": {
+      "head": "49ccd496d1ec6caa51f2fa2b782607ba7f98186c",
+      "workflows": {
+        "success": 20,
+        "total": 20
+      },
+      "source_run": 48318894910,
+      "native_run": 48318895330,
+      "native_jobs": {
+        "build": 148355693370,
+        "visual": 148358242347,
+        "upgrade": 148358242219
+      },
+      "status": "verified_previous_head",
+      "visual_artifact_id": 16294216463,
+      "visual_zip_sha256": "8f1ef15467c5129c87fe71c9e4c809ade1c307b3e46d301bb494ffeff356c67e",
+      "upgrade_artifact_id": 16294027336,
+      "upgrade_zip_sha256": "877265e129791a2f4532aa4a591928defe9f69439eaea6ba7eb8eeef01e88716",
+      "setup_sha256": "34b3e7a1944ecc56b3911516a95f370eef37d1c0307e53088c8122d8204e9c4f",
+      "installed_executable_sha256": "f713eb147687297de003ba02fc06bb5a983bf4ecc79b848de1cb3a6ff331c202",
+      "actual_pngs_hash_verified": 7,
+      "actual_visual_review": "Inspected downloaded real 4 WebView2 renders + startup brand + mini timer + completion notice; wide 1484x911 compact 1184x761; no blank content; English synthetic fixture, not owner visual acceptance.",
+      "full_profile_restart": {
+        "first_pid": 3464,
+        "second_pid": 8240,
+        "removed": true,
+        "recreated": true
+      },
+      "upgrade": "PASS from actual pinned public 3.0.237 Setup; profile files verified=3, backup survives upgrade and uninstall; candidate setup digest matches visual manifest.",
+      "limit": "Prior SHA only; new audio functionality not certified."
+    },
+    "intermediate_failures": {
+      "head": "0e70f26fc69879b20cace8b9e31b393c47c98485",
+      "runs": [
+        48326793055,
+        48326793099,
+        48326793034
+      ],
+      "reason": "Extracted 17 MiB alarm import controller fixture still supplied storedCustomBlob, new controller required readCustomBlob and deviceAudioTask. Exact final source validation and Chapter/alarms regression passed after fixture and local playback protection correction.",
+      "fixed_by": "76c0e50e02adc05d9a982a3c5f7747505542c3c4"
+    },
+    "base_observed": "c3455e57d151b2c427831b0066447479dcd20b4b",
+    "base_note": "Latest main only four ledger/documentation paths since merge base; no product code overlap. No CI reset for ledger-only merge.",
+    "remaining": [
+      "Final exact installed build, native WAV import/migration/recovery after IndexedDB clear and full-profile second process, upgrade and visual artifacts; do not transfer 49ccd496 evidence to new SHA.",
+      "Production board restoration confirmation, physical Windows/CCleaner version/options, real providers and owner acceptance remain unverified.",
+      "Prior alarm audio generations preserved on disk but not yet selectable in native recovery UI. Whole-file browser Blob restore uses memory; large-library/actual storage stress not verified. Local playback remains available when native backup fails.",
+      "Other device-only preferences and independent authoritative state, crash-loss window remain unresolved. No release intent; Android suspended."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Exclusive canonical source claim. Destination dependency checked for conflicts; no separate tracked destination audio/recovery task. No local Windows or external agents.",
+    "destination_candidate": {
+      "pr": "https://github.com/michels-lab/michel-s-life-releases/pull/34",
+      "head": "4b9bdd1f6ab7ded2f1c9f68ad135435c1eee1207",
+      "status": "draft_ci_verified_no_release_intent",
+      "workflows": {
+        "success": 2,
+        "total": 2
+      },
+      "preflight_run": 48327614786,
+      "independent_verifier_run": 48327614766,
+      "preflight_test_executions": 86,
+      "independent_test_executions": 24,
+      "publication_intent": false,
+      "new_release_published": false,
+      "commits_this_granada": [
+        "4b9bdd1f6ab7ded2f1c9f68ad135435c1eee1207"
       ]
     }
   }
