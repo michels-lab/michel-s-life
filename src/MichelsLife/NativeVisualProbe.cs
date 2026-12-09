@@ -174,12 +174,32 @@ internal static class NativeVisualProbe
             return true;})()
             """))throw new InvalidOperationException("Could not create synthetic recovery fixture.");
         using var checkpoint=new NativeDurableCheckpoint(web,store,_=>{});
-        await checkpoint.FlushAsync();
-        Verify((await store.ReadAsync("guest",false)).Json,137);
+        async Task CaptureFixture(int xp,bool previousExpected)
+        {
+            // Confirm the real canonical state has been persisted and eligible
+            // before flushing. No direct store write or test-only bypass.
+            await AwaitCaptureReady();
+            var raw=await core.ExecuteScriptAsync(NativeDurableCheckpoint.ReadScript);
+            using var snapshot=JsonDocument.Parse(raw);
+            var r=snapshot.RootElement;
+            if(r.ValueKind!=JsonValueKind.Object||r.GetProperty("scope").GetString()!="guest"||
+                !r.GetProperty("meaningful").GetBoolean())
+                throw new InvalidOperationException("Recovery fixture did not reach eligible guest capture.");
+            Verify(r.GetProperty("backup").GetRawText(),xp);
+            await checkpoint.FlushAsync();
+            if(!store.Exists("guest")||checkpoint.LastCaptureOutcome is not ("saved" or "unchanged"))
+                throw new InvalidOperationException("Native checkpoint flush: "+checkpoint.LastCaptureOutcome);
+            Verify((await store.ReadAsync("guest",false)).Json,xp);
+            if(previousExpected)
+            {
+                if(!store.ListCopies("guest").Any(c=>c.Archive is null&&c.Previous))
+                    throw new InvalidOperationException("Native checkpoint previous generation missing: "+checkpoint.LastCaptureOutcome);
+                Verify((await store.ReadAsync("guest",true)).Json,137);
+            }
+        }
+        await CaptureFixture(137,false);
         if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
-        await checkpoint.FlushAsync();
-        Verify((await store.ReadAsync("guest",false)).Json,138);
-        Verify((await store.ReadAsync("guest",true)).Json,137);
+        await CaptureFixture(138,true);
         checks.Add("native-recovery-two-verified-generations");
         string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
         // Unload the app first so no page timer can repopulate cleared storage.

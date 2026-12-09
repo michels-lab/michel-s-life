@@ -16,6 +16,21 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private ulong? _navigationId;
     private long _documentEpoch;
     private bool _selecting;
+    // Fixed diagnostic categories only: never include a board, path, ID or arbitrary exception message.
+    internal string LastCaptureOutcome {get;private set;}="not-run";
+    private static string FailureCode(Exception ex)=>ex switch
+    {
+        InvalidDataException e when e.Message=="Unsafe recovery field"=>"unsafe-field",
+        InvalidDataException e when e.Message=="Conflicting recovery boards"=>"conflicting-board",
+        InvalidDataException e when e.Message=="Invalid recovery mission identity"=>"invalid-mission-identity",
+        InvalidDataException e when e.Message=="Nonshareable recovery storage"=>"storage-policy",
+        InvalidDataException e when e.Message=="Invalid recovery XP"=>"invalid-xp",
+        InvalidDataException=>"invalid-data",
+        JsonException=>"invalid-json",
+        UnauthorizedAccessException=>"access-denied",
+        IOException=>"io-failed",
+        _=>"capture-failed"
+    };
     // The boot flag is set BEFORE app scripts initialize default state; it is
     // not based on a later empty/default board which can hide profile loss.
     internal const string BootScript="""
@@ -88,15 +103,18 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     }
     private async Task CaptureCoreAsync()
     {
-        if(_disposed||_busy||_selecting||_navigationId.HasValue||!Local())return;
+        if(_disposed||_busy||_selecting||_navigationId.HasValue||!Local())
+        {LastCaptureOutcome="not-ready";return;}
+        LastCaptureOutcome="reading";
         long epoch=_documentEpoch;
         _busy=true;_scope=null;
         try
         {
             var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return;
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)
+            {LastCaptureOutcome="navigation-or-size";return;}
             using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
-            if(r.ValueKind!=JsonValueKind.Object)return;
+            if(r.ValueKind!=JsonValueKind.Object){LastCaptureOutcome="no-eligible-snapshot";return;}
             string scope=r.GetProperty("scope").GetString()??"";
             _=WindowsRecoveryStore.Scope(scope);_scope=scope;
             if(!_bootChecked)
@@ -107,12 +125,14 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 _bootChecked=true;
                 _timer.Interval=15000;
             }
-            if(_store.ReviewPending(scope)){Warn("review");return;}
-            if(_review||!r.GetProperty("meaningful").GetBoolean())return;
-            await _store.SaveAsync(scope,r.GetProperty("backup").GetRawText());
+            if(_store.ReviewPending(scope)){LastCaptureOutcome="review-pending";Warn("review");return;}
+            if(_review||!r.GetProperty("meaningful").GetBoolean())
+            {LastCaptureOutcome=_review?"review-held":"empty-board";return;}
+            bool saved=await _store.SaveAsync(scope,r.GetProperty("backup").GetRawText());
+            LastCaptureOutcome=saved?"saved":_store.ReviewPending(scope)?"review-pending":"unchanged";
             _warningCode=null;
         }
-        catch{Warn("failed");}
+        catch(Exception ex){LastCaptureOutcome=FailureCode(ex);Warn("failed");}
         finally{_busy=false;}
     }
     internal async Task OpenCopiesAsync(Form owner)
