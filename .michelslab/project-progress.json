@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238: #259/#262 and distribution #34/#37 merged; exact #262 6/6, native 42/42, upgrade 7/7, seven PNGs checked; exact main gate and applicable P0 holds remain.",
+  "current_phase": "Windows 3.0.238 #263 account-safe recovery, first two verified copies and preference-only reviewed resume; expanded installed domain proof pending. Destination #38 merged 2/2; stable 3.0.237 unchanged.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -45,7 +45,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/250",
     "https://github.com/michels-lab/michel-s-life/pull/257",
     "https://github.com/michels-lab/michel-s-life/pull/259",
-    "https://github.com/michels-lab/michel-s-life/pull/262"
+    "https://github.com/michels-lab/michel-s-life/pull/262",
+    "https://github.com/michels-lab/michel-s-life/pull/263"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -58,169 +59,75 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "merged_exact_pr_installed_verified",
-    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/262",
-    "candidate_sha": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+    "source_status": "draft_source_verified_native_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "candidate_sha": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
-    "open_source_prs": 2,
-    "open_issues": 15,
-    "source_commits": 1,
-    "changed_files": 9,
-    "additions": 212,
-    "deletions": 31,
+    "source_commits": 2,
+    "changed_files": 15,
+    "additions": 342,
+    "deletions": 44,
     "commits_this_granada": [
-      "3a8cef303ac1fe8c770729bb31b948073f268163",
-      "94e8126cc44607a8ca48d3922206104bdca7367c",
-      "95ba30bdf3362a45d2ee9b80e95297d67d572841",
-      "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
-      "e1ec57ae4df30cd7a7eea91136398ff7f0736b18",
-      "3f682063b7e379be20e82fcf7b602e7865930b40"
+      "a167360563d577b97cc9140eb874bcebd9efcf48",
+      "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
+      "c9ad6825652a86f074e422c6b404d76bc067d6a9",
+      "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6"
     ],
     "issues": [
-      258,
-      251,
-      253,
-      224
+      258
     ],
-    "integrated_prior": {
-      "head": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
-      "pr": 259,
-      "merge_sha": "3a8cef303ac1fe8c770729bb31b948073f268163",
-      "workflows": {
-        "success": 20,
-        "total": 20
-      },
-      "native_run": 48367212059,
-      "build_job": 148529309371,
-      "visual_job": 148532695445,
-      "upgrade_job": 148532695259,
-      "native_checks": 39,
-      "upgrade_checks": 7,
-      "pngs_verified": 7,
-      "visual_artifact": 16315183392,
-      "visual_zip_sha256": "ba41977f89f14c1e1e085f305d83634aaf15a08d447a6e1739b48c21fd2fab2e",
-      "upgrade_artifact": 16313919612,
-      "upgrade_zip_sha256": "c7ddf1c07a96a2b840da4fe5fa2616126ee2fb099ce632402a2b4cff49335910",
-      "receipt": "https://github.com/michels-lab/michel-s-life/pull/259#issuecomment-7560934993",
-      "merge_delta": "only four progress/log docs; actual source unchanged from tested candidate"
+    "deliverables": [
+      "Reproduced legacy cross-board mission deletion and carry dismissal, and misclassification of projects-only board using real JS source functions; new behavior 0 purges, no inherited dismissal, project recognized. Canonical scoped state; old global keys preserved but not applied without ownership.",
+      "Seed dual verified board/alarm copies on first save; heal missing second copy without rotating latest or overwriting valid survivor.",
+      "Preference-only reviewed resume with verified same-scope lineage and second live read; recognize Projects/Story/Focus/Inbox/decisions and deletion history.",
+      "Native synthetic profile-loss proof for preference-only actual dialogs, two first copies, project, Story, habit and Focus domains; destination requires these three checkpoints and rejects old manifests.",
+      "Source CI scope repaired for exact Windows branch; no Android implementation, no real user data."
+    ],
+    "latest_ci_observed": {
+      "success": 13,
+      "total": 17,
+      "pending": 4,
+      "failed": 0,
+      "cancelled": 0
     },
+    "source_run": 48377733083,
+    "native_run": 48377733496,
+    "ui_run": 48377732853,
     "destination_candidate": {
-      "pr": 37,
-      "head": "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
-      "merge_sha": "e1ec57ae4df30cd7a7eea91136398ff7f0736b18",
-      "preflight_run": 48372696471,
-      "independent_verifier_run": 48372696524,
+      "pr": 38,
+      "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
+      "merge_sha": "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6",
+      "preflight_run": 48377927709,
+      "independent_verifier_run": 48377927645,
       "workflows": {
         "success": 2,
         "total": 2,
         "pending": 0,
         "failed": 0
       },
-      "status": "merged_gate_exact_pr_native_verified",
-      "previous": {
-        "pr": 34,
-        "head": "19428f418a13560d76d2b213ed43054af472fca1",
-        "merge_sha": "94e8126cc44607a8ca48d3922206104bdca7367c",
-        "workflows": {
-          "success": 2,
-          "total": 2
-        },
-        "runs": [
-          48367765930,
-          48367765973
-        ]
-      },
+      "status": "merged_gate_source_native_pending",
       "publication_intent": false,
       "new_release_published": false
     },
-    "deliverables": [
-      "Integrated #259 exact 20/20 plus installed build/visual/upgrade 3/3, 39 native/7 upgrade checks and seven verified PNGs; preserved documentation-only main changes.",
-      "Board recovery selector compact 2-row layout, no overwrite prompt, explicit selection; actual hosted selector and frontend confirmation through production host restore point writer; scoped synthetic single request, verify written bytes and canceled state/copies.",
-      "Production restore point exclusive write and final readback, resume and exit warning default No; executable native probe drives No/Yes on real dialogs. Exit helper does not actually terminate process; second process restore remains direct synthetic.",
-      "Integrated #34 and #37 exact 2/2 each; require three new specific recovery checks, reject earlier all-green manifest and missing checkpoints; legacy releases unchanged."
-    ],
-    "latest_ci_observed": {
-      "success": 6,
-      "total": 6,
-      "pending": 0,
-      "failed": 0,
-      "cancelled": 0
-    },
-    "source_run": 48372459263,
-    "native_run": 48372459456,
-    "ui_run": 48372459280,
-    "source_validation": {
-      "status": "success"
-    },
-    "native_validation": {
-      "jobs": [
-        {
-          "id": 148548085419,
-          "name": "installed-windows / build",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148551126694,
-          "name": "installed-windows / native-visual",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148551126706,
-          "name": "installed-windows / upgrade-existing-install",
-          "status": "completed",
-          "conclusion": "success"
-        }
-      ]
-    },
     "remaining": [
-      "Exact main Windows source validation; source intent only, no destination publication.",
-      "P0 #258 remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, and real accounts/providers remain unverified. No guarantee of drive loss or all-copy deletion. Owner visual acceptance separate."
+      "Exact #263 installed build, native visual/profile-loss proof and in-place upgrade; inspect artifacts and exact main before publication. Do not transfer previous results.",
+      "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
     ],
     "private_data_used": false,
-    "physical_owner_acceptance": false,
-    "claims": "Exclusive source/destination; no independent reviewer or live PC. Current exact GitHub CI observed.",
-    "exact_installed_evidence": {
-      "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
-      "merge_sha": "3f682063b7e379be20e82fcf7b602e7865930b40",
-      "workflows": {
-        "success": 6,
-        "total": 6,
-        "pending": 0,
-        "failed": 0,
-        "cancelled": 0
-      },
-      "native_run": 48372459456,
-      "build_job": 148548085419,
-      "visual_job": 148551126694,
-      "upgrade_job": 148551126706,
-      "native_checks": 42,
-      "upgrade_checks": 7,
-      "pngs_verified": 7,
-      "visual_artifact": 16318598329,
-      "visual_zip_sha256": "03aa273fc701f6fb43f47f4365dab8271559ba7ffe2820ada8ab2f75b01d1d89",
-      "upgrade_artifact": 16316499135,
-      "upgrade_zip_sha256": "d70cdc7f76f896be1d886e6c4fac480b0d914674abd30cc24736dc6ef1b51b7b",
-      "setup_sha256": "3f51bc56972cf74968db641e4258ed871b15cdaf3bd8f12548e07eacacb60f71",
-      "installed_executable_sha256": "1b8a96bf684af2a14b3b77d8f108036dca58efefac7768ea94733de8c2c86276",
-      "merge_delta": "five documentation/progress files only",
-      "status": "merged_exact_pr_installed_verified",
-      "physical_owner_acceptance": false
-    }
+    "physical_owner_acceptance": false
   },
-  "note": "53%=8/15 integral milestones; exact #262 installed evidence independently checked and merged; no public release or Android change.",
+  "note": "53%=8/15 integral milestones; current candidate not merged/installed-verified; no public release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "merged_exact_pr_installed_verified",
+    "status": "draft_source_verified_native_pending",
     "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/262"
+      "https://github.com/michels-lab/michel-s-life/pull/263"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
     "runtime_issue_state": "closed",
@@ -320,79 +227,67 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Exact #262 source 95ba30bd: finish 48372459456 actual installer/visual/upgrade; review new real board restore safety-point and exit/resume modal checkpoints and inspect ZIP/PNG/upgrade hashes. Source 48372459263 and two other workflows passed; do not transfer prior PASS.",
+  "next_audit": "Exact #263 installed build, native visual/profile-loss proof and in-place upgrade; inspect artifacts and exact main before publication. Do not transfer previous results.",
   "active_candidate": {
-    "pr": "https://github.com/michels-lab/michel-s-life/pull/262",
-    "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
-    "status": "merged_exact_pr_installed_verified",
+    "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "head": "6596a92b70d88a7f0d0dbaef30b1e586114bf537",
+    "status": "draft_source_verified_native_pending",
     "progress_percent": 53,
-    "build_run": 48372459456,
+    "build_run": 48377733496,
     "remaining": [
-      "Exact main Windows source validation; source intent only, no destination publication.",
-      "P0 #258 remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, and real accounts/providers remain unverified. No guarantee of drive loss or all-copy deletion. Owner visual acceptance separate."
+      "Exact #263 installed build, native visual/profile-loss proof and in-place upgrade; inspect artifacts and exact main before publication. Do not transfer previous results.",
+      "P0 #258: inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open. Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 6,
-      "total": 6,
-      "pending": 0,
+      "success": 13,
+      "total": 17,
+      "pending": 4,
       "failed": 0,
       "cancelled": 0
     },
     "new_release_published": false,
     "destination_candidate": {
-      "pr": 37,
-      "head": "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
-      "merge_sha": "e1ec57ae4df30cd7a7eea91136398ff7f0736b18",
-      "preflight_run": 48372696471,
-      "independent_verifier_run": 48372696524,
+      "pr": 38,
+      "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
+      "merge_sha": "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6",
+      "preflight_run": 48377927709,
+      "independent_verifier_run": 48377927645,
       "workflows": {
         "success": 2,
         "total": 2,
         "pending": 0,
         "failed": 0
       },
-      "status": "merged_gate_exact_pr_native_verified",
-      "previous": {
-        "pr": 34,
-        "head": "19428f418a13560d76d2b213ed43054af472fca1",
-        "merge_sha": "94e8126cc44607a8ca48d3922206104bdca7367c",
-        "workflows": {
-          "success": 2,
-          "total": 2
-        },
-        "runs": [
-          48367765930,
-          48367765973
-        ]
-      },
+      "status": "merged_gate_source_native_pending",
       "publication_intent": false,
       "new_release_published": false
     },
     "previous_exact_installed_evidence": {
-      "head": "ecb6c5b28252c0efeec478c27e837d2cf0b07a10",
+      "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+      "merge_sha": "3f682063b7e379be20e82fcf7b602e7865930b40",
       "workflows": {
-        "success": 19,
-        "total": 20,
-        "failed": 1
+        "success": 6,
+        "total": 6,
+        "pending": 0,
+        "failed": 0,
+        "cancelled": 0
       },
-      "native_run": 48335619033,
-      "build_job": 148415723087,
-      "upgrade_job": 148419125919,
-      "native_visual_job": 148419126270,
-      "build": "success",
-      "upgrade": "success",
-      "visual": "failure",
-      "failure": "native-recovery-storage-clean: Archive selection changed unexpectedly or duplicated generations",
-      "artifact": 16301356221,
-      "startup": {
-        "samples": 220,
-        "white": 0,
-        "black": 0,
-        "content": 39,
-        "max_gap_ms": 188
-      },
-      "captures": 4,
-      "limit": "Log proves failure and four captures, not completed visual review or root cause. Stale success race and metadata-based promotion are concrete source defects; exact installed correction unverified."
+      "native_run": 48372459456,
+      "build_job": 148548085419,
+      "visual_job": 148551126694,
+      "upgrade_job": 148551126706,
+      "native_checks": 42,
+      "upgrade_checks": 7,
+      "pngs_verified": 7,
+      "visual_artifact": 16318598329,
+      "visual_zip_sha256": "03aa273fc701f6fb43f47f4365dab8271559ba7ffe2820ada8ab2f75b01d1d89",
+      "upgrade_artifact": 16316499135,
+      "upgrade_zip_sha256": "d70cdc7f76f896be1d886e6c4fac480b0d914674abd30cc24736dc6ef1b51b7b",
+      "setup_sha256": "3f51bc56972cf74968db641e4258ed871b15cdaf3bd8f12548e07eacacb60f71",
+      "installed_executable_sha256": "1b8a96bf684af2a14b3b77d8f108036dca58efefac7768ea94733de8c2c86276",
+      "merge_delta": "five documentation/progress files only",
+      "status": "merged_exact_pr_installed_verified",
+      "physical_owner_acceptance": false
     },
     "prior_diagnostic": {
       "head": "d3417c9a99de3cc0ffac48d94907ce1e74a351cf",
@@ -4064,6 +3959,165 @@
       "commits_this_granada": [
         "19428f418a13560d76d2b213ed43054af472fca1"
       ]
+    }
+  },
+  "previous_granada_confirmation_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "merged_exact_pr_installed_verified",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/262",
+    "candidate_sha": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "open_source_prs": 2,
+    "open_issues": 15,
+    "source_commits": 1,
+    "changed_files": 9,
+    "additions": 212,
+    "deletions": 31,
+    "commits_this_granada": [
+      "3a8cef303ac1fe8c770729bb31b948073f268163",
+      "94e8126cc44607a8ca48d3922206104bdca7367c",
+      "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+      "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
+      "e1ec57ae4df30cd7a7eea91136398ff7f0736b18",
+      "3f682063b7e379be20e82fcf7b602e7865930b40"
+    ],
+    "issues": [
+      258,
+      251,
+      253,
+      224
+    ],
+    "integrated_prior": {
+      "head": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
+      "pr": 259,
+      "merge_sha": "3a8cef303ac1fe8c770729bb31b948073f268163",
+      "workflows": {
+        "success": 20,
+        "total": 20
+      },
+      "native_run": 48367212059,
+      "build_job": 148529309371,
+      "visual_job": 148532695445,
+      "upgrade_job": 148532695259,
+      "native_checks": 39,
+      "upgrade_checks": 7,
+      "pngs_verified": 7,
+      "visual_artifact": 16315183392,
+      "visual_zip_sha256": "ba41977f89f14c1e1e085f305d83634aaf15a08d447a6e1739b48c21fd2fab2e",
+      "upgrade_artifact": 16313919612,
+      "upgrade_zip_sha256": "c7ddf1c07a96a2b840da4fe5fa2616126ee2fb099ce632402a2b4cff49335910",
+      "receipt": "https://github.com/michels-lab/michel-s-life/pull/259#issuecomment-7560934993",
+      "merge_delta": "only four progress/log docs; actual source unchanged from tested candidate"
+    },
+    "destination_candidate": {
+      "pr": 37,
+      "head": "95fbb081b7195a1395650b7ff2195a186f1cb4f9",
+      "merge_sha": "e1ec57ae4df30cd7a7eea91136398ff7f0736b18",
+      "preflight_run": 48372696471,
+      "independent_verifier_run": 48372696524,
+      "workflows": {
+        "success": 2,
+        "total": 2,
+        "pending": 0,
+        "failed": 0
+      },
+      "status": "merged_gate_exact_pr_native_verified",
+      "previous": {
+        "pr": 34,
+        "head": "19428f418a13560d76d2b213ed43054af472fca1",
+        "merge_sha": "94e8126cc44607a8ca48d3922206104bdca7367c",
+        "workflows": {
+          "success": 2,
+          "total": 2
+        },
+        "runs": [
+          48367765930,
+          48367765973
+        ]
+      },
+      "publication_intent": false,
+      "new_release_published": false
+    },
+    "deliverables": [
+      "Integrated #259 exact 20/20 plus installed build/visual/upgrade 3/3, 39 native/7 upgrade checks and seven verified PNGs; preserved documentation-only main changes.",
+      "Board recovery selector compact 2-row layout, no overwrite prompt, explicit selection; actual hosted selector and frontend confirmation through production host restore point writer; scoped synthetic single request, verify written bytes and canceled state/copies.",
+      "Production restore point exclusive write and final readback, resume and exit warning default No; executable native probe drives No/Yes on real dialogs. Exit helper does not actually terminate process; second process restore remains direct synthetic.",
+      "Integrated #34 and #37 exact 2/2 each; require three new specific recovery checks, reject earlier all-green manifest and missing checkpoints; legacy releases unchanged."
+    ],
+    "latest_ci_observed": {
+      "success": 6,
+      "total": 6,
+      "pending": 0,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48372459263,
+    "native_run": 48372459456,
+    "ui_run": 48372459280,
+    "source_validation": {
+      "status": "success"
+    },
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148548085419,
+          "name": "installed-windows / build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148551126694,
+          "name": "installed-windows / native-visual",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148551126706,
+          "name": "installed-windows / upgrade-existing-install",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "remaining": [
+      "Exact main Windows source validation; source intent only, no destination publication.",
+      "P0 #258 remaining device-local preferences, authoritative crash window, large audio stress, physical CCleaner/version/options, and real accounts/providers remain unverified. No guarantee of drive loss or all-copy deletion. Owner visual acceptance separate."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "claims": "Exclusive source/destination; no independent reviewer or live PC. Current exact GitHub CI observed.",
+    "exact_installed_evidence": {
+      "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
+      "merge_sha": "3f682063b7e379be20e82fcf7b602e7865930b40",
+      "workflows": {
+        "success": 6,
+        "total": 6,
+        "pending": 0,
+        "failed": 0,
+        "cancelled": 0
+      },
+      "native_run": 48372459456,
+      "build_job": 148548085419,
+      "visual_job": 148551126694,
+      "upgrade_job": 148551126706,
+      "native_checks": 42,
+      "upgrade_checks": 7,
+      "pngs_verified": 7,
+      "visual_artifact": 16318598329,
+      "visual_zip_sha256": "03aa273fc701f6fb43f47f4365dab8271559ba7ffe2820ada8ab2f75b01d1d89",
+      "upgrade_artifact": 16316499135,
+      "upgrade_zip_sha256": "d70cdc7f76f896be1d886e6c4fac480b0d914674abd30cc24736dc6ef1b51b7b",
+      "setup_sha256": "3f51bc56972cf74968db641e4258ed871b15cdaf3bd8f12548e07eacacb60f71",
+      "installed_executable_sha256": "1b8a96bf684af2a14b3b77d8f108036dca58efefac7768ea94733de8c2c86276",
+      "merge_delta": "five documentation/progress files only",
+      "status": "merged_exact_pr_installed_verified",
+      "physical_owner_acceptance": false
     }
   }
 }
