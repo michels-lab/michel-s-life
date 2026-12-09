@@ -184,6 +184,63 @@ internal static class NativeVisualProbe
             // Initialization may be delayed; the persisted record must be the same ID.
             await Require(core, $"window.MichelsLifeAlarms.records().some(a=>a.id==={JsonSerializer.Serialize(expected[0])})", "Synthetic alarm missing after reload");
             checks.Add("synthetic-alarm-persisted-after-reload");
+            stage="floating-focus-mini";
+            await Require(core,"!!window.FocusStoryV30162 && typeof window.FocusStoryV30162.startFocus==='function'","Focus API unavailable");
+            // Use the real, isolated synthetic profile's existing timer engine.
+            await core.ExecuteScriptAsync("window.FocusStoryV30162.resetFocus();window.FocusStoryV30162.startFocus()");
+            using(var mini=new NativeFocusMini(form,web,()=>{form.Show();form.WindowState=FormWindowState.Normal;},false))
+            {
+                form.WindowState=FormWindowState.Minimized;
+                await mini.RefreshAsync();
+                if(!mini.ProbeWindow.Visible||!mini.ProbeWindow.TopMost||mini.ProbeWindow.ShowInTaskbar||
+                    mini.ProbeClock.Length<5)throw new InvalidOperationException("Floating native focus did not appear");
+                await Task.Delay(350);
+                // Screen capture of the actual standalone topmost native window,
+                // not a mock-up or WebView screenshot. Synthetic hosted CI only.
+                var b=mini.ProbeWindow.Bounds;
+                using(var image=new System.Drawing.Bitmap(b.Width,b.Height))
+                {
+                    using(var graphics=System.Drawing.Graphics.FromImage(image))
+                        graphics.CopyFromScreen(b.Location,System.Drawing.Point.Empty,b.Size);
+                    image.Save(Path.Combine(root,"windows-mini-pomodoro.png"),System.Drawing.Imaging.ImageFormat.Png);
+                }
+                mini.ProbeToggle.PerformClick();
+                await Require(core,"window.FocusStoryV30162.focusState().status==='paused'","Native mini pause not reflected in owner");
+                await mini.RefreshAsync();
+                await Task.Delay(300);
+                mini.ProbeToggle.PerformClick();
+                await Require(core,"window.FocusStoryV30162.focusState().status==='running'","Native mini resume not reflected in owner");
+                await mini.RefreshAsync();
+                mini.ProbeDismiss.PerformClick();
+                await mini.RefreshAsync();
+                if(mini.ProbeWindow.Visible||form.IsDisposed||
+                    !await Eval(core,"window.FocusStoryV30162.focusState().status==='running'"))
+                    throw new InvalidOperationException("Dismiss closed or paused the application");
+                mini.ShowRequested();
+                await Task.Delay(750);await mini.RefreshAsync();
+                if(!mini.ProbeWindow.Visible)throw new InvalidOperationException("Dismissed mini did not reopen");
+                mini.ProbeWindow.Close(); // OS close/Alt+F4 uses the same hide-only path.
+                if(mini.ProbeWindow.IsDisposed||mini.ProbeWindow.Visible||form.IsDisposed||
+                    !await Eval(core,"window.FocusStoryV30162.focusState().status==='running'"))
+                    throw new InvalidOperationException("Native mini close changed session or app lifetime");
+                mini.ShowRequested();
+                await Task.Delay(750);await mini.RefreshAsync();
+                mini.ProbeOpen.PerformClick();
+                if(form.WindowState==FormWindowState.Minimized||mini.ProbeWindow.Visible||form.IsDisposed)
+                    throw new InvalidOperationException("Mini did not restore the main window");
+                // Closing the main form into the tray is represented by Hide in
+                // the isolated probe, without enabling production tray/registry.
+                form.Hide();mini.ShowRequested();
+                await Task.Delay(750);await mini.RefreshAsync();
+                if(!mini.ProbeWindow.Visible)throw new InvalidOperationException("Hidden main form did not expose mini");
+                mini.Enabled=false;
+                if(mini.ProbeWindow.Visible)throw new InvalidOperationException("Mini preference did not hide it");
+                form.Show();form.WindowState=FormWindowState.Normal;
+                await core.ExecuteScriptAsync("window.FocusStoryV30162.resetFocus()");
+            }
+            checks.Add("native-floating-focus-pause-resume-dismiss-restore-hide");
+            checks.Add("native-floating-focus-close-keeps-app-and-session");
+
             form.WindowState = FormWindowState.Normal;
             await Task.Delay(400);
             stage="display-capacity";

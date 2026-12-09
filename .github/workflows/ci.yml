@@ -51,6 +51,7 @@ jobs:
         run: |
           python tools/materialize_host_source.py
           python tools/test_windows_startup_surface.py
+          python tools/test_windows_focus_mini.py
 
       - name: Release-readiness smoke tests
         run: python tools/release_smoke_test.py

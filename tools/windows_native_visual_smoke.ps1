@@ -44,6 +44,19 @@ try {
     $startup=$result.startup_metrics
     if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
     $checks=@($result.checks)
+    if($checks -notcontains 'native-floating-focus-pause-resume-dismiss-restore-hide' -or $checks -notcontains 'native-floating-focus-close-keeps-app-and-session'){throw 'Native mini focus acceptance missing.'}
+    $miniPath=Join-Path $probe 'windows-mini-pomodoro.png'
+    if(-not (Test-Path $miniPath)){throw 'Actual native floating timer capture missing.'}
+    Add-Type -AssemblyName System.Drawing
+    $miniBitmap=New-Object System.Drawing.Bitmap($miniPath)
+    try {
+        if($miniBitmap.Width -lt 280 -or $miniBitmap.Height -lt 120){throw 'Mini timer capture size invalid.'}
+        $colors=New-Object 'System.Collections.Generic.HashSet[int]'
+        for($y=8;$y -lt ($miniBitmap.Height-8);$y+=4){for($x=8;$x -lt ($miniBitmap.Width-8);$x+=4){[void]$colors.Add($miniBitmap.GetPixel($x,$y).ToArgb())}}
+        if($colors.Count -lt 24){throw 'Mini timer capture visually blank.'}
+        $report.mini_capture=[ordered]@{path='windows-mini-pomodoro.png';sha256=(Get-FileHash $miniPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$miniBitmap.Width;height=$miniBitmap.Height;capture_method='native-composited-screen'}
+    } finally {$miniBitmap.Dispose()}
+    Copy-Item $miniPath (Join-Path $out 'windows-mini-pomodoro.png')
     if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
     Add-Type -AssemblyName System.Drawing
     $captures=@($result.captures)
