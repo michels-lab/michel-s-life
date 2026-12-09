@@ -23,6 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../branding/michels_lab_mark.png">
+      <LogicalName>MichelsLife.StartupLab.png</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="AppBundle.zip">
       <LogicalName>MichelsLife.AppBundle.zip</LogicalName>
     </EmbeddedResource>

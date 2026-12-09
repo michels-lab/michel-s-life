@@ -18,7 +18,7 @@ internal sealed class NativeFocusMini : IDisposable
     private readonly System.Windows.Forms.Timer _poll;
     private bool _busy, _command, _disposed, _enabled=true, _dismissed;
     private Snapshot? _last;
-    private sealed record Snapshot(string Status,string Mode,int Seconds,int Total,bool Spanish);
+    private sealed record Snapshot(string Status,string Mode,int Seconds,int Total,bool Spanish,string Track,bool MusicPlaying,bool MusicAvailable,bool CanNavigate);
     private static readonly Color Background=Color.FromArgb(16,23,40);
     private static readonly Color Foreground=Color.FromArgb(239,245,255);
     private static readonly Color Accent=Color.FromArgb(117,228,255);
@@ -31,7 +31,11 @@ internal sealed class NativeFocusMini : IDisposable
           if(!s||!['ready','running','paused'].includes(s.status))return null;
           const ms=Number(api.remaining(s)),total=Number(s.phaseTotalMs);
           if(!Number.isFinite(ms)||!Number.isFinite(total)||ms<0||ms>10800000||total<1000||total>10800000)return null;
+          const audio=window.MichelsLifeFocusAudio,id=audio?.sceneId?.(),playback=audio?.ambientPlayback?.();
+          const track=audio?.sceneOptions?.().find(x=>x.id===id)?.label||'';
           return {status:s.status,mode:s.mode==='break'?'break':'work',
+            track:String(track).slice(0,160),musicPlaying:!!playback&&!playback.paused,
+            musicAvailable:!!id,canNavigate:!!audio?.canNavigateAmbient?.(),
             seconds:Math.ceil(ms/1000),total:Math.ceil(total/1000),
             spanish:window.MichelsLifeI18n?.language==='es'};
         }catch(_){return null}})()
@@ -48,11 +52,18 @@ internal sealed class NativeFocusMini : IDisposable
           a.startFocus();return a.focusState().status==='running';})()
         """;
 
+    internal const string MusicToggleScript = "(()=>window.MichelsLifeFocusAudio?.toggleAmbientPlayback?.()===true)()";
+    internal const string MusicPreviousScript = "(()=>window.MichelsLifeFocusAudio?.moveAmbient?.(-1)===true)()";
+    internal const string MusicNextScript = "(()=>window.MichelsLifeFocusAudio?.moveAmbient?.(1)===true)()";
+
     internal NativeFocusMini(Form main,WebView2 web,Action restore,bool autoPoll=true)
     {
         _main=main;_web=web;_restore=restore;
         _window=new MiniWindow(main.Icon);
         _window.Toggle.Click+=async (_,_)=>await ChangeAsync();
+        _window.MusicToggle.Click+=async (_,_)=>await MusicAsync(MusicToggleScript);
+        _window.Previous.Click+=async (_,_)=>await MusicAsync(MusicPreviousScript);
+        _window.Next.Click+=async (_,_)=>await MusicAsync(MusicNextScript);
         _window.OpenApp.Click+=(_,_)=>{_window.Hide();_restore();};
         _window.Dismiss.Click+=(_,_)=>Dismiss();
         _window.FormClosing+=(_,e)=>{
@@ -103,7 +114,8 @@ internal sealed class NativeFocusMini : IDisposable
             var state=new Snapshot(root.GetProperty("status").GetString()??"",
                 root.GetProperty("mode").GetString()??"",
                 root.GetProperty("seconds").GetInt32(),root.GetProperty("total").GetInt32(),
-                root.GetProperty("spanish").GetBoolean());
+                root.GetProperty("spanish").GetBoolean(),root.GetProperty("track").GetString()??"",
+                root.GetProperty("musicPlaying").GetBoolean(),root.GetProperty("musicAvailable").GetBoolean(),root.GetProperty("canNavigate").GetBoolean());
             if(state.Status=="ready"){_last=null;_dismissed=false;_window.Hide();return;}
             if(state.Status is not ("running" or "paused")||state.Mode is not ("work" or "break")||
                 state.Seconds<0||state.Total<1||state.Seconds>10800||state.Total>10800)
@@ -125,7 +137,19 @@ internal sealed class NativeFocusMini : IDisposable
         catch{ /* next authoritative read reconciles the display */ }
         finally{_command=false;if(!_disposed){_window.Toggle.Enabled=true;await RefreshAsync();}}
     }
+    private async Task MusicAsync(string script)
+    {
+        if(_disposed||_command||_last is null||!Local())return;
+        _command=true;
+        try{await _web.CoreWebView2.ExecuteScriptAsync(script);}
+        catch{ /* The next authoritative read reports actual playback. */ }
+        finally{_command=false;if(!_disposed)await RefreshAsync();}
+    }
     // Bounded access for the isolated installed-runtime probe only.
+    internal Button ProbeMusicToggle=>_window.MusicToggle;
+    internal Button ProbePrevious=>_window.Previous;
+    internal Button ProbeNext=>_window.Next;
+    internal bool ProbeTextFits=>_window.TextFits();
     internal Form ProbeWindow=>_window;
     internal Button ProbeDismiss=>_window.Dismiss;
     internal Button ProbeToggle=>_window.Toggle;
@@ -142,9 +166,9 @@ internal sealed class NativeFocusMini : IDisposable
 
     private sealed class MiniWindow : Form
     {
-        internal readonly Button Toggle, OpenApp, Dismiss;
+        internal readonly Button Toggle, OpenApp, Dismiss, MusicToggle, Previous, Next;
         internal readonly Label Clock;
-        private readonly Label _brand,_phase;
+        private readonly Label _brand,_phase,_track;
         private readonly Icon? _icon;
         private Color _accent=Accent;
         private double _progress;
@@ -160,15 +184,20 @@ internal sealed class NativeFocusMini : IDisposable
             Text="Michel's Life · Pomodoro";
             FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
             StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.Dpi;
-            AutoScaleDimensions=new SizeF(96,96);ClientSize=new Size(308,142);
+            AutoScaleDimensions=new SizeF(96,96);ClientSize=new Size(360,218);
             BackColor=Background;ForeColor=Foreground;DoubleBuffered=true;
-            _brand=LabelAt("MICHEL’S LIFE",32,10,170,22,9,Muted,FontStyle.Bold);
-            _phase=LabelAt("ENFOQUE",17,37,160,20,9,Accent,FontStyle.Bold);
-            Clock=LabelAt("25:00",17,55,156,47,29,Foreground,FontStyle.Bold);
+            _brand=LabelAt("MICHEL’S LIFE",36,10,174,30,9,Muted,FontStyle.Bold);
+            _phase=LabelAt("ENFOQUE",17,44,320,25,10,Accent,FontStyle.Bold);
+            Clock=LabelAt("25:00",17,71,200,64,30,Foreground,FontStyle.Bold);
+            _track=LabelAt("Música",17,151,326,23,9,Muted,FontStyle.Regular);
+            _track.AutoEllipsis=true;
             Clock.AccessibleName="Tiempo restante / Remaining time";
-            Toggle=ButtonAt("Pausar",177,59,114,35,Accent,Background);
-            OpenApp=ButtonAt("Abrir",215,10,50,25,Color.FromArgb(38,48,68),Foreground);
-            Dismiss=ButtonAt("×",271,10,26,25,Color.FromArgb(38,48,68),Foreground);
+            Toggle=ButtonAt("Pausar",226,83,116,42,Accent,Background);
+            OpenApp=ButtonAt("Abrir",230,9,76,32,Color.FromArgb(38,48,68),Foreground);
+            Dismiss=ButtonAt("×",312,9,30,32,Color.FromArgb(38,48,68),Foreground);
+            Previous=ButtonAt("⏮",17,178,56,32,Color.FromArgb(38,48,68),Foreground);
+            MusicToggle=ButtonAt("Música ▶",80,178,199,32,Color.FromArgb(38,48,68),Foreground);
+            Next=ButtonAt("⏭",286,178,56,32,Color.FromArgb(38,48,68),Foreground);
             Dismiss.AccessibleName="Ocultar mini Pomodoro / Hide mini Pomodoro";
             _tips.SetToolTip(Dismiss,"Ocultar sin detener / Hide without stopping");
             _tips.SetToolTip(OpenApp,"Abrir Michel’s Life / Open Michel’s Life");
@@ -215,6 +244,16 @@ internal sealed class NativeFocusMini : IDisposable
                     Math.Clamp(Top,actual.Top,Math.Max(actual.Top,actual.Bottom-Height)));
             }
         }
+        internal bool TextFits()
+        {
+            foreach(Control c in new Control[]{Clock,_phase,_brand,OpenApp,Dismiss,Toggle,MusicToggle,Previous,Next})
+            {
+                var measured=TextRenderer.MeasureText(c.Text,c.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
+                if(measured.Width+4>c.ClientSize.Width||measured.Height+4>c.ClientSize.Height||
+                    !ClientRectangle.Contains(c.Bounds))return false;
+            }
+            return true;
+        }
         internal void Render(Snapshot state)
         {
             bool es=state.Spanish,paused=state.Status=="paused";
@@ -225,6 +264,14 @@ internal sealed class NativeFocusMini : IDisposable
             Clock.Text=$"{state.Seconds/60:00}:{state.Seconds%60:00}";
             Toggle.Text=paused?(es?"Reanudar":"Resume"):(es?"Pausar":"Pause");
             Toggle.BackColor=_accent;OpenApp.Text=es?"Abrir":"Open";
+            _track.Text=(es?"Música · ":"Music · ")+(string.IsNullOrWhiteSpace(state.Track)?(es?"Sin pista":"No track"):state.Track);
+            MusicToggle.Text=state.MusicPlaying?(es?"Pausar música":"Pause music"):(es?"Reproducir música":"Play music");
+            MusicToggle.Enabled=state.MusicAvailable;
+            Previous.Enabled=Next.Enabled=state.CanNavigate;
+            Previous.AccessibleName=es?"Pista anterior":"Previous track";
+            Next.AccessibleName=es?"Pista siguiente":"Next track";
+            _tips.SetToolTip(Previous,Previous.AccessibleName);_tips.SetToolTip(Next,Next.AccessibleName);
+            _tips.SetToolTip(_track,state.Track);
             _progress=Math.Clamp(1.0-state.Seconds/(double)state.Total,0,1);
             Invalidate();
         }
@@ -236,7 +283,7 @@ internal sealed class NativeFocusMini : IDisposable
             if(_icon is not null)e.Graphics.DrawIcon(_icon,new Rectangle((int)(11*scale),(int)(12*scale),(int)(19*scale),(int)(19*scale)));
             using var border=new Pen(Color.FromArgb(95,_accent),Math.Max(1,scale));
             e.Graphics.DrawLine(border,16*scale,scale,ClientSize.Width-16*scale,scale);
-            var track=new RectangleF(17*scale,ClientSize.Height-21*scale,Math.Max(1,ClientSize.Width-34*scale),4*scale);
+            var track=new RectangleF(17*scale,139*scale,Math.Max(1,ClientSize.Width-34*scale),4*scale);
             using var dark=new SolidBrush(Color.FromArgb(52,65,87));
             using var bright=new SolidBrush(_accent);
             e.Graphics.FillRectangle(dark,track);

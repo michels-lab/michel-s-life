@@ -685,6 +685,14 @@
         border:1px solid rgba(199,239,245,.17);border-radius:12px;
         background:rgba(3,14,23,.36)
       }
+      #mlv-desktop-focus-stage .mlv-quick-transport{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;min-width:0}
+      #mlv-desktop-focus-stage .mlv-quick-transport>button{min-width:0;min-height:36px;padding:6px 10px;white-space:normal}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr);align-items:center;gap:8px;width:100%;min-width:0}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings>label{min-width:0}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings input[type=range]{width:100%;min-width:0}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings [data-mlv-seek-wrap]{grid-column:1/-1}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings [hidden]{display:none!important}
+      @media(max-width:650px){#mlv-desktop-focus-stage .mlv-quick-music-settings{grid-template-columns:1fr}}
       .mlv-focus-quick-completion [data-mlv-now-playing]{min-width:0;overflow-wrap:anywhere;font-weight:700}
       .mlv-focus-quick-completion label{display:flex;align-items:center;gap:8px;font:700 12px system-ui,sans-serif}
       .mlv-focus-quick-completion select{max-width:230px;min-height:42px;border-radius:8px;
@@ -825,8 +833,14 @@
         </div>
         <div class="mlv-focus-quick-completion" role="group" aria-label="Ambient music">
           <span data-mlv-now-playing></span>
-          <button type="button" class="mlv-focus-btn" data-mlv-audio="toggle-ambient">Play</button>
+          <div class="mlv-quick-transport" role="group" aria-label="Music controls">
+            <button type="button" class="mlv-focus-btn" data-mlv-audio="previous-ambient" aria-label="Previous track">⏮ Previous</button>
+            <button type="button" class="mlv-focus-btn" data-mlv-audio="toggle-ambient">Play</button>
+            <button type="button" class="mlv-focus-btn" data-mlv-audio="next-ambient" aria-label="Skip track">Next ⏭</button>
+            <button type="button" class="mlv-focus-btn" data-mlv-audio="stop-ambient">Stop</button>
+          </div>
           <small data-mlv-ambient-progress></small>
+          <div class="mlv-quick-music-settings"><label><span data-mlv-volume-label>Volume</span><input type="range" min="0" max="100" value="35" data-mlv-ambient-volume aria-label="Background music volume" /></label><div class="mlv-audio-settings"><select data-mlv-ambient-mode aria-label="Playback mode"><option value="repeat">Repeat track</option><option value="playlist">Continuous playlist</option><option value="shuffle">Shuffle</option></select><select data-mlv-ambient-collection aria-label="Playlist collection"><option value="all">All audio</option><option value="Ambient">Ambient</option><option value="Cinematic">Cinematic</option><option value="Classical">Classical piano</option><option value="Personal">My music</option></select></div><label data-mlv-seek-wrap hidden><span data-mlv-seek-label>Track position</span><input type="range" min="0" max="1" step="0.1" value="0" data-mlv-ambient-seek aria-label="Track position" disabled /></label></div>
         </div>
         <details class="mlv-focus-sound-details"><summary>Advanced audio options</summary>
         <div class="mlv-focus-audio-panel" aria-label="Pomodoro audio">
@@ -835,11 +849,11 @@
             <label for="mlv-focus-scene-select">Background music
               <select id="mlv-focus-scene-select" data-mlv-scene-select></select>
             </label>
-             <div class="mlv-audio-controls"><button type="button" class="mlv-focus-btn" data-mlv-audio="previous-ambient" aria-label="Previous track">⏮ Previous</button><button type="button" class="mlv-focus-btn" data-mlv-audio="next-ambient" aria-label="Skip track">Next ⏭</button><button type="button" class="mlv-focus-btn" data-mlv-audio="stop-ambient">Stop</button></div>
+             
 
-             <label data-mlv-seek-wrap hidden><span data-mlv-seek-label>Track position</span><input type="range" min="0" max="1" step="0.1" value="0" data-mlv-ambient-seek aria-label="Track position" disabled /></label>
-             <label><span data-mlv-volume-label>Volume</span><input type="range" min="0" max="100" value="35" data-mlv-ambient-volume aria-label="Background music volume" /></label>
-             <div class="mlv-audio-settings"><select data-mlv-ambient-mode aria-label="Playback mode"><option value="repeat">Repeat track</option><option value="playlist">Continuous playlist</option><option value="shuffle">Shuffle</option></select><select data-mlv-ambient-collection aria-label="Playlist collection"><option value="all">All audio</option><option value="Ambient">Ambient</option><option value="Cinematic">Cinematic</option><option value="Classical">Classical piano</option><option value="Personal">My music</option></select></div>
+             
+             
+             
           </div>
           <div class="mlv-audio-library"><h3 class="mlv-audio-heading" data-mlv-library-heading>Music library</h3><label><span data-mlv-personal-label>Import my music</span><input type="file" multiple accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" data-mlv-personal-files /></label><small data-mlv-personal-status role="status"></small><button type="button" class="mlv-focus-btn" data-mlv-audio="cancel-import" hidden>Cancel import</button><button type="button" class="mlv-focus-btn" data-mlv-audio="retry-library" hidden>Retry library</button><div class="mlv-audio-archive"><button type="button" class="mlv-focus-btn" data-mlv-audio="archive-ambient">Archive track</button><select data-mlv-archived-track aria-label="Archived tracks"></select><button type="button" class="mlv-focus-btn" data-mlv-audio="restore-ambient">Restore</button></div></div>
         </div></details>
@@ -1077,6 +1091,7 @@
     if(prevTrack){prevTrack.disabled=!audio?.canNavigateAmbient?.();prevTrack.textContent=lang('⏮ Previous','⏮ Anterior');prevTrack.setAttribute('aria-label',lang('Previous track','Canción anterior'));}
     if(nextTrack){nextTrack.disabled=!audio?.canNavigateAmbient?.();nextTrack.textContent=lang('Next ⏭','Saltar ⏭');nextTrack.setAttribute('aria-label',lang('Skip track','Saltar canción'));}
     const stop=q('[data-mlv-audio="stop-ambient"]',screen);if(stop){stop.textContent=lang('Stop','Detener');stop.disabled=!audio?.playing?.();}
+    if(ambientButton){ambientButton.setAttribute('aria-label',playback&&!playback.paused?lang('Pause music','Pausar música'):lang('Play music','Reproducir música'));ambientButton.setAttribute('aria-pressed',String(!!playback&&!playback.paused));}
     if(ambientButton)ambientButton.textContent=playback?(playback.paused?lang('Resume','Reanudar'):lang('Pause','Pausar')):audio?.playing?.()?lang('Stop','Detener'):lang('Play','Reproducir');
     const previewButton=q('[data-mlv-audio="preview-completion"]',screen);
     if(previewButton)previewButton.textContent=audio?.recordingActive?.()?lang('■ Stop recording','■ Detener grabación'):lang('▶ Listen to completion','▶ Escuchar sonido final');

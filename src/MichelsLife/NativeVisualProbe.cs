@@ -204,6 +204,20 @@ internal static class NativeVisualProbe
                 await WaitMini(()=>mini.ProbeWindow.Visible,"Mini did not appear after minimize");
                 if(!mini.ProbeWindow.Visible||!mini.ProbeWindow.TopMost||mini.ProbeWindow.ShowInTaskbar||
                     mini.ProbeClock.Length<5)throw new InvalidOperationException("Floating native focus did not appear");
+                if(!mini.ProbeTextFits)throw new InvalidOperationException("Native mini clock or button text clipped");
+                await Require(core,"!!window.MichelsLifeFocusAudio && window.MichelsLifeFocusAudio.canNavigateAmbient()","Ambient catalog missing");
+                var beforeTrack=await core.ExecuteScriptAsync("window.MichelsLifeFocusAudio.sceneId()");
+                mini.ProbeNext.PerformClick();
+                await Require(core,$"JSON.stringify(window.MichelsLifeFocusAudio.sceneId())!==JSON.stringify({beforeTrack})","Native next music did not change canonical selection");
+                await WaitMini(()=>mini.ProbeMusicToggle.Enabled,"Native music control unavailable");
+                mini.ProbeMusicToggle.PerformClick();
+                await Require(core,"!!window.MichelsLifeFocusAudio.ambientPlayback() && !window.MichelsLifeFocusAudio.ambientPlayback().paused","Native music play did not reach canonical owner");
+                await WaitMini(()=>mini.ProbeMusicToggle.Text.Contains("Pausar")||mini.ProbeMusicToggle.Text.Contains("Pause"),"Native music control not reconciled");
+                mini.ProbeMusicToggle.PerformClick();
+                // Synthesized sound stops on toggle; recorded track pauses.
+                await Require(core,"!window.MichelsLifeFocusAudio.ambientPlayback() || window.MichelsLifeFocusAudio.ambientPlayback().paused","Native music pause failed");
+                await Require(core,"window.FocusStoryV30162.focusState().status==='running'","Music changed timer state");
+                await WaitMini(()=>mini.ProbeMusicToggle.Enabled,"Native music button unavailable after pause");
                 await Task.Delay(350);
                 // Screen capture of the actual standalone topmost native window,
                 // not a mock-up or WebView screenshot. Synthetic hosted CI only.
