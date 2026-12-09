@@ -21,6 +21,12 @@ public static class MlvStartupFrameSampler
     [DllImport("user32.dll")] private static extern IntPtr GetDC(IntPtr h);
     [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr h,IntPtr dc);
     [DllImport("gdi32.dll")] private static extern uint GetPixel(IntPtr dc,int x,int y);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern IntPtr CreateCompatibleBitmap(IntPtr dc,int width,int height);
+    [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
+    [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")] private static extern bool BitBlt(IntPtr dest,int x,int y,int width,int height,IntPtr source,int sx,int sy,uint rop);
     public sealed class Frame
     {
         public string Kind {get;set;}
@@ -42,10 +48,24 @@ public static class MlvStartupFrameSampler
         if(chosen==IntPtr.Zero)return null;
         var origin=new Point();
         if(!ClientToScreen(chosen,ref origin))return null;
+        int width=bounds.Right-bounds.Left,height=bounds.Bottom-bounds.Top;
+        if(width>3000||height>2000)return null;
         var dc=GetDC(IntPtr.Zero);
         if(dc==IntPtr.Zero)return null;
+        IntPtr memory=IntPtr.Zero,bitmap=IntPtr.Zero,old=IntPtr.Zero;
         try
         {
+            // One composed screen transfer per sample. Calling GetPixel on
+            // the screen DC 96 times forced 96 compositor round trips and
+            // produced ~2s gaps in the first baseline observation. All
+            // subsequent reads are from this ephemeral memory DC.
+            memory=CreateCompatibleDC(dc);
+            if(memory==IntPtr.Zero)return null;
+            bitmap=CreateCompatibleBitmap(dc,width,height);
+            if(bitmap==IntPtr.Zero)return null;
+            old=SelectObject(memory,bitmap);
+            if(old==IntPtr.Zero||old==new IntPtr(-1))return null;
+            if(!BitBlt(memory,0,0,width,height,dc,origin.X,origin.Y,0x40CC0020))return null;
             int valid=0,white=0,black=0;
             var colors=new HashSet<int>();
             const int cols=12,rows=8;
@@ -55,7 +75,7 @@ public static class MlvStartupFrameSampler
                     Y=origin.Y+(int)((bounds.Bottom-bounds.Top)*(0.08+0.84*(y+0.5)/rows))};
                 var at=WindowFromPoint(p);
                 if(at==IntPtr.Zero||GetAncestor(at,2)!=chosen)continue;
-                uint rgb=GetPixel(dc,p.X,p.Y);
+                uint rgb=GetPixel(memory,p.X-origin.X,p.Y-origin.Y);
                 if(rgb==0xffffffff)continue;
                 int r=(int)(rgb&255),g=(int)((rgb>>8)&255),b=(int)((rgb>>16)&255);
                 valid++;
@@ -67,6 +87,11 @@ public static class MlvStartupFrameSampler
             string kind=white>=valid*0.95?"white":black>=valid*0.95?"black":colors.Count>=6?"content":"cover";
             return new Frame{Kind=kind,Valid=valid,Distinct=colors.Count};
         }
-        finally{ReleaseDC(IntPtr.Zero,dc);}
+        finally{
+            if(memory!=IntPtr.Zero&&old!=IntPtr.Zero&&old!=new IntPtr(-1))SelectObject(memory,old);
+            if(bitmap!=IntPtr.Zero)DeleteObject(bitmap);
+            if(memory!=IntPtr.Zero)DeleteDC(memory);
+            ReleaseDC(IntPtr.Zero,dc);
+        }
     }
 }

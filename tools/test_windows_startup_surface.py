@@ -29,6 +29,16 @@ class StartupTests(unittest.TestCase):
     def check(self,host=None,surface=None,probe=None,wrapper=None):
         validate(host or self.host,surface or self.surface,probe or self.probe,wrapper or self.wrapper)
     def test_actual(self):self.check()
+    def test_sampler_uses_one_screen_transfer_not_per_pixel_screen_reads(self):
+        source=read("tools/WindowsStartupFrameSampler.cs")
+        self.assertIn("BitBlt(memory,0,0,width,height,dc,origin.X,origin.Y",source)
+        self.assertIn("GetPixel(memory,p.X-origin.X,p.Y-origin.Y)",source)
+        self.assertNotIn("GetPixel(dc,p.X,p.Y)",source)
+        self.assertIn("GetAncestor(at,2)!=chosen",source)
+        self.assertIn("DeleteObject(bitmap)",source)
+        launch=read("tools/windows_launch_smoke.ps1")
+        self.assertIn("$maxGap -le 1500",launch)
+        self.assertIn("$frames.Count -ge 12",launch)
     def test_old_default_white_rejected(self):
         with self.assertRaises((ValueError,AssertionError)):
             self.check(host=self.host.replace("_webView.DefaultBackgroundColor = BackColor;",""))

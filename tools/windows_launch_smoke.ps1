@@ -130,7 +130,7 @@ try {
         $parent=Split-Path -Parent $StartupFrameEvidencePath
         if($parent){New-Item -ItemType Directory -Force $parent|Out-Null}
         $report|ConvertTo-Json -Depth 5|Set-Content $StartupFrameEvidencePath -Encoding utf8
-        Write-Host ("STARTUP SAMPLES: "+($report|Select-Object schema,sample_count,white_count,black_count,content_count,max_gap_ms,coverage_ok,clean|ConvertTo-Json -Compress))
+        Write-Host ("STARTUP SAMPLES: "+([pscustomobject]$report|Select-Object schema,sample_count,white_count,black_count,content_count,max_gap_ms,coverage_ok,clean|ConvertTo-Json -Compress))
         if(-not $coverage){throw "Startup frame sampling coverage insufficient."}
         if($RequireCleanStartup -and -not $report.clean){throw "Visible near-uniform white or black startup frame detected."}
     }else{
