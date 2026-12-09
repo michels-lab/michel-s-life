@@ -30,7 +30,7 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 7,
-  "inventory_fingerprint": "d9e498da5a4005df113f10c91d058aa8b1f251fc43ef43459ed55ce67e88e3ab",
+  "inventory_fingerprint": "82b7a4bb73b5b77afdcdbaa132b525bda819ec3be4564d3cffaed821f2f16835",
   "evidence_fingerprint": "ee370270fcba5bd64cf4ce267ccf5e8b98bd46e39195d40e06e92d77083df526",
   "files": [
     {
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "82a68c0f5f774964c61304a64d7ad0bb206b1757"
+      "blob": "a8da582b4c248ada446c1bfca9ea8e8be006fd99"
     },
     {
       "path": ".michelslab/project.yml",
@@ -871,7 +871,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "ebf6cc56171390dbaf4d734f95707c8176d8f654"
+      "blob": "bf541b7532d8a856377970a9c22bc4eb1baf8a69"
     },
     {
       "path": "LICENSE.txt",
@@ -1823,7 +1823,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "129945e744aa923520c3ade0a276bb0d3ecb555c"
+      "blob": "5d41d62b879eb04b9fb55175a1ff09cef8ebbd68"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1865,7 +1865,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "df2ae53321241240e447586e7f7d4b60549001bb"
+      "blob": "741e955f83f10e68e7d116ac2dbdd295f931df66"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
