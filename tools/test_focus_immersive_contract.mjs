@@ -136,7 +136,11 @@ test('Windows notifications consume the one canonical Focus timer',()=>{
   assert.match(core,/queueWindowsFocus\('completed'/);
   assert.match(core,/renderFocusDock,setFocusPanelExpanded,toggleFocusPanel,closeFocusPanel,takeWindowsNotification/);
   assert.match(shell,/Tick \+= async \(_, _\) => await PollWindowsFocusAsync\(\)/);
-  assert.match(shell,/window\.FocusStoryV30162\?\.takeWindowsNotification\?\.\(\)/);
+  const nativeNotice=readFileSync('src/MichelsLife/NativeFocusCompletionNotice.cs','utf8');
+  assert.match(shell,/ExecuteScriptAsync\(NativeFocusCompletionNotice\.ReadEventScript\)/);
+  assert.match(nativeNotice,/window\.FocusStoryV30162\?\.takeWindowsNotification\?\.\(\)/);
+  assert.match(shell,/if \(type == "completed" && _focusCompletionNotice\?\.TryShow\(root, spanish\) == true\)\s*return;/);
+  assert.match(nativeNotice,/ShowWithoutActivation => true/);
   assert.match(shell,/ShowBalloonTip\(type == "completed" \? 12000 : 5500/);
   assert.match(core,/function applyPreset\(name,w,b\)/);
   assert.match(core,/renderFocusDock\(\);return true}/);
