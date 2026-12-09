@@ -26,12 +26,12 @@
     "workflow": 70
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "32c75541a64a749ea287ce34d7f759ecc91d213777a58878a893cf41571beb76",
-  "evidence_fingerprint": "f46c20028ef1c67d7197b842907ab77440e071590ace0bb958762dd0858577e8",
+  "finding_total": 8,
+  "inventory_fingerprint": "cf79aff56f4a696c80285682c1ef929b3bd5305858ddc755425bafe1a60788dd",
+  "evidence_fingerprint": "47da7279d7fb4f9384fc92b7573ee844f0ce44eb7f65cd144070c4c70d9b0ad8",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "abbb5b28005cf3eed81937e7b4848079bafba720"
+      "blob": "6cb7b2d55a2c8fffb72da4fbde56b30f8819eda1"
     },
     {
       "path": ".michelslab/project.yml",
@@ -864,7 +864,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "751e44d470acb12297de53ca1a0b8630a46ea845"
+      "blob": "0b5c7051c9ec8cfe963c2bfe086a1d7d75004b6d"
     },
     {
       "path": "LICENSE.txt",
@@ -1816,7 +1816,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b65f2c4696e8f9f9a615adb5305937689e565dc7"
+      "blob": "611cd2b8abf27a9987bf4140731e78a990e38884"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1858,7 +1858,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "8782ccd387f77bda29115435f2dbadb7b8d5059b"
+      "blob": "e7f93de3b46213ca68ad98f1fae6d46886123f04"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2894,7 +2894,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "0e4b0a12cd8d84f2c32939ee9367fa6398d55814"
+      "blob": "6266c76d15cecc8ee58cb2b920e3477b051f7ca5"
     },
     {
       "path": "tools/granada_mission_ledger_core.mjs",
@@ -2915,7 +2915,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "1ce49b54d37debbe101339241c884f15d121eaf2"
+      "blob": "56ea10e0a778ca94ce6e607ab43d6846f7e7281b"
     },
     {
       "path": "tools/granada_story_diagnostic_core.mjs",
@@ -3223,7 +3223,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3034481ea3aa50dac93e30ee781a73cedf514c26"
+      "blob": "bdd3ea2c30edeed064887bf64cdca795ee1376a1"
     },
     {
       "path": "tools/test_granada_classical_focus.mjs",
@@ -3286,7 +3286,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7699962d062396fb478f8bf935b106cc44c7fc6f"
+      "blob": "44acff89f070874677d84c096be86fd831890c24"
     },
     {
       "path": "tools/test_granada_story_bundle_paths.mjs",
@@ -3963,11 +3963,20 @@
   ],
   "findings": [
     {
-      "id": "6f3c064548c37f3c",
+      "id": "abc8e3cdb5706ddc",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: tools/granada_backup_preflight.py, tools/granada_safe_backup_converter.py, tools/test_granada_backup_preflight.py, tools/test_granada_safe_backup_converter.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "fcf63430d1ea82c6",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "142 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
+      "observation": "146 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
