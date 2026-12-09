@@ -24,6 +24,60 @@ internal sealed class WindowsRecoveryStore
     internal bool Any()=>Directory.Exists(_root)&&Directory.EnumerateDirectories(_root)
         .Where(d=>!File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))
         .Any(d=>File.Exists(Path.Combine(d,"latest.checkpoint"))||File.Exists(Path.Combine(d,"previous.checkpoint")));
+    // Recovery review is independent of WebView2 and survives app restarts.
+    // Do not rotate a recovered account's only old copies into a new board.
+    private static string ReviewPath(string folder)=>Path.Combine(folder,"review.pending");
+    internal bool ReviewPending(string owner)=>File.Exists(ReviewPath(Folder(owner)));
+    internal void FreezeExisting()
+    {
+        if(!Directory.Exists(_root))return;
+        foreach(var dir in Directory.EnumerateDirectories(_root))
+        {
+            if(File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint))continue;
+            string scope=Path.GetFileName(dir);
+            if(scope!="guest"&&(!scope.StartsWith("account-",StringComparison.Ordinal)||
+                scope.Length!=72||scope.Skip(8).Any(c=>!Uri.IsHexDigit(c))))continue;
+            if(!File.Exists(Path.Combine(dir,"latest.checkpoint"))&&!File.Exists(Path.Combine(dir,"previous.checkpoint")))continue;
+            var marker=ReviewPath(dir);
+            if(File.Exists(marker))continue;
+            using var stream=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+            stream.Flush(flushToDisk:true);
+        }
+    }
+    // Called only after the owner explicitly confirms the current board.
+    // Preserve exact bytes before releasing the hold, even for a damaged
+    // old generation; a failed copy or check leaves the hold active.
+    internal async Task<string?> PreserveAndResumeAsync(string owner)
+    {
+        string dir=Folder(owner),marker=ReviewPath(dir);
+        if(!File.Exists(marker))return null;
+        string archive=Path.Combine(dir,"preserved-"+DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(archive);
+        int preserved=0;
+        foreach(string name in new[]{"latest.checkpoint","previous.checkpoint"})
+        {
+            string source=Path.Combine(dir,name);
+            if(!File.Exists(source))continue;
+            string destination=Path.Combine(archive,name);
+            await using var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read);
+            await using(var output=new FileStream(destination,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                await input.CopyToAsync(output);
+                await output.FlushAsync();
+                output.Flush(flushToDisk:true);
+            }
+            input.Position=0;
+            byte[] expected=await SHA256.HashDataAsync(input);
+            await using var check=File.OpenRead(destination);
+            if(!CryptographicOperations.FixedTimeEquals(expected,await SHA256.HashDataAsync(check)))
+                throw new IOException("Preserved recovery copy failed verification.");
+            preserved++;
+        }
+        if(preserved==0)throw new InvalidDataException("No existing recovery generations to preserve.");
+        // Removing only a review marker, never the customer's checkpoint.
+        File.Delete(marker);
+        return archive;
+    }
     // Exact frontend share-policy keys, enforced by source contract test.
     internal static readonly HashSet<string> Shared=new(StringComparer.Ordinal)
     {
@@ -127,7 +181,8 @@ internal sealed class WindowsRecoveryStore
     }
     internal async Task<bool> SaveAsync(string owner,string json)
     {
-        Validate(json);string scope=Scope(owner),packed=Pack(scope,json);
+        Validate(json);string scope=Scope(owner);if(ReviewPending(owner))return false;
+        string packed=Pack(scope,json);
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
         string dir=Folder(owner),latest=Path.Combine(dir,"latest.checkpoint"),previous=Path.Combine(dir,"previous.checkpoint");
         if(File.Exists(latest))

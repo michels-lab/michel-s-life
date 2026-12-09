@@ -66,6 +66,9 @@ internal static class DesktopShell
         var recoveryItem=menu.Items.Add(spanish?"Copias de recuperación":"Recovery copies",null,async (_,_)=>{
             RestoreWindow();if(_recovery is not null)await _recovery.OpenCopiesAsync(form);
         });
+        var resumeRecoveryItem=menu.Items.Add(spanish?"Reanudar copias automáticas":"Resume automatic copies",null,async (_,_)=>{
+            RestoreWindow();if(_recovery is not null)await _recovery.ResumeCopiesAsync(form);
+        });
         var startupItem = new ToolStripMenuItem(spanish ? "Iniciar con Windows" : "Start with Windows")
         {
             CheckOnClick = true,
@@ -108,6 +111,7 @@ internal static class DesktopShell
             var es = IsInstalledLanguageSpanish();
             try { es = await webView.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'") == "true"; } catch { }
             recoveryItem.Text=es?"Copias de recuperación":"Recovery copies";
+            resumeRecoveryItem.Text=es?"Reanudar copias automáticas":"Resume automatic copies";
             miniItem.Text = es ? "Mini Pomodoro flotante" : "Floating mini Pomodoro";
             showMini.Text = es ? "Mostrar mini Pomodoro" : "Show mini Pomodoro";
             showMini.Enabled = miniItem.Checked;

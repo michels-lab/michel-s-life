@@ -70,8 +70,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             {
                 _bootChecked=true;
                 if(r.GetProperty("missing").GetBoolean()&&_store.Any())
-                { _review=true;Warn("review"); }
+                { _review=true;_store.FreezeExisting();Warn("review"); }
             }
+            if(_store.ReviewPending(scope)){Warn("review");return;}
             if(_review||!r.GetProperty("meaningful").GetBoolean())return;
             await _store.SaveAsync(scope,r.GetProperty("backup").GetRawText());
         }
@@ -114,6 +115,33 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             await _web.CoreWebView2.ExecuteScriptAsync("void window.MLV202ReleaseReadiness?.importRecovery?.("+argument+")");
         }
         catch{Warn("failed");}
+    }
+    internal async Task ResumeCopiesAsync(Form owner)
+    {
+        await CaptureAsync();
+        if(_busy||_scope is null||!Local()||!_store.ReviewPending(_scope))return;
+        string chosenScope=_scope;
+        if(MessageBox.Show(owner,
+            "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
+            "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+        await CaptureAsync();
+        if(_busy||_scope!=chosenScope||!Local())return;
+        _busy=true;
+        try
+        {
+            var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+            using var doc=JsonDocument.Parse(raw);
+            var snapshot=doc.RootElement;
+            if(_disposed||!Local()||snapshot.ValueKind!=JsonValueKind.Object||
+                snapshot.GetProperty("scope").GetString()!=chosenScope||
+                !snapshot.GetProperty("meaningful").GetBoolean())return;
+            WindowsRecoveryStore.Validate(snapshot.GetProperty("backup").GetRawText());
+            await _store.PreserveAndResumeAsync(chosenScope);
+            _review=false;_warned=false;
+        }
+        catch{Warn("failed");}
+        finally{_busy=false;}
+        await CaptureAsync();
     }
     public void Dispose(){_disposed=true;_timer.Stop();_timer.Dispose();}
 }

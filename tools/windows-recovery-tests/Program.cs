@@ -19,6 +19,16 @@ try{
  Check(await store.SaveAsync(b,Snapshot(8)),"separate account");
  Check(await store.SaveAsync("guest",Snapshot(3)),"separate guest");
  Check(store.Folder(a)!=store.Folder(b)&&!store.Folder(a).Contains(a)&&store.Exists("guest"),"scopes isolated and pseudonymous");
+ store.FreezeExisting();
+ var restarted=new WindowsRecoveryStore(root);
+ Check(restarted.ReviewPending(a)&&restarted.ReviewPending(b)&&restarted.ReviewPending("guest"),"recovery review survives reopening store");
+ Check(!await restarted.SaveAsync(a,Snapshot(99)),"review prevents automatic rotation across restart");
+ Check((await restarted.ReadAsync(a,false)).Json==Snapshot(2),"review preserves current generation");
+ string? preserved=await restarted.PreserveAndResumeAsync(a);
+ Check(preserved is not null&&!restarted.ReviewPending(a)&&restarted.ReviewPending(b),"explicit resume scoped to one account");
+ Check(File.ReadAllText(Path.Combine(preserved!,"latest.checkpoint"))==File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint")),"resumed account prior bytes archived");
+ Check(await restarted.SaveAsync(a,Snapshot(3)),"reviewed account can checkpoint again");
+ Check(!await restarted.SaveAsync(b,Snapshot(99)),"unreviewed account stays protected");
  var prior=File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint"));
  await Reject(()=>store.SaveAsync(a,Snapshot(-1)),"invalid XP rejected");
  await Reject(()=>store.SaveAsync(a,Snapshot(5,"{\"refreshToken\":\"synthetic_secret\"}")),"nested credentials rejected");
