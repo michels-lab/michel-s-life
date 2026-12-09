@@ -21,7 +21,9 @@ internal sealed class WindowsRecoveryStore
     internal string Folder(string owner)=>Path.Combine(_root,Scope(owner));
     internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.michelslife"))||
         File.Exists(Path.Combine(Folder(owner),"previous.michelslife"));
-    internal bool Any()=>Directory.Exists(_root)&&Directory.EnumerateFiles(_root,"*.michelslife",SearchOption.AllDirectories).Any();
+    internal bool Any()=>Directory.Exists(_root)&&Directory.EnumerateDirectories(_root)
+        .Where(d=>!File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))
+        .Any(d=>File.Exists(Path.Combine(d,"latest.michelslife"))||File.Exists(Path.Combine(d,"previous.michelslife")));
     // Exact frontend share-policy keys, enforced by source contract test.
     internal static readonly HashSet<string> Shared=new(StringComparer.Ordinal)
     {
@@ -60,6 +62,14 @@ internal sealed class WindowsRecoveryStore
         var board=root.GetProperty("state");
         if(board.ValueKind!=JsonValueKind.Object||!board.TryGetProperty("missions",out var missions)||missions.ValueKind!=JsonValueKind.Array)
             throw new InvalidDataException("Missing recovery board");
+        var ids=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var mission in missions.EnumerateArray())
+        {
+            if(mission.ValueKind!=JsonValueKind.Object||!mission.TryGetProperty("id",out var id)||
+                id.ValueKind is not (JsonValueKind.String or JsonValueKind.Number)||
+                string.IsNullOrWhiteSpace(id.ToString())||!ids.Add(id.ToString()))
+                throw new InvalidDataException("Invalid recovery mission identity");
+        }
         if(board.TryGetProperty("xp",out var xp)&&(!xp.TryGetDouble(out var n)||!double.IsFinite(n)||n<0||n>9007199254740991))
             throw new InvalidDataException("Invalid recovery XP");
         var local=root.GetProperty("localStorage");
@@ -94,6 +104,11 @@ internal sealed class WindowsRecoveryStore
             var old=await File.ReadAllTextAsync(latest);
             Validate(old); // Never overwrite a corrupt or unverified previous generation.
             if(string.Equals(old,json,StringComparison.Ordinal))return false;
+            if(File.Exists(previous))
+            {
+                if(new FileInfo(previous).Length>MaxBytes)throw new InvalidDataException("Previous recovery copy too large; retained");
+                Validate(await File.ReadAllTextAsync(previous));
+            }
             await VerifiedBackupFile.WriteAsync(previous,old);
         }
         await VerifiedBackupFile.WriteAsync(latest,json);

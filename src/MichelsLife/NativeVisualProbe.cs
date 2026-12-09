@@ -198,6 +198,19 @@ internal static class NativeVisualProbe
             await Require(core,"!!window.FocusStoryV30162 && typeof window.FocusStoryV30162.startFocus==='function'","Focus API unavailable");
             // Use the real, isolated synthetic profile's existing timer engine.
             await core.ExecuteScriptAsync("window.FocusStoryV30162.resetFocus();window.FocusStoryV30162.startFocus()");
+            await Require(core,"!!document.querySelector('#mlv-desktop-focus-immersive:not([hidden])')","Focus screen unavailable");
+            await Require(core,"!document.querySelector('.mlv-focus-sound-details').open","Advanced audio must start closed");
+            var musicBefore=await core.ExecuteScriptAsync("window.MichelsLifeFocusAudio.sceneId()");
+            await ClickVisible(core,".mlv-focus-quick-completion [data-mlv-audio=next-ambient]","Visible next-track control not clickable");
+            await Require(core,$"window.MichelsLifeFocusAudio.sceneId()!=={musicBefore}","Visible next-track control did not change selection");
+            await ClickVisible(core,".mlv-focus-quick-completion [data-mlv-audio=toggle-ambient]","Visible music playback not clickable");
+            await Require(core,"!!window.MichelsLifeFocusAudio.ambientPlayback() && !window.MichelsLifeFocusAudio.ambientPlayback().paused","Visible play did not start audio");
+            await ClickVisible(core,".mlv-focus-quick-completion [data-mlv-audio=toggle-ambient]","Visible music pause not clickable");
+            await Require(core,"!window.MichelsLifeFocusAudio.ambientPlayback() || window.MichelsLifeFocusAudio.ambientPlayback().paused","Visible pause did not pause music");
+            await Require(core,"window.FocusStoryV30162.focusState().status==='running' && !document.querySelector('.mlv-focus-sound-details').open","Music controls changed timer or opened advanced");
+            // Stop only music to ensure a deterministic start for the mini test.
+            await core.ExecuteScriptAsync("window.MichelsLifeFocusAudio.stopAmbient()");
+            checks.Add("visible-focus-music-transport-with-advanced-closed");
             using(var mini=new NativeFocusMini(form,web,()=>{form.Show();form.WindowState=FormWindowState.Normal;},false))
             {
                 async Task WaitMini(Func<bool> predicate,string failure)
@@ -279,6 +292,7 @@ internal static class NativeVisualProbe
             }
             checks.Add("native-floating-focus-pause-resume-dismiss-restore-hide");
             checks.Add("native-floating-focus-close-keeps-app-and-session");
+            checks.Add("native-floating-focus-text-fit-and-music-control");
 
             stage="focus-completion-notification";
             // Expire the actual canonical timer on an isolated synthetic

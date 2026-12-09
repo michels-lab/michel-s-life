@@ -9,7 +9,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private readonly WindowsRecoveryStore _store;
     private readonly Action<string> _warning;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=15000};
-    private bool _busy,_disposed,_warned,_review;
+    private bool _busy,_disposed,_warned,_review,_bootChecked;
     private string? _scope;
     // The boot flag is set BEFORE app scripts initialize default state; it is
     // not based on a later empty/default board which can hide profile loss.
@@ -63,8 +63,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(r.ValueKind!=JsonValueKind.Object)return;
             string scope=r.GetProperty("scope").GetString()??"";
             _=WindowsRecoveryStore.Scope(scope);_scope=scope;
-            if(r.GetProperty("missing").GetBoolean()&&_store.Any())
-            { _review=true;Warn("review"); }
+            if(!_bootChecked)
+            {
+                _bootChecked=true;
+                if(r.GetProperty("missing").GetBoolean()&&_store.Any())
+                { _review=true;Warn("review"); }
+            }
             if(_review||!r.GetProperty("meaningful").GetBoolean())return;
             await _store.SaveAsync(scope,r.GetProperty("backup").GetRawText());
         }
@@ -81,9 +85,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             MessageBox.Show(owner,"No hay copias verificadas de la cuenta actual. Si perdiste el perfil, inicia sesión en la misma cuenta antes de recuperar. / No verified copies for the current account.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
             return;
         }
+        var chosenScope=_scope;
         var result=MessageBox.Show(owner,"Estas copias son locales y privadas. Importa una copia solo después de revisar su fecha y la cuenta actual. No se reemplazará ningún dato automáticamente. / Review the backup and current account before importing.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information);
-        if(result==DialogResult.OK)
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_store.Folder(_scope)){UseShellExecute=true});
+        if(result!=DialogResult.OK)return;
+        await CaptureAsync();
+        if(_busy||_scope!=chosenScope||!Local())return;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_store.Folder(chosenScope)){UseShellExecute=true});
     }
     public void Dispose(){_disposed=true;_timer.Stop();_timer.Dispose();}
 }

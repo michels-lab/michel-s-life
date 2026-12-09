@@ -16,4 +16,7 @@ class RecoveryContract(unittest.TestCase):
   host=(ROOT/'src/MichelsLife/Program.cs').read_text()
   self.assertLess(host.index('NativeDurableCheckpoint.BootScript'),host.index('await _startupSurface.NavigateAndRevealAsync'))
   self.assertIn('if (!NativeVisualProbe.Active) await',host)
+  self.assertIn('if(!_bootChecked)',bridge)
+  self.assertIn('_scope!=chosenScope',bridge)
+  self.assertIn('Validate(await File.ReadAllTextAsync(previous))',native)
 if __name__=='__main__':unittest.main()

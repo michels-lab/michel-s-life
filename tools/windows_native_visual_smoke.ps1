@@ -48,6 +48,22 @@ try {
     $startup=$result.startup_metrics
     if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
     $checks=@($result.checks)
+    if($startup.officialBrandPainted -ne $true){throw 'Official startup branding not painted.'}
+    $brandPath=Join-Path $probe 'windows-startup-brand.png'
+    if(-not (Test-Path $brandPath)){throw 'Actual startup cover capture missing.'}
+    Add-Type -AssemblyName System.Drawing
+    $brand=[System.Drawing.Bitmap]::new($brandPath)
+    try{
+        if($brand.Width -lt 300 -or $brand.Height -lt 200){throw 'Startup branding capture too small.'}
+        $brandColors=[System.Collections.Generic.HashSet[int]]::new()
+        for($yy=[int]($brand.Height*.3);$yy -lt ($brand.Height*.8);$yy+=3){
+          for($xx=[int]($brand.Width*.25);$xx -lt ($brand.Width*.75);$xx+=3){[void]$brandColors.Add($brand.GetPixel($xx,$yy).ToArgb())}
+        }
+        if($brandColors.Count -lt 24){throw 'Startup branding capture blank.'}
+        $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen'}
+    }finally{$brand.Dispose()}
+    Copy-Item $brandPath (Join-Path $out 'windows-startup-brand.png')
+    if($checks -notcontains 'visible-focus-music-transport-with-advanced-closed' -or $checks -notcontains 'native-floating-focus-text-fit-and-music-control'){throw 'Owner music control checks missing.'}
     if($checks -notcontains 'native-floating-focus-pause-resume-dismiss-restore-hide' -or $checks -notcontains 'native-floating-focus-close-keeps-app-and-session'){throw 'Native mini focus acceptance missing.'}
     $miniPath=Join-Path $probe 'windows-mini-pomodoro.png'
     if(-not (Test-Path $miniPath)){throw 'Actual native floating timer capture missing.'}

@@ -24,12 +24,19 @@ try{
  await Reject(()=>store.SaveAsync(a,Snapshot(5,"{\"refreshToken\":\"synthetic_secret\"}")),"nested credentials rejected");
  await Reject(()=>store.SaveAsync(a,Snapshot(5).Replace("\"xp\":5","\"xp\":5,\"xp\":6")),"duplicate board key rejected");
  await Reject(()=>store.SaveAsync(a,Snapshot(5).Replace("michelsLife.journal.v30184","michelsLife.supabase.session.v30216")),"unknown private storage rejected");
- await Reject(()=>store.SaveAsync(a,Snapshot(5).Replace("\\u0022xp\\u0022:5","\\u0022xp\\u0022:9")),"conflicting state rejected");
+ var divergent=JsonSerializer.Deserialize<System.Text.Json.Nodes.JsonObject>(Snapshot(5))!;
+ divergent["state"]!["xp"]=9;
+ await Reject(()=>store.SaveAsync(a,divergent.ToJsonString()),"conflicting state rejected");
  Check(File.ReadAllText(Path.Combine(store.Folder(a),"latest.michelslife"))==prior,"failed candidates preserve original");
  var latest=Path.Combine(store.Folder(a),"latest.michelslife");File.WriteAllText(latest,"broken fixture");
  await Reject(()=>store.SaveAsync(a,Snapshot(6)),"corrupt existing copy retained");
  Check(File.ReadAllText(latest)=="broken fixture","corrupt bytes not overwritten");
  await Reject(()=>store.SaveAsync("../bad",Snapshot(1)),"path injection rejected");
- Check(store.Any(),"recovery exists independently of browser profile");
+ var browser=Path.Combine(root,"synthetic-WebView2Profile");
+ Directory.CreateDirectory(browser);File.WriteAllText(Path.Combine(browser,"Local Storage"),"synthetic");
+ Directory.Delete(browser,true);
+ Check(store.Any()&&store.Exists(b)&&store.Exists("guest"),"recovery survives removal of synthetic browser profile");
+ WindowsRecoveryStore.Validate(File.ReadAllText(Path.Combine(store.Folder(b),"latest.michelslife")));
+ Check(!Directory.Exists(browser),"no browser data recreated by native store");
  Console.WriteLine($"Recovery store: {count} assertions passed");
 }finally{Directory.Delete(root,true);}
