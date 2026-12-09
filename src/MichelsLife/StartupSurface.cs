@@ -9,9 +9,17 @@ namespace MichelsLife;
 // controller/document exists. Cover that interval in the SAME native form.
 internal sealed class StartupSurface
 {
+    private const string CoverProperty="MichelsLife.StartupCover.v1";
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)]
+    private static extern bool SetProp(IntPtr h,string name,IntPtr value);
+    [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern IntPtr RemoveProp(IntPtr h,string name);
     private readonly Form _form;
     private readonly WebView2 _web;
     private readonly Panel _cover;
+    private readonly Image _labMark;
+    private Icon? _productIcon;
+    private bool _brandPainted;
     private readonly Stopwatch _clock = new();
     private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _painted, _frontmost, _matched, _released;
@@ -27,31 +35,59 @@ internal sealed class StartupSurface
     {
         _form = form;
         _web = web;
+        using(var stream=typeof(StartupSurface).Assembly.GetManifestResourceStream("MichelsLife.StartupLab.png")
+            ?? throw new InvalidOperationException("Official studio mark missing"))
+        using(var decoded=Image.FromStream(stream))
+            _labMark=new Bitmap(decoded);
         _cover = new Panel { Dock = DockStyle.Fill, BackColor = form.BackColor, TabStop = false, Name = "MlvStartupCover" };
         _cover.Paint += (_, e) =>
         {
             _painted = true;
-            // Use the same canonical icon already assigned to the main form.
-            // Never create a second top-level splash window.
-            int side = Math.Max(32, Math.Min(96, Math.Min(_cover.ClientSize.Width, _cover.ClientSize.Height) / 3));
-            int x = (_cover.ClientSize.Width - side) / 2, y = (_cover.ClientSize.Height - side) / 2;
-            if (_form.Icon is Icon icon) e.Graphics.DrawIcon(icon, new Rectangle(x,y,side,side));
+            // Load the embedded official product icon, not the WinForms
+            // default form icon (the owner reported overlapping gray squares).
+            if(_productIcon is null)
+            {
+                using var stream=typeof(StartupSurface).Assembly.GetManifestResourceStream("MichelsLife.michels_life_icon.ico");
+                if(stream is not null) { using var icon=new Icon(stream,256,256); _productIcon=(Icon)icon.Clone(); }
+            }
+            if(_productIcon is null)return;
+            var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            float scale=_cover.DeviceDpi/96f;
+            float width=_cover.ClientSize.Width,height=_cover.ClientSize.Height;
+            float unit=Math.Min(scale,Math.Min(width/310f,height/245f));
+            if(unit<=0)return;
+            int side=(int)(88*unit),cx=(int)(width/2),top=(int)((height-226*unit)/2);
+            g.DrawIcon(_productIcon,new Rectangle(cx-side/2,top,side,side));
+            using var title=new Font("Segoe UI",20*unit,FontStyle.Bold,GraphicsUnit.Pixel);
+            using var credit=new Font("Segoe UI",13*unit,FontStyle.Regular,GraphicsUnit.Pixel);
+            using var foreground=new SolidBrush(Color.FromArgb(239,245,255));
+            using var muted=new SolidBrush(Color.FromArgb(170,184,211));
+            using var center=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+            g.DrawString("Michel’s Life",title,foreground,new RectangleF(0,top+94*unit,width,32*unit),center);
+            g.DrawString("Elaborado por Michel’s Lab",credit,muted,new RectangleF(0,top+130*unit,width,25*unit),center);
+            float labSize=43*unit,ratio=(float)_labMark.Width/_labMark.Height;
+            float lw=labSize*Math.Min(1,ratio),lh=labSize*Math.Min(1,1/ratio);
+            g.DrawImage(_labMark,new RectangleF(cx-lw/2,top+161*unit,lw,lh));
+            _brandPainted=true;
         };
         form.Controls.Add(_cover);
         _cover.BringToFront();
     }
 
     internal Task<bool> Ready => _ready.Task;
-    internal bool Passed => _painted && _frontmost && _matched && _released && _cover.IsDisposed;
+    internal bool Passed => _painted && _brandPainted && _frontmost && _matched && _released && _cover.IsDisposed;
     internal object Evidence => new { coverPainted = _painted, coverFrontmostBeforeNavigation = _frontmost,
-        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, elapsedMs = _elapsed };
+        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, elapsedMs = _elapsed };
 
     internal void Begin()
     {
         _clock.Start();
+        if(!SetProp(_form.Handle,CoverProperty,(IntPtr)1))throw new InvalidOperationException("Cannot identify native startup cover");
         _cover.BringToFront();
         _cover.Invalidate();
         _cover.Update(); // Paint the branded surface before async initialization/extraction.
+        if(NativeVisualProbe.Active && _brandPainted)NativeVisualProbe.CaptureStartupCover(_cover);
     }
 
     internal async Task NavigateAndRevealAsync(string url)
@@ -116,6 +152,8 @@ internal sealed class StartupSurface
         {
             _form.Controls.Remove(_cover);
             _cover.Dispose();
+            _productIcon?.Dispose();_productIcon=null;_labMark.Dispose();
+            RemoveProp(_form.Handle,CoverProperty);
         }
     }
 

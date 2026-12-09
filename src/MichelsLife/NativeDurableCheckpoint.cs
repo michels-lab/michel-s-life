@@ -1,0 +1,526 @@
+using System.Text.Json;
+using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Web.WebView2.Core;
+
+namespace MichelsLife;
+
+internal sealed class NativeDurableCheckpoint : IDisposable
+{
+    private readonly WebView2 _web;
+    private readonly WindowsRecoveryStore _store;
+    private readonly DeviceAlarmRecoveryStore? _alarms;
+    private bool _alarmBootChecked;
+    private string? _alarmWarningCode;
+    private readonly Action<string> _warning;
+    private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
+    private readonly System.Windows.Forms.Timer _hintTimer=new(){Interval=750};
+    private bool _hintPending;
+    private const string HintMessage="mlv-native-checkpoint-v1";
+    internal static bool IsHint(CoreWebView2WebMessageReceivedEventArgs e)
+        =>e.WebMessageAsJson==JsonSerializer.Serialize(HintMessage);
+    private bool _busy,_disposed,_review,_bootChecked;
+    private string? _scope,_warningCode;
+    private Task? _capture;
+    private ulong? _navigationId;
+    private long _documentEpoch;
+    private bool _selecting;
+    // Fixed diagnostic categories only: never include a board, path, ID or arbitrary exception message.
+    internal string LastCaptureOutcome {get;private set;}="not-run";
+    internal string LastAlarmCaptureOutcome {get;private set;}="not-run";
+    private static string FailureCode(Exception ex)=>ex switch
+    {
+        InvalidDataException e when e.Message=="Unsafe recovery field"=>"unsafe-field",
+        InvalidDataException e when e.Message=="Conflicting recovery boards"=>"conflicting-board",
+        InvalidDataException e when e.Message=="Invalid recovery mission identity"=>"invalid-mission-identity",
+        InvalidDataException e when e.Message=="Nonshareable recovery storage"=>"storage-policy",
+        InvalidDataException e when e.Message=="Invalid recovery XP"=>"invalid-xp",
+        InvalidDataException=>"invalid-data",
+        JsonException=>"invalid-json",
+        UnauthorizedAccessException=>"access-denied",
+        IOException=>"io-failed",
+        _=>"capture-failed"
+    };
+    // The boot flag is set BEFORE app scripts initialize default state; it is
+    // not based on a later empty/default board which can hide profile loss.
+    internal const string BootScript="""
+        (()=>{if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return;
+        try{
+        // A hint contains no state, path, account, credentials or command.
+        // The native host reads its existing allowlisted snapshot independently.
+        Object.defineProperty(window,'__MLVRequestNativeCheckpoint',{value:()=>{
+          try{if(window.top===window&&location.origin==='https://michelslife.local'&&location.pathname==='/index.html'&&window.chrome?.webview){
+            window.chrome.webview.postMessage('mlv-native-checkpoint-v1');return true;}}catch(_){}return false;
+        },configurable:false,writable:false});
+        const raw=localStorage.getItem('vida_rpg_personal_progress_v2');let valid=false;
+        // Inspect before migrations/defaults can erase the evidence of a corrupt
+        // but parseable board. Mirror native identity and XP invariants without
+        // rejecting older records just because an optional field is absent.
+        try{
+          const board=JSON.parse(raw||'null'),ids=new Set();
+          valid=!!board&&Array.isArray(board.missions)&&
+            (!Object.prototype.hasOwnProperty.call(board,'xp')||(typeof board.xp==='number'&&Number.isFinite(board.xp)&&board.xp>=0&&board.xp<=Number.MAX_SAFE_INTEGER))&&
+            board.missions.every(m=>{
+              if(!m||typeof m!=='object'||Array.isArray(m)||!['string','number'].includes(typeof m.id)||
+                 (typeof m.id==='number'&&!Number.isFinite(m.id))||!String(m.id).trim()||ids.has(String(m.id)))return false;
+              ids.add(String(m.id));return true;
+            });
+        }catch(_){}
+        Object.defineProperty(window,'__MLVRecoveryMissingAtBoot',{value:!valid,configurable:false,writable:false});
+        let alarmValid=false;
+        try{
+          const alarms=JSON.parse(localStorage.getItem('michelsLife.alarms.v1')||'null'),ids=new Set();
+          const dateValid=v=>{
+            if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+            const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;
+          };
+          alarmValid=Array.isArray(alarms)&&alarms.length<=80&&alarms.every(a=>{
+            if(!a||typeof a!=='object'||typeof a.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(a.id)||ids.has(a.id)||
+               typeof a.time!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.time)||
+               !['once','daily','weekly'].includes(a.repeat)||typeof a.enabled!=='boolean'||
+               (a.repeat==='once'&&!dateValid(a.date))||
+               (a.repeat==='weekly'&&(!Array.isArray(a.days)||!a.days.length||a.days.some(d=>!Number.isInteger(d)||d<0||d>6)||new Set(a.days).size!==a.days.length))||
+               (a.dueAt!==undefined&&(!Number.isSafeInteger(a.dueAt)||a.dueAt<0||(a.repeat!=='once'&&a.dueAt!==0))))return false;
+            ids.add(a.id);return true;
+          });
+        }catch(_){}
+        Object.defineProperty(window,'__MLVAlarmMissingAtBoot',{value:!alarmValid,configurable:false,writable:false});
+        const owner=localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'';
+        if(!valid&&owner&&localStorage.getItem('michelsLife.restoreReview.v1')===null)
+            localStorage.setItem('michelsLife.restoreReview.v1',JSON.stringify({version:1,ownerId:owner,source:'native-profile-recovery',createdAt:new Date().toISOString()}));
+        }catch(_){}})()
+        """;
+    internal const string ReadScript="""
+        (()=>{try{
+          if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html'||
+             !window.LeftNavV30171||document.documentElement.classList.contains('v3084-start-cover'))return null;
+          const policy=window.MLVCloudSharedStorageV30216,auth=window.SupabaseSyncV30216;
+          if(typeof policy?.capture!=='function'||typeof auth?.session!=='function')return null;
+          const owner=localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'';
+          const session=auth.session(),account=String(session?.user?.id||'');
+          if((owner||account)&&(!owner||owner!==account))return null;
+          if(session&&!account)return null;
+          const local=policy.capture(),raw=local.vida_rpg_personal_progress_v2;
+          if(typeof raw!=='string'||raw.length>25*1024*1024)return null;
+          const board=JSON.parse(raw);if(!Array.isArray(board?.missions))return null;
+          // An empty guest or newly created account must not replace a
+          // previously nonempty checkpoint after cleaning or sign-out.
+          const meaningful=Number(board.xp||0)>0||Number(board.coins||0)>0||
+            ['missions','goals','history','owned','projects','chapters','premiumContracts','contracts'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
+            (typeof board.settings?.characterName==='string'&&!['','Player'].includes(board.settings.characterName))||
+            (!!local['michelsLife.journal.v30184']&&!['{}','[]','null'].includes(local['michelsLife.journal.v30184']));
+          const preferencesReady=localStorage.getItem('michelsLife.onboarding.v30200')==='done'||board.settings?.onboardingRequired===false;
+          return {scope:owner||'guest',missing:window.__MLVRecoveryMissingAtBoot!==false,meaningful,preferencesReady,
+            backupJson:JSON.stringify({app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local})};
+        }catch(_){return null}})()
+        """;
+    internal const string AlarmReadScript="""
+        (()=>{if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return null;
+          const api=window.MichelsLifeAlarms;if(typeof api?.recoverySnapshot!=='function'||api.recoveryReady?.()!==true)return null;
+          return {missing:window.__MLVAlarmMissingAtBoot!==false,snapshot:api.recoverySnapshot()};})()
+        """;
+    internal NativeDurableCheckpoint(WebView2 web,WindowsRecoveryStore store,Action<string> warning,DeviceAlarmRecoveryStore? alarms=null)
+    {
+        _web=web;_store=store;_warning=warning;_alarms=alarms;
+        _web.CoreWebView2.NavigationStarting+=OnNavigationStarting;
+        _web.CoreWebView2.NavigationCompleted+=OnNavigationCompleted;
+        _web.CoreWebView2.WebMessageReceived+=OnHint;
+        _hintTimer.Tick+=async (_,_)=>{
+            _hintTimer.Stop();
+            if(_disposed||!_hintPending)return;
+            if(_busy||_selecting||_navigationId.HasValue){_hintTimer.Start();return;}
+            _hintPending=false;
+            await CaptureAsync();
+        };
+        _timer.Tick+=async (_,_)=>await CaptureAsync();
+        _timer.Start();
+    }
+    private void OnHint(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if(_disposed||_navigationId.HasValue||!Local()||!LocalUri(e.Source)||!IsHint(e))return;
+        _hintPending=true;
+        // Do not reset an already running timer: sustained writes must not
+        // postpone capture indefinitely. One fixed coalesced hint per interval.
+        if(!_hintTimer.Enabled)_hintTimer.Start();
+    }
+    private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)
+    {
+        _navigationId=e.NavigationId;
+        _hintPending=false;_hintTimer.Stop();
+        _documentEpoch++;
+        _bootChecked=false;
+        _alarmBootChecked=false;
+        _scope=null;
+        _timer.Interval=2000;
+    }
+    private void OnNavigationCompleted(object? sender,CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if(_navigationId==e.NavigationId)_navigationId=null;
+    }
+    private static bool LocalUri(string? source)=>Uri.TryCreate(source,UriKind.Absolute,out var u)&&u.Scheme=="https"&&u.Host=="michelslife.local"&&u.IsDefaultPort&&string.IsNullOrEmpty(u.UserInfo)&&u.AbsolutePath=="/index.html";
+    private bool Local()=>LocalUri(_web.CoreWebView2?.Source);
+    private void Warn(string code){if(_warningCode==code)return;_warningCode=code;_warning(code);}
+    private void WarnAlarm(string code){if(_alarmWarningCode==code)return;_alarmWarningCode=code;_warning(code);}
+    internal Task CaptureAsync()
+    {
+        if(_capture is {IsCompleted:false})return _capture;
+        return _capture=CaptureCoreAsync();
+    }
+    internal async Task FlushAsync()
+    {
+        if(_disposed)return;
+        _timer.Stop();_hintTimer.Stop();_hintPending=false;
+        await CaptureAsync();
+        while(_busy&&!_disposed)await Task.Delay(50);
+        if(!_disposed)await CaptureAsync();
+    }
+    internal async Task<bool> FlushForExitAsync()
+    {
+        await FlushAsync();
+        return !_disposed&&RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome);
+    }
+    internal void ResumeAfterExitCanceled()
+    {
+        if(_disposed)return;
+        _timer.Start();
+        _hintPending=true;
+        if(!_hintTimer.Enabled)_hintTimer.Start();
+    }
+    private async Task CaptureCoreAsync()
+    {
+        LastAlarmCaptureOutcome=_alarms is null?"not-configured":"not-ready";
+        if(_disposed||_busy||_selecting||_navigationId.HasValue||!Local())
+        {LastCaptureOutcome="not-ready";return;}
+        LastCaptureOutcome="reading";
+        long epoch=_documentEpoch;
+        _busy=true;_scope=null;
+        try
+        {
+            if(_alarms is not null)
+            {
+                try
+                {
+                    string alarmRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+                    using var alarmDoc=JsonDocument.Parse(alarmRaw);
+                    var a=alarmDoc.RootElement;
+                    if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&a.ValueKind==JsonValueKind.Object)
+                    {
+                        string? schedule=a.GetProperty("snapshot").GetString();
+                        await _alarms.CaptureAsync(schedule,!_alarmBootChecked&&a.GetProperty("missing").GetBoolean());
+                        _alarmBootChecked=true;
+                        LastAlarmCaptureOutcome=_alarms.ReviewPending?"review-pending":schedule is null?"not-ready":"verified";
+                        if(_alarms.ReviewPending)WarnAlarm("alarm-review");
+                        else _alarmWarningCode=null;
+                    }
+                }
+                catch{LastAlarmCaptureOutcome="failed";WarnAlarm("alarm-failed");}
+            }
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
+            var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)
+            {LastCaptureOutcome="navigation-or-size";return;}
+            using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
+            if(r.ValueKind!=JsonValueKind.Object){LastCaptureOutcome="no-eligible-snapshot";return;}
+            string scope=r.GetProperty("scope").GetString()??"";
+            _=WindowsRecoveryStore.Scope(scope);_scope=scope;
+            if(!_bootChecked)
+            {
+                if(r.GetProperty("missing").GetBoolean()&&_store.Any())
+                { _review=true;_store.FreezeExisting();Warn("review"); }
+                // A failed freeze must be retried before any rotation.
+                _bootChecked=true;
+                _timer.Interval=15000;
+            }
+            if(_store.ReviewPending(scope)){LastCaptureOutcome="review-pending";Warn("review");return;}
+            string payload=r.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
+            if(_review||!r.GetProperty("meaningful").GetBoolean())
+            {
+                if(_review){LastCaptureOutcome="review-held";return;}
+                if(!r.GetProperty("preferencesReady").GetBoolean()){LastCaptureOutcome="empty-board";return;}
+                if(!await _store.CanCapturePreferencesAsync(scope,payload))
+                {
+                    _store.RequireReview(scope);LastCaptureOutcome="review-pending";Warn("review");return;
+                }
+            }
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
+            bool saved=await _store.SaveAsync(scope,payload);
+            LastCaptureOutcome=saved?"saved":_store.ReviewPending(scope)?"review-pending":"unchanged";
+            _warningCode=null;
+        }
+        catch(Exception ex)
+        {
+            LastCaptureOutcome=FailureCode(ex);
+            // The store marks only invalid existing generations for review.
+            // A malformed incoming snapshot does not change the saved copies.
+            Warn("failed");
+        }
+        finally{_busy=false;}
+    }
+    internal async Task OpenCopiesAsync(Form owner)
+    {
+        await CaptureAsync();
+        if(_busy||_selecting||_scope is null||!Local())
+        {
+            MessageBox.Show(owner,"No hay copias de la cuenta actual. Inicia sesión en la misma cuenta antes de recuperar. / No copies for the current account.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            return;
+        }
+        string chosenScope=_scope;
+        long confirmedEpoch=_documentEpoch;
+        _selecting=true;
+        try
+        {
+            var copies=await _store.ListVerifiedCopiesAsync(chosenScope);
+            if(confirmedEpoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+            if(copies.Count==0)
+            {
+                MessageBox.Show(owner,"No hay copias verificadas de la cuenta actual. Los archivos existentes se conservan. / No verified copies for the current account; existing files retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
+            using var dialog=new Form {Text="Michel’s Life · Recuperación / Recovery",StartPosition=FormStartPosition.CenterParent,
+                ClientSize=new System.Drawing.Size(570,330),MinimumSize=new System.Drawing.Size(420,250),
+                AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
+            var label=new Label {Text="Elige una copia de la cuenta actual. Se verificará antes de restaurar. / Choose a current-account copy; it will be verified before restore.",
+                Dock=DockStyle.Top,Height=48,Padding=new Padding(8)};
+            var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
+            foreach(var copy in copies)
+            {
+                string kind=copy.Archive is null?"Actual / Current":"Preservada / Preserved";
+                string generation=copy.Interrupted is not null?"Escritura interrumpida / Interrupted write":copy.Previous?"Anterior / Previous":"Última / Latest";
+                list.Items.Add($"{kind} · {generation} · {copy.Saved:g}");
+            }
+            var buttons=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(4)};
+            var cancel=new Button {Text="Cancelar / Cancel",AutoSize=true,DialogResult=DialogResult.Cancel};
+            var select=new Button {Text="Revisar / Review",AutoSize=true,DialogResult=DialogResult.OK,Enabled=false};
+            var export=new Button {Text="Exportar / Export",AutoSize=true,DialogResult=DialogResult.Retry,Enabled=false};
+            list.SelectedIndexChanged+=(_,_)=>select.Enabled=export.Enabled=list.SelectedIndex>=0;
+            buttons.Controls.Add(cancel);buttons.Controls.Add(select);buttons.Controls.Add(export);
+            dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
+            dialog.AcceptButton=select;dialog.CancelButton=cancel;
+            var action=dialog.ShowDialog(owner);
+            if(action is not (DialogResult.OK or DialogResult.Retry)||list.SelectedIndex<0)return;
+            var selected=copies[list.SelectedIndex];
+            if(confirmedEpoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+            if(action==DialogResult.Retry)
+            {
+                using var save=new SaveFileDialog {Title="Exportar copia personal / Export personal backup",
+                    Filter="Michel’s Life JSON (*.json)|*.json",DefaultExt="json",AddExtension=true,
+                    FileName="MichelsLife-Recovery-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json",
+                    CheckPathExists=true,OverwritePrompt=true,RestoreDirectory=true};
+                if(save.ShowDialog(owner)!=DialogResult.OK)return;
+                // Modal UI may outlive a sign-out or navigation. Recheck the
+                // live account without rotating the selected checkpoint.
+                if(confirmedEpoch!=_documentEpoch||!await IsCurrentScopeAsync(chosenScope)||confirmedEpoch!=_documentEpoch)return;
+                await _store.ExportCopyAsync(chosenScope,selected,save.FileName);
+                MessageBox.Show(owner,"Copia verificada exportada. Contiene información personal: guárdala en un lugar seguro. / Verified backup exported. Keep it private.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
+            var candidate=await _store.ReadCopyAsync(chosenScope,selected);
+            if(!await IsCurrentScopeAsync(chosenScope)||confirmedEpoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+            string argument=JsonSerializer.Serialize(new {scope=chosenScope,backupJson=candidate.Json,
+                fileName=selected.Interrupted is not null?"interrupted recovery":selected.Archive is null?(selected.Previous?"previous recovery":"latest recovery"):"preserved recovery"});
+            await _web.CoreWebView2.ExecuteScriptAsync("void window.MLV202ReleaseReadiness?.importRecovery?.("+argument+")");
+        }
+        catch
+        {
+            MessageBox.Show(owner,"No se pudo verificar la copia. No se modificaron los archivos de recuperación. Elige otra copia o vuelve a intentarlo. / Copy could not be verified; recovery files were retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+        finally{_selecting=false;}
+    }
+    internal async Task OpenAlarmCopiesAsync(Form owner)
+    {
+        if(_alarms is null)return;
+        await CaptureAsync();
+        if(_busy||_selecting||!Local()||_navigationId.HasValue)return;
+        _selecting=true;long epoch=_documentEpoch;
+        try
+        {
+            var copies=_alarms.ListCopies();
+            using var dialog=new Form {Text="Michel’s Life · Alarmas / Alarms",StartPosition=FormStartPosition.CenterParent,
+                ClientSize=new System.Drawing.Size(570,360),MinimumSize=new System.Drawing.Size(420,300),
+                AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
+            var label=new Label {Text="Elige una copia verificada o importa un archivo. Las alarmas actuales se conservan; las recuperadas quedan desactivadas. / Choose a verified copy or import a file. Existing alarms stay unchanged; recovered alarms are disabled.",
+                Dock=DockStyle.Top,Height=65,Padding=new Padding(8)};
+            var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
+            foreach(var copy in copies)
+            {
+                string kind=copy.Archive is null?"Actual / Current":"Preservada / Preserved";
+                string generation=copy.Generation switch {"latest.json"=>"Última / Latest","previous.json"=>"Anterior / Previous","before-merge.json"=>"Antes de combinar / Before merge",_=>"Escritura interrumpida / Interrupted write"};
+                list.Items.Add($"{kind} · {generation} · {copy.Saved.ToLocalTime():g}");
+            }
+            var buttons=new TableLayoutPanel {Dock=DockStyle.Bottom,Height=88,ColumnCount=2,RowCount=2,Padding=new Padding(4)};
+            buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
+            buttons.RowStyles.Add(new RowStyle(SizeType.Percent,50));buttons.RowStyles.Add(new RowStyle(SizeType.Percent,50));
+            var cancel=new Button {Text="Cancelar / Cancel",Dock=DockStyle.Fill,DialogResult=DialogResult.Cancel};
+            var select=new Button {Text="Recuperar / Recover",Dock=DockStyle.Fill,DialogResult=DialogResult.OK,Enabled=false};
+            var export=new Button {Text="Exportar / Export",Dock=DockStyle.Fill,DialogResult=DialogResult.Retry,Enabled=false};
+            var import=new Button {Text="Importar archivo / Import file",Dock=DockStyle.Fill,DialogResult=DialogResult.Yes};
+            list.SelectedIndexChanged+=(_,_)=>select.Enabled=export.Enabled=list.SelectedIndex>=0;
+            buttons.Controls.Add(export,0,0);buttons.Controls.Add(import,1,0);buttons.Controls.Add(cancel,0,1);buttons.Controls.Add(select,1,1);
+            dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
+            dialog.AcceptButton=select;dialog.CancelButton=cancel;
+            var action=dialog.ShowDialog(owner);
+            if(epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+            if(action==DialogResult.Retry&&list.SelectedIndex>=0)
+            {
+                using var save=new SaveFileDialog{Title="Exportar alarmas locales / Export local alarms",Filter="Michel’s Life alarms (*.json)|*.json",DefaultExt="json",
+                    AddExtension=true,CheckPathExists=true,OverwritePrompt=false,RestoreDirectory=true,
+                    FileName="MichelsLife-Alarms-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json"};
+                if(save.ShowDialog(owner)!=DialogResult.OK||epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+                await _alarms.ExportCopyAsync(copies[list.SelectedIndex],save.FileName);
+                MessageBox.Show(owner,"Copia de alarmas verificada exportada. Guárdala en privado. / Verified alarm copy exported. Keep it private.","Michel’s Life");
+                return;
+            }
+            if(action==DialogResult.Yes)
+            {
+                using var open=new OpenFileDialog{Title="Importar alarmas locales / Import local alarms",Filter="Michel’s Life alarms (*.json)|*.json",CheckFileExists=true,Multiselect=false,RestoreDirectory=true};
+                if(open.ShowDialog(owner)!=DialogResult.OK||epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+                string external=await _alarms.ReadExternalAsync(open.FileName);
+                using var preview=JsonDocument.Parse(external);
+                int count=preview.RootElement.GetArrayLength();
+                if(epoch!=_documentEpoch||_navigationId.HasValue||!Local()||
+                    MessageBox.Show(owner,$"{count} alarmas en el archivo verificado. Se conservarán las actuales; solo se agregarán las faltantes y estarán desactivadas. / {count} alarms in the verified file. Existing alarms stay unchanged; only missing alarms are added disabled.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+                if(!await MergeAlarmSnapshotAsync(external,epoch))throw new InvalidOperationException("Alarm import not confirmed");
+            }
+            else if(action==DialogResult.OK&&list.SelectedIndex>=0)
+            {
+                if(!await RestoreAlarmCopyAsync(copies[list.SelectedIndex],epoch))
+                    throw new InvalidOperationException("Alarm merge not confirmed");
+            }
+            else return;
+            MessageBox.Show(owner,"Copias preservadas. Revisa las alarmas recuperadas antes de activarlas. / Copies preserved. Review restored alarms before enabling.","Michel’s Life");
+        }
+        catch{MessageBox.Show(owner,"No se pudo completar la recuperación de alarmas. Las copias se conservaron. / Alarm recovery could not complete; copies retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
+        finally{_selecting=false;}
+    }
+    // UI calls this only after explicit confirmation. The installed synthetic
+    // probe exercises exactly this method without approving a real user dialog.
+    internal Task<bool> RestoreAlarmCopyAsync(bool previous,long? confirmedEpoch=null)
+    {
+        if(_alarms is null)return Task.FromResult(false);
+        var copy=_alarms.ListCopies().FirstOrDefault(x=>x.Archive is null&&x.Generation==(previous?"previous.json":"latest.json"));
+        return copy is null?Task.FromResult(false):RestoreAlarmCopyAsync(copy,confirmedEpoch);
+    }
+    internal async Task<bool> RestoreAlarmCopyAsync(DeviceAlarmRecoveryStore.Copy copy,long? confirmedEpoch=null)
+    {
+        if(_alarms is null||_busy||_disposed||_navigationId.HasValue||!Local())return false;
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(epoch!=_documentEpoch)return false;
+        bool wasSelecting=_selecting;_selecting=true;
+        try
+        {
+            string selected=await _alarms.ReadCopyAsync(copy);
+            return await MergeAlarmSnapshotAsync(selected,epoch);
+        }
+        finally{_selecting=wasSelecting;}
+    }
+    internal async Task<bool> MergeAlarmSnapshotAsync(string selected,long? confirmedEpoch=null)
+    {
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(_alarms is null||_busy||_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+        DeviceAlarmRecoveryStore.Validate(selected);
+        bool wasSelecting=_selecting;_selecting=true;
+        try
+        {
+            string raw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+            using var doc=JsonDocument.Parse(raw);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||doc.RootElement.ValueKind!=JsonValueKind.Object)return false;
+            string? current=doc.RootElement.GetProperty("snapshot").GetString();
+            if(current is null)throw new InvalidDataException("Current schedule unavailable");
+            await _alarms.PreserveAsync(current);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+            string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+")");
+            using var merged=JsonDocument.Parse(result);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                merged.RootElement.ValueKind!=JsonValueKind.Object||!merged.RootElement.GetProperty("ok").GetBoolean())
+                return false;
+            string snapshot=merged.RootElement.GetProperty("snapshot").GetString()??throw new InvalidDataException("Alarm merge snapshot missing");
+            DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot);
+            // Confirm the persisted browser schedule, not just the merge return.
+            string verifyRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+            using var verified=JsonDocument.Parse(verifyRaw);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                verified.RootElement.ValueKind!=JsonValueKind.Object||
+                verified.RootElement.GetProperty("snapshot").GetString()!=snapshot)return false;
+            await _alarms.CompleteMergeAsync(current,selected,snapshot);
+            _alarmBootChecked=true;_alarmWarningCode=null;
+            return true;
+        }
+        finally{_selecting=wasSelecting;}
+    }
+    private async Task<bool> IsCurrentScopeAsync(string scope)
+    {
+        if(_disposed||_navigationId.HasValue||!Local())return false;
+        long epoch=_documentEpoch;
+        string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        using var doc=JsonDocument.Parse(raw);
+        var snapshot=doc.RootElement;
+        return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&
+            snapshot.ValueKind==JsonValueKind.Object&&snapshot.GetProperty("scope").GetString()==scope;
+    }
+    // Capture a precise confirmation snapshot from the live document; the
+    // installed synthetic probe uses these same methods without approving
+    // a real user's modal. Never resume from a changed board or stale document.
+    internal async Task<string?> ReadResumeSnapshotAsync(string chosenScope,long? confirmedEpoch=null)
+    {
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        using var doc=JsonDocument.Parse(raw);
+        var snapshot=doc.RootElement;
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope||
+            snapshot.ValueKind!=JsonValueKind.Object||snapshot.GetProperty("scope").GetString()!=chosenScope||
+            !snapshot.GetProperty("meaningful").GetBoolean())return null;
+        string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
+        WindowsRecoveryStore.Validate(replacement);
+        return replacement;
+    }
+    internal async Task<bool> ResumeConfirmedCopiesAsync(string chosenScope,string expected,long? confirmedEpoch=null)
+    {
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(_disposed||_busy||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+            _scope!=chosenScope||!_store.ReviewPending(chosenScope))return false;
+        _busy=true;
+        try
+        {
+            string? replacement=await ReadResumeSnapshotAsync(chosenScope,epoch);
+            if(replacement is null||replacement!=expected)return false;
+            string? archive=await _store.PreserveAndResumeAsync(chosenScope,replacement);
+            if(archive is null||_store.ReviewPending(chosenScope))return false;
+            if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&_scope==chosenScope)
+            {_review=false;_warningCode=null;}
+            return true;
+        }
+        finally{_busy=false;}
+    }
+    internal async Task ResumeCopiesAsync(Form owner)
+    {
+        await CaptureAsync();
+        if(_busy||_selecting||_scope is null||!Local()||!_store.ReviewPending(_scope))return;
+        string chosenScope=_scope;
+        long confirmedEpoch=_documentEpoch;
+        _selecting=true;
+        try
+        {
+            string? expected=await ReadResumeSnapshotAsync(chosenScope,confirmedEpoch);
+            if(expected is null||confirmedEpoch!=_documentEpoch)return;
+            if(MessageBox.Show(owner,
+                "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
+                "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
+            if(!await ResumeConfirmedCopiesAsync(chosenScope,expected,confirmedEpoch))
+                MessageBox.Show(owner,"El tablero cambió o no se pudo verificar. Revisa tus datos y vuelve a confirmar. Las copias anteriores se conservaron. / The board changed or could not be verified. Review and confirm again.",
+                    "Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+        catch{Warn("failed");}
+        finally{_selecting=false;}
+        await CaptureAsync();
+    }
+    public void Dispose()
+    {
+        _disposed=true;_timer.Stop();_timer.Dispose();_hintTimer.Stop();_hintTimer.Dispose();_hintPending=false;
+        if(_web.CoreWebView2 is { } core)
+        {
+            core.NavigationStarting-=OnNavigationStarting;
+            core.NavigationCompleted-=OnNavigationCompleted;
+            core.WebMessageReceived-=OnHint;
+        }
+    }
+}

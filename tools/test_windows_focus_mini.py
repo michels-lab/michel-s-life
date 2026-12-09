@@ -24,6 +24,17 @@ class Mini(unittest.TestCase):
         self.shell=read("src/MichelsLife/DesktopShell.cs")
         self.probe=read("src/MichelsLife/NativeVisualProbe.cs")
     def test_actual(self):validate(self.code,self.shell,self.probe)
+    def test_music_uses_existing_owner_and_measured_text(self):
+        for marker in ("MichelsLifeFocusAudio","toggleAmbientPlayback","moveAmbient?.(-1)","moveAmbient?.(1)","TextRenderer.MeasureText","ProbeTextFits"):
+            self.assertIn(marker,self.code)
+        self.assertIn("Native mini clock or button text clipped",self.probe)
+        self.assertIn("Music changed timer state",self.probe)
+        self.assertNotIn("new Audio(",self.code)
+        js=read("src/MichelsLife/frontend/focus-immersive.js")
+        quick=js.split('<div class="mlv-focus-quick-completion" role="group"',1)[1].split('<details class="mlv-focus-sound-details">',1)[0]
+        for marker in ("previous-ambient","next-ambient","toggle-ambient","stop-ambient","data-mlv-ambient-volume","data-mlv-ambient-mode"):
+            self.assertIn(marker,quick)
+        self.assertEqual(js.count('<button type="button" class="mlv-focus-btn" data-mlv-audio="next-ambient"'),1)
     def test_close_app_rejected(self):
         with self.assertRaises(AssertionError):validate(self.code.replace("_dismissed=true;_window.Hide()","_main.Close()"),self.shell,self.probe)
     def test_second_deadline_rejected(self):

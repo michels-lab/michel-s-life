@@ -46,11 +46,11 @@ function setup(data=seed()){
     removeItem(key){calls.push(['remove',String(key)]);table.delete(String(key));},
     clear(){throw Error('Global storage clear is FORBIDDEN')}
   };
-  const ctx={localStorage:storage,window:{},Map,Set,JSON,Error,Object,String,Array};
+  const ctx={localStorage:storage,location:{origin:'https://michelslife.local'},window:{chrome:{webview:{}}},Map,Set,JSON,Error,Object,String,Array,state:JSON.parse(initialBoard),migrate:s=>s};
   vm.createContext(ctx);
   vm.runInContext(implementation+'\nthis.shared=window.MLVCloudSharedStorageV30216;',ctx,{timeout:2000});
   return {
-    table,calls,shared:ctx.shared,
+    table,calls,shared:ctx.shared,context:ctx,
     failOnce:(fn)=>{sabotage=fn;},
     failAlways:(fn)=>{permanent=fn;},
     snapshot:()=>Object.fromEntries(table)
@@ -167,4 +167,21 @@ test('all four production entrypoints use atomic shared board application',()=>{
   assert.match(frontend,/shared\.restore\(Object\.fromEntries\(safeEntries\),\{incomingState:st\}\)/);
   assert.match(frontend,/MLVCloudSharedStorageV30216\.restore\(ls\|\|\{\},\s*\{incomingState:restoredState/);
   assert.ok(!frontend.includes('localStorage.clear();\n  for(const [k,v] of Object.entries(snapshot.localStorage'));
+});
+
+test('native recovery adopts runtime before delayed save and preserves private device fields',()=>{
+ const t=setup();t.shared.restoreNative({[JOURNAL]:'restored'},incomingBoard);
+ assert.equal(t.context.state.xp,92);
+ t.context.localStorage.setItem(BOARD,JSON.stringify(t.context.state));
+ assert.equal(JSON.parse(t.table.get(BOARD)).xp,92);assert.equal(t.table.get(JOURNAL),'restored');checkDevice(t);
+});
+test('native restore failure never adopts the proposed runtime state',()=>{
+ const t=setup();t.failOnce(k=>k===JOURNAL);
+ assert.throws(()=>t.shared.restoreNative({[JOURNAL]:'restored'},incomingBoard));
+ assert.equal(t.context.state.xp,41);assert.equal(t.table.get(BOARD),initialBoard);checkDevice(t);
+});
+test('native restore rejects external origin and invalid board before mutation',()=>{
+ const t=setup(),before=t.snapshot();t.context.location.origin='https://external.invalid';
+ assert.throws(()=>t.shared.restoreNative({},incomingBoard));assert.deepEqual(t.snapshot(),before);
+ t.context.location.origin='https://michelslife.local';assert.throws(()=>t.shared.restoreNative({},{xp:3}));assert.deepEqual(t.snapshot(),before);
 });

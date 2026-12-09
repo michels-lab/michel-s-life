@@ -422,6 +422,12 @@ jobs:
             $parts=((Get-Content "$file.sha256" -Raw).Trim() -split '\s+')
             if($parts.Count -ne 2 -or $parts[1] -cne $name -or $parts[0] -cne (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()){throw 'Candidate checksum mismatch.'}
           }
+      - name: Verify synthetic forced process tree termination in Windows PowerShell
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/test_windows_probe_process_tree.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Windows PowerShell process tree regression failed.' }
+
       - name: Prepare actual hosted display for distinct native viewports
         if: ${{ inputs.native_visual == true }}
         shell: pwsh

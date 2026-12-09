@@ -1,0 +1,3 @@
+# Windows owner review, 2026-12-09
+
+#251 official embedded product icon and studio mark plus credit, replacing generic form icon path; no artificial wait. #253 clock/header clipping from fixed small label/control heights, enlarge logical layout and measure actual text; add native music buttons routed exclusively to MichelsLifeFocusAudio. #224 move transport/volume/mode/seek into existing visible audio row, retain selector/library in advanced. Source/actual installed CI pending. Exact internal validation at existing 3.0.237 version is NOT a releasable candidate; do not republish public v3.0.237. Next final version requires independent predecessor pin and full source/distribution gates. Real DPI/owner/audio device acceptance remains pending. Android preserved.

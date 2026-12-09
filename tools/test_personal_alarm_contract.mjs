@@ -368,7 +368,7 @@ test('actual import controller streams a 17 MiB MP3 and rolls back incomplete na
   class FileReader{readAsDataURL(part){this.result='data:audio/mpeg;base64,'+Buffer.alloc(part.size).toString('base64');this.onload();}}
   const window={MichelsLifeAndroid:native,alert:m=>alerted.push(m)};
   const code=alarms.slice(begin,end)+'\nwindow.runImport=importSound;';
-  const context={window,FileReader,screen:{},q:sel=>sel.includes('custom-file')?input:sel.includes('custom-name')?label:select,android:()=>true,tr:(en)=>en,storedCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
+  const context={window,FileReader,screen:{},q:sel=>sel.includes('custom-file')?input:sel.includes('custom-name')?label:select,android:()=>true,tr:(en)=>en,deviceAudioTask:null,readCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
   vm.runInNewContext(code,context);
   const size=17*1024*1024+123,file={name:'long.mp3',size,slice:(a,b)=>({size:b-a})};
   assert.equal(await window.runImport(file),true);assert.equal(length,size);assert.ok(parts>64);assert.equal(largest,256*1024);assert.equal(saved.blob,file);assert.equal(select.value,'custom');assert.equal(label.textContent,'long.mp3');assert.equal(input.disabled,false);
@@ -396,4 +396,88 @@ test('Windows snooze commits the new deadline before stopping the active sound',
   assert.ok(snooze.indexOf('if(!store()&&!android())return;')<snooze.indexOf('stopPresetAudio()'));
   assert.match(snooze,/records\.length>=80/);
   assert.match(alarms,/if\(store\(\)\)resetForm\(\)/);
+});
+
+test('native local alarm recovery merges missing alarms disabled, retains active records and rejects stale state',()=>{
+ const saved=new Map(),window={chrome:{webview:{}}},document={readyState:'loading',documentElement:{dataset:{}},addEventListener(){}};
+ const localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)};
+ vm.runInNewContext(alarms,{window,document,localStorage,location:{origin:'https://michelslife.local'},console},{timeout:1000});
+ const ui=window.MichelsLifeAlarms;assert.equal(ui.quickAlarm(60),true);
+ const snapshot=ui.recoverySnapshot(),existing=JSON.parse(snapshot)[0],incoming=[{...existing,label:'Do not replace'},{...existing,id:'restore-only',enabled:true}];
+ assert.equal(ui.mergeWindowsRecovery(incoming,'[]').ok,false);assert.equal(ui.records().length,1);
+ assert.equal(ui.mergeWindowsRecovery([...incoming,{...incoming[1]}],snapshot).ok,false);
+ const merged=ui.mergeWindowsRecovery(incoming,snapshot);assert.equal(merged.ok,true);assert.equal(merged.added,1);
+ const rows=JSON.parse(merged.snapshot);assert.equal(rows[0].label,existing.label);assert.equal(rows[0].enabled,true);assert.equal(rows[1].enabled,false);
+ assert.equal(ui.next(rows[1],Date.now()),0);assert.equal(ui.mergeWindowsRecovery(incoming,merged.snapshot).added,0);
+ assert.equal(typeof runtime().mergeWindowsRecovery,'undefined');
+});
+
+// Exercise the actual changed import controller on Windows without changing
+// the existing Android streaming and rollback coverage.
+test('Windows alarm import requires durable confirmation and restores local original on failure',async()=>{
+ const begin=alarms.indexOf('function readDataURL(part)'),end=alarms.indexOf("/* Michel's Life exclusive alarm suite",begin);
+ const original={blob:{old:true},name:'original.mp3'},next={name:'new.mp3',size:200};
+ let saved=original,fail=true,attempts=0,alerts=[];
+ let preserved=[];
+ const window={MLVNativeDeviceAudio:{preserveAlarm:async(name,blob)=>preserved.push({name,blob}),put:async(id,name,blob,replace)=>{assert.equal(id,'selected');assert.equal(name,next.name);assert.equal(blob,next);assert.equal(replace,true);attempts++;if(fail)throw Error('disk full');}},alert:x=>alerts.push(x)};
+ const label={textContent:original.name},input={disabled:false},select={value:'gentle'};
+ const context={window,screen:{},q:sel=>sel.includes('custom-file')?input:sel.includes('custom-name')?label:select,android:()=>false,tr:en=>en,
+  deviceAudioTask:null,readCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.runImport=importSound;',context);
+ assert.equal(await window.runImport(next),false);assert.equal(saved.blob,original.blob);assert.equal(saved.name,original.name);
+ assert.equal(label.textContent,original.name);assert.equal(select.value,'gentle');assert.equal(input.disabled,false);assert.equal(alerts.length,1);
+ fail=false;assert.equal(await window.runImport(next),true);assert.equal(saved.blob,next);assert.equal(saved.name,next.name);
+ assert.equal(label.textContent,next.name);assert.equal(select.value,'custom');assert.equal(attempts,2);
+ assert.equal(preserved.length,2);assert.equal(preserved[0].blob,original.blob);assert.equal(preserved[1].blob,original.blob);
+});
+test('valid local alarm playback is not blocked by native recovery failure',async()=>{
+ const begin=alarms.indexOf('async function storedCustomBlob(){'),end=alarms.indexOf('function readDataURL(part)',begin);
+ const local={blob:{size:200},name:'local.mp3'};let called=0,value=local;
+ const window={MLVNativeDeviceAudio:{}};
+ const context={window,readCustomBlob:async()=>value,reconcileCustomBlob:async()=>{called++;throw Error('corrupt native');}};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.read=storedCustomBlob;',context);
+ assert.equal(await window.read(),local);assert.equal(called,0);
+ value=null;await assert.rejects(window.read(),/corrupt native/);assert.equal(called,1);
+});
+
+test('archive restoration rejects stale identity and delegates to normal import without playing or arming alarms',async()=>{
+ const begin=alarms.indexOf('async function restoreAlarmAudioCopy(copy)'),end=alarms.indexOf("/* Michel's Life exclusive alarm suite",begin);
+ const copy={generation:'a'.repeat(32),meta:{sha256:'b'.repeat(64),name:'old.wav',size:200,type:'audio/wav'}};
+ let calls=[],stale=true;
+ const context={window:{MLVNativeDeviceAudio:{getAlarmCopy:async(g,h)=>{assert.equal(g,copy.generation);assert.equal(h,copy.meta.sha256);return {meta:{...copy.meta,sha256:stale?'c'.repeat(64):copy.meta.sha256},blob:{size:200}};}}},screen:null,importingAudio:false,alarmAudioRestoring:false,File:class{constructor(parts,name,opts){this.parts=parts;this.name=name;this.type=opts.type;}},importSound:async file=>{calls.push(file);return true;}};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.restore=restoreAlarmAudioCopy;',context);
+ assert.equal(await context.window.restore(copy),false);assert.equal(calls.length,0);
+ stale=false;assert.equal(await context.window.restore(copy),true);assert.equal(calls.length,1);assert.equal(calls[0].name,'old.wav');
+ assert.equal(await context.window.restore({...copy,generation:'../outside'}),false);assert.equal(calls.length,1);
+});
+
+test('archive restoration clears stale success synchronously and fails explicitly on rejected import',async()=>{
+ const begin=alarms.indexOf('async function restoreAlarmAudioCopy(copy)'),end=alarms.indexOf("/* Michel's Life exclusive alarm suite",begin);
+ const copy={generation:'a'.repeat(32),meta:{sha256:'b'.repeat(64),name:'old.wav',size:200,type:'audio/wav'}};
+ const status={dataset:{operation:'success'},textContent:'Sound restored. Previous files retained.'};
+ const controls={disabled:false,selectedIndex:0};let finish;
+ const context={window:{MLVNativeDeviceAudio:{getAlarmCopy:()=>new Promise(resolve=>{finish=resolve;})}},screen:{},q:id=>id.includes('recovery-status')?status:controls,tr:en=>en,importingAudio:false,alarmAudioRestoring:false,File:class{},importSound:async()=>false};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.restore=restoreAlarmAudioCopy;',context);
+ const result=context.window.restore(copy);
+ assert.equal(status.dataset.operation,'pending');assert.notEqual(status.textContent,'Sound restored. Previous files retained.');
+ assert.equal(controls.disabled,true);assert.equal(await context.window.restore(copy),false);
+ finish({meta:copy.meta,blob:{size:200}});
+ assert.equal(await result,false);assert.equal(status.dataset.operation,'failed');assert.equal(controls.disabled,false);
+});
+
+test('archive import promotes the exact generation without uploading its bytes again; failed promotion rolls back IDB',async()=>{
+ const begin=alarms.indexOf('function readDataURL(part)'),end=alarms.indexOf("/* Michel's Life exclusive alarm suite",begin);
+ const original={blob:{old:true},name:'previous.wav'},file={name:'old.wav',size:200,type:'audio/wav'};
+ const archive={generation:'a'.repeat(32),meta:{id:'selected',name:file.name,size:file.size,type:file.type,sha256:'b'.repeat(64)}};
+ let saved=original,preserved=0,promotions=0,fail=true;
+ const native={preserveAlarm:async(name,blob)=>{assert.equal(name,original.name);assert.equal(blob,original.blob);preserved++;},
+  put:async()=>assert.fail('verified archive must not upload bytes again'),
+  selectAlarmCopy:async(g,h)=>{assert.equal(g,archive.generation);assert.equal(h,archive.meta.sha256);promotions++;if(fail)throw Error('stale digest');return archive.meta;}};
+ const context={window:{MLVNativeDeviceAudio:native,alert(){}},screen:null,android:()=>false,tr:en=>en,deviceAudioTask:null,readCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
+ vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.runImport=importSound;',context);
+ assert.equal(await context.window.runImport(file,archive),false);assert.equal(saved.blob,original.blob);
+ fail=false;assert.equal(await context.window.runImport(file,archive),true);assert.equal(saved.blob,file);
+ assert.equal(preserved,2);assert.equal(promotions,2);
+ assert.equal(await context.window.runImport({...file,name:'different.wav'},archive),false);
+ assert.equal(promotions,2);
 });

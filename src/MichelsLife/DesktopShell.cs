@@ -21,11 +21,12 @@ internal static class DesktopShell
     private static System.Windows.Forms.Timer? _taskbarTimer;
     private static TaskbarProgress? _taskbarProgress;
     private static NativeFocusMini? _focusMini;
+    private static NativeDurableCheckpoint? _recovery;
     private static NativeFocusCompletionNotice? _focusCompletionNotice;
     private static bool _taskbarPollBusy;
     private static bool _alarmPollBusy;
     private static bool _focusNotificationPollBusy;
-    private static bool _exitRequested;
+    private static bool _exitRequested,_exitInProgress;
     private static bool _attached;
     private static System.Threading.EventWaitHandle? _activationEvent;
 
@@ -56,6 +57,23 @@ internal static class DesktopShell
         var quickCaptureItem = menu.Items.Add(spanish ? "Captura rápida" : "Quick Capture", null, async (_, _) => await ShowQuickCaptureAsync());
         var currentMissionItem = menu.Items.Add(spanish ? "Misión actual" : "Current Mission", null, async (_, _) => await OpenCurrentMissionAsync());
         var syncItem = menu.Items.Add(spanish ? "Sincronizar ahora" : "Sync Now", null, async (_, _) => await SyncNowAsync());
+        _recovery=new NativeDurableCheckpoint(webView,new WindowsRecoveryStore(WindowsRecoveryStore.DefaultRoot),code=>{
+            if(_trayIcon is null)return;
+            _trayIcon.ShowBalloonTip(10000,"Michel’s Life",code=="review"?
+                (spanish?"Hay copias locales. Revisa Recuperación antes de continuar.":"Local recovery copies found. Review Recovery before continuing."):
+                code=="alarm-review"?(spanish?"Revisa las copias de alarmas locales.":"Review local alarm copies."):
+                code=="alarm-failed"?(spanish?"No se pudo guardar la copia de alarmas.":"Could not save alarm recovery copy."):
+                (spanish?"No se pudo guardar una copia de recuperación. Conserva un respaldo manual.":"Recovery copy could not be saved. Keep a manual backup."),ToolTipIcon.Warning);
+        },new DeviceAlarmRecoveryStore(DeviceAlarmRecoveryStore.DefaultRoot));
+        var recoveryItem=menu.Items.Add(spanish?"Copias de recuperación":"Recovery copies",null,async (_,_)=>{
+            RestoreWindow();if(_recovery is not null)await _recovery.OpenCopiesAsync(form);
+        });
+        var resumeRecoveryItem=menu.Items.Add(spanish?"Reanudar copias automáticas":"Resume automatic copies",null,async (_,_)=>{
+            RestoreWindow();if(_recovery is not null)await _recovery.ResumeCopiesAsync(form);
+        });
+        var alarmRecoveryItem=menu.Items.Add(spanish?"Recuperar alarmas locales":"Recover local alarms",null,async (_,_)=>{
+            RestoreWindow();if(_recovery is not null)await _recovery.OpenAlarmCopiesAsync(form);
+        });
         var startupItem = new ToolStripMenuItem(spanish ? "Iniciar con Windows" : "Start with Windows")
         {
             CheckOnClick = true,
@@ -97,6 +115,9 @@ internal static class DesktopShell
         {
             var es = IsInstalledLanguageSpanish();
             try { es = await webView.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'") == "true"; } catch { }
+            recoveryItem.Text=es?"Copias de recuperación":"Recovery copies";
+            resumeRecoveryItem.Text=es?"Reanudar copias automáticas":"Resume automatic copies";
+            alarmRecoveryItem.Text=es?"Recuperar alarmas locales":"Recover local alarms";
             miniItem.Text = es ? "Mini Pomodoro flotante" : "Floating mini Pomodoro";
             showMini.Text = es ? "Mostrar mini Pomodoro" : "Show mini Pomodoro";
             showMini.Enabled = miniItem.Checked;
@@ -514,18 +535,39 @@ internal static class DesktopShell
 
     private static string QuoteExecutablePath(string path) => $"\"{path}\"";
 
-    private static void ExitApplication()
+    private static async void ExitApplication()
     {
-        _exitRequested = true;
-        Dispose();
-        if (_form is { IsDisposed: false })
-            _form.Close();
-        else
-            Application.Exit();
+        if(_exitRequested||_exitInProgress)return;
+        _exitInProgress=true;
+        try
+        {
+            if(_recovery is not null)
+            {
+                bool verified=false;
+                try{verified=await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));}catch{}
+                if(!verified)
+                {
+                    RestoreWindow();
+                    bool spanish=IsInstalledLanguageSpanish();
+                    try{if(_webView?.CoreWebView2 is { } core)spanish=await core.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'").WaitAsync(TimeSpan.FromSeconds(2))=="true";}catch{}
+                    var answer=MessageBox.Show(_form,spanish?
+                        "No se pudo confirmar una copia local actual del tablero o de las alarmas. Las copias anteriores se conservan. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
+                        "A current local board or alarm backup could not be confirmed. Previous copies are retained. Exit anyway? Choose No to stay in the app and review Recovery.",
+                        "Michel’s Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2);
+                    if(answer!=DialogResult.Yes){_recovery?.ResumeAfterExitCanceled();return;}
+                }
+            }
+            _exitRequested=true;
+            Dispose();
+            if (_form is { IsDisposed: false })_form.Close();
+            else Application.Exit();
+        }
+        finally{_exitInProgress=false;}
     }
 
     private static void Dispose()
     {
+        _recovery?.Dispose();_recovery=null;
         _focusCompletionNotice?.Dispose();
         _focusCompletionNotice = null;
         _focusMini?.Dispose();

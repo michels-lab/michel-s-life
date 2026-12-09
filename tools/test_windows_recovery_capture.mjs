@@ -1,0 +1,134 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const source=fs.readFileSync('src/MichelsLife/NativeDurableCheckpoint.cs','utf8');
+const script=name=>source.split(name+'="""')[1].split('"""')[0];
+const boardKey='vida_rpg_personal_progress_v2';
+const ownerKey='michelsLife.supabase.boardOwner.v30218';
+const a='11111111-1111-1111-1111-111111111111',b='22222222-2222-2222-2222-222222222222';
+function fixture({board={missions:[{id:'synthetic'}],xp:17},alarms=null,owner='',session=null,origin='https://michelslife.local',path='/index.html'}={}){
+ const data=new Map([[ownerKey,owner],['private.session','SECRET_SENTINEL']]);
+ if(board!==null)data.set(boardKey,JSON.stringify(board));
+ if(alarms!==null)data.set('michelsLife.alarms.v1',JSON.stringify(alarms));
+ const hints=[];
+ const ctx={chrome:{webview:{postMessage:v=>hints.push(v)}},location:{origin,pathname:path},localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v))},
+  document:{documentElement:{classList:{contains:()=>false}}},LeftNavV30171:{},
+  MLVCloudSharedStorageV30216:{capture:()=>Object.fromEntries([...data].filter(([k])=>k===boardKey))},
+  SupabaseSyncV30216:{session:()=>session}};
+ ctx.window=ctx;ctx.top=ctx;vm.createContext(ctx);
+ vm.runInContext(script('BootScript'),ctx);
+ return {data,ctx,hints,read:()=>vm.runInContext(script('ReadScript'),ctx)};
+}
+test('existing guest checkpoint contains no device/auth storage',()=>{
+ const f=fixture();const result=f.read();assert.equal(result.scope,'guest');assert.equal(result.missing,false);assert.equal(result.meaningful,true);assert.equal(typeof result.backupJson,'string');assert.deepEqual(JSON.parse(result.backupJson).state,JSON.parse(f.data.get(boardKey)));assert.doesNotMatch(JSON.stringify(result),/SECRET_SENTINEL|private.session/);
+});
+test('account scope matches actual authenticated account only',()=>{
+ assert.equal(fixture({owner:a,session:{user:{id:a},access_token:'SECRET_SENTINEL'}}).read().scope,a);
+ for(const args of [{owner:a,session:{user:{id:b}}},{owner:a},{session:{user:{id:b}}},{session:{access_token:'x'}}])assert.equal(fixture(args).read(),null);
+});
+test('loss flag is captured before default board appears',()=>{
+ const f=fixture({board:null});f.data.set(boardKey,JSON.stringify({missions:[],xp:0,settings:{characterName:'Player'}}));
+ const result=f.read();assert.equal(result.missing,true);assert.equal(result.meaningful,false);
+});
+test('empty guest cannot qualify as meaningful; genuine empty board after edit not auto-restored',()=>{
+ const f=fixture({board:{missions:[],xp:0}});assert.equal(f.read().meaningful,false);assert.equal(f.read().missing,false);
+});
+test('foreign document cannot produce checkpoint',()=>{
+ assert.equal(fixture({origin:'https://example.invalid'}).read(),null);assert.equal(fixture({path:'/other'}).read(),null);
+});
+
+test('missing signed-in board sets cloud review before initialization, never changes board or login',()=>{
+ const f=fixture({board:null,owner:a,session:{user:{id:a}}});
+ const proof=JSON.parse(f.data.get('michelsLife.restoreReview.v1'));
+ assert.equal(proof.ownerId,a);assert.equal(proof.source,'native-profile-recovery');
+ assert.equal(f.data.has(boardKey),false);
+ assert.equal(fixture({board:null}).data.has('michelsLife.restoreReview.v1'),false);
+});
+
+test('single serialized payload is immune to WebView object reordering',()=>{
+ const board={missions:[{id:'synthetic',data:[1e-7,'é','✨']}],xp:17};
+ const result=fixture({board}).read();
+ const wire=JSON.parse(JSON.stringify({meaningful:result.meaningful,backupJson:result.backupJson,missing:result.missing,scope:result.scope}));
+ const backup=JSON.parse(wire.backupJson);assert.deepEqual(backup.state,JSON.parse(backup.localStorage[boardKey]));
+ assert.equal(wire.backupJson,result.backupJson);
+});
+
+test('native change hint is fixed and contains no private payload; foreign document never gets it',()=>{
+ const f=fixture({owner:a,session:{user:{id:a},access_token:'SECRET_SENTINEL'}});
+ assert.equal(f.ctx.__MLVRequestNativeCheckpoint(),true);
+ assert.deepEqual(f.hints,['mlv-native-checkpoint-v1']);
+ assert.equal(fixture({origin:'https://example.invalid'}).ctx.__MLVRequestNativeCheckpoint,undefined);
+ assert.equal(fixture({path:'/other'}).ctx.__MLVRequestNativeCheckpoint,undefined);
+ f.ctx.location.origin='https://example.invalid';
+ assert.equal(f.ctx.__MLVRequestNativeCheckpoint(),false);
+ assert.equal(f.hints.length,1);
+});
+
+test('parseable corrupt board is held before migrations; a legitimate empty/legacy board is not loss',()=>{
+ for(const board of [
+  {missions:[{id:'one'},{id:'one'}],xp:17},{missions:[{id:1},{id:'1'}]},
+  {missions:[{id:' '}]},{missions:[{id:false}]},{missions:[null]},{missions:[],xp:-1},
+  {missions:[],xp:'17'},{missions:[],xp:Number.MAX_SAFE_INTEGER+1}
+ ]){
+  const f=fixture({board,owner:a,session:{user:{id:a}}});
+  assert.equal(f.ctx.__MLVRecoveryMissingAtBoot,true);
+  assert.equal(JSON.parse(f.data.get('michelsLife.restoreReview.v1')).ownerId,a);
+  assert.equal(f.data.get(boardKey),JSON.stringify(board),'preboot inspection must not replace source bytes');
+ }
+ for(const board of [{missions:[],xp:0},{missions:[{id:17}]},{missions:[{id:'ok'}],xp:1.5}]){
+  const f=fixture({board});assert.equal(f.ctx.__MLVRecoveryMissingAtBoot,false);
+  assert.equal(f.data.has('michelsLife.restoreReview.v1'),false);
+ }
+});
+test('parseable corrupt alarm schedules are flagged before a normalizer drops entries',()=>{
+ const base={id:'one',label:'Synthetic',time:'09:00',repeat:'daily',date:'',days:[],sound:'gentle',dueAt:0,enabled:true};
+ const valid=[[],[base],[{...base,id:'once',repeat:'once',date:'2028-02-29',dueAt:17}],[{...base,id:'weekly',repeat:'weekly',days:[1,3]}]];
+ for(const alarms of valid)assert.equal(fixture({alarms}).ctx.__MLVAlarmMissingAtBoot,false);
+ for(const alarms of [[base,{...base}], [{...base,time:'24:00'}],[{...base,enabled:'false'}],
+  [{...base,repeat:'once',date:'2026-02-30'}],[{...base,repeat:'weekly',days:[1,1]}],
+  [{...base,repeat:'weekly',days:[7]}],[{...base,dueAt:17}],
+  [{...base,id:'../outside'}],Array.from({length:81},(_,i)=>({...base,id:String(i)}))]){
+  const f=fixture({alarms});assert.equal(f.ctx.__MLVAlarmMissingAtBoot,true);
+  assert.equal(f.data.get('michelsLife.alarms.v1'),JSON.stringify(alarms),'preboot must retain original schedule');
+ }
+});
+
+const langSource=fs.readFileSync('src/MichelsLife/NativeDeviceLanguagePreference.cs','utf8');
+const langBoot=langSource.split('BootScript="""')[1].split('"""')[0];
+function langFixture({base='en',choice='es',origin='https://michelslife.local',existing={}}={}){
+ const key='michelsLife.language.v1',override='michelsLife.language.userOverrideBase.v1';
+ const data=new Map(Object.entries(existing)),events=[],hints=[];
+ const ctx={location:{origin,pathname:'/index.html'},chrome:{webview:{postMessage:x=>hints.push(x)}},document:{addEventListener:(kind,fn)=>events.push(fn)},
+  localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)}};
+ ctx.window=ctx;ctx.top=ctx;vm.createContext(ctx);
+ vm.runInContext(langBoot.replace('__BASE_JSON__',JSON.stringify(base)).replace('__CHOICE_JSON__',JSON.stringify(choice)),ctx);
+ return {ctx,data,key,override,hints,boot:()=>events.forEach(fn=>fn())};
+}
+test('missing device language restored without replacing existing preference, auth or unrelated storage',()=>{
+ const f=langFixture({existing:{'private.session':'SECRET_SENTINEL'}});
+ assert.equal(f.data.get(f.key),'es');assert.equal(f.data.get(f.override),'en');assert.equal(f.data.get('private.session'),'SECRET_SENTINEL');
+ const old=langFixture({existing:{[f.key]:'en',[f.override]:'en'}});
+ assert.equal(old.data.get(f.key),'en');assert.equal(old.data.get(f.override),'en');
+ const partial=langFixture({existing:{[f.override]:'en'}});
+ assert.equal(partial.data.has(f.key),false);
+ const foreign=langFixture({origin:'https://example.invalid'});
+ assert.equal(foreign.data.has(f.key),false);assert.equal(foreign.ctx.__MLVDeviceLanguageChanged,undefined);
+});
+test('device language hints allow only explicit valid choice against installer base; no arbitrary data',()=>{
+ const f=langFixture({choice:null,existing:{'michelsLife.language.v1':'es','michelsLife.language.userOverrideBase.v1':'en'}});
+ f.boot();assert.equal(f.hints.length,1);assert.equal(f.hints[0].kind,'legacy');
+ assert.equal(f.ctx.__MLVDeviceLanguageChanged('en','en'),true);
+ assert.equal(f.ctx.__MLVDeviceLanguageChanged('fr','en'),false);
+ assert.equal(f.ctx.__MLVDeviceLanguageChanged('es','es'),false);
+ assert.equal(f.hints.length,2);assert.equal(f.hints[1].kind,'explicit');
+ assert.deepEqual(Object.keys(f.hints[1]).sort(),['channel','choice','installBase','kind']);
+ const baseline=langFixture({choice:null});baseline.boot();assert.equal(baseline.hints.length,0);
+ const mismatched=langFixture({existing:{'michelsLife.language.installDefault.v1':'es'}});assert.equal(mismatched.data.has(mismatched.key),false);
+});
+
+test('completed empty board can request preference-only capture without falsely claiming progress',()=>{
+ const f=fixture({board:{missions:[],xp:0,createdAt:'fixture',settings:{onboardingRequired:false,textColor:'#112233'}}});
+ assert.equal(f.read().meaningful,false);assert.equal(f.read().preferencesReady,true);
+ assert.equal(fixture({board:{missions:[],xp:0,settings:{onboardingRequired:true}}}).read().preferencesReady,false);
+});

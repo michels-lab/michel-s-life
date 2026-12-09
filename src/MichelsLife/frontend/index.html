@@ -851,7 +851,7 @@ function defaultState(){return {version:2,settings:{characterName:'Player',onboa
 let state=loadState();
 function loadState(){try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return defaultState();const s=JSON.parse(raw);return migrate(s)}catch(e){console.error(e);return defaultState()}}
 function migrate(s){const d=defaultState();const out={...d,...s,settings:{...d.settings,...(s.settings||{})},affirmations:s.affirmations||d.affirmations,goals:s.goals||[],owned:s.owned||[],equipped:s.equipped||{},achievements:s.achievements||[],history:s.history||[]};if(s&&s.settings&&!Object.prototype.hasOwnProperty.call(s.settings,'onboardingRequired'))out.settings.onboardingRequired=false;return out}
-function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state))}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));window.__MLVRequestNativeCheckpoint?.()}
 function log(type,description,data={}){state.history.unshift({id:uid('h'),type,description,at:nowISO(),date:dateKey(),time:timeLabel(),...data});state.history=state.history.slice(0,2000)}
 function toast(title,msg='',kind='',opts={}){
   if(String(title||'').trim().toLowerCase()==='cloud overview')return null;
@@ -29498,7 +29498,7 @@ function journalData(){let o={};try{o=JSON.parse(localStorage.getItem(JOURNAL_KE
 function journalDate(){let k='';try{k=localStorage.getItem(JOURNAL_DATE_KEY)||''}catch(_){}return /^\d{4}-\d{2}-\d{2}$/.test(k)?k:todayKey()}
 function setJournalDate(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(k||'')))k=todayKey();try{localStorage.setItem(JOURNAL_DATE_KEY,k)}catch(_){}return k}
 function journalEntry(k){return journalData()[k]||{title:'',body:''}}
-function saveJournal(k,title,body){title=String(title||'');body=String(body||'');const data=journalData();if(!title.trim()&&!body.trim())delete data[k];else data[k]={title,body,updatedAt:new Date().toISOString()};try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data))}catch(_){}return data[k]||null}
+function saveJournal(k,title,body){title=String(title||'');body=String(body||'');const data=journalData();if(!title.trim()&&!body.trim())delete data[k];else data[k]={title,body,updatedAt:new Date().toISOString()};try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data));window.__MLVRequestNativeCheckpoint?.()}catch(_){}return data[k]||null}
 function prettyDate(k){const d=new Date(k+'T12:00:00');return d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})}
 function journalHistoryHTML(k){const data=journalData(),rows=Object.entries(data).filter(([,e])=>String(e?.title||'').trim()||String(e?.body||'').trim()).sort((a,b)=>b[0].localeCompare(a[0]));if(!rows.length)return '<div class="mlv184-journal-empty">No entries yet. Your first written day will appear here.</div>';return rows.slice(0,120).map(([date,e])=>{const label=e.title?.trim()||String(e.body||'').trim().split(/\n/)[0].slice(0,52)||'Journal entry';return `<button type="button" class="mlv184-journal-entry ${date===k?'active':''}" data-mlv184-journal-open="${date}"><b>${esc(prettyDate(date))}</b><span>${esc(label)}</span></button>`}).join('')}
 function renderJournal(){const k=journalDate(),e=journalEntry(k),words=String(e.body||'').trim()?String(e.body).trim().split(/\s+/).length:0;return `<div class="mlv184-journal-layout"><section class="mlv184-journal-sheet"><div class="mlv184-journal-toolbar"><div class="mlv184-journal-group"><button type="button" class="btn ghost" data-mlv184-journal-nav="prev">←</button><button type="button" class="btn" data-mlv184-journal-nav="today">Today</button><button type="button" class="btn ghost" data-mlv184-journal-nav="next">→</button></div><span class="pill gold">Journal</span></div><div class="mlv184-journal-datehead"><small>Personal Journal</small><h2>${esc(prettyDate(k))}</h2><p>Write what deserves to remain from this day.</p></div><div class="mlv184-journal-editor"><input id="mlv184JournalTitle" value="${esc(e.title||'')}" placeholder="Give this day a title…" autocomplete="off"><textarea id="mlv184JournalBody" placeholder="Write freely…">${esc(e.body||'')}</textarea></div><div class="mlv184-journal-status"><span id="mlv184JournalSaveState">${e.body||e.title?'Saved':'Nothing saved yet'}</span><span id="mlv184JournalWords">${words} word${words===1?'':'s'}</span></div></section><aside class="mlv184-journal-history"><h3>Past entries</h3><p>Only days with actual writing are kept.</p><div class="mlv184-journal-history-list">${journalHistoryHTML(k)}</div></aside></div>`}
@@ -29752,10 +29752,24 @@ function mlvRestoreSharedStorageKeys(raw,options={}){
     throw new Error('Backup restore failed; the previous local progress was restored.');
   }
 }
+// Native recovery has already confirmed identity and saved a safety point.
+// Adopt the verified board in this document in the same turn as the atomic
+// localStorage restore. Old render/save timers must not write the empty board
+// back while WebView2 is committing its next navigation.
+function mlvRestoreNativeRecovery(raw,incoming){
+  if(location.origin!=='https://michelslife.local'||!window.chrome?.webview)
+    throw new Error('Native recovery requires the Windows host.');
+  if(!incoming||!Array.isArray(incoming.missions))
+    throw new Error('Native recovery board is invalid.');
+  const next=migrate(JSON.parse(JSON.stringify(incoming)));
+  mlvRestoreSharedStorageKeys(raw,{incomingState:incoming,replace:true});
+  state=next;
+}
 window.MLVCloudSharedStorageV30216={
   allowed:key=>MLV_SHARED_STORAGE_KEYS.has(String(key)),
   capture:mlvSharedStorageSnapshot,
-  restore:mlvRestoreSharedStorageKeys
+  restore:mlvRestoreSharedStorageKeys,
+  restoreNative:mlvRestoreNativeRecovery
 };
 function captureCloudBackup(){
   // A background Settings render can lazily initialize missing Google Calendar
@@ -30730,6 +30744,7 @@ if(window.chrome?.webview?.addEventListener)window.chrome.webview.addEventListen
 function capture(){try{return window.GoogleCloudV30192?.capture?.()||window.GoogleCloudV30191?.capture?.()||''}catch(_){return''}}
 function dataPane(){return document.querySelector('[data-v30171-pane="data"]')}function aboutPane(){return document.querySelector('[data-v30171-pane="about"]')}
 function applyBackupJson(raw){
+ const nativeRecovery=arguments[1]===true;
  const b=JSON.parse(raw);
  const ls=b.localStorage&&typeof b.localStorage==='object'?b.localStorage:null;
  const st=b.state&&typeof b.state==='object'?b.state:
@@ -30748,7 +30763,10 @@ function applyBackupJson(raw){
  localStorage.setItem('michelsLife.restoreReview.v1',JSON.stringify({version:1,
    ownerId:localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'',
    source:'portable-import',createdAt:new Date().toISOString()}));
- shared.restore(Object.fromEntries(safeEntries),{incomingState:st});
+ if(nativeRecovery){
+   if(typeof shared.restoreNative!=='function')throw new Error('Native recovery storage policy unavailable.');
+   shared.restoreNative(Object.fromEntries(safeEntries),st);
+ }else shared.restore(Object.fromEntries(safeEntries),{incomingState:st});
  sessionStorage.setItem('mlv202Imported','1');
  location.reload();
 }
@@ -30765,7 +30783,7 @@ function automaticUpdateCheck(force=false){if(!shouldAutoCheck(force))return Pro
 async function installOnline(){const u=update||await checkUpdate();if(!u?.onlineAvailable)return;if(!confirm(`Install Michel’s Life v${u.onlineVersion} from GitHub? A restore point will be created first.`))return;const backupJson=capture();if(!backupJson)throw new Error('Could not capture current state.');const r=await bridge('installOnlineUpdate',{backupJson,downloadUrl:u.onlineDownloadUrl,checksumUrl:u.onlineChecksumUrl,version:u.onlineVersion});notify('Update prepared',r?.installerLaunched?(window.MichelsLifeI18n?.getLanguage?.()==='es'?'Instalador oficial verificado. Sigue el asistente de Windows; cierra Michel’s Life desde Salir si se solicita.':'Official installer verified. Follow the Windows wizard; exit Michel’s Life if prompted.'):`v${r?.toVersion||u.onlineVersion} verified and ready. Michel’s Life will restart.`,{persistent:true})}
 async function installLocal(path=''){if(!confirm('Install the newer local executable? A restore point will be created first.'))return;const backupJson=capture();if(!backupJson)throw new Error('Could not capture current state.');await bridge('installUpdate',{backupJson,candidatePath:path})}
 let portableImportBusy=false;
-async function importPortableFromUi(){
+async function importPortableFromUi(nativeRecovery=null){
  if(portableImportBusy)return false;
  portableImportBusy=true;
  const identity=()=>({
@@ -30780,7 +30798,14 @@ async function importPortableFromUi(){
  };
  try{
   checkOwner();
-  const r=await bridge('importPortable');
+  if(nativeRecovery!==null){
+   const scope=original.owner||'guest';
+   if(location.origin!=='https://michelslife.local'||!window.chrome?.webview||
+      nativeRecovery.scope!==scope||typeof nativeRecovery.backupJson!=='string'||!nativeRecovery.backupJson||
+      (scope!=='guest'&&scope!==original.account))
+     throw new Error(es?'La copia no pertenece a la cuenta actual.':'Recovery copy does not match the current account.');
+  }
+  const r=nativeRecovery===null?await bridge('importPortable'):nativeRecovery;
   if(r?.cancelled)return false;
   checkOwner();
   if(!confirm(es?'¿Importar '+(r.fileName||'este respaldo')+'? Primero se guardará el estado actual.':'Import '+(r.fileName||'this backup')+'? The current state will be saved first.'))return false;
@@ -30791,7 +30816,7 @@ async function importPortableFromUi(){
   if(saved?.created!==true)throw new Error(es?'No se confirmó el respaldo previo; importación cancelada.':'Safety backup was not confirmed; import cancelled.');
   checkOwner();
   if(capture()!==cur)throw new Error(es?'Los datos cambiaron durante el respaldo. Vuelve a intentarlo.':'Data changed during the safety backup. Retry import.');
-  applyBackupJson(r.backupJson);
+  applyBackupJson(r.backupJson,nativeRecovery!==null);
   return true;
  }catch(err){notify('Michel’s Life',String(err?.message||err),{kind:'error',persistent:true});return false}
  finally{portableImportBusy=false}
@@ -30804,7 +30829,7 @@ setTimeout(mount,800);
 setTimeout(()=>automaticUpdateCheck(true).catch(()=>{}),2600);
 setInterval(()=>automaticUpdateCheck(true).catch(()=>{}),AUTO_UPDATE_INTERVAL_MS);
 window.addEventListener('focus',()=>automaticUpdateCheck(false).catch(()=>{}));
-window.MLV202ReleaseReadiness={version:VERSION,mount,runDiagnostics:runDiag,checkUpdates:checkUpdate,automaticUpdateCheck,importPortable:importPortableFromUi};
+window.MLV202ReleaseReadiness={version:VERSION,mount,runDiagnostics:runDiag,checkUpdates:checkUpdate,automaticUpdateCheck,importPortable:()=>importPortableFromUi(),importRecovery:copy=>importPortableFromUi(copy)};
 })();
 </script>
 

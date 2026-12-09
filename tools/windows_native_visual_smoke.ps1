@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory=$true)][string]$SourceSha
 )
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'windows_probe_process_tree.ps1')
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $env:RUNNER_TEMP) {throw 'Disposable hosted CI required.'}
 if ($SourceSha -notmatch '^[0-9a-f]{40}$' -or (git rev-parse HEAD).Trim() -cne $SourceSha) {throw 'Exact source mismatch.'}
 $exe=(Resolve-Path $ExePath).Path
@@ -19,10 +20,13 @@ $report=[ordered]@{schema='michelslab-windows-native-webview2-v2';source_commit=
 $p=$null
 try {
     $p=Start-Process -FilePath $exe -ArgumentList @('--native-visual-probe',('"' + $probe + '"')) -PassThru
-    if(-not $p.WaitForExit(240000)){throw 'Native WebView2 capture timed out.'}
     $resultPath=Join-Path $probe 'probe-result.json'
-    if(-not (Test-Path $resultPath)){throw 'No native host probe result.'}
-    $result=Get-Content $resultPath -Raw | ConvertFrom-Json
+    $deadline=[DateTime]::UtcNow.AddSeconds(240)
+    while(-not (Test-Path -LiteralPath $resultPath)){
+        if($p.HasExited -or [DateTime]::UtcNow -ge $deadline){throw 'Native WebView2 capture did not publish its result.'}
+        Start-Sleep -Milliseconds 150
+    }
+    $result=Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json
     # The host report contains only synthetic checkpoint names, booleans and
     # bounded capture metadata, never the profile, alarm contents or dialog copy.
     $report.checks=@($result.checks)
@@ -36,7 +40,7 @@ try {
     # Retain exact bounded metadata even if a later validation fails.
     $report.captures=@($result.captures)
     Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
-    if($p.ExitCode -ne 0 -or $result.status -ne 'PASS'){
+    if($result.status -ne 'PASS'){
         # Retain the actual synthetic mini image for diagnostics even if a
         # later navigation checkpoint fails. Never mark it as accepted proof.
         $diagnosticMini=Join-Path $probe 'windows-mini-pomodoro.png'
@@ -45,9 +49,35 @@ try {
         throw ("Native host probe failed: "+$result.error)
     }
     if($result.onboarding_confirmed -ne $true -or $result.unexpected_dialog -ne $false){throw 'Invalid native onboarding evidence.'}
+    # Stop the actual isolated process after verified stage publication, before
+    # any graceful close/flush. Never target a process by name or a user profile.
+    if($p.HasExited -or $result.pid -ne $p.Id -or $result.recovery_profile -cne 'synthetic-profile/WebView2Profile' -or
+       $result.checks -notcontains 'native-recovery-verified-staging-before-interruption' -or
+       [IO.Path]::GetFullPath($p.MainModule.FileName) -ne $exe){throw 'Interrupted process provenance invalid.'}
+    $termination=Stop-MlvProbeProcessTree -Process $p -ExpectedPid ([int]$result.pid) -ExpectedExe $exe
+    if($termination.pid -ne $p.Id -or -not $p.HasExited -or $p.ExitCode -eq 0){throw 'Forced installed-process termination not confirmed.'}
+    Write-Host ('Observed synthetic descendants exited: '+$termination.observed_descendants)
+    $report.interruption=[ordered]@{pid=$p.Id;forced_termination=$true;exit_code=$p.ExitCode;stage_verified_before_stop=$true}
+    @{pid=$p.Id;forced_termination=$true} | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $probe 'interruption-proof.json') -Encoding utf8
     $startup=$result.startup_metrics
     if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
     $checks=@($result.checks)
+    if($startup.officialBrandPainted -ne $true){throw 'Official startup branding not painted.'}
+    $brandPath=Join-Path $probe 'windows-startup-brand.png'
+    if(-not (Test-Path $brandPath)){throw 'Actual startup cover capture missing.'}
+    Add-Type -AssemblyName System.Drawing
+    $brand=[System.Drawing.Bitmap]::new($brandPath)
+    try{
+        if($brand.Width -lt 300 -or $brand.Height -lt 200){throw 'Startup branding capture too small.'}
+        $brandColors=[System.Collections.Generic.HashSet[int]]::new()
+        for($yy=[int]($brand.Height*.3);$yy -lt ($brand.Height*.8);$yy+=3){
+          for($xx=[int]($brand.Width*.25);$xx -lt ($brand.Width*.75);$xx+=3){[void]$brandColors.Add($brand.GetPixel($xx,$yy).ToArgb())}
+        }
+        if($brandColors.Count -lt 24){throw 'Startup branding capture blank.'}
+        $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen'}
+    }finally{$brand.Dispose()}
+    Copy-Item $brandPath (Join-Path $out 'windows-startup-brand.png')
+    if($checks -notcontains 'visible-focus-music-transport-with-advanced-closed' -or $checks -notcontains 'native-floating-focus-text-fit-and-music-control'){throw 'Owner music control checks missing.'}
     if($checks -notcontains 'native-floating-focus-pause-resume-dismiss-restore-hide' -or $checks -notcontains 'native-floating-focus-close-keeps-app-and-session'){throw 'Native mini focus acceptance missing.'}
     $miniPath=Join-Path $probe 'windows-mini-pomodoro.png'
     if(-not (Test-Path $miniPath)){throw 'Actual native floating timer capture missing.'}
@@ -83,6 +113,9 @@ try {
     }finally{$noticeBitmap.Dispose()}
     Copy-Item $noticePath (Join-Path $out 'windows-focus-completion.png')
     if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
+    foreach($checkpoint in @('native-recovery-two-verified-generations','native-recovery-exact-content-selection-and-export','native-device-alarm-external-roundtrip-disabled-idempotent','native-device-alarm-schedule-dialog-compact-cancel-export-import','native-webview-storage-clean-freezes-recovery','native-recovery-canonical-restore-and-reload','native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads','native-recovery-verified-staging-before-interruption','native-recovery-close-checkpoint-verifies-both-stores','native-save-hint-checkpoint-without-periodic-flush','native-device-audio-import-and-legacy-migration','native-device-audio-idb-clean-recovery','native-device-audio-archive-cancel-keeps-selected','native-device-audio-archive-first-restore-verified','native-device-audio-archive-confirm-cancel-restore','native-device-audio-archive-reuses-generations-and-keeps-schedules','native-device-audio-same-metadata-conflicts-preserved','native-device-focus-damaged-neighbor-isolated','native-device-focus-export-dialog-cancel-save-verified','native-device-alarm-export-dialog-cancel-save-verified','native-device-language-explicit-choice-persisted','native-device-language-localstorage-clean-recovery')){
+        if($checks -notcontains $checkpoint){throw ('Native recovery evidence missing: '+$checkpoint)}
+    }
     Add-Type -AssemblyName System.Drawing
     $captures=@($result.captures)
     if($captures.Count -ne 4){throw 'Incomplete native image set.'}
@@ -110,6 +143,34 @@ try {
        ($wide[0].width-$compact[0].width) -lt 24 -or ($wide[0].height-$compact[0].height) -lt 24){throw 'Native captures lack two consistent distinct window sizes.'}
     if(@($result.resize_metrics).Count -ne 2){throw 'Native resize metrics missing.'}
     $report.captures=$captures
+    # Full profile removal only after the first installed process has exited,
+    # only under the freshly allocated synthetic probe, never real AppData.
+    if($result.pid -ne $p.Id -or $result.recovery_profile -cne 'synthetic-profile/WebView2Profile'){throw 'Recovery restart profile provenance missing.'}
+    $profile=Join-Path $probe 'synthetic-profile\WebView2Profile'
+    $profileParent=Split-Path $profile -Parent
+    foreach($directory in @($probe,$profileParent,$profile)){
+        $item=Get-Item -LiteralPath $directory -Force
+        if(-not $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Recovery restart profile redirected.'}
+    }
+    if(@(Get-ChildItem -LiteralPath $profile -Recurse -Force | Where-Object {($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0}).Count -ne 0){throw 'Recovery restart profile contains redirected entries.'}
+    # Wait for WebView2 children to release files, without killing unrelated processes.
+    for($attempt=0;$attempt -lt 20 -and (Test-Path -LiteralPath $profile);$attempt++){
+        try{Remove-Item -LiteralPath $profile -Recurse -Force -ErrorAction Stop}catch{Start-Sleep -Milliseconds 500}
+    }
+    if(Test-Path -LiteralPath $profile){throw 'Full synthetic WebView2 profile removal failed.'}
+    $firstPid=$p.Id;$p.Dispose();$p=$null
+    $p=Start-Process -FilePath $exe -ArgumentList @('--native-recovery-restart-probe',('"' + $probe + '"')) -PassThru
+    if(-not $p.WaitForExit(240000)){throw 'Native profile restart timed out.'}
+    $restartPath=Join-Path $probe 'restart-result.json'
+    if(-not (Test-Path -LiteralPath $restartPath)){throw 'Native restart result missing.'}
+    $restart=Get-Content -LiteralPath $restartPath -Raw | ConvertFrom-Json
+    if($p.ExitCode -ne 0 -or $restart.status -ne 'PASS' -or $restart.pid -ne $p.Id -or $restart.pid -eq $firstPid -or
+        $restart.onboarding_confirmed -ne $true -or $restart.unexpected_dialog -ne $false){throw ('Native restart failed: '+$restart.error)}
+    $restartChecks=@('native-full-profile-restart-preserves-generations','native-full-profile-restart-restores-and-reloads','native-device-audio-full-profile-restart','native-device-language-full-profile-restart','native-interrupted-write-recovery-after-forced-process-stop')
+    if(@($restart.checks).Count -ne $restartChecks.Count -or @($restartChecks|Where-Object {$restart.checks -notcontains $_}).Count -ne 0){throw 'Native restart checkpoint evidence missing.'}
+    if(-not (Test-Path -LiteralPath $profile)){throw 'Restart did not recreate synthetic WebView2 profile.'}
+    $report.recovery_restart=[ordered]@{first_pid=$firstPid;second_pid=$p.Id;profile_removed_before_restart=$true;profile_recreated=$true;checks=$restartChecks}
+    $checks+=@($restartChecks)
     $report.checks=$checks
     $report.status='PASS'
     Write-Host 'NATIVE_WINDOWS_WEBVIEW2_PASS: installed executable, four actual native renders and synthetic alarm reload.'

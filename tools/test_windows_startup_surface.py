@@ -29,6 +29,11 @@ class StartupTests(unittest.TestCase):
     def check(self,host=None,surface=None,probe=None,wrapper=None):
         validate(host or self.host,surface or self.surface,probe or self.probe,wrapper or self.wrapper)
     def test_actual(self):self.check()
+    def test_official_branded_cover(self):
+        for marker in ("MichelsLife.michels_life_icon.ico","MichelsLife.StartupLab.png","Elaborado por Michel’s Lab","officialBrandPainted"):
+            self.assertIn(marker,self.surface)
+        self.assertNotIn("if (_form.Icon is Icon icon)",self.surface)
+        self.assertIn("../../branding/michels_lab_mark.png",read("src/MichelsLife/MichelsLife.csproj"))
     def test_sampler_uses_one_screen_transfer_not_per_pixel_screen_reads(self):
         source=read("tools/WindowsStartupFrameSampler.cs")
         self.assertIn("BitBlt(memory,0,0,width,height,dc,origin.X,origin.Y",source)

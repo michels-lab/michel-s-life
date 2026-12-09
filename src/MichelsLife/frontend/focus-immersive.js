@@ -76,7 +76,8 @@
   // Personal files stay in the device's IndexedDB. Metadata is separate so
   // opening the library never materializes every audio Blob in memory.
   let personalDbPromise=null,personalImporting=false,personalStatus='',personalGeneration=0,personalUrl=null,personalPending=false,pauseOnReady=false;
-  let personalCancel=false;
+  let personalCancel=false,personalExporting=false,personalExportStatus='';
+  let nativePersonalCopies=new Map();
   function personalDatabase(){
     if(!window.indexedDB)return Promise.reject(Error('Local audio storage unavailable'));
     if(personalDbPromise)return personalDbPromise;
@@ -116,21 +117,86 @@
     if(!item||!/^my_[a-f0-9]{32}$/.test(item.id)||typeof item.name!=='string'||!item.name.trim())return false;
     ambientScenes[item.id]={en:item.name,es:item.name,group:'Personal',recorded:true,personal:true};return true;
   }
+  async function persistPersonal(db,item,blob){
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(['tracks','blobs'],'readwrite');
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Audio write failed'));tx.onabort=()=>reject(tx.error||Error('Audio write interrupted'));
+      try{tx.objectStore('tracks').add(item);tx.objectStore('blobs').add(blob,item.id);}
+      catch(error){try{tx.abort();}catch(_){}reject(error);}
+    });
+  }
+  async function recoverPersonalTracks(tracks){
+    const native=window.MLVNativeDeviceAudio;
+    if(!native)return;
+    const db=await personalDatabase(),inventory=await native.inspectFocus();
+    if(!inventory||!Array.isArray(inventory.items)||!Array.isArray(inventory.damagedIds)||!Number.isSafeInteger(inventory.unknownCount)||inventory.unknownCount<0)throw Error('Invalid native music inventory');
+    const remote=inventory.items,damaged=new Set(inventory.damagedIds);
+    if(remote.some(x=>!/^my_[a-f0-9]{32}$/.test(x.id)||!/^[a-f0-9]{64}$/.test(x.sha256))||
+       inventory.damagedIds.some(x=>!/^my_[a-f0-9]{32}$/.test(x))||new Set(remote.map(x=>x.id)).size!==remote.length||
+       remote.some(x=>damaged.has(x.id)))throw Error('Invalid native music identities');
+    const local=new Map(tracks.map(x=>[x.id,x])),known=new Map(remote.map(x=>[x.id,x]));
+    nativePersonalCopies=known;
+    let failed=damaged.size>0||inventory.unknownCount>0;
+    // Seed existing installations one Blob at a time; no silent overwrite
+    // when metadata or bytes disagree. Preserve the original IndexedDB.
+    for(const item of tracks){
+      if(!/^my_[a-f0-9]{32}$/.test(item.id)||damaged.has(item.id)){failed=true;continue;}
+      try{
+        const prior=known.get(item.id),blob=await personalRead('blobs',item.id);
+        if(prior){
+          if(prior.name!==item.name||prior.size!==item.size||prior.type!==(item.type||''))throw Error('Conflicting music copies');
+          if(!blob){
+            const recovered=await native.get(item.id);
+            if(!recovered||recovered.meta.sha256!==prior.sha256)throw Error('Music copy changed');
+            await new Promise((resolve,reject)=>{
+              const tx=db.transaction(['tracks','blobs'],'readwrite'),rows=tx.objectStore('tracks'),blobs=tx.objectStore('blobs'),request=rows.get(item.id);
+              request.onsuccess=()=>{
+                const current=request.result;
+                if(!current||current.id!==item.id||current.name!==item.name||current.size!==item.size||current.type!==item.type){tx.abort();return;}
+                const missing=blobs.get(item.id);
+                missing.onsuccess=()=>{if(missing.result===undefined)blobs.add(recovered.blob,item.id);else tx.abort();};
+              };
+              tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Music recovery failed'));tx.onabort=()=>reject(tx.error||Error('Music recovery conflict'));
+            });
+          }else{
+            if(blob.size!==prior.size||blob.type!==prior.type)throw Error('Conflicting music bytes');
+            await native.verify(item.id,item.name,blob,prior.sha256);
+          }
+        }else{
+          if(!blob||blob.size!==item.size||blob.type!==(item.type||''))throw Error('Missing local music');
+          const stored=await native.put(item.id,item.name,blob,false);nativePersonalCopies.set(item.id,stored);
+        }
+      }catch(_){failed=true;}
+    }
+    // Restore only identities missing locally; IDB add (not put) prevents
+    // replacing an existing track or orphaned Blob during a concurrent write.
+    for(const item of remote){
+      if(local.has(item.id))continue;
+      try{
+        const recovered=await native.get(item.id);
+        if(!recovered||recovered.meta.sha256!==item.sha256)throw Error('Music copy changed');
+        const row={id:item.id,name:item.name,size:item.size,type:item.type};
+        await persistPersonal(db,row,recovered.blob);registerPersonal(row);
+      }catch(_){failed=true;}
+    }
+    if(failed)throw Error('Some music copies need review');
+  }
   let personalLoadPromise=null,personalLoadFailed=false;
   function loadPersonalTracks(){
     if(personalLoadPromise)return personalLoadPromise;
-    if(personalImporting)return Promise.resolve(false);
+    if(personalImporting||personalExporting)return Promise.resolve(false);
     personalLoadFailed=false;
     const task=(async()=>{
       try{
         const tracks=await personalRead('tracks');
         if(!Array.isArray(tracks))throw Error('Invalid audio library');
         for(const item of tracks)registerPersonal(item);
+        await recoverPersonalTracks(tracks);
         personalStatus='';
         return true;
       }catch(_){
         personalLoadFailed=true;
-        personalStatus=lang('Music library unavailable. Close other app windows and retry.','Biblioteca no disponible. Cierra otras ventanas de la app e inténtalo de nuevo.');
+        personalStatus=lang('Some music copies need review or storage is unavailable. Existing files retained. Available tracks can still be used.','Algunas copias requieren revisión o el almacenamiento no está disponible. Se conservaron los archivos. Las pistas disponibles siguen funcionando.');
         return false;
       }
     })();
@@ -143,7 +209,7 @@
     personalCancel=true;personalStatus=lang('Finishing current file before stopping…','Terminando el archivo actual antes de detener…');return true;
   }
   async function importPersonalTracks(files){
-    if(personalImporting)return false;
+    if(personalImporting||personalExporting)return false;
     const list=Array.from(files||[]);if(!list.length)return false;
     personalImporting=true;personalCancel=false;playbackError='';
     let added=0,failed=0;
@@ -160,12 +226,11 @@
           const item={id,name:file.name.slice(0,160),size:file.size,type:file.type||''};
           // Metadata and Blob commit together. Abort explicitly if the second
           // put throws synchronously; never publish metadata for a missing file.
-          await new Promise((resolve,reject)=>{
-            const tx=db.transaction(['tracks','blobs'],'readwrite');
-            tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Audio write failed'));tx.onabort=()=>reject(tx.error||Error('Audio write interrupted'));
-            try{tx.objectStore('tracks').add(item);tx.objectStore('blobs').add(file,id);}
-            catch(error){try{tx.abort();}catch(_){}reject(error);}
-          });
+          // On Windows, verify the durable bytes before the IndexedDB
+          // transaction. If IDB fails, the verified native copy is retained
+          // and a subsequent library load can recover it by the same ID.
+          if(window.MLVNativeDeviceAudio){const stored=await window.MLVNativeDeviceAudio.put(id,item.name,file,false);nativePersonalCopies.set(id,stored);}
+          await persistPersonal(db,item,file);
           registerPersonal(item);added++;
         }catch(_){failed++;}
       }
@@ -177,6 +242,17 @@
     finally{personalImporting=false;personalCancel=false;}
   }
 
+  async function exportPersonalCopy(id){
+    const native=window.MLVNativeDeviceAudio,item=nativePersonalCopies.get(id);
+    if(!native||!item||personalImporting||personalExporting||personalLoadPromise)return false;
+    personalExporting=true;personalExportStatus=lang('Choose where to save the verified backup copy…','Elige dónde guardar la copia de respaldo verificada…');
+    try{
+      const saved=await native.exportFocusCopy(id,item.sha256);
+      personalExportStatus=saved===true?lang('Verified music copy exported.','Copia de música verificada exportada.'):lang('Export canceled. Files unchanged.','Exportación cancelada. Archivos sin cambios.');
+      return saved===true;
+    }catch(_){personalExportStatus=lang('Could not export the verified copy. Choose a new filename or retry the library.','No se pudo exportar la copia verificada. Elige un nombre nuevo o reintenta la biblioteca.');return false;}
+    finally{personalExporting=false;}
+  }
   let classicalSource=null,previewingId=null,ambientRecording=null,ambientVolume=.35,volumeDraft=null;
   let playbackError='';
   const classicalIds=['mozart_k545','tchaikovsky_op39'];
@@ -481,7 +557,7 @@
     completionId:finishId,sceneId,selectCompletion:id=>{stopClassical();return choice(completionKey,finishTones,id,'soft');},
     selectScene,playCompletion,playPhaseBells,stopClassical,previewingCompletion:()=>previewingId,recordingActive:()=>!!classicalSource,recordingPlayback:()=>classicalSource?{paused:classicalSource.paused,currentTime:classicalSource.currentTime,duration:classicalSource.duration,src:classicalSource.src}:null,unlock,startAmbient,stopAmbient,
     playing:()=>!!ambientScene,
-    importPersonalTracks,loadPersonalTracks,cancelPersonalImport,personalLibraryLoading:()=>!!personalLoadPromise,personalLibraryFailed:()=>personalLoadFailed,personalStatus:()=>personalImporting?personalStatus:playbackError||personalStatus,personalImporting:()=>personalImporting,personalCancelPending:()=>personalCancel,playingScene:()=>ambientScene,
+    importPersonalTracks,loadPersonalTracks,cancelPersonalImport,exportPersonalCopy,personalBackupOptions:()=>Array.from(nativePersonalCopies.values(),x=>({id:x.id,label:x.name})),personalExporting:()=>personalExporting,personalExportStatus:()=>personalExportStatus,personalLibraryLoading:()=>!!personalLoadPromise,personalLibraryFailed:()=>personalLoadFailed,personalStatus:()=>personalImporting?personalStatus:playbackError||personalStatus,personalImporting:()=>personalImporting,personalCancelPending:()=>personalCancel,playingScene:()=>ambientScene,
     ambientVolume:getVolume,setAmbientVolume:setVolume,ambientMode,setAmbientMode,ambientCollection,setAmbientCollection,moveAmbient,toggleAmbientPlayback,seekAmbient,
     canNavigateAmbient:()=>collectionIds().length>1||(collectionIds().length===1&&!collectionIds().includes(sceneId())),
     ambientPlayback:()=>ambientRecording?{generation:String(personalGeneration),paused:ambientRecording.paused,currentTime:ambientRecording.currentTime,duration:ambientRecording.duration,loop:ambientRecording.loop,src:ambientRecording.src,volume:ambientRecording.volume,loading:false}:ambientScene?{paused:pauseOnReady,currentTime:0,duration:NaN,loop:false,src:null,volume:getVolume(),loading:personalPending}:null
@@ -685,6 +761,14 @@
         border:1px solid rgba(199,239,245,.17);border-radius:12px;
         background:rgba(3,14,23,.36)
       }
+      #mlv-desktop-focus-stage .mlv-quick-transport{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;min-width:0}
+      #mlv-desktop-focus-stage .mlv-quick-transport>button{min-width:0;min-height:36px;padding:6px 10px;white-space:normal}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr);align-items:center;gap:8px;width:100%;min-width:0}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings>label{min-width:0}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings input[type=range]{width:100%;min-width:0}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings [data-mlv-seek-wrap]{grid-column:1/-1}
+      #mlv-desktop-focus-stage .mlv-quick-music-settings [data-mlv-seek-wrap][hidden]{display:none!important}
+      @media(max-width:650px){#mlv-desktop-focus-stage .mlv-quick-music-settings{grid-template-columns:1fr}}
       .mlv-focus-quick-completion [data-mlv-now-playing]{min-width:0;overflow-wrap:anywhere;font-weight:700}
       .mlv-focus-quick-completion label{display:flex;align-items:center;gap:8px;font:700 12px system-ui,sans-serif}
       .mlv-focus-quick-completion select{max-width:230px;min-height:42px;border-radius:8px;
@@ -825,8 +909,14 @@
         </div>
         <div class="mlv-focus-quick-completion" role="group" aria-label="Ambient music">
           <span data-mlv-now-playing></span>
-          <button type="button" class="mlv-focus-btn" data-mlv-audio="toggle-ambient">Play</button>
+          <div class="mlv-quick-transport" role="group" aria-label="Music controls">
+            <button type="button" class="mlv-focus-btn" data-mlv-audio="previous-ambient" aria-label="Previous track">⏮ Previous</button>
+            <button type="button" class="mlv-focus-btn" data-mlv-audio="toggle-ambient">Play</button>
+            <button type="button" class="mlv-focus-btn" data-mlv-audio="next-ambient" aria-label="Skip track">Next ⏭</button>
+            <button type="button" class="mlv-focus-btn" data-mlv-audio="stop-ambient">Stop</button>
+          </div>
           <small data-mlv-ambient-progress></small>
+          <div class="mlv-quick-music-settings"><label><span data-mlv-volume-label>Volume</span><input type="range" min="0" max="100" value="35" data-mlv-ambient-volume aria-label="Background music volume" /></label><div class="mlv-audio-settings"><select data-mlv-ambient-mode aria-label="Playback mode"><option value="repeat">Repeat track</option><option value="playlist">Continuous playlist</option><option value="shuffle">Shuffle</option></select><select data-mlv-ambient-collection aria-label="Playlist collection"><option value="all">All audio</option><option value="Ambient">Ambient</option><option value="Cinematic">Cinematic</option><option value="Classical">Classical piano</option><option value="Personal">My music</option></select></div><label data-mlv-seek-wrap hidden><span data-mlv-seek-label>Track position</span><input type="range" min="0" max="1" step="0.1" value="0" data-mlv-ambient-seek aria-label="Track position" disabled /></label></div>
         </div>
         <details class="mlv-focus-sound-details"><summary>Advanced audio options</summary>
         <div class="mlv-focus-audio-panel" aria-label="Pomodoro audio">
@@ -835,13 +925,13 @@
             <label for="mlv-focus-scene-select">Background music
               <select id="mlv-focus-scene-select" data-mlv-scene-select></select>
             </label>
-             <div class="mlv-audio-controls"><button type="button" class="mlv-focus-btn" data-mlv-audio="previous-ambient" aria-label="Previous track">⏮ Previous</button><button type="button" class="mlv-focus-btn" data-mlv-audio="next-ambient" aria-label="Skip track">Next ⏭</button><button type="button" class="mlv-focus-btn" data-mlv-audio="stop-ambient">Stop</button></div>
+             
 
-             <label data-mlv-seek-wrap hidden><span data-mlv-seek-label>Track position</span><input type="range" min="0" max="1" step="0.1" value="0" data-mlv-ambient-seek aria-label="Track position" disabled /></label>
-             <label><span data-mlv-volume-label>Volume</span><input type="range" min="0" max="100" value="35" data-mlv-ambient-volume aria-label="Background music volume" /></label>
-             <div class="mlv-audio-settings"><select data-mlv-ambient-mode aria-label="Playback mode"><option value="repeat">Repeat track</option><option value="playlist">Continuous playlist</option><option value="shuffle">Shuffle</option></select><select data-mlv-ambient-collection aria-label="Playlist collection"><option value="all">All audio</option><option value="Ambient">Ambient</option><option value="Cinematic">Cinematic</option><option value="Classical">Classical piano</option><option value="Personal">My music</option></select></div>
+             
+             
+             
           </div>
-          <div class="mlv-audio-library"><h3 class="mlv-audio-heading" data-mlv-library-heading>Music library</h3><label><span data-mlv-personal-label>Import my music</span><input type="file" multiple accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" data-mlv-personal-files /></label><small data-mlv-personal-status role="status"></small><button type="button" class="mlv-focus-btn" data-mlv-audio="cancel-import" hidden>Cancel import</button><button type="button" class="mlv-focus-btn" data-mlv-audio="retry-library" hidden>Retry library</button><div class="mlv-audio-archive"><button type="button" class="mlv-focus-btn" data-mlv-audio="archive-ambient">Archive track</button><select data-mlv-archived-track aria-label="Archived tracks"></select><button type="button" class="mlv-focus-btn" data-mlv-audio="restore-ambient">Restore</button></div></div>
+          <div class="mlv-audio-library"><h3 class="mlv-audio-heading" data-mlv-library-heading>Music library</h3><label><span data-mlv-personal-label>Import my music</span><input type="file" multiple accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" data-mlv-personal-files /></label><small data-mlv-personal-status role="status"></small><button type="button" class="mlv-focus-btn" data-mlv-audio="cancel-import" hidden>Cancel import</button><button type="button" class="mlv-focus-btn" data-mlv-audio="retry-library" hidden>Retry library</button><div data-mlv-personal-export hidden><label><span data-mlv-personal-export-label>Device backup (verified on export)</span><select data-mlv-personal-backup aria-label="Device backup (verified on export)"></select></label><button type="button" class="mlv-focus-btn" data-mlv-audio="export-personal">Export backup copy</button><small data-mlv-personal-export-status role="status"></small></div><div class="mlv-audio-archive"><button type="button" class="mlv-focus-btn" data-mlv-audio="archive-ambient">Archive track</button><select data-mlv-archived-track aria-label="Archived tracks"></select><button type="button" class="mlv-focus-btn" data-mlv-audio="restore-ambient">Restore</button></div></div>
         </div></details>
 
       </section>`;
@@ -891,6 +981,7 @@
       music?.toggleAmbientPlayback?.();
       refresh();return true;
     }
+    if(command==='export-personal'){const id=q('[data-mlv-personal-backup]',screen)?.value;window.MichelsLifeFocusAudio?.exportPersonalCopy?.(id).finally(()=>refresh());refresh();return true;}
     if(command==='retry-library'){window.MichelsLifeFocusAudio?.loadPersonalTracks?.().finally(()=>refresh());refresh();return true;}
     if(command==='cancel-import'){window.MichelsLifeFocusAudio?.cancelPersonalImport?.();refresh();return true;}
     if(command==='archive-ambient'){const audio=window.MichelsLifeFocusAudio;audio?.archiveScene?.(audio.playingScene?.()||audio.sceneId?.(),true);refresh();return true;}
@@ -1060,6 +1151,18 @@
     const personalLabel=q('[data-mlv-personal-label]',screen),personalNotice=q('[data-mlv-personal-status]',screen);if(personalLabel)personalLabel.textContent=lang('Import my music (local files)','Importar mi música (archivos locales)');if(personalNotice)personalNotice.textContent=audio?.personalStatus?.()||lang('MP3, WAV, OGG · available storage','MP3, WAV, OGG · espacio disponible');
     const cancelImport=q('[data-mlv-audio="cancel-import"]',screen);if(cancelImport){cancelImport.hidden=!audio?.personalImporting?.();cancelImport.disabled=!!audio?.personalCancelPending?.();cancelImport.textContent=lang('Cancel import','Cancelar importación');}
     const retryLibrary=q('[data-mlv-audio="retry-library"]',screen);if(retryLibrary){retryLibrary.hidden=!(audio?.personalLibraryFailed?.()||audio?.personalLibraryLoading?.());retryLibrary.disabled=!!(audio?.personalLibraryLoading?.()||audio?.personalImporting?.());retryLibrary.textContent=audio?.personalLibraryLoading?.()?lang('Loading library…','Cargando biblioteca…'):lang('Retry library','Reintentar biblioteca');}
+    const exportWrap=q('[data-mlv-personal-export]',screen),exportSelect=q('[data-mlv-personal-backup]',screen),exportLabel=q('[data-mlv-personal-export-label]',screen),exportStatus=q('[data-mlv-personal-export-status]',screen),exportButton=q('[data-mlv-audio="export-personal"]',screen);
+    if(exportWrap){
+      exportWrap.hidden=!window.MLVNativeDeviceAudio;
+      const opts=[{id:'',label:lang('Choose backup copy','Elige copia de respaldo')},...(audio?.personalBackupOptions?.()||[])];
+      const selected=exportSelect.value,busy=!!(audio?.personalLibraryLoading?.()||audio?.personalImporting?.()||audio?.personalExporting?.());
+      if(exportSelect.options.length!==opts.length||opts.some((x,i)=>exportSelect.options[i]?.value!==x.id||exportSelect.options[i]?.textContent!==x.label)){
+        exportSelect.replaceChildren(...opts.map(x=>{const o=document.createElement('option');o.value=x.id;o.textContent=x.label;return o;}));exportSelect.value=opts.some(x=>x.id===selected)?selected:'';
+      }
+      exportLabel.textContent=lang('Device backup (verified on export)','Respaldo del dispositivo (se verifica al exportar)');exportSelect.setAttribute('aria-label',exportLabel.textContent);
+      exportSelect.disabled=busy||opts.length<2;exportButton.disabled=busy||!exportSelect.value;
+      exportButton.textContent=lang('Export backup copy','Exportar copia de respaldo');exportStatus.textContent=audio?.personalExportStatus?.()||'';
+    }
     const ambientButton=q('[data-mlv-audio="toggle-ambient"]',screen);if(ambientButton)ambientButton.disabled=!audio?.sceneId?.();
     const playback=audio?.ambientPlayback?.(),modeSelect=q('[data-mlv-ambient-mode]',screen),progress=q('[data-mlv-ambient-progress]',screen);
     const seek=q('[data-mlv-ambient-seek]',screen),seekWrap=q('[data-mlv-seek-wrap]',screen),seekLabel=q('[data-mlv-seek-label]',screen);
@@ -1077,6 +1180,7 @@
     if(prevTrack){prevTrack.disabled=!audio?.canNavigateAmbient?.();prevTrack.textContent=lang('⏮ Previous','⏮ Anterior');prevTrack.setAttribute('aria-label',lang('Previous track','Canción anterior'));}
     if(nextTrack){nextTrack.disabled=!audio?.canNavigateAmbient?.();nextTrack.textContent=lang('Next ⏭','Saltar ⏭');nextTrack.setAttribute('aria-label',lang('Skip track','Saltar canción'));}
     const stop=q('[data-mlv-audio="stop-ambient"]',screen);if(stop){stop.textContent=lang('Stop','Detener');stop.disabled=!audio?.playing?.();}
+    if(ambientButton){ambientButton.setAttribute('aria-label',playback&&!playback.paused?lang('Pause music','Pausar música'):lang('Play music','Reproducir música'));ambientButton.setAttribute('aria-pressed',String(!!playback&&!playback.paused));}
     if(ambientButton)ambientButton.textContent=playback?(playback.paused?lang('Resume','Reanudar'):lang('Pause','Pausar')):audio?.playing?.()?lang('Stop','Detener'):lang('Play','Reproducir');
     const previewButton=q('[data-mlv-audio="preview-completion"]',screen);
     if(previewButton)previewButton.textContent=audio?.recordingActive?.()?lang('■ Stop recording','■ Detener grabación'):lang('▶ Listen to completion','▶ Escuchar sonido final');

@@ -105,11 +105,52 @@ async function saveCustomBlob(blob,name){
   tx.onerror=()=>reject(tx.error||Error('Audio save failed'));tx.onabort=()=>reject(tx.error||Error('Audio save aborted'));});}
  finally{db.close();}
 }
-async function storedCustomBlob(){
+async function readCustomBlob(){
  const db=await customDatabase();
  try{return await new Promise((resolve,reject)=>{const req=db.transaction('audio','readonly').objectStore('audio').get('selected');
   req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error||Error('Audio load failed'));});}
  finally{db.close();}
+}
+let deviceAudioTask=null;
+function reconcileCustomBlob(){
+ if(deviceAudioTask)return deviceAudioTask;
+ const task=(async()=>{
+  const local=await readCustomBlob(),native=window.MLVNativeDeviceAudio;
+  if(!native)return local;
+  const items=await native.list('alarm'),saved=items.find(x=>x.id==='selected');
+  if(local!==null){
+   if(!local?.blob||typeof local.name!=='string'||local.blob.size<128)throw Error('Invalid local alarm audio');
+   if(!saved)await native.put('selected',local.name,local.blob,false);
+   else if(saved.name!==local.name||saved.size!==local.blob.size||saved.type!==(local.blob.type||''))
+    throw Error('Conflicting alarm audio copies; original retained');
+   else await native.verify('selected',local.name,local.blob,saved.sha256);
+   return local;
+  }
+  if(!saved)return null;
+  const recovered=await native.get('selected');
+  if(!recovered||recovered.meta.sha256!==saved.sha256)throw Error('Alarm audio changed during recovery');
+  // Recheck before inserting; never overwrite a newly imported local sound.
+  const db=await customDatabase();
+  try{
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('audio','readwrite'),store=tx.objectStore('audio'),req=store.get('selected');
+    req.onsuccess=()=>{if(req.result===undefined)store.add({blob:recovered.blob,name:recovered.meta.name},'selected');else tx.abort();};
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||Error('Alarm audio recovery failed'));tx.onabort=()=>reject(tx.error||Error('Alarm audio changed during recovery'));
+   });
+  }finally{db.close();}
+  return {blob:recovered.blob,name:recovered.meta.name};
+ })();
+ deviceAudioTask=task;task.finally(()=>{if(deviceAudioTask===task)deviceAudioTask=null;}).catch(()=>{});
+ return task;
+}
+async function storedCustomBlob(){
+ // Playback must not wait for a native backup/hash or lose a valid local
+ // tone because a separate recovery copy is damaged. Only missing data
+ // needs a native restore on the playback path.
+ const local=await readCustomBlob();
+ if(local?.blob)return local;
+ if(local!==null)throw Error('Invalid local alarm audio');
+ return window.MLVNativeDeviceAudio?reconcileCustomBlob():null;
 }
 function readDataURL(part){return new Promise((resolve,reject)=>{
  const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(reader.error||Error('Could not read audio'));reader.readAsDataURL(part);
@@ -122,11 +163,13 @@ async function restoreCustomBlob(saved){
  const db=await customDatabase();
  try{await new Promise((resolve,reject)=>{const tx=db.transaction('audio','readwrite');tx.objectStore('audio').delete('selected');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}finally{db.close();}
 }
-async function importSound(file){
+async function importSound(file,archive=null){
  if(!file||importingAudio)return false;
  if(!Number.isSafeInteger(file.size)||file.size<128||!/\.(mp3|wav|ogg)$/i.test(file.name)){
   window.alert(tr('Choose a valid MP3, WAV or OGG file.','Elige un archivo MP3, WAV u OGG válido.'));return false;
  }
+ if(archive&&(!window.MLVNativeDeviceAudio||android()||!/^[a-f0-9]{32}$/.test(archive.generation)||!/^[a-f0-9]{64}$/.test(archive.meta?.sha256)||archive.meta.name!==file.name||archive.meta.size!==file.size||archive.meta.type!==file.type))return false;
+ const storedName=archive?archive.meta.name:file.name.slice(0,100);
  importingAudio=true;
  const input=screen&&q('#mlv-alarm-custom-file',screen),label=screen&&q('#mlv-alarm-custom-name',screen);
  const oldLabel=label?.textContent||'';if(input)input.disabled=true;
@@ -147,11 +190,26 @@ async function importSound(file){
   }
   // IDB stores the File as a Blob, not a full base64 string or ArrayBuffer.
   // Both platforms are bounded by actual storage capacity, not a product limit.
-  previous=await storedCustomBlob();
-  await saveCustomBlob(file,file.name.slice(0,100));webSaved=true;
+  // Explicit replacement preserves the old native generation. Use raw IDB
+  // for the previous value so a conflict in legacy copies cannot trap import.
+  if(deviceAudioTask)await deviceAudioTask.catch(()=>{});
+  previous=await readCustomBlob();
+  if(!token&&window.MLVNativeDeviceAudio&&previous?.blob){
+   // The local tone may predate native recovery or differ from the selected
+   // native version. Preserve its exact bytes independently before replacing it.
+   await window.MLVNativeDeviceAudio.preserveAlarm(previous.name,previous.blob);
+  }
+  await saveCustomBlob(file,storedName);webSaved=true;
   if(token){nativeResult(native.finishCustomAlarmSound(token));committed=true;}
+  else if(window.MLVNativeDeviceAudio){
+   if(archive){
+    const result=await window.MLVNativeDeviceAudio.selectAlarmCopy(archive.generation,archive.meta.sha256);
+    if(result?.id!=='selected'||result.name!==storedName||result.size!==file.size||result.type!==file.type||result.sha256!==archive.meta.sha256)throw Error('Archive promotion mismatch');
+   }else await window.MLVNativeDeviceAudio.put('selected',storedName,file,true);
+   committed=true;
+  }
   const select=screen&&q('#mlv-alarm-sound',screen);if(select)select.value='custom';
-  if(label)label.textContent=file.name.slice(0,100);
+  if(label)label.textContent=storedName;
   return true;
  }catch(e){
   if(webSaved&&!committed)try{await restoreCustomBlob(previous);}catch(_){}
@@ -161,6 +219,69 @@ async function importSound(file){
   if(token&&!committed)try{native.cancelCustomAlarmSound(token);}catch(_){}
   importingAudio=false;if(input)input.disabled=false;
  }
+}
+// Windows-only archive picker, kept in the existing alarm audio surface.
+// Use opaque generation IDs and the original SHA from the list, never paths.
+let alarmAudioCopies=[],alarmAudioListing=false,alarmAudioRestoring=false;
+async function loadAlarmAudioCopies(){
+ const native=window.MLVNativeDeviceAudio,select=screen&&q('#mlv-alarm-audio-copies',screen);
+ const status=screen&&q('#mlv-alarm-audio-recovery-status',screen),button=screen&&q('#mlv-alarm-audio-restore',screen),exportButton=screen&&q('#mlv-alarm-audio-export',screen);
+ if(!native||!select||alarmAudioListing||alarmAudioRestoring)return false;
+ alarmAudioListing=true;button.disabled=true;exportButton.disabled=true;select.disabled=true;
+ const refresh=q('#mlv-alarm-audio-refresh',screen);refresh.disabled=true;
+ try{
+  alarmAudioCopies=await native.listAlarmCopies();
+  if(!Array.isArray(alarmAudioCopies))throw Error('Invalid audio archive list');
+  select.replaceChildren();
+  for(const copy of alarmAudioCopies){
+   if(!/^[a-f0-9]{32}$/.test(copy.generation)||!/^[a-f0-9]{64}$/.test(copy.meta?.sha256)||typeof copy.meta?.name!=='string')throw Error('Invalid audio archive identity');
+   const option=document.createElement('option');option.value=copy.generation;option.dataset.current=String(copy.selected===true);
+   const saved=new Date(copy.savedUtc);
+   option.textContent=(copy.selected?tr('Current','Actual'):tr('Preserved','Preservado'))+' · '+copy.meta.name+' · '+(Number.isFinite(saved.getTime())?saved.toLocaleString():tr('Unknown date','Fecha desconocida'));
+   select.append(option);
+  }
+  // Default to no selection. Replacing a tone is always an explicit choice.
+  select.selectedIndex=-1;status.textContent=alarmAudioCopies.length?
+   tr('Choose a copy. Current alarms stay unchanged.','Elige una copia. Los horarios de tus alarmas no cambiarán.'):
+   tr('No preserved audio yet.','Todavía no hay copias de audio.');
+  return true;
+ }catch(_){alarmAudioCopies=[];select.replaceChildren();status.textContent=tr('Audio copies unavailable. Existing files retained.','Copias de audio no disponibles. Se conservaron los archivos.');return false;}
+ finally{alarmAudioListing=false;select.disabled=false;refresh.disabled=false;button.disabled=select.selectedIndex<0;exportButton.disabled=select.selectedIndex<0;}
+}
+async function restoreAlarmAudioCopy(copy){
+ const native=window.MLVNativeDeviceAudio;
+ if(!native||importingAudio||alarmAudioRestoring||!copy||!/^[a-f0-9]{32}$/.test(copy.generation)||!/^[a-f0-9]{64}$/.test(copy.meta?.sha256))return false;
+ alarmAudioRestoring=true;
+ const input=screen&&q('#mlv-alarm-custom-file',screen),status=screen&&q('#mlv-alarm-audio-recovery-status',screen);
+ const restore=screen&&q('#mlv-alarm-audio-restore',screen),select=screen&&q('#mlv-alarm-audio-copies',screen),refresh=screen&&q('#mlv-alarm-audio-refresh',screen),exportButton=screen&&q('#mlv-alarm-audio-export',screen);
+ if(input)input.disabled=true;if(restore)restore.disabled=true;if(select)select.disabled=true;if(refresh)refresh.disabled=true;if(exportButton)exportButton.disabled=true;
+ if(status){status.dataset.operation='pending';status.textContent=tr('Restoring verified sound…','Recuperando sonido verificado…');}
+ try{
+  const recovered=await native.getAlarmCopy(copy.generation,copy.meta.sha256);
+  if(!recovered||recovered.meta.sha256!==copy.meta.sha256||recovered.meta.name!==copy.meta.name||
+    recovered.meta.size!==copy.meta.size||recovered.blob.size!==copy.meta.size)throw Error('Selected audio changed');
+  // Restore through the normal import transaction; never arm a schedule or
+  // play a tone automatically. Existing identical archive bytes are reused.
+  const file=new File([recovered.blob],recovered.meta.name,{type:recovered.meta.type});
+  if(!await importSound(file,copy))throw Error('Audio import failed');
+  return true;
+ }catch(_){if(status){status.dataset.operation='failed';status.textContent=tr('Recovery failed. Existing files retained.','No se pudo recuperar el audio. Se conservaron los archivos.');}return false;}
+ finally{alarmAudioRestoring=false;if(input)input.disabled=false;if(select)select.disabled=false;if(refresh)refresh.disabled=false;if(restore)restore.disabled=!select||select.selectedIndex<0;if(exportButton)exportButton.disabled=!select||select.selectedIndex<0;}
+}
+async function exportAlarmAudioCopy(){
+ const native=window.MLVNativeDeviceAudio,select=q('#mlv-alarm-audio-copies',screen),status=q('#mlv-alarm-audio-recovery-status',screen);
+ const copy=alarmAudioCopies.find(x=>x.generation===select.value);
+ if(!native||!copy||alarmAudioRestoring||alarmAudioListing||importingAudio)return;
+ alarmAudioRestoring=true;
+ const controls=['#mlv-alarm-audio-export','#mlv-alarm-audio-restore','#mlv-alarm-audio-refresh','#mlv-alarm-audio-copies','#mlv-alarm-custom-file'].map(id=>q(id,screen));
+ for(const control of controls)control.disabled=true;
+ status.dataset.operation='export-pending';status.textContent=tr('Choose where to save the verified copy…','Elige dónde guardar la copia verificada…');
+ try{
+  const exported=await native.exportAlarmCopy(copy.generation,copy.meta.sha256);
+  status.dataset.operation=exported===true?'export-success':'export-canceled';
+  status.textContent=exported===true?tr('Verified copy exported.','Copia verificada exportada.'):tr('Export canceled. Files unchanged.','Exportación cancelada. Archivos sin cambios.');
+ }catch(_){status.dataset.operation='export-failed';status.textContent=tr('Could not export. Choose a new filename; existing files are never overwritten.','No se pudo exportar. Elige un nombre nuevo; no se sobrescriben archivos existentes.');}
+ finally{alarmAudioRestoring=false;for(const control of controls)control.disabled=false;}
 }
 /* Michel's Life exclusive alarm suite v3 — six original, evolving 24s
    cinematic miniatures, NOT repeated calculator-style note pairs.
@@ -423,6 +544,7 @@ function store(){
       return false;
     }
     lastConfirmedWindows=records.map(item=>({...item,days:[...item.days]}));
+    window.__MLVRequestNativeCheckpoint?.();
     renderList();return true;
   }
   try{localStorage.setItem(KEY,JSON.stringify(records));}catch(e){console.warn('Alarm save unavailable',e);}
@@ -632,6 +754,13 @@ function create(){
  <label class="full"><span data-alarm-t="upload">Upload your MP3 / audio</span>
   <input id="mlv-alarm-custom-file" type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" />
   <small id="mlv-alarm-custom-name">MP3, WAV or OGG · available storage / espacio disponible</small></label>
+ <details class="full" id="mlv-alarm-audio-recovery" hidden>
+  <summary id="mlv-alarm-audio-recovery-title">Recover previous audio</summary>
+  <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-refresh">Find copies</button></div>
+  <select id="mlv-alarm-audio-copies" aria-label="Preserved audio"></select>
+  <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-restore" disabled>Restore sound</button><button type="button" id="mlv-alarm-audio-export" disabled>Export copy</button></div>
+  <small id="mlv-alarm-audio-recovery-status" role="status" aria-live="polite"></small>
+ </details>
  <div class="mlv-alarm-buttons full"><button type="submit" class="primary" id="mlv-alarm-save">Create alarm</button>
  <button type="button" id="mlv-alarm-cancel-edit" hidden>Cancel edit</button></div></form>
  <div class="mlv-alarm-count" id="mlv-alarm-count"></div><div id="mlv-alarm-list" class="mlv-alarm-list"></div>
@@ -660,8 +789,29 @@ function create(){
  soundSelect.value='gentle';
  q('#mlv-alarm-preview',screen).addEventListener('click',()=>previewSound(soundSelect.value));
  q('#mlv-alarm-custom-file',screen).addEventListener('change',async e=>{
-  const file=e.target.files?.[0];if(file)await importSound(file);
+  const file=e.target.files?.[0];if(file&&!alarmAudioRestoring)await importSound(file);
   e.target.value='';
+ });
+ q('#mlv-alarm-audio-refresh',screen).addEventListener('click',loadAlarmAudioCopies);
+ q('#mlv-alarm-audio-recovery',screen).addEventListener('toggle',e=>{if(e.currentTarget.open)loadAlarmAudioCopies();});
+ q('#mlv-alarm-audio-copies',screen).addEventListener('change',e=>{
+  q('#mlv-alarm-audio-restore',screen).disabled=alarmAudioRestoring||alarmAudioListing||e.target.selectedIndex<0;
+  q('#mlv-alarm-audio-export',screen).disabled=alarmAudioRestoring||alarmAudioListing||e.target.selectedIndex<0;
+ });
+ q('#mlv-alarm-audio-export',screen).addEventListener('click',exportAlarmAudioCopy);
+ q('#mlv-alarm-audio-restore',screen).addEventListener('click',async()=>{
+  const generation=q('#mlv-alarm-audio-copies',screen).value,copy=alarmAudioCopies.find(x=>x.generation===generation);
+  if(!copy||alarmAudioRestoring||alarmAudioListing||importingAudio)return;
+  if(!window.confirm(tr('Restore the selected sound? Current audio copies will be retained.','¿Recuperar el sonido seleccionado? Se conservarán las copias actuales.')))return;
+  if(await restoreAlarmAudioCopy(copy)){
+   const refreshed=await loadAlarmAudioCopies();
+   const status=q('#mlv-alarm-audio-recovery-status',screen);
+   if(refreshed&&alarmAudioCopies.filter(x=>x.selected).length===1&&alarmAudioCopies.some(x=>x.selected&&x.generation===copy.generation&&x.meta.sha256===copy.meta.sha256)){
+    status.dataset.operation='success';status.textContent=tr('Sound restored. Previous files retained.','Sonido recuperado. Se conservaron los archivos anteriores.');
+   }else{
+    status.dataset.operation='failed';status.textContent=tr('Sound saved, but archive selection could not be verified. Refresh the list.','Sonido guardado, pero no se pudo verificar la selección. Actualiza la lista.');
+   }
+  }
  });
  q('#mlv-alarm-repeat',screen).addEventListener('change',updateForm);
  q('#mlv-alarm-permissions',screen).addEventListener('click',()=>{
@@ -770,6 +920,15 @@ function localize(){
  q('#mlv-alarm-sound',screen).querySelectorAll('option').forEach(option=>option.textContent=soundName(option.value));
  q('#mlv-alarm-sound',screen).querySelectorAll('optgroup').forEach(group=>group.label=soundGroupNames()[Number(group.dataset.soundGroup)]);
  q('#mlv-alarm-preview',screen).textContent=tr('▶ Preview','▶ Escuchar');
+ const recovery=q('#mlv-alarm-audio-recovery',screen);
+ if(recovery){
+  recovery.hidden=!window.MLVNativeDeviceAudio||android();
+  q('#mlv-alarm-audio-recovery-title',screen).textContent=tr('Recover previous audio','Recuperar sonido anterior');
+  q('#mlv-alarm-audio-refresh',screen).textContent=tr('Find copies','Buscar copias');
+  q('#mlv-alarm-audio-restore',screen).textContent=tr('Restore sound','Recuperar sonido');
+  q('#mlv-alarm-audio-export',screen).textContent=tr('Export copy','Exportar copia');
+  q('#mlv-alarm-audio-copies',screen).setAttribute('aria-label',tr('Preserved audio','Audio preservado'));
+ }
  q('#mlv-alarm-quick-title',screen).textContent=tr('Quick Alarm · ring in','Alarma rápida · sonar en');
  const esDays=['Do','Lu','Ma','Mi','Ju','Vi','Sá'];
  screen.querySelectorAll('[data-alarm-weekday]').forEach(el=>el.textContent=
@@ -977,6 +1136,12 @@ window.addEventListener?.('keydown',captureAlarmLauncher,true);
 function boot(){
  if(ready)return;ready=true;
  read();create();
+ if(window.MLVNativeDeviceAudio)reconcileCustomBlob().then(saved=>{
+  if(saved&&!importingAudio){const label=screen&&q('#mlv-alarm-custom-name',screen);if(label)label.textContent=saved.name;}
+ }).catch(()=>{
+  const label=screen&&q('#mlv-alarm-custom-name',screen);
+  if(label&&!importingAudio)label.textContent=tr('Audio recovery needs review. Existing files retained.','La recuperación de audio requiere revisión. Se conservaron los archivos.');
+ });
  rememberWallpaper();window.addEventListener('load',rememberWallpaper,{once:true});
  // Android receives a system notification; the page timer is only a foreground mirror.
  window.setInterval(tick,900);
@@ -996,6 +1161,43 @@ function isAudible(){
   (livePresetContext?.state==='running')||(!!liveRecording&&!liveRecording.paused)||(!!customAudio&&!customAudio.paused));
 }
 window.MichelsLifeAlarms={open,close,ringAlarm,read,records:()=>records.slice(),next,localAt,dismissRing,quickAlarm:createQuickAlarm,pollWindows:tick,takeWindowsNotification,isAudible};
+// Host-local recovery only. Never serialize alarms through cloud/shared policy.
+if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&&window.chrome?.webview&&!android()){
+ function recoverySnapshot(){
+  const raw=localStorage.getItem(KEY);
+  if(raw===null)return records.length===0?'[]':null;
+  try{
+   const parsed=JSON.parse(raw);if(!Array.isArray(parsed)||parsed.length>80)return null;
+   const normalized=parsed.map(normal);
+   if(normalized.some(x=>!x)||new Set(normalized.map(x=>x.id)).size!==normalized.length)return null;
+   const canonical=JSON.stringify(normalized);
+   return canonical===JSON.stringify(records)?canonical:null;
+  }catch(_){return null;}
+ }
+ // Synthetic installed QA exercises the same import/storage functions;
+ // these are local-only user audio operations, never cloud/board state.
+ window.MichelsLifeAlarms.importCustomAudio=importSound;
+ window.MichelsLifeAlarms.readCustomAudio=storedCustomBlob;
+ window.MichelsLifeAlarms.recoverCustomAudio=reconcileCustomBlob;
+ window.MichelsLifeAlarms.restoreCustomAudioCopy=restoreAlarmAudioCopy;
+ window.MichelsLifeAlarms.recoveryReady=()=>ready;
+ window.MichelsLifeAlarms.recoverySnapshot=recoverySnapshot;
+ window.MichelsLifeAlarms.mergeWindowsRecovery=(incoming,expected)=>{
+  if(recoverySnapshot()!==expected||expected===null||!Array.isArray(incoming)||incoming.length>80)return {ok:false};
+  const normalized=incoming.map(normal);
+  if(normalized.some(x=>!x)||new Set(normalized.map(x=>x.id)).size!==normalized.length||
+     normalized.some((x,i)=>x.sound!==incoming[i].sound))return {ok:false};
+  const known=new Set(records.map(x=>x.id));
+  // Preserve existing schedules. Recovered entries are explicitly disabled,
+  // including expired one-shots; the user decides which ones to re-enable.
+  const added=normalized.filter(x=>!known.has(x.id)).map(x=>({...x,enabled:false}));
+  if(records.length+added.length>80)return {ok:false};
+  if(added.length===0)return {ok:true,added:0,snapshot:recoverySnapshot()};
+  const prior=records;records=[...records,...added];
+  if(!store()){records=prior;return {ok:false};}
+  return {ok:true,added:added.length,snapshot:recoverySnapshot()};
+ };
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
 else boot();
 })();

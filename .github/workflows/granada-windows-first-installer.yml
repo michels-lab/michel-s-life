@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   installed-windows:
-    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'granada/windows-first-convergence-20261208' || github.event.pull_request.head.ref == 'fix/windows-startup-flash-251-20261208' || github.event.pull_request.head.ref == 'fix/windows-pomodoro-completion-notice-20261208')) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') }}
+    if: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (github.event.pull_request.head.ref == 'granada/windows-first-convergence-20261208' || github.event.pull_request.head.ref == 'fix/windows-startup-flash-251-20261208' || github.event.pull_request.head.ref == 'fix/windows-pomodoro-completion-notice-20261208' || github.event.pull_request.head.ref == 'granada/windows-brand-focus-recovery-20261209')) || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') }}
     uses: ./.github/workflows/release-windows.yml
     with:
       source_sha: ${{ github.event.pull_request.head.sha || github.sha }}

@@ -9,9 +9,9 @@
     <AssemblyName>MichelsLife</AssemblyName>
     <RootNamespace>MichelsLife</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>3.0.237</Version>
-    <AssemblyVersion>3.0.237.0</AssemblyVersion>
-    <FileVersion>3.0.237.0</FileVersion>
+    <Version>3.0.238</Version>
+    <AssemblyVersion>3.0.238.0</AssemblyVersion>
+    <FileVersion>3.0.238.0</FileVersion>
     <Product>Michel's Life</Product>
     <Company>Michel's Lab</Company>
     <Description>RPG-inspired productivity and life management desktop app.</Description>
@@ -23,6 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../branding/michels_lab_mark.png">
+      <LogicalName>MichelsLife.StartupLab.png</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="AppBundle.zip">
       <LogicalName>MichelsLife.AppBundle.zip</LogicalName>
     </EmbeddedResource>

@@ -317,7 +317,7 @@ test('large personal files are accepted without a hard size cap and without auto
 test('cancel import is available only in expanded library on desktop and Android',()=>{
  const mobile=readFileSync('android/mobile-experience.js','utf8');
  for(const [source,attr] of [[focusSource,'data-mlv-audio'],...(mobileIncluded?[[mobile,'data-mobile-focus']]:[])]){
-  assert.ok(source.includes(attr+'="cancel-import" hidden'));assert.ok(source.includes('cancelPersonalImport'));
+  assert.match(source,new RegExp(attr+'="cancel-import"[^>]*\\bhidden\\b'));assert.ok(source.includes('cancelPersonalImport'));
  }
 });
 
@@ -392,12 +392,16 @@ test('stale seek gestures cannot affect a replacement recording or generated sou
  assert.equal(f.api.seekAmbient(90,old),false);assert.equal(p.currentTime,0);
  f.api.selectScene('moonlight');assert.equal(f.api.seekAmbient(30,old),false);
 });
-test('seek control is in advanced options and not the timer controls on either platform',()=>{
+test('desktop seek is directly accessible, mobile stays in advanced and neither changes timer actions',()=>{
  const mobile=readFileSync('android/mobile-experience.js','utf8');
- for(const [src,key,drawer] of [[focusSource,'mlv','<details class="mlv-focus-sound-details"'],...(mobileIncluded?[[mobile,'mobile','<details class="mlv-android-focus-sounds"']]:[])]){
-   assert.ok(src.indexOf(drawer)<src.indexOf('data-'+key+'-ambient-seek'));
-   assert.ok(src.includes('input.dataset.audioGeneration'));
- }
+ const quick=focusSource.split('<div class="mlv-focus-quick-completion" role="group"')[1].split('<details class="mlv-focus-sound-details"')[0];
+ assert.ok(quick.includes('data-mlv-ambient-seek'));
+ assert.ok(quick.includes('data-mlv-audio="next-ambient"'));
+ assert.ok(quick.includes('data-mlv-ambient-volume'));
+ assert.ok(quick.includes('data-mlv-ambient-mode'));
+ assert.doesNotMatch(quick,/data-focus-action=/);
+ assert.ok(focusSource.includes('input.dataset.audioGeneration'));
+ if(mobileIncluded){assert.ok(mobile.indexOf('<details class="mlv-android-focus-sounds"')<mobile.indexOf('data-mobile-ambient-seek'));assert.ok(mobile.includes('input.dataset.audioGeneration'));}
 });
 
 test('seek uses native range keyboard focus and explicit hidden styles',()=>{
@@ -407,4 +411,20 @@ test('seek uses native range keyboard focus and explicit hidden styles',()=>{
    const handler=src.slice(src.indexOf("matches?.('[data-"+key+"-ambient-seek]')"),src.indexOf("matches?.('[data-"+key+"-ambient-seek]')")+700);
    assert.ok(handler.includes('seekAmbient'));assert.doesNotMatch(handler,/input\.blur\(/);
  }
+});
+
+test('one damaged native Focus identity does not hide healthy tracks or permit overwriting the damaged copy',async()=>{
+ const f=harness(),store=fakePersonalStorage(f),good='my_'+'a'.repeat(32),bad='my_'+'b'.repeat(32),hash='c'.repeat(64);
+ const item={id:good,name:'good.wav',size:200,type:'audio/wav',sha256:hash},localBad={id:bad,name:'bad.wav',size:200,type:'audio/wav'};
+ store.tracks.set(good,item);store.blobs.set(good,{size:200,type:'audio/wav'});
+ store.tracks.set(bad,localBad);store.blobs.set(bad,{size:200,type:'audio/wav'});
+ let verified=0,exports=0;
+ f.window.MLVNativeDeviceAudio={inspectFocus:async()=>({items:[item],damagedIds:[bad],unknownCount:1}),
+  verify:async(id,name,blob,sha)=>{assert.equal(id,good);assert.equal(sha,hash);verified++;return item;},
+  put:async()=>assert.fail('damaged ID must not be overwritten'),
+  exportFocusCopy:async(id,sha)=>{assert.equal(id,good);assert.equal(sha,hash);exports++;return true;}};
+ assert.equal(await f.api.loadPersonalTracks(),false);assert.equal(verified,1);assert.equal(f.api.personalLibraryFailed(),true);
+ assert.ok(f.api.sceneOptions().some(x=>x.id===good));assert.equal(store.tracks.get(bad),localBad);
+ assert.equal(await f.api.exportPersonalCopy(bad),false);assert.equal(await f.api.exportPersonalCopy(good),true);assert.equal(exports,1);
+ assert.match(f.api.personalExportStatus(),/Verified music copy exported/);assert.equal(f.api.playing(),false);
 });

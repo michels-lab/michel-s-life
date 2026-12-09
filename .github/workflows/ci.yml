@@ -52,6 +52,8 @@ jobs:
           python tools/materialize_host_source.py
           python tools/test_windows_startup_surface.py
           python tools/test_windows_focus_mini.py
+          python tools/test_windows_recovery_contract.py
+          node --test tools/test_windows_recovery_capture.mjs
 
       - name: Release-readiness smoke tests
         run: python tools/release_smoke_test.py
@@ -128,6 +130,8 @@ jobs:
           python-version: '3.12'
       - name: Test stable Windows release discovery
         run: dotnet run --project tools/windows-release-catalog-tests/WindowsReleaseCatalog.Tests.csproj -c Release
+      - name: Test native durable recovery generations and privacy
+        run: dotnet run --project tools/windows-recovery-tests/WindowsRecovery.Tests.csproj -c Release
       - name: Exercise actual startup evidence verdict on synthetic frames
         shell: pwsh
         run: pwsh -NoProfile -File tools/test_windows_startup_evidence.ps1
