@@ -29752,10 +29752,24 @@ function mlvRestoreSharedStorageKeys(raw,options={}){
     throw new Error('Backup restore failed; the previous local progress was restored.');
   }
 }
+// Native recovery has already confirmed identity and saved a safety point.
+// Adopt the verified board in this document in the same turn as the atomic
+// localStorage restore. Old render/save timers must not write the empty board
+// back while WebView2 is committing its next navigation.
+function mlvRestoreNativeRecovery(raw,incoming){
+  if(location.origin!=='https://michelslife.local'||!window.chrome?.webview)
+    throw new Error('Native recovery requires the Windows host.');
+  if(!incoming||!Array.isArray(incoming.missions))
+    throw new Error('Native recovery board is invalid.');
+  const next=migrate(JSON.parse(JSON.stringify(incoming)));
+  mlvRestoreSharedStorageKeys(raw,{incomingState:incoming,replace:true});
+  state=next;
+}
 window.MLVCloudSharedStorageV30216={
   allowed:key=>MLV_SHARED_STORAGE_KEYS.has(String(key)),
   capture:mlvSharedStorageSnapshot,
-  restore:mlvRestoreSharedStorageKeys
+  restore:mlvRestoreSharedStorageKeys,
+  restoreNative:mlvRestoreNativeRecovery
 };
 function captureCloudBackup(){
   // A background Settings render can lazily initialize missing Google Calendar
@@ -30729,7 +30743,7 @@ function bridge(action,payload={}){return new Promise((resolve,reject)=>{if(!win
 if(window.chrome?.webview?.addEventListener)window.chrome.webview.addEventListener('message',ev=>{const d=ev?.data;if(!d||d.channel!==RESPONSE)return;const p=pending.get(d.requestId);if(!p)return;clearTimeout(p.timer);pending.delete(d.requestId);d.ok?p.resolve(d.payload):p.reject(new Error(d.error||'Request failed.'))});
 function capture(){try{return window.GoogleCloudV30192?.capture?.()||window.GoogleCloudV30191?.capture?.()||''}catch(_){return''}}
 function dataPane(){return document.querySelector('[data-v30171-pane="data"]')}function aboutPane(){return document.querySelector('[data-v30171-pane="about"]')}
-function applyBackupJson(raw){
+function applyBackupJson(raw,nativeRecovery=false){
  const b=JSON.parse(raw);
  const ls=b.localStorage&&typeof b.localStorage==='object'?b.localStorage:null;
  const st=b.state&&typeof b.state==='object'?b.state:
@@ -30748,7 +30762,10 @@ function applyBackupJson(raw){
  localStorage.setItem('michelsLife.restoreReview.v1',JSON.stringify({version:1,
    ownerId:localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'',
    source:'portable-import',createdAt:new Date().toISOString()}));
- shared.restore(Object.fromEntries(safeEntries),{incomingState:st});
+ if(nativeRecovery){
+   if(typeof shared.restoreNative!=='function')throw new Error('Native recovery storage policy unavailable.');
+   shared.restoreNative(Object.fromEntries(safeEntries),st);
+ }else shared.restore(Object.fromEntries(safeEntries),{incomingState:st});
  sessionStorage.setItem('mlv202Imported','1');
  location.reload();
 }
@@ -30798,7 +30815,7 @@ async function importPortableFromUi(nativeRecovery=null){
   if(saved?.created!==true)throw new Error(es?'No se confirmó el respaldo previo; importación cancelada.':'Safety backup was not confirmed; import cancelled.');
   checkOwner();
   if(capture()!==cur)throw new Error(es?'Los datos cambiaron durante el respaldo. Vuelve a intentarlo.':'Data changed during the safety backup. Retry import.');
-  applyBackupJson(r.backupJson);
+  applyBackupJson(r.backupJson,nativeRecovery!==null);
   return true;
  }catch(err){notify('Michel’s Life',String(err?.message||err),{kind:'error',persistent:true});return false}
  finally{portableImportBusy=false}

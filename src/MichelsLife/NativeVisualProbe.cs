@@ -218,10 +218,18 @@ internal static class NativeVisualProbe
         // The real shared-storage policy restores only the isolated fixture.
         // Do not claim the production confirmation/backup bridge was exercised.
         string payload=JsonSerializer.Serialize(latest);
-        if(!await Eval(core,"(()=>{const b=JSON.parse("+payload+");window.MLVCloudSharedStorageV30216.restore(b.localStorage,{incomingState:b.state,replace:true});return true;})()"))
+        if(!await Eval(core,"(()=>{const b=JSON.parse("+payload+");window.MLVCloudSharedStorageV30216.restoreNative(b.localStorage,b.state);save();return true;})()"))
             throw new InvalidOperationException("Native canonical storage restore failed.");
+        const string storedBoard="JSON.parse(localStorage.getItem('vida_rpg_personal_progress_v2')||'{}')";
+        await Require(core,storedBoard+".xp===138","Restored XP missing before reload");
+        await Require(core,storedBoard+".missions.some(m=>m.id==='synthetic-native-recovery')","Restored mission missing before reload");
+        const string journal="JSON.parse(localStorage.getItem('michelsLife.journal.v30184')||'{}')['2026-01-01']?.body==='Synthetic recovery fixture'";
+        await Require(core,journal,"Restored Journal missing before reload");
         await Navigate(original);
-        await Require(core,"state.xp===138&&state.missions.some(m=>m.id==='synthetic-native-recovery')&&JSON.parse(localStorage.getItem('michelsLife.journal.v30184')||'{}')['2026-01-01']?.body==='Synthetic recovery fixture'","Restored native mission, XP or Journal missing after reload");
+        await Require(core,"window.__MLVRecoveryMissingAtBoot===false","Restored board missing at next document boot");
+        await Require(core,"state.xp===138","Restored native XP missing after reload");
+        await Require(core,"state.missions.some(m=>m.id==='synthetic-native-recovery')","Restored native mission missing after reload");
+        await Require(core,journal,"Restored native Journal missing after reload");
         if(!store.ReviewPending("guest"))throw new InvalidOperationException("Review marker did not survive native restore reload.");
         checks.Add("native-recovery-canonical-restore-and-reload");
     }

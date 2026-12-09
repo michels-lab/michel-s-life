@@ -66,4 +66,7 @@ class RecoveryContract(unittest.TestCase):
    self.assertIn(checkpoint,probe)
    self.assertIn(checkpoint,runner)
   self.assertIn("const r=nativeRecovery===null?await bridge('importPortable'):nativeRecovery",html)
+  self.assertIn('applyBackupJson(r.backupJson,nativeRecovery!==null)',html)
+  self.assertIn('restoreNative(b.localStorage,b.state);save()',probe)
+  self.assertIn('Restored board missing at next document boot',probe)
 if __name__=='__main__':unittest.main()
