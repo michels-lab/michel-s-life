@@ -125,9 +125,37 @@ internal sealed class DeviceAlarmRecoveryStore
         }
         return dir;
     }
-    internal async Task CompleteMergeAsync(string merged,string selected)
+    // The WebView result is not the authority for what a restore may change.
+    // Verify the exact ordered union: existing records unchanged, only missing
+    // selected records appended, and those records always disabled.
+    internal static void ValidateMerge(string current,string selected,string merged)
     {
-        Validate(merged);Validate(selected);
+        Validate(current);Validate(selected);Validate(merged);
+        using var before=JsonDocument.Parse(current);
+        using var incoming=JsonDocument.Parse(selected);
+        using var after=JsonDocument.Parse(merged);
+        var existing=before.RootElement.EnumerateArray().ToArray();
+        var ids=existing.Select(x=>x.GetProperty("id").GetString()).ToHashSet(StringComparer.Ordinal);
+        var additions=incoming.RootElement.EnumerateArray().Where(x=>!ids.Contains(x.GetProperty("id").GetString())).ToArray();
+        var actual=after.RootElement.EnumerateArray().ToArray();
+        if(actual.Length!=existing.Length+additions.Length)throw new InvalidDataException("Alarm merge record count");
+        for(int i=0;i<actual.Length;i++)
+        {
+            bool recovered=i>=existing.Length;
+            var expected=recovered?additions[i-existing.Length]:existing[i];
+            var record=actual[i];
+            foreach(string field in new[]{"id","label","time","repeat","date","sound"})
+                if(record.GetProperty(field).GetString()!=expected.GetProperty(field).GetString())
+                    throw new InvalidDataException("Alarm merge changed record");
+            if(record.GetProperty("dueAt").GetInt64()!=expected.GetProperty("dueAt").GetInt64()||
+                !record.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32()).SequenceEqual(expected.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32()))||
+                record.GetProperty("enabled").GetBoolean()!=(!recovered&&expected.GetProperty("enabled").GetBoolean()))
+                throw new InvalidDataException("Alarm merge changed schedule");
+        }
+    }
+    internal async Task CompleteMergeAsync(string current,string selected,string merged)
+    {
+        ValidateMerge(current,selected,merged);
         if(!ReviewPending)throw new InvalidOperationException("Alarm review not active");
         await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),Pack(selected));
         await VerifiedBackupFile.WriteAsync(PathFor("latest.json"),Pack(merged));

@@ -212,6 +212,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             var action=dialog.ShowDialog(owner);
             if(action is not (DialogResult.OK or DialogResult.Retry)||list.SelectedIndex<0)return;
             var selected=copies[list.SelectedIndex];
+            long confirmedEpoch=_documentEpoch;
             if(action==DialogResult.Retry)
             {
                 using var save=new SaveFileDialog {Title="Exportar copia personal / Export personal backup",
@@ -221,7 +222,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 if(save.ShowDialog(owner)!=DialogResult.OK)return;
                 // Modal UI may outlive a sign-out or navigation. Recheck the
                 // live account without rotating the selected checkpoint.
-                if(!await IsCurrentScopeAsync(chosenScope))return;
+                if(confirmedEpoch!=_documentEpoch||!await IsCurrentScopeAsync(chosenScope)||confirmedEpoch!=_documentEpoch)return;
                 await _store.ExportCopyAsync(chosenScope,selected.Previous,selected.Archive,save.FileName,selected.Saved);
                 MessageBox.Show(owner,"Copia verificada exportada. Contiene información personal: guárdala en un lugar seguro. / Verified backup exported. Keep it private.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
                 return;
@@ -230,7 +231,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(candidate.Saved!=selected.Saved)throw new IOException("Recovery copy changed; select again.");
             _selecting=false;
             await CaptureAsync();
-            if(_busy||_scope!=chosenScope||!Local())return;
+            if(_busy||_scope!=chosenScope||!Local()||_navigationId.HasValue||confirmedEpoch!=_documentEpoch)return;
             string argument=JsonSerializer.Serialize(new {scope=chosenScope,backupJson=candidate.Json,
                 fileName=selected.Archive is null?(selected.Previous?"previous recovery":"latest recovery"):"preserved recovery"});
             await _web.CoreWebView2.ExecuteScriptAsync("void window.MLV202ReleaseReadiness?.importRecovery?.("+argument+")");
@@ -277,17 +278,25 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             string raw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
             using var doc=JsonDocument.Parse(raw);
-            if(doc.RootElement.ValueKind!=JsonValueKind.Object)return false;
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||doc.RootElement.ValueKind!=JsonValueKind.Object)return false;
             string? current=doc.RootElement.GetProperty("snapshot").GetString();
             if(current is null)throw new InvalidDataException("Current schedule unavailable");
             await _alarms.PreserveAsync(current);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+")");
             using var merged=JsonDocument.Parse(result);
-            if(merged.RootElement.ValueKind!=JsonValueKind.Object||!merged.RootElement.GetProperty("ok").GetBoolean())
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                merged.RootElement.ValueKind!=JsonValueKind.Object||!merged.RootElement.GetProperty("ok").GetBoolean())
                 return false;
             string snapshot=merged.RootElement.GetProperty("snapshot").GetString()??throw new InvalidDataException("Alarm merge snapshot missing");
-            await _alarms.CompleteMergeAsync(snapshot,selected);
+            DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot);
+            // Confirm the persisted browser schedule, not just the merge return.
+            string verifyRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+            using var verified=JsonDocument.Parse(verifyRaw);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                verified.RootElement.ValueKind!=JsonValueKind.Object||
+                verified.RootElement.GetProperty("snapshot").GetString()!=snapshot)return false;
+            await _alarms.CompleteMergeAsync(current,selected,snapshot);
             _alarmBootChecked=true;_alarmWarningCode=null;
             return true;
         }
@@ -308,18 +317,19 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         await CaptureAsync();
         if(_busy||_selecting||_scope is null||!Local()||!_store.ReviewPending(_scope))return;
         string chosenScope=_scope;
+        long confirmedEpoch=_documentEpoch;
         if(MessageBox.Show(owner,
             "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
             "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return;
         await CaptureAsync();
-        if(_busy||_scope!=chosenScope||!Local())return;
+        if(_busy||_scope!=chosenScope||!Local()||_navigationId.HasValue||confirmedEpoch!=_documentEpoch)return;
         _busy=true;
         try
         {
             var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
             using var doc=JsonDocument.Parse(raw);
             var snapshot=doc.RootElement;
-            if(_disposed||!Local()||snapshot.ValueKind!=JsonValueKind.Object||
+            if(_disposed||!Local()||_navigationId.HasValue||confirmedEpoch!=_documentEpoch||snapshot.ValueKind!=JsonValueKind.Object||
                 snapshot.GetProperty("scope").GetString()!=chosenScope||
                 !snapshot.GetProperty("meaningful").GetBoolean())return;
             string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");

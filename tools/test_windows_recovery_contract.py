@@ -72,6 +72,12 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('DeviceAlarmRecoveryStore.DefaultRoot',(ROOT/'src/MichelsLife/DesktopShell.cs').read_text())
   self.assertNotIn('michelsLife.alarms.v1',allowed)
   self.assertIn('RestoreAlarmCopyAsync(false)',probe)
+  alarm_restore=bridge.split('internal async Task<bool> RestoreAlarmCopyAsync',1)[1].split('private async Task<bool> IsCurrentScopeAsync',1)[0]
+  self.assertIn('DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot)',alarm_restore)
+  self.assertLess(alarm_restore.index('verified.RootElement.GetProperty("snapshot").GetString()!=snapshot'),alarm_restore.index('_alarms.CompleteMergeAsync(current,selected,snapshot)'))
+  self.assertGreaterEqual(alarm_restore.count('epoch!=_documentEpoch'),5)
+  resume=bridge.split('internal async Task ResumeCopiesAsync',1)[1]
+  self.assertIn('confirmedEpoch!=_documentEpoch',resume)
   for cp in ('native-device-alarm-recovery-disabled-and-reloaded',):
    self.assertIn(cp,probe)
    self.assertIn(cp,runner)
