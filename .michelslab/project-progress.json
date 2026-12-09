@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.237 public final, nine assets and matching Setup/Portable hashes; exact main 15/15 and three native jobs PASS, publisher SUCCESS, independent public verification SUCCESS. Source #255/#256/#250 and destination #33 merged; offline Journal comparison #257 5/5 applicable workflows PASS, remaining QA. Android unchanged.",
+  "current_phase": "Official Windows 3.0.237 published and independently verified; 15/15 exact main, 3/3 native jobs, 9/9 public downloads/digests. Source #250/#255/#256/#257 and destination #33 merged. Remaining Android #244/#166 suspended; physical owner Windows and real provider acceptance pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -100,7 +100,7 @@
     },
     "public_stable": "v3.0.237",
     "new_release_published": true,
-    "open_source_prs": 3,
+    "open_source_prs": 2,
     "open_issues": 14,
     "remaining": [
       "physical owner Windows installation/visual/audio/data acceptance",
@@ -660,15 +660,15 @@
       },
       "inventory": {
         "source_before": 5,
-        "source_after": 3,
+        "source_after": 2,
         "drafts_before": 3,
-        "drafts_after": 2,
+        "drafts_after": 1,
         "stacked": 0,
         "issues_before": 14,
         "issues_after": 14,
         "destination_before": 0,
         "destination_after": 0,
-        "source_merged": 3,
+        "source_merged": 4,
         "destination_new_and_merged": 1,
         "android_parked": [
           244,
@@ -750,7 +750,7 @@
       "backup_comparison": {
         "pr": 257,
         "head": "535794e58a895830eef4a5e720f40ad3359ac9dd",
-        "state": "draft_ci_pending",
+        "state": "merged",
         "preflight_run": 48282488577,
         "preflight_tests": 26,
         "converter_run": 48282488451,
@@ -761,13 +761,16 @@
         "android_ui_run": 48282488365,
         "applicable_pass": 5,
         "scope": "Journal and canonical shared preference diff without raw text or per-key hashes; partial absence not loss; ambiguous board no delta; shared allowlist parser",
-        "real_data_used": false
+        "real_data_used": false,
+        "merge": "ddcf69debc0ce12cd611ca43791ba041283145e2",
+        "ui_result": "success",
+        "android_browser_regression": "success"
       }
     },
     "backup_comparison": {
       "pr": 257,
       "head": "535794e58a895830eef4a5e720f40ad3359ac9dd",
-      "state": "draft_ci_pending",
+      "state": "merged",
       "preflight_run": 48282488577,
       "preflight_tests": 26,
       "converter_run": 48282488451,
@@ -778,20 +781,21 @@
       "android_ui_run": 48282488365,
       "applicable_pass": 5,
       "scope": "Journal and canonical shared preference diff without raw text or per-key hashes; partial absence not loss; ambiguous board no delta; shared allowlist parser",
-      "real_data_used": false
+      "real_data_used": false,
+      "merge": "ddcf69debc0ce12cd611ca43791ba041283145e2",
+      "ui_result": "success",
+      "android_browser_regression": "success"
     }
   },
-  "note": "53%=8/15 bounded acceptance milestones; #14 root cause fixed, exact runtime checks verified, integrated and published. Physical QA and real accounts are not proven by CI.",
+  "note": "53%=8/15 bounded integral acceptance milestones; official Windows 3.0.237 release and source/offline convergence complete, physical owner and real provider checks remain distinct.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_release_published_owner_acceptance_pending",
-    "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/257"
-    ],
+    "status": "stable_published_offline_comparison_integrated_owner_acceptance_pending",
+    "source_prs": [],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
     "runtime_issue_state": "closed",
     "new_release_published": true,
@@ -890,7 +894,7 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Complete independent public verifier 48283245124 if pending; owner physical Windows notice/audio/design/data review after publication; #257 exact remaining UI checks before merge. Android suspended.",
+  "next_audit": "Owner post-release physical Windows notice/audio/visual/data acceptance and live provider checks when authorized. Existing approved 3.0.237 stable; no Android native work. Track #251/#253 owner feedback, #55/#108 real provider, #224 physical color/audio, #31 generalized release recovery.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/255",
     "head": "a6e181e499851116f0852d189db28077a3e2d424",
