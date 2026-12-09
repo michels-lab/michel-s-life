@@ -11,17 +11,21 @@ internal static class NativeVisualProbe
 {
     private static string? _root;
     private static bool _started;
+    internal static bool RestartRecovery {get;private set;}
     private static readonly NativeOnboardingConfirmation Onboarding = new();
     internal static bool Active => _root is not null;
     internal static string? DataDirectory => _root is null ? null : Path.Combine(_root, "synthetic-profile");
 
     internal static bool Configure(string[] args)
     {
-        if (!args.Contains("--native-visual-probe", StringComparer.Ordinal)) return true;
+        bool initial=args.Contains("--native-visual-probe",StringComparer.Ordinal);
+        bool restart=args.Contains("--native-recovery-restart-probe",StringComparer.Ordinal);
+        if(!initial&&!restart)return true;
         Environment.ExitCode = 1;
         try
         {
-            if (args.Length != 2 || args[0] != "--native-visual-probe" ||
+            if (args.Length != 2 || initial==restart ||
+                args[0]!=(restart?"--native-recovery-restart-probe":"--native-visual-probe") ||
                 Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
                 Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
                 return false;
@@ -31,9 +35,29 @@ internal static class NativeVisualProbe
             if (!root.StartsWith(parent, StringComparison.OrdinalIgnoreCase) ||
                 !string.Equals(Path.GetDirectoryName(root)?.TrimEnd(Path.DirectorySeparatorChar),
                     parent.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase) ||
-                !Path.GetFileName(root).StartsWith("mlv-native-probe-", StringComparison.Ordinal) ||
-                Directory.Exists(root) || File.Exists(root)) return false;
-            Directory.CreateDirectory(root);
+                !System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(root),@"\Amlv-native-probe-[a-f0-9]{32}\z"))return false;
+            if(restart)
+            {
+                if(!Directory.Exists(root)||File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))return false;
+                string data=Path.Combine(root,"synthetic-profile");
+                if(!Directory.Exists(data)||File.GetAttributes(data).HasFlag(FileAttributes.ReparsePoint)||
+                    Directory.Exists(Path.Combine(data,"WebView2Profile"))||File.Exists(Path.Combine(data,"WebView2Profile")))return false;
+                string resultPath=Path.Combine(root,"probe-result.json");
+                if(!File.Exists(resultPath)||File.GetAttributes(resultPath).HasFlag(FileAttributes.ReparsePoint)||
+                    new FileInfo(resultPath).Length>1024*1024||
+                    File.Exists(Path.Combine(root,"restart-result.json")))return false;
+                using var previous=JsonDocument.Parse(File.ReadAllText(resultPath));
+                if(previous.RootElement.GetProperty("status").GetString()!="PASS"||
+                    previous.RootElement.GetProperty("pid").GetInt32()==Environment.ProcessId||
+                    previous.RootElement.GetProperty("recovery_profile").GetString()!="synthetic-profile/WebView2Profile"||
+                    !previous.RootElement.GetProperty("checks").EnumerateArray().Any(x=>x.GetString()=="native-recovery-confirmed-resume-rotates-and-reloads"))return false;
+                RestartRecovery=true;
+            }
+            else
+            {
+                if(Directory.Exists(root)||File.Exists(root))return false;
+                Directory.CreateDirectory(root);
+            }
             _root = root;
             return true;
         }
@@ -42,7 +66,7 @@ internal static class NativeVisualProbe
 
     internal static void CaptureStartupCover(Control cover)
     {
-        if(!Active||!cover.Visible||cover.ClientSize.Width<300||cover.ClientSize.Height<200)return;
+        if(!Active||RestartRecovery||!cover.Visible||cover.ClientSize.Width<300||cover.ClientSize.Height<200)return;
         var p=cover.PointToScreen(System.Drawing.Point.Empty);
         using var bitmap=new System.Drawing.Bitmap(cover.ClientSize.Width,cover.ClientSize.Height);
         using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
@@ -79,7 +103,8 @@ internal static class NativeVisualProbe
         {
             if (_started) return;
             _started = true;
-            await RunAsync(form, web, startup, e.IsSuccess);
+            if(RestartRecovery)await RunRestartRecoveryAsync(form,web,startup,e.IsSuccess);
+            else await RunAsync(form, web, startup, e.IsSuccess);
         };
     }
 
@@ -129,8 +154,7 @@ internal static class NativeVisualProbe
     {
         string allowed=Path.GetFullPath(DataDirectory!);
         string profile=Path.GetFullPath(core.Environment.UserDataFolder);
-        if(!Active||(!string.Equals(profile,allowed,StringComparison.OrdinalIgnoreCase)&&
-            !profile.StartsWith(allowed+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)))
+        if(!Active||!string.Equals(profile,Path.Combine(allowed,"WebView2Profile"),StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Recovery probe is outside its disposable profile.");
         string original=core.Source;
         if(!Local(original))throw new InvalidOperationException("Recovery probe origin invalid.");
@@ -291,6 +315,75 @@ internal static class NativeVisualProbe
         await Require(core,journal,"Post-resume Journal missing after reload");
         if(store.ReviewPending("guest"))throw new InvalidOperationException("Review unexpectedly returned after verified resume");
         checks.Add("native-recovery-confirmed-resume-rotates-and-reloads");
+    }
+
+    // Second process after the runner removed the entire disposable WebView2
+    // directory. Use the same production stores and checkpoint bridge; the
+    // canonical board restore is synthetic, not approval of a real user dialog.
+    private static async Task RunRestartRecoveryAsync(Form form,WebView2 web,StartupSurface startup,bool navigationSucceeded)
+    {
+        string root=_root!,status="FAIL",error="";
+        var checks=new List<string>();
+        try
+        {
+            var core=web.CoreWebView2;
+            string profile=Path.GetFullPath(core.Environment.UserDataFolder);
+            if(!navigationSucceeded||!Local(core.Source)||!string.Equals(profile,Path.Combine(DataDirectory!,"WebView2Profile"),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Restart profile isolation failed");
+            if(!await startup.Ready.WaitAsync(TimeSpan.FromSeconds(85))||!startup.Passed)
+                throw new InvalidOperationException("Restart startup surface failed");
+            await Require(core,"window.__MLVRecoveryMissingAtBoot===true&&window.__MLVAlarmMissingAtBoot===true","Fresh process did not detect missing board and alarms");
+            await Require(core,"!!document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]')","Restart onboarding unavailable",60);
+            Onboarding.Arm();
+            try
+            {
+                await ClickVisible(core,"#mlv200Onboarding [data-mlv200-onboard=empty]","Restart onboarding obstructed");
+                await Require(core,"localStorage.getItem('michelsLife.onboarding.v30200')==='done' && !document.querySelector('#mlv200Onboarding')","Restart onboarding not persisted");
+                if(!Onboarding.Confirmed||Onboarding.Unexpected)throw new InvalidOperationException("Restart onboarding confirmation failed");
+            }
+            finally{Onboarding.Disarm();}
+            var store=new WindowsRecoveryStore(Path.Combine(root,"synthetic-recovery"));
+            var alarmStore=new DeviceAlarmRecoveryStore(Path.Combine(root,"synthetic-alarm-recovery"));
+            string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
+            string alarmPayload=await alarmStore.ReadAsync();
+            using(var a=JsonDocument.Parse(latest))
+            using(var b=JsonDocument.Parse(previous))
+                if(a.RootElement.GetProperty("state").GetProperty("xp").GetInt32()!=140||
+                    b.RootElement.GetProperty("state").GetProperty("xp").GetInt32()!=139)
+                    throw new InvalidOperationException("Restart checkpoint generations invalid");
+            using var checkpoint=new NativeDurableCheckpoint(web,store,_=>{},alarmStore);
+            await Require(core,"("+NativeDurableCheckpoint.ReadScript+")!==null","Restart checkpoint not ready",45);
+            await Require(core,"window.MichelsLifeAlarms?.recoveryReady?.()===true","Restart alarm API not ready");
+            await checkpoint.FlushAsync();
+            if(!store.ReviewPending("guest")||!alarmStore.ReviewPending||
+                (await store.ReadAsync("guest",false)).Json!=latest||(await store.ReadAsync("guest",true)).Json!=previous||
+                await alarmStore.ReadAsync()!=alarmPayload)
+                throw new InvalidOperationException("Restart replaced pre-cleanup recovery data");
+            checks.Add("native-full-profile-restart-preserves-generations");
+            if(!await checkpoint.RestoreAlarmCopyAsync(false))throw new InvalidOperationException("Restart alarm restore failed");
+            string payload=JsonSerializer.Serialize(latest);
+            if(!await Eval(core,"(()=>{const b=JSON.parse("+payload+");window.MLVCloudSharedStorageV30216.restoreNative(b.localStorage,b.state);save();return true;})()"))
+                throw new InvalidOperationException("Restart board restore failed");
+            var loaded=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            EventHandler<CoreWebView2NavigationCompletedEventArgs> onReload=(_,e)=>loaded.TrySetResult(e.IsSuccess);
+            core.NavigationCompleted+=onReload;
+            try{core.Reload();if(!await loaded.Task.WaitAsync(TimeSpan.FromSeconds(45)))throw new InvalidOperationException("Restart restore reload failed");}
+            finally{core.NavigationCompleted-=onReload;}
+            await Require(core,"state.xp===140&&state.missions.some(m=>m.id==='synthetic-native-recovery')","Restart board missing after reload");
+            await Require(core,"JSON.parse(localStorage.getItem('michelsLife.journal.v30184')||'{}')['2026-01-01']?.body==='Synthetic recovery fixture'","Restart journal missing");
+            using var alarms=JsonDocument.Parse(alarmPayload);
+            string ids=JsonSerializer.Serialize(alarms.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()));
+            await Require(core,"(()=>{const expected="+ids+";const rows=window.MichelsLifeAlarms?.records?.()||[];return expected.length>0&&rows.length===expected.length&&expected.every(id=>rows.some(x=>x.id===id&&!x.enabled));})()","Restart recovered alarm schedule missing");
+            if(!store.ReviewPending("guest")||alarmStore.ReviewPending)throw new InvalidOperationException("Restart review state invalid");
+            checks.Add("native-full-profile-restart-restores-and-reloads");
+            status="PASS";Environment.ExitCode=0;
+        }
+        catch(Exception ex){error=ex.GetType().Name+": "+ex.Message;}
+        finally
+        {
+            File.WriteAllText(Path.Combine(root,"restart-result.json"),JsonSerializer.Serialize(new {status,error,checks,pid=Environment.ProcessId,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}));
+            form.BeginInvoke(new Action(form.Close));
+        }
     }
 
     private static async Task RunAsync(Form form, WebView2 web, StartupSurface startup, bool navigationSucceeded)
@@ -622,7 +715,7 @@ internal static class NativeVisualProbe
         finally
         {
             File.WriteAllText(Path.Combine(root,"probe-result.json"),
-                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected,startup_metrics=startup.Evidence}, new JsonSerializerOptions{WriteIndented=true}));
+                JsonSerializer.Serialize(new {status,error,stage,checks,captures,pid=Environment.ProcessId,recovery_profile="synthetic-profile/WebView2Profile",resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected,startup_metrics=startup.Evidence}, new JsonSerializerOptions{WriteIndented=true}));
             form.BeginInvoke(new Action(form.Close));
         }
 
