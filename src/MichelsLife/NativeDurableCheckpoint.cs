@@ -51,9 +51,37 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             window.chrome.webview.postMessage('mlv-native-checkpoint-v1');return true;}}catch(_){}return false;
         },configurable:false,writable:false});
         const raw=localStorage.getItem('vida_rpg_personal_progress_v2');let valid=false;
-        try{valid=Array.isArray(JSON.parse(raw||'null')?.missions)}catch(_){}
+        // Inspect before migrations/defaults can erase the evidence of a corrupt
+        // but parseable board. Mirror native identity and XP invariants without
+        // rejecting older records just because an optional field is absent.
+        try{
+          const board=JSON.parse(raw||'null'),ids=new Set();
+          valid=!!board&&Array.isArray(board.missions)&&
+            (!Object.prototype.hasOwnProperty.call(board,'xp')||(typeof board.xp==='number'&&Number.isFinite(board.xp)&&board.xp>=0&&board.xp<=Number.MAX_SAFE_INTEGER))&&
+            board.missions.every(m=>{
+              if(!m||typeof m!=='object'||Array.isArray(m)||!['string','number'].includes(typeof m.id)||
+                 (typeof m.id==='number'&&!Number.isFinite(m.id))||!String(m.id).trim()||ids.has(String(m.id)))return false;
+              ids.add(String(m.id));return true;
+            });
+        }catch(_){}
         Object.defineProperty(window,'__MLVRecoveryMissingAtBoot',{value:!valid,configurable:false,writable:false});
-        let alarmValid=false;try{alarmValid=Array.isArray(JSON.parse(localStorage.getItem('michelsLife.alarms.v1')||'null'))}catch(_){}
+        let alarmValid=false;
+        try{
+          const alarms=JSON.parse(localStorage.getItem('michelsLife.alarms.v1')||'null'),ids=new Set();
+          const dateValid=v=>{
+            if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+            const d=new Date(v+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;
+          };
+          alarmValid=Array.isArray(alarms)&&alarms.length<=80&&alarms.every(a=>{
+            if(!a||typeof a!=='object'||typeof a.id!=='string'||!/^[a-zA-Z0-9_-]{1,64}$/.test(a.id)||ids.has(a.id)||
+               typeof a.time!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.time)||
+               !['once','daily','weekly'].includes(a.repeat)||typeof a.enabled!=='boolean'||
+               (a.repeat==='once'&&!dateValid(a.date))||
+               (a.repeat==='weekly'&&(!Array.isArray(a.days)||!a.days.length||a.days.some(d=>!Number.isInteger(d)||d<0||d>6)||new Set(a.days).size!==a.days.length))||
+               (a.dueAt!==undefined&&(!Number.isSafeInteger(a.dueAt)||a.dueAt<0||(a.repeat!=='once'&&a.dueAt!==0))))return false;
+            ids.add(a.id);return true;
+          });
+        }catch(_){}
         Object.defineProperty(window,'__MLVAlarmMissingAtBoot',{value:!alarmValid,configurable:false,writable:false});
         const owner=localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'';
         if(!valid&&owner&&localStorage.getItem('michelsLife.restoreReview.v1')===null)

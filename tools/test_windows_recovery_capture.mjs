@@ -7,9 +7,10 @@ const script=name=>source.split(name+'="""')[1].split('"""')[0];
 const boardKey='vida_rpg_personal_progress_v2';
 const ownerKey='michelsLife.supabase.boardOwner.v30218';
 const a='11111111-1111-1111-1111-111111111111',b='22222222-2222-2222-2222-222222222222';
-function fixture({board={missions:[{id:'synthetic'}],xp:17},owner='',session=null,origin='https://michelslife.local',path='/index.html'}={}){
+function fixture({board={missions:[{id:'synthetic'}],xp:17},alarms=null,owner='',session=null,origin='https://michelslife.local',path='/index.html'}={}){
  const data=new Map([[ownerKey,owner],['private.session','SECRET_SENTINEL']]);
  if(board!==null)data.set(boardKey,JSON.stringify(board));
+ if(alarms!==null)data.set('michelsLife.alarms.v1',JSON.stringify(alarms));
  const hints=[];
  const ctx={chrome:{webview:{postMessage:v=>hints.push(v)}},location:{origin,pathname:path},localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v))},
   document:{documentElement:{classList:{contains:()=>false}}},LeftNavV30171:{},
@@ -62,4 +63,33 @@ test('native change hint is fixed and contains no private payload; foreign docum
  f.ctx.location.origin='https://example.invalid';
  assert.equal(f.ctx.__MLVRequestNativeCheckpoint(),false);
  assert.equal(f.hints.length,1);
+});
+
+test('parseable corrupt board is held before migrations; a legitimate empty/legacy board is not loss',()=>{
+ for(const board of [
+  {missions:[{id:'one'},{id:'one'}],xp:17},{missions:[{id:1},{id:'1'}]},
+  {missions:[{id:' '}]},{missions:[{id:false}]},{missions:[null]},{missions:[],xp:-1},
+  {missions:[],xp:'17'},{missions:[],xp:Number.MAX_SAFE_INTEGER+1}
+ ]){
+  const f=fixture({board,owner:a,session:{user:{id:a}}});
+  assert.equal(f.ctx.__MLVRecoveryMissingAtBoot,true);
+  assert.equal(JSON.parse(f.data.get('michelsLife.restoreReview.v1')).ownerId,a);
+  assert.equal(f.data.get(boardKey),JSON.stringify(board),'preboot inspection must not replace source bytes');
+ }
+ for(const board of [{missions:[],xp:0},{missions:[{id:17}]},{missions:[{id:'ok'}],xp:1.5}]){
+  const f=fixture({board});assert.equal(f.ctx.__MLVRecoveryMissingAtBoot,false);
+  assert.equal(f.data.has('michelsLife.restoreReview.v1'),false);
+ }
+});
+test('parseable corrupt alarm schedules are flagged before a normalizer drops entries',()=>{
+ const base={id:'one',label:'Synthetic',time:'09:00',repeat:'daily',date:'',days:[],sound:'gentle',dueAt:0,enabled:true};
+ const valid=[[],[base],[{...base,id:'once',repeat:'once',date:'2028-02-29',dueAt:17}],[{...base,id:'weekly',repeat:'weekly',days:[1,3]}]];
+ for(const alarms of valid)assert.equal(fixture({alarms}).ctx.__MLVAlarmMissingAtBoot,false);
+ for(const alarms of [[base,{...base}], [{...base,time:'24:00'}],[{...base,enabled:'false'}],
+  [{...base,repeat:'once',date:'2026-02-30'}],[{...base,repeat:'weekly',days:[1,1]}],
+  [{...base,repeat:'weekly',days:[7]}],[{...base,dueAt:17}],
+  [{...base,id:'../outside'}],Array.from({length:81},(_,i)=>({...base,id:String(i)}))]){
+  const f=fixture({alarms});assert.equal(f.ctx.__MLVAlarmMissingAtBoot,true);
+  assert.equal(f.data.get('michelsLife.alarms.v1'),JSON.stringify(alarms),'preboot must retain original schedule');
+ }
 });
