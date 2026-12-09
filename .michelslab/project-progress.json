@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 1d59fcaf: exact 202 recovery store assertions and installed native 45/45 PASS, seven PNGs hash verified; 15/17 workflows approved, upgrade in_progress; P0 hold remains.",
+  "current_phase": "Windows 3.0.238 #263 1597c3dc: outgoing account recovery, lineage isolation and pinned predecessor acquisition implemented; intermediate 02716fde installed upgrade 7/7 and native 45/45 PASS; 25511bf5 215 store assertions and 10 account tests PASS; final exact 3/17 workflows at observation; P0 hold remains.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -59,97 +59,106 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "draft_exact_native_verified_upgrade_pending",
+    "source_status": "draft_exact_final_ci_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "candidate_sha": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
+    "candidate_sha": "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
-    "source_commits": 3,
-    "changed_files": 10,
-    "additions": 135,
-    "deletions": 25,
+    "source_commits": 6,
+    "changed_files": 20,
+    "additions": 742,
+    "deletions": 73,
     "commits_this_granada": [
-      "26123b1a56baa6972328ee32971732ef7d402d7b",
-      "041965e805df27de8e31ae5e206cad8da46449ba",
-      "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b"
+      "05879f162d87b97bd43bea9d7b1d19d73d7a08b7",
+      "02716fde46240072de95fce2824b2b1a8fc58e84",
+      "0cf9773731cb166dbb2e6c0aba12b834e160a740",
+      "4631cd7b1ca97065e5c9feea49fdf6093cef5a8c",
+      "25511bf5c586169f64a9dd5d0967122133621bac",
+      "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8"
     ],
     "issues": [
-      258
+      258,
+      108
     ],
     "deliverables": [
-      "Independent verified native 07582054 receipt: exact 45/45 functional checks, seven native/composited PNGs hash-verified and visually reviewed; forced actual hosted process stop and full synthetic profile recovery, real modal cancel/confirm, same-lineage protection. Upgrade later cancelled, log unavailable.",
-      "Preserve verified staged replacement on stale current or sharing failure; no cleanup of recoverable new bytes. Detect unreviewed stages for meaningful and preference-only board and alarm writes, hold automatic rotation with existing profile; exact archive hash/length/name acknowledgement permits normal subsequent capture, originals kept.",
-      "Confirmed board resume checks exact latest/previous payloads and unresolved stage inventory before releasing hold; alarm merge checks unresolved inventory; new native live profile hold assertion and C# negative fixtures.",
-      "Upgrade runner adds fixed source/PID/stage receipt, bounded predecessor downloads and 16-minute step cap inside 20-minute job, preserving pin/upgrade/backup/launch gates.",
-      "Correct .NET 8 CS4007 from comparing span argument across await; compute both digest arrays before FixedTimeEquals. Source smoke on previous 041965e succeeded; compile failed in Windows shell and installer, final new exact CI pending."
+      "Isolate pinned 3.0.237 acquisition in Ubuntu predecessor job, bounded HTTPS downloads and strict receipt plus two SHA-256 validations; Windows independently verifies receipt and inputs. Nonblocking ShowWindowAsync with bounded iconic/visible proof, unchanged installed gates.",
+      "Native immutable outgoing account copy independent of WebView2 periodic writes; exact nonce ack, document/owner/payload checks, archive-only explicit recovery, preserve established generation and review marker.",
+      "Production account-switch/logout guards, preflight target and outgoing vaults, owner-bound v2 copy/readback, rollback shared state/meta/owner/overview, no cross-account refresh tokens, fail closed identity/invalid vault.",
+      "Persist live board before native ack, recheck synchronously after ack, cover post-ack mutation; separate outgoing archive lineage evidence from established recovery copies; six new C# assertions.",
+      "Correct static assertions for central predecessor pin and immediate PowerShell exit-code guard with new argument; no weakening of gates."
     ],
-    "previous_native_evidence": {
-      "head": "07582054d9d926f009d95700e7335485ccf34f9b",
-      "source_run": 48412184562,
-      "installer_run": 48412184376,
-      "build_job": 148690495887,
-      "native_job": 148692994060,
-      "upgrade_job": 148692993529,
-      "source_workflows": "16 non-installer workflows success",
-      "native_status": "success",
-      "upgrade_status": "cancelled",
-      "upgrade_log": "BlobNotFound; cause not established",
-      "artifact": 16339816203,
-      "zip_sha256": "fec4bb445ea232a7f13898d3cde445ff25e4695af3f05cbad378bd5f9ef2c0b7",
+    "previous_upgrade_cancellation": {
+      "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
+      "run": 48417649265,
+      "job": 148712608194,
+      "status": "cancelled",
+      "cause": "unproven; log BlobNotFound"
+    },
+    "intermediate_installed_evidence": {
+      "head": "02716fde46240072de95fce2824b2b1a8fc58e84",
+      "source_run": 48432202881,
+      "shell_job": 148761504183,
+      "store_assertions": 209,
+      "installer_run": 48432202840,
+      "upgrade_job": 148764887724,
+      "native_job": 148764887607,
+      "upgrade_checks": 7,
       "native_checks": 45,
       "pngs_verified": 7,
-      "setup_sha256": "2e0a3e48b9d1362557ec4441316ae1cc7e943b201624c041890e317900a13a4b",
-      "installed_executable_sha256": "bcf64e64c05018f2b46299e9bed02228b420ee61cb81acd4a524d29d5ce9566d",
+      "upgrade_artifact": 16348051388,
+      "upgrade_zip_sha256": "797f0887b64390cd303e987e56a410f27a263b93d04e7909739aa2592764f526",
+      "native_artifact": 16348258571,
+      "native_zip_sha256": "e963c08b1a8fa0c5759c37eb6f0172dc37b4eb9b8eb6c3d914d648578c2f16b0",
+      "setup_sha256": "98f2f37dcd09a38d69ca93dc1117d5fdfb350e96479b6f51d4fc8729fc72ac55",
+      "prior_setup_sha256": "3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
+      "installed_executable_sha256": "190f88d0dbc241214e36a99cfc48bf0d5864f0e139b40bd5b9029c7a669af4f5",
+      "profile_files_verified": 3,
+      "synthetic_backup_preserved": true,
       "restart": {
-        "first_pid": 2880,
-        "second_pid": 8340,
+        "first_pid": 9820,
+        "second_pid": 6924,
         "profile_removed": true,
         "profile_recreated": true,
         "forced_termination": true
       },
-      "visual_review": "Wide dashboard sparse, compact About footer near floating buttons. Mini clock and music transport visible; not owner acceptance."
+      "source_smoke": "FAIL old inline pin expectation; repaired at 4631cd7b. Evidence scoped to intermediate."
     },
-    "intermediate_compile_failure": {
-      "head": "041965e805df27de8e31ae5e206cad8da46449ba",
-      "source_run": 48417176320,
-      "smoke_job": 148708368856,
-      "smoke": "success",
-      "shell_job": 148708369663,
-      "installer_run": 48417209908,
-      "build_job": 148708482437,
-      "error": "CS4007 ReadOnlySpan<byte> across await",
-      "corrected_head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b"
+    "latest_intermediate_assertions": {
+      "head": "25511bf5c586169f64a9dd5d0967122133621bac",
+      "source_run": 48433901084,
+      "shell_job": 148767471543,
+      "store_assertions": 215,
+      "account_run": 48433900991,
+      "account_job": 148767471587,
+      "account_tests": 10,
+      "source_smoke_job": 148767471980,
+      "source_smoke_failure": "Old immediate exit-code assertion expected -OutputDir at end of command; new -PriorInputDir argument; corrected in 1597c3dc. Product unchanged by test fix."
     },
     "latest_ci_observed": {
-      "success": 15,
+      "success": 3,
       "total": 17,
-      "pending": 2,
+      "pending": 14,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48417649891,
-    "native_run": 48417649265,
-    "ui_run": 48417649267,
+    "source_run": 48434165280,
+    "native_run": 48434165304,
+    "account_run": 48434165292,
+    "ui_run": 48434165285,
     "native_validation": {
       "jobs": [
         {
-          "id": 148710011635,
+          "id": 148768391836,
           "name": "installed-windows / build",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148712608194,
-          "name": "installed-windows / upgrade-existing-install",
           "status": "in_progress",
           "conclusion": null
         },
         {
-          "id": 148712608284,
-          "name": "installed-windows / native-visual",
-          "status": "completed",
-          "conclusion": "success"
+          "id": 148768392278,
+          "name": "installed-windows / prepare-upgrade-predecessor",
+          "status": "queued",
+          "conclusion": null
         }
       ]
     },
@@ -170,40 +179,20 @@
       "new_release_published": false
     },
     "remaining": [
-      "Inspect final exact source 48417649891, installed 48417649265, UI 48417649267 and new live-stage/archived-stage regressions. Verify exact final artifacts and in-place upgrade; if recurring failure, use stage receipt and independent read-only reviewer; do not transfer earlier native evidence. Reconcile current main before integration.",
-      "P0 #258 inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open; Android suspended."
+      "Inspect final exact source 48434165280, installed 48434165304, account 48434165292 and UI 48434165285; verify exact artifact SHA/manifest and compare current main; do not transfer intermediate PASS. No merge until required gates pass.",
+      "P0 #258 old inactive account vaults not retroactively migrated, remaining device preferences, authoritative process/power/disk crash window, large audio stress, actual physical CCleaner and live provider/account verification remain open; #108 live account/provider acceptance pending. No physical owner acceptance, Android suspended."
     ],
     "private_data_used": false,
-    "physical_owner_acceptance": false,
-    "final_native_receipt": {
-      "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
-      "artifact": 16341388411,
-      "zip_sha256": "917aa33aa4b9b5eda4ad1643bbbddd0df9a53fad0d633a1e5f4c36fc5bcab3fa",
-      "setup_sha256": "80a13ea2bccf65fd0cf5ad5c68e2cc5a59e73be3bf7d19602978cc285ab48cf8",
-      "installed_executable_sha256": "91bbc87a8842900b907c9ce03a3ae7d9e8138c3485ad0db25d89e4b50c41fa76",
-      "native_job": 148712608284,
-      "checks": 45,
-      "pngs_verified": 7,
-      "source_recovery_assertions": 202,
-      "stage": "complete",
-      "restart": {
-        "first_pid": 4440,
-        "second_pid": 7284,
-        "profile_removed": true,
-        "profile_recreated": true,
-        "forced_termination": true
-      },
-      "visual_review": "Mini-Pomodoro clock and controls fit at 96 DPI, wide dashboard sparse, compact About footer near floating controls; not owner acceptance."
-    }
+    "physical_owner_acceptance": false
   },
-  "note": "53%=8/15; final exact native and recovery tests passed, update and remaining P0 gates unresolved; no release.",
+  "note": "53%=8/15; intermediate upgrade obstruction cleared by verified hosted PASS, final exact gates pending; no release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "draft_exact_native_verified_upgrade_pending",
+    "status": "draft_exact_final_ci_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/263"
     ],
@@ -305,21 +294,21 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Inspect final exact source 48417649891, installed 48417649265, UI 48417649267 and new live-stage/archived-stage regressions. Verify exact final artifacts and in-place upgrade; if recurring failure, use stage receipt and independent read-only reviewer; do not transfer earlier native evidence. Reconcile current main before integration.",
+  "next_audit": "Inspect final exact source 48434165280, installed 48434165304, account 48434165292 and UI 48434165285; verify exact artifact SHA/manifest and compare current main; do not transfer intermediate PASS. No merge until required gates pass.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
-    "status": "draft_exact_native_verified_upgrade_pending",
+    "head": "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
+    "status": "draft_exact_final_ci_pending",
     "progress_percent": 53,
-    "build_run": 48417649265,
+    "build_run": 48434165304,
     "remaining": [
-      "Inspect final exact source 48417649891, installed 48417649265, UI 48417649267 and new live-stage/archived-stage regressions. Verify exact final artifacts and in-place upgrade; if recurring failure, use stage receipt and independent read-only reviewer; do not transfer earlier native evidence. Reconcile current main before integration.",
-      "P0 #258 inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open; Android suspended."
+      "Inspect final exact source 48434165280, installed 48434165304, account 48434165292 and UI 48434165285; verify exact artifact SHA/manifest and compare current main; do not transfer intermediate PASS. No merge until required gates pass.",
+      "P0 #258 old inactive account vaults not retroactively migrated, remaining device preferences, authoritative process/power/disk crash window, large audio stress, actual physical CCleaner and live provider/account verification remain open; #108 live account/provider acceptance pending. No physical owner acceptance, Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 15,
+      "success": 3,
       "total": 17,
-      "pending": 2,
+      "pending": 14,
       "failed": 0,
       "cancelled": 0
     },
@@ -4419,6 +4408,149 @@
       "error": "UnboundLocalError: probe referenced before assignment in added source assertions",
       "correction": "07582054d9d926f009d95700e7335485ccf34f9b",
       "product_diff_unchanged": true
+    }
+  },
+  "previous_granada_outgoing_checkpoint_baseline_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_native_verified_upgrade_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "candidate_sha": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "source_commits": 3,
+    "changed_files": 10,
+    "additions": 135,
+    "deletions": 25,
+    "commits_this_granada": [
+      "26123b1a56baa6972328ee32971732ef7d402d7b",
+      "041965e805df27de8e31ae5e206cad8da46449ba",
+      "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b"
+    ],
+    "issues": [
+      258
+    ],
+    "deliverables": [
+      "Independent verified native 07582054 receipt: exact 45/45 functional checks, seven native/composited PNGs hash-verified and visually reviewed; forced actual hosted process stop and full synthetic profile recovery, real modal cancel/confirm, same-lineage protection. Upgrade later cancelled, log unavailable.",
+      "Preserve verified staged replacement on stale current or sharing failure; no cleanup of recoverable new bytes. Detect unreviewed stages for meaningful and preference-only board and alarm writes, hold automatic rotation with existing profile; exact archive hash/length/name acknowledgement permits normal subsequent capture, originals kept.",
+      "Confirmed board resume checks exact latest/previous payloads and unresolved stage inventory before releasing hold; alarm merge checks unresolved inventory; new native live profile hold assertion and C# negative fixtures.",
+      "Upgrade runner adds fixed source/PID/stage receipt, bounded predecessor downloads and 16-minute step cap inside 20-minute job, preserving pin/upgrade/backup/launch gates.",
+      "Correct .NET 8 CS4007 from comparing span argument across await; compute both digest arrays before FixedTimeEquals. Source smoke on previous 041965e succeeded; compile failed in Windows shell and installer, final new exact CI pending."
+    ],
+    "previous_native_evidence": {
+      "head": "07582054d9d926f009d95700e7335485ccf34f9b",
+      "source_run": 48412184562,
+      "installer_run": 48412184376,
+      "build_job": 148690495887,
+      "native_job": 148692994060,
+      "upgrade_job": 148692993529,
+      "source_workflows": "16 non-installer workflows success",
+      "native_status": "success",
+      "upgrade_status": "cancelled",
+      "upgrade_log": "BlobNotFound; cause not established",
+      "artifact": 16339816203,
+      "zip_sha256": "fec4bb445ea232a7f13898d3cde445ff25e4695af3f05cbad378bd5f9ef2c0b7",
+      "native_checks": 45,
+      "pngs_verified": 7,
+      "setup_sha256": "2e0a3e48b9d1362557ec4441316ae1cc7e943b201624c041890e317900a13a4b",
+      "installed_executable_sha256": "bcf64e64c05018f2b46299e9bed02228b420ee61cb81acd4a524d29d5ce9566d",
+      "restart": {
+        "first_pid": 2880,
+        "second_pid": 8340,
+        "profile_removed": true,
+        "profile_recreated": true,
+        "forced_termination": true
+      },
+      "visual_review": "Wide dashboard sparse, compact About footer near floating buttons. Mini clock and music transport visible; not owner acceptance."
+    },
+    "intermediate_compile_failure": {
+      "head": "041965e805df27de8e31ae5e206cad8da46449ba",
+      "source_run": 48417176320,
+      "smoke_job": 148708368856,
+      "smoke": "success",
+      "shell_job": 148708369663,
+      "installer_run": 48417209908,
+      "build_job": 148708482437,
+      "error": "CS4007 ReadOnlySpan<byte> across await",
+      "corrected_head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b"
+    },
+    "latest_ci_observed": {
+      "success": 15,
+      "total": 17,
+      "pending": 2,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48417649891,
+    "native_run": 48417649265,
+    "ui_run": 48417649267,
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148710011635,
+          "name": "installed-windows / build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 148712608194,
+          "name": "installed-windows / upgrade-existing-install",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148712608284,
+          "name": "installed-windows / native-visual",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "destination_candidate": {
+      "pr": 38,
+      "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
+      "merge_sha": "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6",
+      "preflight_run": 48377927709,
+      "independent_verifier_run": 48377927645,
+      "workflows": {
+        "success": 2,
+        "total": 2,
+        "pending": 0,
+        "failed": 0
+      },
+      "status": "merged_gate_source_native_pending",
+      "publication_intent": false,
+      "new_release_published": false
+    },
+    "remaining": [
+      "Inspect final exact source 48417649891, installed 48417649265, UI 48417649267 and new live-stage/archived-stage regressions. Verify exact final artifacts and in-place upgrade; if recurring failure, use stage receipt and independent read-only reviewer; do not transfer earlier native evidence. Reconcile current main before integration.",
+      "P0 #258 inactive account vaults, remaining device preferences, authoritative crash/power window, large audio stress, physical CCleaner and actual provider/account verification remain open; Android suspended."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "final_native_receipt": {
+      "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
+      "artifact": 16341388411,
+      "zip_sha256": "917aa33aa4b9b5eda4ad1643bbbddd0df9a53fad0d633a1e5f4c36fc5bcab3fa",
+      "setup_sha256": "80a13ea2bccf65fd0cf5ad5c68e2cc5a59e73be3bf7d19602978cc285ab48cf8",
+      "installed_executable_sha256": "91bbc87a8842900b907c9ce03a3ae7d9e8138c3485ad0db25d89e4b50c41fa76",
+      "native_job": 148712608284,
+      "checks": 45,
+      "pngs_verified": 7,
+      "source_recovery_assertions": 202,
+      "stage": "complete",
+      "restart": {
+        "first_pid": 4440,
+        "second_pid": 7284,
+        "profile_removed": true,
+        "profile_recreated": true,
+        "forced_termination": true
+      },
+      "visual_review": "Mini-Pomodoro clock and controls fit at 96 DPI, wide dashboard sparse, compact About footer near floating controls; not owner acceptance."
     }
   }
 }
