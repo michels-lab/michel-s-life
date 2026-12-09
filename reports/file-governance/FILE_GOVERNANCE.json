@@ -26,12 +26,12 @@
     "workflow": 70
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "19806342344d9b1cbc7ed5de935c8a22d0b750730d6a9128510cf2f10dcb182b",
-  "evidence_fingerprint": "3690c5ffe053d37832fc674d6e3a8c0376d09b590d2e17f987a9b01712a56ac5",
+  "finding_total": 7,
+  "inventory_fingerprint": "30f7fa2ce3a1eac1012a1aa91da05d83d1c976260eff3337eb159230b348742f",
+  "evidence_fingerprint": "ee370270fcba5bd64cf4ce267ccf5e8b98bd46e39195d40e06e92d77083df526",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -626,7 +626,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "d1701563ff59aae620245f66d6e13f64f8bf2885"
+      "blob": "d8959dc7ff77e4d187b7ef0f6cb08171e4530aa3"
     },
     {
       "path": ".michelslab/project.yml",
@@ -871,7 +871,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "be6e65e00fa28b6dd75371459756761fac78c061"
+      "blob": "6305656fa68ac187aca1f0667be5ebbbb7442fae"
     },
     {
       "path": "LICENSE.txt",
@@ -1823,7 +1823,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "29c6b114f0e47e18a282f6f960fb9ba26bedff07"
+      "blob": "cfb59fc595fb052070bebba76f21f80d300b44fe"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1865,7 +1865,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "7de98384b33ce3112dff93aec2e52e4d6025b7d3"
+      "blob": "848c53c7e0a932264eaf730d3877e592e03b6157"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -4179,15 +4179,6 @@
     }
   ],
   "findings": [
-    {
-      "id": "79636fddd7e65c4e",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "9 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .michelslab/project-progress.json, .michelslab/release-intents/windows-only-v3.0.238.txt, src/MichelsLife/DesktopShell.cs, src/MichelsLife/NativeDurableCheckpoint.cs, src/MichelsLife/NativeVisualProbe.cs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
     {
       "id": "0bee0be4939db82c",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
