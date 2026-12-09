@@ -103,9 +103,21 @@ internal static class NativeVisualProbe
                 Directory.CreateDirectory(root);
             }
             _root = root;
+            WriteProbeStage(restart?"restart-configured":"configured");
             return true;
         }
         catch { return false; }
+    }
+
+    // Only fixed synthetic stage names, PID and clock; never DOM, dialogs or payloads.
+    // Atomic replacement makes timeout evidence readable even if the process dies.
+    private static void WriteProbeStage(string stage)
+    {
+        if(!Active||!System.Text.RegularExpressions.Regex.IsMatch(stage,@"\A[a-z0-9-]{1,64}\z"))
+            throw new InvalidOperationException("Invalid synthetic probe stage");
+        string pending=Path.Combine(_root!,"probe-stage.pending"),published=Path.Combine(_root!,"probe-stage.json");
+        File.WriteAllText(pending,JsonSerializer.Serialize(new {schema="michelslife-native-probe-stage-v1",pid=Environment.ProcessId,stage,updated_utc=DateTime.UtcNow}));
+        File.Move(pending,published,overwrite:true);
     }
 
     internal static void CaptureStartupCover(Control cover)
@@ -124,6 +136,7 @@ internal static class NativeVisualProbe
     internal static void Attach(Form form, WebView2 web, StartupSurface startup)
     {
         if (!Active) throw new InvalidOperationException();
+        WriteProbeStage(RestartRecovery?"restart-attached":"attached");
         var core = web.CoreWebView2;
         core.Settings.AreDevToolsEnabled = false;
         core.Settings.AreDefaultScriptDialogsEnabled = false;
@@ -619,22 +632,96 @@ internal static class NativeVisualProbe
     [DllImport("user32.dll",EntryPoint="PostMessageW")]
     [return:MarshalAs(UnmanagedType.Bool)]
     private static extern bool RecoveryPostMessage(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool EnumThreadWindows(uint threadId,ChildWindowCallback callback,IntPtr parameter);
+    [DllImport("user32.dll")]
+    [return:MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll",EntryPoint="SendMessageW")]
+    private static extern IntPtr RecoverySendMessage(IntPtr window,uint message,IntPtr wParam,IntPtr lParam);
+    // Enumerate only this synthetic process's UI thread, not the desktop.
+    // A modal can exist without foreground focus on a hosted Windows runner.
+    private static IntPtr OwnedRecoveryMessage()
+    {
+        if(!Active||RestartRecovery)return IntPtr.Zero;
+        var matches=new List<IntPtr>();
+        EnumThreadWindows(GetCurrentThreadId(),(h,_)=>{
+            if(!IsWindowVisible(h)||GetWindowThreadProcessId(h,out uint pid)==0||pid!=(uint)Environment.ProcessId)return true;
+            var kind=new StringBuilder(64);GetClassName(h,kind,kind.Capacity);
+            if(kind.ToString()=="#32770")matches.Add(h);
+            return true;
+        },IntPtr.Zero);
+        return matches.Count==1?matches[0]:IntPtr.Zero;
+    }
+    private static bool RecoveryTitleEquals(IntPtr h,string title)
+    {
+        var name=new StringBuilder(128);GetWindowText(h,name,name.Capacity);
+        return name.ToString()==title;
+    }
+    private static bool PressRecoveryControl(IntPtr dialog,int id)
+    {
+        IntPtr control=RecoveryGetDlgItem(dialog,id);
+        return control!=IntPtr.Zero&&RecoveryPostMessage(control,0x00F5,IntPtr.Zero,IntPtr.Zero);
+    }
+    private static void DismissFailedRecoveryMessage(IntPtr h)
+    {
+        // Never approve an unexpected Yes/No confirmation. OK is allowed only
+        // for an informational message without a Yes control in this fixture.
+        if(PressRecoveryControl(h,7)||PressRecoveryControl(h,2))return;
+        if(RecoveryGetDlgItem(h,6)==IntPtr.Zero&&PressRecoveryControl(h,1))return;
+        RecoveryPostMessage(h,0x0010,IntPtr.Zero,IntPtr.Zero);
+    }
     private static async Task DriveRecoveryWarningAsync(string title,string expected,bool accept,Func<Task> action)
     {
-        bool seen=false;string? failure=null;
+        bool seen=false;string? failure=null;IntPtr answered=IntPtr.Zero;
         var deadline=DateTime.UtcNow.AddSeconds(20);
         using var timer=new System.Windows.Forms.Timer{Interval=100};
         timer.Tick+=(_,_)=>{
-            IntPtr h=ProbeDialog(title);
-            if(h==IntPtr.Zero){if(DateTime.UtcNow>=deadline){failure="Expected recovery warning absent";timer.Stop();}return;}
-            if(!DialogTextContains(h,expected)){if(DateTime.UtcNow>=deadline){failure="Unexpected recovery warning";timer.Stop();SendKeys.SendWait("{ESC}");}return;}
-            if(seen)return;seen=true;timer.Stop();
-            if(!accept){SendKeys.SendWait("{ENTER}");return;} // default must be No
-            IntPtr yes=RecoveryGetDlgItem(h,6); // IDYES, exact owned dialog only
-            if(yes==IntPtr.Zero||!RecoveryPostMessage(yes,0x00F5,IntPtr.Zero,IntPtr.Zero))
-            {failure="Recovery Yes control unavailable";SendKeys.SendWait("{ESC}");}
+            IntPtr h=OwnedRecoveryMessage();
+            if(h==IntPtr.Zero)
+            {
+                if(!seen&&DateTime.UtcNow>=deadline)failure??="Expected recovery warning absent";
+                return;
+            }
+            if(seen)
+            {
+                if(h==answered&&DateTime.UtcNow<deadline)return;
+                failure??="Unexpected recovery dialog after confirmation";
+                DismissFailedRecoveryMessage(h);
+                return;
+            }
+            if(!RecoveryTitleEquals(h,title)||!DialogTextContains(h,expected))
+            {
+                if(DateTime.UtcNow>=deadline)
+                {
+                    failure??="Unexpected recovery warning";
+                    DismissFailedRecoveryMessage(h);
+                }
+                return;
+            }
+            // DM_GETDEFID returns DC_HASDEFID (0x534b) and the actual default
+            // control ID. Assert No explicitly rather than trusting SendKeys.
+            long def=RecoverySendMessage(h,0x0400,IntPtr.Zero,IntPtr.Zero).ToInt64();
+            if(((def>>16)&0xffff)!=0x534b||(def&0xffff)!=7||RecoveryGetDlgItem(h,6)==IntPtr.Zero)
+            {
+                failure="Recovery confirmation did not default to No";
+                DismissFailedRecoveryMessage(h);
+                return;
+            }
+            seen=true;answered=h;deadline=DateTime.UtcNow.AddSeconds(20);
+            if(!PressRecoveryControl(h,accept?6:7))
+            {
+                failure="Recovery confirmation control unavailable";
+                DismissFailedRecoveryMessage(h);
+            }
         };
-        timer.Start();await action();timer.Stop();
+        // Keep driving until the entire async action completes. A failure
+        // message shown after Yes must not strand the hosted probe forever.
+        timer.Start();
+        try{await action();}finally{timer.Stop();}
         if(!seen||failure is not null)throw new InvalidOperationException(failure??"Recovery warning not observed");
     }
     // Drive the real selector and the existing frontend confirmation. Accept
@@ -712,6 +799,7 @@ internal static class NativeVisualProbe
         if(!Active||RestartRecovery||!LocalIndex(core.Source)||
            !string.Equals(Path.GetFullPath(core.Environment.UserDataFolder),Path.Combine(DataDirectory!,"WebView2Profile"),StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Preference recovery probe outside synthetic profile");
+        WriteProbeStage("preference-fixture-read");
         string originalRaw=await core.ExecuteScriptAsync(NativeDurableCheckpoint.ReadScript);
         using var originalDoc=JsonDocument.Parse(originalRaw);
         string original=originalDoc.RootElement.GetProperty("backupJson").GetString()??throw new InvalidOperationException("Synthetic original board missing");
@@ -726,6 +814,7 @@ internal static class NativeVisualProbe
             await Require(core,"(()=>{const r="+NativeDurableCheckpoint.ReadScript+";return r?.scope==='guest'&&!r.meaningful&&r.preferencesReady;})()",
                 "Preference-only fixture misclassified");
             using var preferenceCheckpoint=new NativeDurableCheckpoint(web,preferenceStore,_=>{});
+            WriteProbeStage("preference-first-copies");
             await preferenceCheckpoint.FlushAsync();
             string latest=(await preferenceStore.ReadAsync("guest",false)).Json,previous=(await preferenceStore.ReadAsync("guest",true)).Json;
             foreach(string saved in new[]{latest,previous})
@@ -737,6 +826,7 @@ internal static class NativeVisualProbe
                    board.GetProperty("missions").GetArrayLength()!=0)
                     throw new InvalidOperationException("First preference checkpoint did not preserve both copies");
             }
+            WriteProbeStage("preference-lineage-review");
             preferenceStore.RequireReview("guest");
             await preferenceCheckpoint.FlushAsync();
             if(await preferenceCheckpoint.ReadResumeSnapshotAsync("guest") is null)
@@ -748,16 +838,19 @@ internal static class NativeVisualProbe
             if(!await Eval(core,"(state.createdAt='2026-01-02T00:00:00Z',save(),true)"))
                 throw new InvalidOperationException("Unable to return to original preference lineage");
             var owner=web.FindForm()??throw new InvalidOperationException("Preference recovery owner missing");
+            WriteProbeStage("preference-resume-cancel");
             await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",false,()=>preferenceCheckpoint.ResumeCopiesAsync(owner));
             if(!preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||
                (await preferenceStore.ReadAsync("guest",true)).Json!=previous)
                 throw new InvalidOperationException("Canceled preference-only resume altered copies");
+            WriteProbeStage("preference-resume-confirm");
             await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",true,()=>preferenceCheckpoint.ResumeCopiesAsync(owner));
             if(preferenceStore.ReviewPending("guest")||!preferenceStore.ListCopies("guest").Any(c=>c.Archive is not null))
                 throw new InvalidOperationException("Explicit preference-only resume did not preserve original copies");
         }
         finally
         {
+            WriteProbeStage("preference-fixture-restore");
             // Restore the earlier synthetic fixture before the full profile-loss
             // flow. This is not the tested user-facing restore operation.
             string payload=JsonSerializer.Serialize(original);
@@ -861,6 +954,7 @@ internal static class NativeVisualProbe
                 Verify((await store.ReadAsync("guest",true)).Json,137);
             }
         }
+        WriteProbeStage("recovery-domain-first-copies");
         await CaptureFixture(137,false);
         Verify((await store.ReadAsync("guest",true)).Json,137);
         if(await alarmStore.ReadAsync(true)!=await alarmStore.ReadAsync())
@@ -871,6 +965,7 @@ internal static class NativeVisualProbe
         string oldContent=(await store.ReadCopyAsync("guest",oldSelection)).Json;
         Verify(oldContent,137);
         if(!await Eval(core,"(state.xp=138,save(),true)"))throw new InvalidOperationException("Could not update synthetic fixture.");
+        WriteProbeStage("recovery-domain-second-copy");
         await CaptureFixture(138,true);
         if(!await checkpoint.FlushForExitAsync())throw new InvalidOperationException("Verified close checkpoint was not accepted");
         checks.Add("native-recovery-two-verified-generations");
@@ -997,6 +1092,7 @@ internal static class NativeVisualProbe
         await Require(core,"state.xp===138","Restored native XP missing after reload");
         await Require(core,"state.missions.some(m=>m.id==='synthetic-native-recovery')","Restored native mission missing after reload");
         await Require(core,journal,"Restored native Journal missing after reload");
+        WriteProbeStage("recovery-domain-restored");
         await Require(core,RecoveryDomainProof,"Restored project, Story, Focus history, habit or preference missing after reload");
         checks.Add("native-recovery-domain-records-restored");
         await Require(core,alarmProof,"Recovered disabled alarms missing after reload");
@@ -1173,11 +1269,13 @@ internal static class NativeVisualProbe
         var captures = new List<object>();
         var checks = new List<string>();
         string status = "FAIL", error = "", stage = "initialization";
+        void SetStage(string next){stage=next;WriteProbeStage(next);}
         var aboutMetrics = new List<JsonElement>();
         var resizeMetrics = new List<object>();
         object? displayMetrics = null;
         try
         {
+            SetStage("initialization");
             if (!navigationSucceeded || !Local(core.Source)) throw new InvalidOperationException("Initial navigation failed");
             // Do not let synthetic onboarding clicks bypass the native startup
             // cover. The installed app must paint and release it itself.
@@ -1241,7 +1339,7 @@ internal static class NativeVisualProbe
             // Initialization may be delayed; the persisted record must be the same ID.
             await Require(core, $"window.MichelsLifeAlarms.records().some(a=>a.id==={JsonSerializer.Serialize(expected[0])})", "Synthetic alarm missing after reload");
             checks.Add("synthetic-alarm-persisted-after-reload");
-            stage="floating-focus-mini";
+            SetStage("floating-focus-mini");
             await Require(core,"!!window.FocusStoryV30162 && typeof window.FocusStoryV30162.startFocus==='function'","Focus API unavailable");
             // Use the real, isolated synthetic profile's existing timer engine.
             await core.ExecuteScriptAsync("window.FocusStoryV30162.resetFocus();window.FocusStoryV30162.startFocus()");
@@ -1341,7 +1439,7 @@ internal static class NativeVisualProbe
             checks.Add("native-floating-focus-close-keeps-app-and-session");
             checks.Add("native-floating-focus-text-fit-and-music-control");
 
-            stage="focus-completion-notification";
+            SetStage("focus-completion-notification");
             // Expire the actual canonical timer on an isolated synthetic
             // profile; no parallel native deadline and no fabricated event.
             var api = "window.FocusStoryV30162";
@@ -1401,7 +1499,7 @@ internal static class NativeVisualProbe
 
             form.WindowState = FormWindowState.Normal;
             await Task.Delay(400);
-            stage="display-capacity";
+            SetStage("display-capacity");
             var screen=Screen.FromControl(form);
             var work=screen.WorkingArea;
             var minimum=form.MinimumSize;
@@ -1417,7 +1515,7 @@ internal static class NativeVisualProbe
             int wideWidth=0,wideHeight=0;
             foreach (var size in new[] { (Id:"wide", Width:wide.Width, Height:wide.Height), (Id:"compact", Width:compact.Width, Height:compact.Height) })
             {
-                stage=size.Id+"-resize";
+                SetStage(size.Id+"-resize");
                 form.WindowState=FormWindowState.Normal;
                 form.SetBounds(work.Left,work.Top,size.Width,size.Height);
                 form.PerformLayout();
@@ -1449,24 +1547,24 @@ internal static class NativeVisualProbe
                     throw new InvalidOperationException("Native resize did not produce the requested distinct desktop viewport");
                 if(size.Id=="wide"){wideWidth=vw;wideHeight=vh;}
                 await Require(core, "!!window.LeftNavV30171 && !!document.querySelector('#v30171Sidebar')", "Sidebar not ready");
-                stage = size.Id + "-home";
+                SetStage(size.Id+"-home");
                 await ClickVisible(core,"#v30171PrimaryNav [data-tab=dashboard]","Home navigation not clickable");
                 await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&tab&&tab.getClientRects().length);})()""", "Home brand/content missing");
                 await core.ExecuteScriptAsync("window.scrollTo(0,0)");
                 await Capture("home",size.Id);
-                stage = size.Id + "-about-header";
+                SetStage(size.Id+"-about-header");
                 // The fixed header must remain outside the scrollable workspace
                 // and clickable after scrolling, not merely visible in Settings.
                 await Require(core,"""(() => {const h=document.querySelector('#mlvDesktopAppHeader'),b=h?.querySelector('button');if(!b)return false;const r=b.getBoundingClientRect();return h.parentElement===document.body&&getComputedStyle(h).position==='fixed'&&r.width>=60&&r.height>=28&&r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})()""","Fixed About header missing or obstructed");
                 await core.ExecuteScriptAsync("window.scrollTo(0,Math.min(500,document.documentElement.scrollHeight-innerHeight))");
                 await Require(core,"""(() => {const b=document.querySelector('#mlvDesktopAppHeader button');if(!b)return false;const r=b.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));})()""","About header not accessible after scroll");
-                stage = size.Id + "-about-navigation";
+                SetStage(size.Id+"-about-navigation");
                 await ClickVisible(core,"#mlvDesktopAppHeader [data-mlv-desktop-about]","About navigation not clickable");
                 await Require(core,"!!document.querySelector('#tab-settings.active [data-v30171-pane=about].active')","About pane did not activate");
                 // Verify the real navigation result. Do not scroll in the probe:
                 // a test-only scroll could hide the actual user-facing route bug.
                 await Task.Delay(1250);
-                stage = size.Id + "-about-identity";
+                SetStage(size.Id+"-about-identity");
                 // Measure a fixed allowlist of booleans and dimensions only. Never export DOM,
                 // private text, URLs, localStorage, session data or arbitrary JavaScript results.
                 var deadline=DateTime.UtcNow.AddSeconds(30);
@@ -1485,9 +1583,9 @@ internal static class NativeVisualProbe
                 await Capture("about",size.Id);
             }
             if (captures.Count != 4 || Onboarding.Unexpected) throw new InvalidOperationException("Incomplete native capture or unexpected dialog");
-            stage="native-recovery-storage-clean";
+            SetStage("native-recovery-storage-clean");
             await ExerciseRecoveryAsync(core,web,root,checks);
-            stage = "complete";
+            SetStage("complete");
             status = "PASS";
             Environment.ExitCode = 0;
         }

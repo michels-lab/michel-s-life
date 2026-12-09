@@ -21,9 +21,28 @@ $p=$null
 try {
     $p=Start-Process -FilePath $exe -ArgumentList @('--native-visual-probe',('"' + $probe + '"')) -PassThru
     $resultPath=Join-Path $probe 'probe-result.json'
-    $deadline=[DateTime]::UtcNow.AddSeconds(240)
+    # Expanded exact native flow includes additional real dialogs and verified disk I/O.
+    # Keep a fixed six-minute ceiling (no heartbeat extension); a missing result still fails.
+    $deadline=[DateTime]::UtcNow.AddSeconds(360)
     while(-not (Test-Path -LiteralPath $resultPath)){
-        if($p.HasExited -or [DateTime]::UtcNow -ge $deadline){throw 'Native WebView2 capture did not publish its result.'}
+        if($p.HasExited -or [DateTime]::UtcNow -ge $deadline){
+            $report.failure_kind=if($p.HasExited){'probe-exited'}else{'probe-deadline'}
+            if($p.HasExited){$report.probe_exit_code=$p.ExitCode}
+            $stagePath=Join-Path $probe 'probe-stage.json'
+            if(Test-Path -LiteralPath $stagePath){
+                try{
+                    $item=Get-Item -LiteralPath $stagePath -Force
+                    if($item.Length -le 4096 -and -not ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+                        $progress=Get-Content -LiteralPath $stagePath -Raw | ConvertFrom-Json
+                        if($progress.schema -ceq 'michelslife-native-probe-stage-v1' -and $progress.pid -eq $p.Id -and $progress.stage -cmatch '^[a-z0-9-]{1,64}$'){
+                            $report.last_progress_stage=$progress.stage
+                            Write-Host ('Last bounded native stage: '+$progress.stage)
+                        }
+                    }
+                }catch{Write-Host 'Native stage receipt unavailable or invalid.'}
+            }
+            throw 'Native WebView2 capture did not publish its result.'
+        }
         Start-Sleep -Milliseconds 150
     }
     $result=Get-Content -LiteralPath $resultPath -Raw | ConvertFrom-Json

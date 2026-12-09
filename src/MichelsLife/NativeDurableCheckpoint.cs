@@ -104,7 +104,8 @@ internal sealed class NativeDurableCheckpoint : IDisposable
           const board=JSON.parse(raw);if(!Array.isArray(board?.missions))return null;
           // An empty guest or newly created account must not replace a
           // previously nonempty checkpoint after cleaning or sign-out.
-          const meaningful=Number(board.xp||0)>0||Number(board.coins||0)>0||
+          const meaningful=Number(board.xp||0)>0||Number(board.coins||0)>0||Number(board.totalCoinsEarned||0)>0||
+            (!!board.equipped&&typeof board.equipped==='object'&&!Array.isArray(board.equipped)&&Object.keys(board.equipped).length>0)||
             ['missions','goals','history','owned','achievements','projects','chapters','premiumContracts','contracts','v30162StoryChapters','v30162FocusSessions'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
             ['v30106Projects','v30106Inbox','v30106Decisions','v260DeletedMissionIds','v260DeletedMissionKeys','v259DeletedMissionIds','v259DeletedMissionKeys','deletedMissionIds','deletedMissionKeys'].some(k=>Array.isArray(board.settings?.[k])&&board.settings[k].length>0)||
             (typeof board.settings?.characterName==='string'&&!['','Player'].includes(board.settings.characterName))||
@@ -241,6 +242,16 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 {
                     _store.RequireReview(scope);LastCaptureOutcome="review-pending";Warn("review");return;
                 }
+                // Eligibility reads disk asynchronously. Never commit an old
+                // preference-only snapshot after the live account/board changed.
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
+                string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+                using var liveDoc=JsonDocument.Parse(liveRaw);
+                var live=liveDoc.RootElement;
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                   live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=scope||
+                   live.GetProperty("backupJson").GetString()!=payload||!live.GetProperty("preferencesReady").GetBoolean())
+                {LastCaptureOutcome="changed-before-write";return;}
             }
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
             bool saved=await _store.SaveAsync(scope,payload);

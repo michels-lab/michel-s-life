@@ -142,3 +142,9 @@ for(const [name,board] of [
  ['deletion history',{missions:[],xp:0,settings:{v260DeletedMissionIds:['deleted']}}],
  ['achievements',{missions:[],xp:0,achievements:[{id:'achievement'}]}]
 ])test(name+' alone is meaningful durable board data',()=>assert.equal(fixture({board}).read().meaningful,true));
+
+// Economy-only records are durable personal progress, not a fresh guest board.
+test('earned coin history and equipped inventory alone are meaningful, defaults are not',()=>{
+ for(const board of [{missions:[],xp:0,totalCoinsEarned:120},{missions:[],xp:0,equipped:{head:'synthetic-owned'}}])assert.equal(fixture({board}).read().meaningful,true);
+ assert.equal(fixture({board:{missions:[],xp:0,totalCoinsEarned:0,equipped:{}}}).read().meaningful,false);
+});
