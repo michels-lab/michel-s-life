@@ -19,11 +19,11 @@ internal sealed class WindowsRecoveryStore
         return "account-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id.ToString("D")))).ToLowerInvariant();
     }
     internal string Folder(string owner)=>Path.Combine(_root,Scope(owner));
-    internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.michelslife"))||
-        File.Exists(Path.Combine(Folder(owner),"previous.michelslife"));
+    internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.checkpoint"))||
+        File.Exists(Path.Combine(Folder(owner),"previous.checkpoint"));
     internal bool Any()=>Directory.Exists(_root)&&Directory.EnumerateDirectories(_root)
         .Where(d=>!File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))
-        .Any(d=>File.Exists(Path.Combine(d,"latest.michelslife"))||File.Exists(Path.Combine(d,"previous.michelslife")));
+        .Any(d=>File.Exists(Path.Combine(d,"latest.checkpoint"))||File.Exists(Path.Combine(d,"previous.checkpoint")));
     // Exact frontend share-policy keys, enforced by source contract test.
     internal static readonly HashSet<string> Shared=new(StringComparer.Ordinal)
     {
@@ -94,24 +94,56 @@ internal sealed class WindowsRecoveryStore
         }
         if(!local.TryGetProperty("vida_rpg_personal_progress_v2",out _))throw new InvalidDataException("Missing stored board");
     }
+    private static string Hash(string value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value))).ToLowerInvariant();
+    private static string Pack(string scope,string json)
+    {
+        using var doc=JsonDocument.Parse(json);
+        return JsonSerializer.Serialize(new {recoveryScope=scope,payloadSha256=Hash(json),payload=json,
+            state=doc.RootElement.GetProperty("state")});
+    }
+    private static string Unpack(string scope,string packed)
+    {
+        if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
+        using var doc=JsonDocument.Parse(packed);var r=doc.RootElement;
+        if(r.ValueKind!=JsonValueKind.Object||r.EnumerateObject().Count()!=4||
+            r.EnumerateObject().Select(x=>x.Name).Distinct(StringComparer.Ordinal).Count()!=4||
+            r.GetProperty("recoveryScope").GetString()!=scope)
+            throw new InvalidDataException("Recovery scope mismatch");
+        string payload=r.GetProperty("payload").GetString()??"";
+        if(r.GetProperty("payloadSha256").GetString()!=Hash(payload))throw new InvalidDataException("Recovery digest mismatch");
+        Validate(payload);
+        using var original=JsonDocument.Parse(payload);
+        if(JsonSerializer.Serialize(r.GetProperty("state"))!=JsonSerializer.Serialize(original.RootElement.GetProperty("state")))
+            throw new InvalidDataException("Recovery envelope board mismatch");
+        return payload;
+    }
+    private string GenerationPath(string owner,bool previous)=>Path.Combine(Folder(owner),previous?"previous.checkpoint":"latest.checkpoint");
+    internal async Task<(string Json,DateTime Saved)> ReadAsync(string owner,bool previous)
+    {
+        string file=GenerationPath(owner,previous);
+        if(!File.Exists(file)||new FileInfo(file).Length>MaxBytes*4)throw new InvalidDataException("Recovery copy unavailable");
+        var raw=await File.ReadAllTextAsync(file);
+        return (Unpack(Scope(owner),raw),File.GetLastWriteTime(file));
+    }
     internal async Task<bool> SaveAsync(string owner,string json)
     {
-        Validate(json);
-        string dir=Folder(owner),latest=Path.Combine(dir,"latest.michelslife"),previous=Path.Combine(dir,"previous.michelslife");
+        Validate(json);string scope=Scope(owner),packed=Pack(scope,json);
+        if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
+        string dir=Folder(owner),latest=Path.Combine(dir,"latest.checkpoint"),previous=Path.Combine(dir,"previous.checkpoint");
         if(File.Exists(latest))
         {
-            if(new FileInfo(latest).Length>MaxBytes)throw new InvalidDataException("Existing recovery copy too large; retained");
+            if(new FileInfo(latest).Length>MaxBytes*4)throw new InvalidDataException("Existing recovery copy too large; retained");
             var old=await File.ReadAllTextAsync(latest);
-            Validate(old); // Never overwrite a corrupt or unverified previous generation.
-            if(string.Equals(old,json,StringComparison.Ordinal))return false;
+            var payload=Unpack(scope,old); // Never overwrite a corrupt or foreign generation.
+            if(string.Equals(payload,json,StringComparison.Ordinal))return false;
             if(File.Exists(previous))
             {
-                if(new FileInfo(previous).Length>MaxBytes)throw new InvalidDataException("Previous recovery copy too large; retained");
-                Validate(await File.ReadAllTextAsync(previous));
+                if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
+                Unpack(scope,await File.ReadAllTextAsync(previous));
             }
             await VerifiedBackupFile.WriteAsync(previous,old);
         }
-        await VerifiedBackupFile.WriteAsync(latest,json);
+        await VerifiedBackupFile.WriteAsync(latest,packed);
         return true;
     }
 }

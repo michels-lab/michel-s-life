@@ -527,8 +527,9 @@ internal static class DesktopShell
 
     private static async void ExitApplication()
     {
-        if(_recovery is not null)await _recovery.CaptureAsync();
+        if(_exitRequested)return;
         _exitRequested = true;
+        if(_recovery is not null)await _recovery.CaptureAsync();
         Dispose();
         if (_form is { IsDisposed: false })
             _form.Close();

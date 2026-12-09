@@ -30765,7 +30765,7 @@ function automaticUpdateCheck(force=false){if(!shouldAutoCheck(force))return Pro
 async function installOnline(){const u=update||await checkUpdate();if(!u?.onlineAvailable)return;if(!confirm(`Install Michel’s Life v${u.onlineVersion} from GitHub? A restore point will be created first.`))return;const backupJson=capture();if(!backupJson)throw new Error('Could not capture current state.');const r=await bridge('installOnlineUpdate',{backupJson,downloadUrl:u.onlineDownloadUrl,checksumUrl:u.onlineChecksumUrl,version:u.onlineVersion});notify('Update prepared',r?.installerLaunched?(window.MichelsLifeI18n?.getLanguage?.()==='es'?'Instalador oficial verificado. Sigue el asistente de Windows; cierra Michel’s Life desde Salir si se solicita.':'Official installer verified. Follow the Windows wizard; exit Michel’s Life if prompted.'):`v${r?.toVersion||u.onlineVersion} verified and ready. Michel’s Life will restart.`,{persistent:true})}
 async function installLocal(path=''){if(!confirm('Install the newer local executable? A restore point will be created first.'))return;const backupJson=capture();if(!backupJson)throw new Error('Could not capture current state.');await bridge('installUpdate',{backupJson,candidatePath:path})}
 let portableImportBusy=false;
-async function importPortableFromUi(){
+async function importPortableFromUi(nativeRecovery=null){
  if(portableImportBusy)return false;
  portableImportBusy=true;
  const identity=()=>({
@@ -30780,7 +30780,14 @@ async function importPortableFromUi(){
  };
  try{
   checkOwner();
-  const r=await bridge('importPortable');
+  if(nativeRecovery!==null){
+   const scope=original.owner||'guest';
+   if(location.origin!=='https://michelslife.local'||!window.chrome?.webview||
+      nativeRecovery.scope!==scope||typeof nativeRecovery.backupJson!=='string'||!nativeRecovery.backupJson||
+      (scope!=='guest'&&scope!==original.account))
+     throw new Error(es?'La copia no pertenece a la cuenta actual.':'Recovery copy does not match the current account.');
+  }
+  const r=nativeRecovery===null?await bridge('importPortable'):nativeRecovery;
   if(r?.cancelled)return false;
   checkOwner();
   if(!confirm(es?'¿Importar '+(r.fileName||'este respaldo')+'? Primero se guardará el estado actual.':'Import '+(r.fileName||'this backup')+'? The current state will be saved first.'))return false;
@@ -30804,7 +30811,7 @@ setTimeout(mount,800);
 setTimeout(()=>automaticUpdateCheck(true).catch(()=>{}),2600);
 setInterval(()=>automaticUpdateCheck(true).catch(()=>{}),AUTO_UPDATE_INTERVAL_MS);
 window.addEventListener('focus',()=>automaticUpdateCheck(false).catch(()=>{}));
-window.MLV202ReleaseReadiness={version:VERSION,mount,runDiagnostics:runDiag,checkUpdates:checkUpdate,automaticUpdateCheck,importPortable:importPortableFromUi};
+window.MLV202ReleaseReadiness={version:VERSION,mount,runDiagnostics:runDiag,checkUpdates:checkUpdate,automaticUpdateCheck,importPortable:()=>importPortableFromUi(),importRecovery:copy=>importPortableFromUi(copy)};
 })();
 </script>
 

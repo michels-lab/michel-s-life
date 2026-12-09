@@ -10,7 +10,7 @@ const a='11111111-1111-1111-1111-111111111111',b='22222222-2222-2222-2222-222222
 function fixture({board={missions:[{id:'synthetic'}],xp:17},owner='',session=null,origin='https://michelslife.local',path='/index.html'}={}){
  const data=new Map([[ownerKey,owner],['private.session','SECRET_SENTINEL']]);
  if(board!==null)data.set(boardKey,JSON.stringify(board));
- const ctx={location:{origin,pathname:path},localStorage:{getItem:k=>data.get(k)??null},
+ const ctx={location:{origin,pathname:path},localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v))},
   document:{documentElement:{classList:{contains:()=>false}}},LeftNavV30171:{},
   MLVCloudSharedStorageV30216:{capture:()=>Object.fromEntries([...data].filter(([k])=>k===boardKey))},
   SupabaseSyncV30216:{session:()=>session}};
@@ -34,4 +34,12 @@ test('empty guest cannot qualify as meaningful; genuine empty board after edit n
 });
 test('foreign document cannot produce checkpoint',()=>{
  assert.equal(fixture({origin:'https://example.invalid'}).read(),null);assert.equal(fixture({path:'/other'}).read(),null);
+});
+
+test('missing signed-in board sets cloud review before initialization, never changes board or login',()=>{
+ const f=fixture({board:null,owner:a,session:{user:{id:a}}});
+ const proof=JSON.parse(f.data.get('michelsLife.restoreReview.v1'));
+ assert.equal(proof.ownerId,a);assert.equal(proof.source,'native-profile-recovery');
+ assert.equal(f.data.has(boardKey),false);
+ assert.equal(fixture({board:null}).data.has('michelsLife.restoreReview.v1'),false);
 });

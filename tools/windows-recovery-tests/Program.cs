@@ -15,11 +15,11 @@ try{
  Check(await store.SaveAsync(a,Snapshot(1)),"initial account checkpoint");
  Check(!await store.SaveAsync(a,Snapshot(1)),"unchanged data does not rotate");
  Check(await store.SaveAsync(a,Snapshot(2)),"changed account checkpoint");
- Check(File.ReadAllText(Path.Combine(store.Folder(a),"previous.michelslife"))==Snapshot(1),"prior generation preserved");
+ Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"prior generation preserved");
  Check(await store.SaveAsync(b,Snapshot(8)),"separate account");
  Check(await store.SaveAsync("guest",Snapshot(3)),"separate guest");
  Check(store.Folder(a)!=store.Folder(b)&&!store.Folder(a).Contains(a)&&store.Exists("guest"),"scopes isolated and pseudonymous");
- var prior=File.ReadAllText(Path.Combine(store.Folder(a),"latest.michelslife"));
+ var prior=File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint"));
  await Reject(()=>store.SaveAsync(a,Snapshot(-1)),"invalid XP rejected");
  await Reject(()=>store.SaveAsync(a,Snapshot(5,"{\"refreshToken\":\"synthetic_secret\"}")),"nested credentials rejected");
  await Reject(()=>store.SaveAsync(a,Snapshot(5).Replace("\"xp\":5","\"xp\":5,\"xp\":6")),"duplicate board key rejected");
@@ -27,8 +27,8 @@ try{
  var divergent=JsonSerializer.Deserialize<System.Text.Json.Nodes.JsonObject>(Snapshot(5))!;
  divergent["state"]!["xp"]=9;
  await Reject(()=>store.SaveAsync(a,divergent.ToJsonString()),"conflicting state rejected");
- Check(File.ReadAllText(Path.Combine(store.Folder(a),"latest.michelslife"))==prior,"failed candidates preserve original");
- var latest=Path.Combine(store.Folder(a),"latest.michelslife");File.WriteAllText(latest,"broken fixture");
+ Check(File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint"))==prior,"failed candidates preserve original");
+ var latest=Path.Combine(store.Folder(a),"latest.checkpoint");File.WriteAllText(latest,"broken fixture");
  await Reject(()=>store.SaveAsync(a,Snapshot(6)),"corrupt existing copy retained");
  Check(File.ReadAllText(latest)=="broken fixture","corrupt bytes not overwritten");
  await Reject(()=>store.SaveAsync("../bad",Snapshot(1)),"path injection rejected");
@@ -36,7 +36,14 @@ try{
  Directory.CreateDirectory(browser);File.WriteAllText(Path.Combine(browser,"Local Storage"),"synthetic");
  Directory.Delete(browser,true);
  Check(store.Any()&&store.Exists(b)&&store.Exists("guest"),"recovery survives removal of synthetic browser profile");
- WindowsRecoveryStore.Validate(File.ReadAllText(Path.Combine(store.Folder(b),"latest.michelslife")));
+ WindowsRecoveryStore.Validate((await store.ReadAsync(b,false)).Json);
+ var foreign=File.ReadAllText(Path.Combine(store.Folder(b),"latest.checkpoint"));
+ File.WriteAllText(Path.Combine(store.Folder("guest"),"latest.checkpoint"),foreign);
+ await Reject(async()=>{_=await store.ReadAsync("guest",false);},"misplaced account recovery rejected");
+ var packed=System.Text.Json.Nodes.JsonNode.Parse(foreign)!;
+ packed["payloadSha256"]=new string('0',64);
+ File.WriteAllText(Path.Combine(store.Folder(b),"latest.checkpoint"),packed.ToJsonString());
+ await Reject(async()=>{_=await store.ReadAsync(b,false);},"tampered payload digest rejected");
  Check(!Directory.Exists(browser),"no browser data recreated by native store");
  Console.WriteLine($"Recovery store: {count} assertions passed");
 }finally{Directory.Delete(root,true);}

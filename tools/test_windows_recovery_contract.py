@@ -11,12 +11,16 @@ class RecoveryContract(unittest.TestCase):
   bridge=(ROOT/'src/MichelsLife/NativeDurableCheckpoint.cs').read_text()
   for marker in ('owner!==account','policy.capture()','__MLVRecoveryMissingAtBoot','_review||!r.GetProperty("meaningful")','_store.SaveAsync(scope'):
    self.assertIn(marker,bridge)
-  for forbidden in ('localStorage.clear','localStorage.setItem','sync(\'upload','restore('):
+  for forbidden in ('localStorage.clear','sync(\'upload','restore('):
    self.assertNotIn(forbidden,bridge)
   host=(ROOT/'src/MichelsLife/Program.cs').read_text()
   self.assertLess(host.index('NativeDurableCheckpoint.BootScript'),host.index('await _startupSurface.NavigateAndRevealAsync'))
   self.assertIn('if (!NativeVisualProbe.Active) await',host)
   self.assertIn('if(!_bootChecked)',bridge)
   self.assertIn('_scope!=chosenScope',bridge)
-  self.assertIn('Validate(await File.ReadAllTextAsync(previous))',native)
+  self.assertIn('Unpack(scope,await File.ReadAllTextAsync(previous))',native)
+  self.assertIn("localStorage.setItem('michelsLife.restoreReview.v1'",bridge)
+  self.assertIn('importRecovery',bridge)
+  self.assertIn('nativeRecovery.scope!==scope',html)
+  self.assertIn("const r=nativeRecovery===null?await bridge('importPortable'):nativeRecovery",html)
 if __name__=='__main__':unittest.main()
