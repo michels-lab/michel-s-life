@@ -20,6 +20,7 @@ internal static class DesktopShell
     private static TrayHotKeyWindow? _hotKeyWindow;
     private static System.Windows.Forms.Timer? _taskbarTimer;
     private static TaskbarProgress? _taskbarProgress;
+    private static NativeFocusMini? _focusMini;
     private static bool _taskbarPollBusy;
     private static bool _alarmPollBusy;
     private static bool _focusNotificationPollBusy;
@@ -67,6 +68,37 @@ internal static class DesktopShell
                 MarkStartupPreferenceConfigured();
         };
         menu.Items.Add(startupItem);
+        _focusMini = new NativeFocusMini(form, webView, RestoreWindow);
+        var miniItem = new ToolStripMenuItem(spanish ? "Mini Pomodoro flotante" : "Floating mini Pomodoro")
+        {
+            CheckOnClick = true,
+            Checked = ReadFocusMiniPreference()
+        };
+        _focusMini.Enabled = miniItem.Checked;
+        miniItem.Click += (_, _) =>
+        {
+            _focusMini.Enabled = miniItem.Checked;
+            try
+            {
+                using var settings = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(PreferencesRegistryPath, writable: true);
+                settings?.SetValue("FloatingFocusEnabled", miniItem.Checked ? 1 : 0, Microsoft.Win32.RegistryValueKind.DWord);
+            }
+            catch { /* Session choice still applies if registry is restricted. */ }
+        };
+        menu.Items.Add(miniItem);
+        var showMini = menu.Items.Add(spanish ? "Mostrar mini Pomodoro" : "Show mini Pomodoro", null, (_, _) =>
+        {
+            if (_focusMini is null || !_focusMini.Enabled) return;
+            _focusMini.ShowRequested();
+        });
+        menu.Opening += async (_, _) =>
+        {
+            var es = IsInstalledLanguageSpanish();
+            try { es = await webView.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'") == "true"; } catch { }
+            miniItem.Text = es ? "Mini Pomodoro flotante" : "Floating mini Pomodoro";
+            showMini.Text = es ? "Mostrar mini Pomodoro" : "Show mini Pomodoro";
+            showMini.Enabled = miniItem.Checked;
+        };
         menu.Items.Add(new ToolStripSeparator());
         var exitItem = menu.Items.Add(spanish ? "Salir" : "Exit", null, (_, _) => ExitApplication());
         menu.Opening += async (_, _) => await RefreshTrayLanguageAsync(
@@ -108,6 +140,16 @@ internal static class DesktopShell
         _ = RefreshTaskbarMissionAsync();
 
         Application.ApplicationExit += (_, _) => Dispose();
+    }
+
+    private static bool ReadFocusMiniPreference()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(PreferencesRegistryPath);
+            return key?.GetValue("FloatingFocusEnabled") is not int value || value != 0;
+        }
+        catch { return true; }
     }
 
     private static void OnFormClosing(object? sender, FormClosingEventArgs e)
@@ -473,6 +515,8 @@ internal static class DesktopShell
 
     private static void Dispose()
     {
+        _focusMini?.Dispose();
+        _focusMini = null;
         _taskbarTimer?.Stop();
         _taskbarTimer?.Dispose();
         _taskbarTimer = null;

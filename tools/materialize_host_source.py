@@ -3,8 +3,8 @@ from pathlib import Path
 import base64,gzip
 
 ROOT=Path(__file__).resolve().parents[1]/'src'/'MichelsLife'
-APP_VERSION='3.0.236'
-LEGACY_APP_VERSIONS=('3.0.235','3.0.234','3.0.233','3.0.232','3.0.231','3.0.230','3.0.229','3.0.228','3.0.227','3.0.226','3.0.225','3.0.224','3.0.223','3.0.222','3.0.221','3.0.220','3.0.219','3.0.218','3.0.217','3.0.216','3.0.202','3.0.203','3.0.204','3.0.205','3.0.206','3.0.207','3.0.208','3.0.209','3.0.210','3.0.211','3.0.212','3.0.213','3.0.214','3.0.215')
+APP_VERSION='3.0.237'
+LEGACY_APP_VERSIONS=('3.0.236','3.0.235','3.0.234','3.0.233','3.0.232','3.0.231','3.0.230','3.0.229','3.0.228','3.0.227','3.0.226','3.0.225','3.0.224','3.0.223','3.0.222','3.0.221','3.0.220','3.0.219','3.0.218','3.0.217','3.0.216','3.0.202','3.0.203','3.0.204','3.0.205','3.0.206','3.0.207','3.0.208','3.0.209','3.0.210','3.0.211','3.0.212','3.0.213','3.0.214','3.0.215')
 GOOGLE_CLIENT_ID='256320502181-fvfuhkbijecscl1p3g41f8n28cr2541i.apps.googleusercontent.com'
 LEGACY_GOOGLE_CLIENT_IDS=(
     '794181282949-v3ufh901g9rlec673qd0kho1karaqacj.apps.googleusercontent.com',
@@ -181,7 +181,19 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                 raise SystemExit('Native visual host anchor changed: '+old[:100])
             text=text.replace(old,new)
         replace_once('private static void Main()', 'private static void Main(string[] args)')
-        replace_once('        InstallCrashHandlers();', '        if (!NativeVisualProbe.Configure(args)) return;\n        InstallCrashHandlers();')
+        replace_once('        InstallCrashHandlers();', '        if (!NativeVisualProbe.Configure(args)) return;\n        StartupSurface.ConfigureProcessBackground();\n        InstallCrashHandlers();')
+        # Keep the approved HTML loading cover; protect only the earlier native
+        # window and WebView2 initialization interval (owner issue #251).
+        replace_once('    private readonly WebView2 _webView = new();',
+                     '    private readonly WebView2 _webView = new();\n    private readonly StartupSurface _startupSurface;')
+        replace_once('        _webView.Dock = DockStyle.Fill;\n        Controls.Add(_webView);',
+                     '        _webView.Dock = DockStyle.Fill;\n        _webView.DefaultBackgroundColor = BackColor;\n        Controls.Add(_webView);\n        _startupSurface = new StartupSurface(this, _webView);')
+        replace_once('    private async Task InitializeWebViewAsync()\n    {\n        try\n        {',
+                     '    private async Task InitializeWebViewAsync()\n    {\n        try\n        {\n            _startupSurface.Begin();')
+        replace_once(f'            _webView.CoreWebView2.Navigate("https://michelslife.local/index.html?build={APP_VERSION}");',
+                     f'            await _startupSurface.NavigateAndRevealAsync("https://michelslife.local/index.html?build={APP_VERSION}");')
+        replace_once('            Program.WriteCrashReport(ex, "startup");',
+                     '            _startupSurface.Fail();\n            Program.WriteCrashReport(ex, "startup");')
         replace_once('MichelsLife.DesktopShell.RunSingleInstance(() => new MainForm());',
                      'if (NativeVisualProbe.Active) Application.Run(new MainForm());\n        else MichelsLife.DesktopShell.RunSingleInstance(() => new MainForm());')
         replace_once('_appDataDir = Path.Combine(', '_appDataDir = NativeVisualProbe.DataDirectory ?? Path.Combine(')
@@ -190,7 +202,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('            MichelsLife.DesktopShell.Attach(this, _webView);',
                      '            if (!NativeVisualProbe.Active) MichelsLife.DesktopShell.Attach(this, _webView);')
         replace_once('            _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);',
-                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);\n            else NativeVisualProbe.Attach(this, _webView);')
+                     '            if (!NativeVisualProbe.Active) _webView.CoreWebView2.WebMessageReceived += async (_, args) => await HandleWebMessageAsync(args);\n            else NativeVisualProbe.Attach(this, _webView, _startupSurface);')
         replace_once('                args.Handled = true;\n                try', '                args.Handled = true;\n                if (NativeVisualProbe.Active) return;\n                try')
         replace_once('        FormClosing += async (_, _) => await AutoBackupOnCloseAsync();',
                      '        FormClosing += async (_, _) => { if (!NativeVisualProbe.Active) await AutoBackupOnCloseAsync(); };')

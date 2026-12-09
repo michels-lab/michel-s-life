@@ -6,7 +6,11 @@ param(
 
     [int]$WindowTimeoutSeconds = 20,
 
-    [string]$EvidencePath = ""
+    [string]$EvidencePath = "",
+
+    [string]$StartupFrameEvidencePath = "",
+
+    [switch]$RequireCleanStartup
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +19,12 @@ $exe = (Resolve-Path $ExePath).Path
 $exeName = [System.IO.Path]::GetFileName($exe)
 $started = Get-Date
 $process = $null
+$sampleFrames = -not [string]::IsNullOrWhiteSpace($StartupFrameEvidencePath)
+if($RequireCleanStartup -and -not $sampleFrames){throw "Clean startup requires evidence path."}
+if($sampleFrames){
+    if($env:GITHUB_ACTIONS -ne "true" -or $env:RUNNER_ENVIRONMENT -ne "github-hosted"){throw "Screen sampling restricted to disposable hosted CI."}
+    Add-Type -Path (Join-Path $PSScriptRoot "WindowsStartupFrameSampler.cs")
+}
 
 function Write-StartupEvidence {
     param(
@@ -68,13 +78,22 @@ function Write-StartupEvidence {
 
 try {
     Write-Host "Launching $exe"
+    $frameClock=[Diagnostics.Stopwatch]::StartNew()
     $process = Start-Process -FilePath $exe -PassThru
-
+    $frames=[Collections.Generic.List[object]]::new()
+    function Sample-Startup {
+        if(-not $sampleFrames){return}
+        $at=$frameClock.ElapsedMilliseconds
+        $sample=[MlvStartupFrameSampler]::Sample($process.Id)
+        if($null -ne $sample){
+            $frames.Add([pscustomobject]@{ms=$at;kind=$sample.Kind;valid=$sample.Valid;distinct=$sample.Distinct})
+        }
+    }
     $windowDeadline = (Get-Date).AddSeconds($WindowTimeoutSeconds)
     $windowSeen = $false
 
     while ((Get-Date) -lt $windowDeadline) {
-        Start-Sleep -Milliseconds 500
+        if($sampleFrames){Sample-Startup; Start-Sleep -Milliseconds 40}else{Start-Sleep -Milliseconds 500}
         $process.Refresh()
 
         if ($process.HasExited) {
@@ -93,9 +112,32 @@ try {
         throw "$exeName stayed alive but never exposed a real top-level window."
     }
 
-    $elapsed = ((Get-Date) - $started).TotalSeconds
-    if ($elapsed -lt $MinimumAliveSeconds) {
-        Start-Sleep -Milliseconds ([int](($MinimumAliveSeconds - $elapsed) * 1000))
+    if($sampleFrames){
+        # Observe real composed screen colors throughout startup, not merely
+        # DOM or process liveness. The runner contains only synthetic data.
+        while($frameClock.ElapsedMilliseconds -lt ($MinimumAliveSeconds*1000)){
+            if($process.HasExited){throw "Process exited during startup sampling."}
+            Sample-Startup
+            Start-Sleep -Milliseconds 40
+        }
+        $white=@($frames|Where-Object kind -eq "white").Count
+        $black=@($frames|Where-Object kind -eq "black").Count
+        $content=@($frames|Where-Object kind -eq "content").Count
+        $maxGap=0
+        for($i=1;$i -lt $frames.Count;$i++){$maxGap=[Math]::Max($maxGap,($frames[$i].ms-$frames[$i-1].ms))}
+        $coverage=$frames.Count -ge 12 -and $content -ge 3 -and $maxGap -le 1500
+        $report=[ordered]@{schema="michelslab-windows-startup-samples-v1";executable_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();sample_count=$frames.Count;white_count=$white;black_count=$black;content_count=$content;max_gap_ms=$maxGap;coverage_ok=$coverage;clean=($coverage -and $white -eq 0 -and $black -eq 0);samples=$frames.ToArray()}
+        $parent=Split-Path -Parent $StartupFrameEvidencePath
+        if($parent){New-Item -ItemType Directory -Force $parent|Out-Null}
+        $report|ConvertTo-Json -Depth 5|Set-Content $StartupFrameEvidencePath -Encoding utf8
+        Write-Host ("STARTUP SAMPLES: "+([pscustomobject]$report|Select-Object schema,sample_count,white_count,black_count,content_count,max_gap_ms,coverage_ok,clean|ConvertTo-Json -Compress))
+        if(-not $coverage){throw "Startup frame sampling coverage insufficient."}
+        if($RequireCleanStartup -and -not $report.clean){throw "Visible near-uniform white or black startup frame detected."}
+    }else{
+        $elapsed = ((Get-Date) - $started).TotalSeconds
+        if ($elapsed -lt $MinimumAliveSeconds) {
+            Start-Sleep -Milliseconds ([int](($MinimumAliveSeconds - $elapsed) * 1000))
+        }
     }
 
     $process.Refresh()

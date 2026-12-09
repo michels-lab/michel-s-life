@@ -43,7 +43,7 @@ internal static class NativeVisualProbe
     private static bool Local(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) &&
         u.Scheme == "https" && u.Host == "michelslife.local" && u.IsDefaultPort && string.IsNullOrEmpty(u.UserInfo);
 
-    internal static void Attach(Form form, WebView2 web)
+    internal static void Attach(Form form, WebView2 web, StartupSurface startup)
     {
         if (!Active) throw new InvalidOperationException();
         var core = web.CoreWebView2;
@@ -67,7 +67,7 @@ internal static class NativeVisualProbe
         {
             if (_started) return;
             _started = true;
-            await RunAsync(form, web, e.IsSuccess);
+            await RunAsync(form, web, startup, e.IsSuccess);
         };
     }
 
@@ -109,7 +109,7 @@ internal static class NativeVisualProbe
         throw new InvalidOperationException(label);
     }
 
-    private static async Task RunAsync(Form form, WebView2 web, bool navigationSucceeded)
+    private static async Task RunAsync(Form form, WebView2 web, StartupSurface startup, bool navigationSucceeded)
     {
         var root = _root!;
         var core = web.CoreWebView2;
@@ -122,6 +122,10 @@ internal static class NativeVisualProbe
         try
         {
             if (!navigationSucceeded || !Local(core.Source)) throw new InvalidOperationException("Initial navigation failed");
+            // Do not let synthetic onboarding clicks bypass the native startup
+            // cover. The installed app must paint and release it itself.
+            if (!await startup.Ready.WaitAsync(TimeSpan.FromSeconds(85)) || !startup.Passed)
+                throw new InvalidOperationException("Native startup surface was not painted and released after local UI readiness");
             await Require(core, "!!(window.LeftNavV30171 && document.querySelector('#v30171Sidebar'))", "Desktop interface unavailable", 60);
             // Complete only the fresh synthetic profile's onboarding through its actual UI.
             await Require(core, "!!document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]')", "Fresh onboarding action unavailable", 60);
@@ -180,6 +184,78 @@ internal static class NativeVisualProbe
             // Initialization may be delayed; the persisted record must be the same ID.
             await Require(core, $"window.MichelsLifeAlarms.records().some(a=>a.id==={JsonSerializer.Serialize(expected[0])})", "Synthetic alarm missing after reload");
             checks.Add("synthetic-alarm-persisted-after-reload");
+            stage="floating-focus-mini";
+            await Require(core,"!!window.FocusStoryV30162 && typeof window.FocusStoryV30162.startFocus==='function'","Focus API unavailable");
+            // Use the real, isolated synthetic profile's existing timer engine.
+            await core.ExecuteScriptAsync("window.FocusStoryV30162.resetFocus();window.FocusStoryV30162.startFocus()");
+            using(var mini=new NativeFocusMini(form,web,()=>{form.Show();form.WindowState=FormWindowState.Normal;},false))
+            {
+                async Task WaitMini(Func<bool> predicate,string failure)
+                {
+                    var limit=DateTime.UtcNow.AddSeconds(12);
+                    do {
+                        await mini.RefreshAsync();
+                        if(predicate())return;
+                        await Task.Delay(120);
+                    }while(DateTime.UtcNow<limit);
+                    throw new InvalidOperationException(failure);
+                }
+                form.WindowState=FormWindowState.Minimized;
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Mini did not appear after minimize");
+                if(!mini.ProbeWindow.Visible||!mini.ProbeWindow.TopMost||mini.ProbeWindow.ShowInTaskbar||
+                    mini.ProbeClock.Length<5)throw new InvalidOperationException("Floating native focus did not appear");
+                await Task.Delay(350);
+                // Screen capture of the actual standalone topmost native window,
+                // not a mock-up or WebView screenshot. Synthetic hosted CI only.
+                var b=mini.ProbeWindow.Bounds;
+                using(var image=new System.Drawing.Bitmap(b.Width,b.Height))
+                {
+                    using(var graphics=System.Drawing.Graphics.FromImage(image))
+                        graphics.CopyFromScreen(b.Location,System.Drawing.Point.Empty,b.Size);
+                    image.Save(Path.Combine(root,"windows-mini-pomodoro.png"),System.Drawing.Imaging.ImageFormat.Png);
+                }
+                mini.ProbeToggle.PerformClick();
+                await Require(core,"window.FocusStoryV30162.focusState().status==='paused'","Native mini pause not reflected in owner");
+                await WaitMini(()=>mini.ProbeToggle.Enabled&&(mini.ProbeToggle.Text=="Resume"||mini.ProbeToggle.Text=="Reanudar"),"Mini did not show paused state");
+                mini.ProbeToggle.PerformClick();
+                await Require(core,"window.FocusStoryV30162.focusState().status==='running'","Native mini resume not reflected in owner");
+                await WaitMini(()=>mini.ProbeToggle.Enabled&&(mini.ProbeToggle.Text=="Pause"||mini.ProbeToggle.Text=="Pausar"),"Mini did not show resumed state");
+                mini.ProbeDismiss.PerformClick();
+                await mini.RefreshAsync();
+                if(mini.ProbeWindow.Visible||form.IsDisposed||
+                    !await Eval(core,"window.FocusStoryV30162.focusState().status==='running'"))
+                    throw new InvalidOperationException("Dismiss closed or paused the application");
+                mini.ShowRequested();
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Dismissed mini did not reopen");
+                mini.ProbeWindow.Close(); // OS close/Alt+F4 uses the same hide-only path.
+                if(mini.ProbeWindow.IsDisposed||mini.ProbeWindow.Visible||form.IsDisposed||
+                    !await Eval(core,"window.FocusStoryV30162.focusState().status==='running'"))
+                    throw new InvalidOperationException("Native mini close changed session or app lifetime");
+                mini.ShowRequested();
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Mini did not reopen after OS close");
+                mini.ProbeOpen.PerformClick();
+                if(form.WindowState==FormWindowState.Minimized||mini.ProbeWindow.Visible||form.IsDisposed)
+                    throw new InvalidOperationException("Mini did not restore the main window");
+                // Closing the main form into the tray is represented by Hide in
+                // the isolated probe, without enabling production tray/registry.
+                form.Hide();mini.ShowRequested();
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Hidden main form did not expose mini");
+                mini.Enabled=false;
+                if(mini.ProbeWindow.Visible)throw new InvalidOperationException("Mini preference did not hide it");
+                form.Show();form.WindowState=FormWindowState.Normal;
+                // Starting Focus opens the existing immersive surface. Leave
+                // it by its real, hit-tested minimize action before the Home
+                // check; resetting the clock alone intentionally does not
+                // dismiss that UI.
+                if(await Eval(core,"!!document.querySelector('#mlv-desktop-focus-immersive:not([hidden])')"))
+                    await ClickVisible(core,"#mlv-desktop-focus-immersive [data-focus-action=minimize]","Existing Focus minimize action not clickable");
+                await Require(core,"!document.querySelector('#mlv-desktop-focus-immersive:not([hidden])')","Focus overlay did not minimize");
+                await core.ExecuteScriptAsync("window.FocusStoryV30162.resetFocus()");
+                await Require(core,"!document.querySelector('#mlv-desktop-focus-immersive:not([hidden])') && window.FocusStoryV30162.focusState().status==='ready'","Focus did not return to navigable ready state");
+            }
+            checks.Add("native-floating-focus-pause-resume-dismiss-restore-hide");
+            checks.Add("native-floating-focus-close-keeps-app-and-session");
+
             form.WindowState = FormWindowState.Normal;
             await Task.Delay(400);
             stage="display-capacity";
@@ -274,7 +350,7 @@ internal static class NativeVisualProbe
         finally
         {
             File.WriteAllText(Path.Combine(root,"probe-result.json"),
-                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected}, new JsonSerializerOptions{WriteIndented=true}));
+                JsonSerializer.Serialize(new {status,error,stage,checks,captures,resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected,startup_metrics=startup.Evidence}, new JsonSerializerOptions{WriteIndented=true}));
             form.BeginInvoke(new Action(form.Close));
         }
 

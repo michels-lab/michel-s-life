@@ -371,6 +371,9 @@ jobs:
         with:
           name: MichelsLife-Windows-v${{ needs.build.outputs.version }}
           path: candidate-package
+      - name: Prepare hosted display for cold and existing-profile startup sampling
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-upgrade/display-preflight.json
       - name: Upgrade previous stable actual Windows installation in place
         shell: pwsh
         env:
@@ -468,9 +471,11 @@ jobs:
 
           pwsh -File tools/windows_launch_smoke.ps1 `
             -ExePath $installedExe `
-            -MinimumAliveSeconds 8 `
-            -WindowTimeoutSeconds 20 `
-            -EvidencePath artifacts/MichelsLife-Installed-launch.txt
+            -MinimumAliveSeconds 18 `
+            -WindowTimeoutSeconds 40 `
+            -EvidencePath artifacts/MichelsLife-Installed-launch.txt `
+            -StartupFrameEvidencePath artifacts/windows-native-visual/cold-startup-frames.json `
+            -RequireCleanStartup
 
           if ('${{ inputs.native_visual }}' -eq 'true') {
             powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/windows_native_visual_smoke.ps1 -ExePath $installedExe -SetupPath $installer -OutputDir artifacts/windows-native-visual -SourceSha (Get-Content artifacts/windows-source-sha.txt -Raw).Trim()

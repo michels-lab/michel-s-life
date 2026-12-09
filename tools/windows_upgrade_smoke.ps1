@@ -17,6 +17,7 @@ if((Get-Content (Join-Path $pkg 'windows-source-sha.txt') -Raw).Trim() -cne $Sou
 $priorPins=@{
     '3.0.235'=@{version='3.0.234';tag='v3.0.234-android-v0.2.23';setup='9f60ed00e60c786fb49b61adcd552ac2b7bdfc0b7b45ba413f128ecf7d990984';sidecar='d9ef21a54c6238eb9ff902426273e7414633c2291494e9f423eb7baad18fc1be'}
     '3.0.236'=@{version='3.0.235';tag='v3.0.235-android-v0.2.24';setup='2c60bfaeed2a857cf3e9352c992d11945e3cb7b473dcc3b52a508c6f5fafab51';sidecar='11be518b7b4cf482755e8ff195bd5db126e995cde8a1ec493335b9e080bf1df5'}
+    '3.0.237'=@{version='3.0.236';tag='v3.0.236';setup='12d9d8a6e6c6eff1519eeff678c3e3c7dc3c9e4d91dfe7989369d4b5f25b0ee0';sidecar='adf8f4c185e89cf227f9ca8f9e6a1bb38394ce571d2e7dc1396408e781b63418'}
 }
 if(-not $priorPins.ContainsKey($Version)){throw 'No independently pinned immediately preceding stable Windows release for this candidate.'}
 $prior=$priorPins[$Version]
@@ -72,7 +73,9 @@ try {
     if($report.prior_setup_sha256 -cne $prior.setup){throw 'Pinned prior public Setup digest mismatch.'}
     $report.candidate_setup_sha256=Verify-File $newSetup "$newSetup.sha256"
     $exe=Install-Setup $oldSetup $prior.version
-    pwsh -NoProfile -File tools/windows_launch_smoke.ps1 -ExePath $exe -MinimumAliveSeconds 18 -WindowTimeoutSeconds 40 -EvidencePath (Join-Path $out 'prior-launch.txt')
+    $priorArgs=@('-ExePath',$exe,'-MinimumAliveSeconds','18','-WindowTimeoutSeconds','40','-EvidencePath',(Join-Path $out 'prior-launch.txt'))
+    if([version]$Version -ge [version]'3.0.237'){$priorArgs+=@('-StartupFrameEvidencePath',(Join-Path $out 'prior-startup-frames.json'))}
+    pwsh -NoProfile -File tools/windows_launch_smoke.ps1 @priorArgs
     if($LASTEXITCODE -ne 0){throw 'Previous stable executable failed to launch.'}
     $report.checks+=@('prior-stable-installed-and-launched')
     # This file is a synthetic on-disk restore point; no real user data is copied or uploaded.
@@ -94,10 +97,17 @@ try {
     $report.checks+=@('in-place-upgrade-preserves-prior-profile-bytes','synthetic-backup-preserved')
     $canonical=Join-Path $pkg "MichelsLife-Portable-v$Version.exe"
     if((Get-FileHash $exe -Algorithm SHA256).Hash -cne (Get-FileHash $canonical -Algorithm SHA256).Hash){throw 'Upgraded executable differs from verified Portable payload.'}
-    pwsh -NoProfile -File tools/windows_launch_smoke.ps1 -ExePath $exe -MinimumAliveSeconds 18 -WindowTimeoutSeconds 40 -EvidencePath (Join-Path $out 'upgraded-launch.txt')
+    $newArgs=@('-ExePath',$exe,'-MinimumAliveSeconds','18','-WindowTimeoutSeconds','40','-EvidencePath',(Join-Path $out 'upgraded-launch.txt'))
+    if([version]$Version -ge [version]'3.0.237'){$newArgs+=@('-StartupFrameEvidencePath',(Join-Path $out 'upgraded-startup-frames.json'),'-RequireCleanStartup')}
+    pwsh -NoProfile -File tools/windows_launch_smoke.ps1 @newArgs
     if($LASTEXITCODE -ne 0){throw 'Upgraded installed app failed launch.'}
     if((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.synthetic_backup_sha256){throw 'Upgraded runtime modified existing backup.'}
     $report.checks+=@('upgraded-executable-launched','synthetic-backup-survives-relaunch')
+    if([version]$Version -ge [version]'3.0.237'){
+        $report.prior_startup_frame_sha256=(Get-FileHash (Join-Path $out 'prior-startup-frames.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+        $report.candidate_startup_frame_sha256=(Get-FileHash (Join-Path $out 'upgraded-startup-frames.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+        $report.checks+=@('upgraded-startup-samples-clean')
+    }
     $uninstaller=Join-Path $installDir 'unins000.exe'
     $proc=Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
     try{if(-not $proc.WaitForExit(90000) -or $proc.ExitCode -ne 0){throw 'Upgrade uninstall failed.'}}

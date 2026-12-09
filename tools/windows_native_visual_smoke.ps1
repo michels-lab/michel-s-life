@@ -32,15 +32,44 @@ try {
     $report.about_metrics=@($result.about_metrics)
     $report.resize_metrics=@($result.resize_metrics)
     $report.display_metrics=$result.display_metrics
+    $report.startup_metrics=$result.startup_metrics
     # Retain exact bounded metadata even if a later validation fails.
     $report.captures=@($result.captures)
     Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
     if($p.ExitCode -ne 0 -or $result.status -ne 'PASS'){
+        # Retain the actual synthetic mini image for diagnostics even if a
+        # later navigation checkpoint fails. Never mark it as accepted proof.
+        $diagnosticMini=Join-Path $probe 'windows-mini-pomodoro.png'
+        if(Test-Path $diagnosticMini){Copy-Item $diagnosticMini (Join-Path $out 'diagnostic-mini-pomodoro.png')}
         Write-Host ("Bounded native evidence: "+($report | ConvertTo-Json -Depth 8 -Compress))
         throw ("Native host probe failed: "+$result.error)
     }
     if($result.onboarding_confirmed -ne $true -or $result.unexpected_dialog -ne $false){throw 'Invalid native onboarding evidence.'}
+    $startup=$result.startup_metrics
+    if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
     $checks=@($result.checks)
+    if($checks -notcontains 'native-floating-focus-pause-resume-dismiss-restore-hide' -or $checks -notcontains 'native-floating-focus-close-keeps-app-and-session'){throw 'Native mini focus acceptance missing.'}
+    $miniPath=Join-Path $probe 'windows-mini-pomodoro.png'
+    if(-not (Test-Path $miniPath)){throw 'Actual native floating timer capture missing.'}
+    Add-Type -AssemblyName System.Drawing
+    $miniBitmap=New-Object System.Drawing.Bitmap($miniPath)
+    try {
+        if($miniBitmap.Width -lt 280 -or $miniBitmap.Height -lt 120){throw 'Mini timer capture size invalid.'}
+        $colors=New-Object 'System.Collections.Generic.HashSet[int]'
+        for($y=8;$y -lt ($miniBitmap.Height-8);$y+=4){for($x=8;$x -lt ($miniBitmap.Width-8);$x+=4){[void]$colors.Add($miniBitmap.GetPixel($x,$y).ToArgb())}}
+        if($colors.Count -lt 24){throw 'Mini timer capture visually blank.'}
+        # Reject a screenshot of another foreground window: the branded
+        # navy panel and cyan focus controls must actually be on screen.
+        $navy=0;$cyan=0
+        for($y=8;$y -lt ($miniBitmap.Height-8);$y+=3){for($x=8;$x -lt ($miniBitmap.Width-8);$x+=3){
+            $pixel=$miniBitmap.GetPixel($x,$y)
+            if([Math]::Abs($pixel.R-16) -le 5 -and [Math]::Abs($pixel.G-23) -le 5 -and [Math]::Abs($pixel.B-40) -le 5){$navy++}
+            if($pixel.R -ge 90 -and $pixel.R -le 145 -and $pixel.G -ge 210 -and $pixel.B -ge 230){$cyan++}
+        }}
+        if($navy -lt 100 -or $cyan -lt 40){throw 'Actual mini brand colors absent from composed capture.'}
+        $report.mini_capture=[ordered]@{path='windows-mini-pomodoro.png';sha256=(Get-FileHash $miniPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$miniBitmap.Width;height=$miniBitmap.Height;capture_method='native-composited-screen'}
+    } finally {$miniBitmap.Dispose()}
+    Copy-Item $miniPath (Join-Path $out 'windows-mini-pomodoro.png')
     if($checks -notcontains 'fresh-onboarding-confirmed-and-persisted' -or $checks -notcontains 'synthetic-alarm-created' -or $checks -notcontains 'synthetic-alarm-persisted-after-reload'){throw 'Synthetic data reload evidence absent.'}
     Add-Type -AssemblyName System.Drawing
     $captures=@($result.captures)
