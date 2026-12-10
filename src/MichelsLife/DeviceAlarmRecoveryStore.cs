@@ -231,6 +231,34 @@ internal sealed class DeviceAlarmRecoveryStore
         Directory.Move(dir,archive);
         return archive;
     }
+    // Reject an oversized union before creating a review marker, archiving
+    // data or asking the WebView to mutate its live schedule.
+    internal static int CountMissing(string current,string selected)
+    {
+        Validate(current);Validate(selected);
+        using var before=JsonDocument.Parse(current);
+        using var incoming=JsonDocument.Parse(selected);
+        var known=before.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()).ToHashSet(StringComparer.Ordinal);
+        int missing=incoming.RootElement.EnumerateArray().Count(x=>!known.Contains(x.GetProperty("id").GetString()));
+        if(known.Count+missing>80)throw new InvalidDataException("Alarm merge capacity");
+        return missing;
+    }
+    // Repeated import must not rotate a healthy device's recovery history.
+    // Held, missing, damaged or unreviewed copies must take the existing
+    // preserve/verify/activate path.
+    internal async Task<bool> CanSkipUnchangedMergeAsync(string current,string selected)
+    {
+        if(CountMissing(current,selected)!=0||ReviewPending||!Exists()||!Exists(true))return false;
+        try
+        {
+            if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root))return false;
+            if(await ReadAsync()!=current)return false;
+            _=await ReadAsync(true);
+            return !ReviewPending&&!await VerifiedBackupFile.HasUnreviewedStagesAsync(_root);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or InvalidOperationException or KeyNotFoundException or FormatException)
+        {return false;}
+    }
     // The WebView result is not the authority for what a restore may change.
     // Verify the exact ordered union: existing records unchanged, only missing
     // selected records appended, and those records always disabled.

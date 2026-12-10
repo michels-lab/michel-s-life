@@ -312,5 +312,16 @@ class RecoveryContract(unittest.TestCase):
   for marker in ('EnumThreadWindows(thread','GetWindow(h,4)!=owner','matches.Count==1','OwnedProbeDialog(IntPtr.Zero,titles)','Native filename field readback mismatch','cancelConfirmation:true','Canceled alarm confirmation modified live or durable schedule'):
    self.assertIn(marker,probe)
   self.assertIn('MessageBoxButtons.OKCancel,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2',host)
+  notice=probe.split('private static bool TryAcknowledgeAlarmNotice',1)[1].split('private static async Task DriveAlarmScheduleDialogAsync',1)[0]
+  self.assertIn('buttons.Count!=1',notice)
+  self.assertIn('DialogTextContains(dialog,expected)',notice)
+  self.assertIn('RecoveryPostMessage(button,0x00F5',notice)
+  self.assertNotIn('RecoverySendMessage(dialog,0x0400',notice)
+  self.assertIn('rejected!="visible-button-count-2"',probe)
+  self.assertIn('Alarm import confirmation must default to Cancel',probe)
+  self.assertIn('Repeated import rotated or archived unchanged alarm generations',probe)
+  merge=host.split('internal async Task<bool> MergeAlarmSnapshotAsync',1)[1].split('private async Task<bool> IsCurrentScopeAsync',1)[0]
+  self.assertLess(merge.index('DeviceAlarmRecoveryStore.CountMissing(current,selected)'),merge.index('_alarms.PreserveAsync(current)'))
+  self.assertLess(merge.index('_alarms.CanSkipUnchangedMergeAsync(current,selected)'),merge.index('_alarms.PreserveAsync(current)'))
   self.assertIn('OverwritePrompt=false,CheckPathExists=true,AddExtension=false,RestoreDirectory=true',audio)
 if __name__=='__main__':unittest.main()

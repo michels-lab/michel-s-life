@@ -665,11 +665,16 @@ internal static class NativeVisualProbe
         string label=caption.ToString().Replace("&","").Trim();
         reason="unexpected-acknowledgment-caption";
         if(!label.Equals("OK",StringComparison.OrdinalIgnoreCase)&&!label.Equals("Aceptar",StringComparison.OrdinalIgnoreCase))return false;
-        long def=RecoverySendMessage(dialog,0x0400,IntPtr.Zero,IntPtr.Zero).ToInt64();
-        reason="default-button-conflict";
-        if(((def>>16)&0xffff)==0x534b&&(def&0xffff)!=id)return false;
-        if(OwnedProbeDialog(owner,"Michel’s Life")!=dialog){reason="dialog-changed";return false;}
+        // DM_GETDEFID describes keyboard routing, not the actual visible
+        // acknowledgment control. Click only the sole verified control in
+        // this known informational notice. Multi-choice dialogs still fail
+        // above; their separate driver must verify default Cancel.
         SetActiveWindow(dialog);
+        reason="dialog-changed";
+        if(OwnedProbeDialog(owner,"Michel’s Life")!=dialog||!DialogTextContains(dialog,expected)||
+           !IsWindowVisible(button)||!IsWindowEnabled(button)||GetDlgCtrlID(button)!=id||
+           GetWindowThreadProcessId(button,out uint currentPid)!=GetCurrentThreadId()||
+           currentPid!=(uint)Environment.ProcessId)return false;
         reason="button-post-failed";
         return RecoveryPostMessage(button,0x00F5,IntPtr.Zero,IntPtr.Zero);
     }
@@ -1258,8 +1263,11 @@ internal static class NativeVisualProbe
         string ids=JsonSerializer.Serialize(originalAlarms.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()));
         string alarmProof="(()=>{const expected="+ids+";const rows=window.MichelsLifeAlarms?.records?.()||[];return rows.length===expected.length&&expected.every(id=>rows.some(x=>x.id===id&&!x.enabled));})()";
         await Require(core,alarmProof,"Recovered alarm schedule not applied");
+        var alarmCopiesBeforeRepeat=alarmStore.ListCopies().ToArray();
         if(!await checkpoint.MergeAlarmSnapshotAsync(await alarmStore.ReadExternalAsync(alarmExport)))
             throw new InvalidOperationException("Repeated external alarm import not confirmed");
+        if(!alarmStore.ListCopies().SequenceEqual(alarmCopiesBeforeRepeat))
+            throw new InvalidOperationException("Repeated import rotated or archived unchanged alarm generations");
         await Require(core,alarmProof,"Repeated external file import duplicated or enabled a schedule");
         checks.Add("native-device-alarm-external-roundtrip-disabled-idempotent");
         checks.Add("native-device-alarm-schedule-dialog-compact-cancel-export-import");
