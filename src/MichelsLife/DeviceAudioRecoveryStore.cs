@@ -200,6 +200,14 @@ internal sealed class DeviceAudioRecoveryStore
             RejectLink(partial);
             RejectLink(path);
             File.Move(partial,path,overwrite:false);
+            // A successful export is defined by the final destination's
+            // bytes, not by a staged file or a successful rename alone.
+            // On a readback failure retain the published file for review;
+            // never delete or overwrite a user-selected destination.
+            RejectLink(path);
+            await using(var published=File.OpenRead(path))
+                if(published.Length!=reader.Info.Size||Digest(await SHA256.HashDataAsync(published))!=reader.Info.Sha256)
+                    throw new IOException("Published audio export verification failed; file retained");
         }
         finally{if(created)try{RejectLink(partial);File.Delete(partial);}catch{}}
     }

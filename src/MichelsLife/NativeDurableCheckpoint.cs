@@ -678,36 +678,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         {LastResumeChangeKind="eligibility";return null;}
         if(live.GetProperty("backupJson").GetString()!=replacement)
         {
-            LastResumeChangeKind=DescribeSnapshotChange(replacement,live.GetProperty("backupJson").GetString()??"");
+            LastResumeChangeKind=WindowsRecoveryStore.DescribeSnapshotChange(replacement,live.GetProperty("backupJson").GetString()??"");
             return null;
         }
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
         LastResumeOutcome="eligible";
         return replacement;
-    }
-    // Fixed categories only, never personal values, dynamic field names or
-    // account identifiers. Preserve the original byte comparison as authority.
-    internal static string DescribeSnapshotChange(string before,string after)
-    {
-        try
-        {
-            using var a=JsonDocument.Parse(before);using var b=JsonDocument.Parse(after);
-            var old=a.RootElement;var next=b.RootElement;
-            string Raw(JsonElement e,string key)=>e.TryGetProperty(key,out var value)?value.GetRawText():"";
-            var x=old.GetProperty("state");var y=next.GetProperty("state");
-            if(Raw(x,"createdAt")!=Raw(y,"createdAt"))return "lineage";
-            foreach(string key in new[]{"missions","goals","history","xp","coins","owned","equipped","achievements","projects","chapters","contracts","premiumContracts","v30162StoryChapters","v30162FocusSessions"})
-                if(Raw(x,key)!=Raw(y,key))return "progress";
-            if(Raw(x,"settings")!=Raw(y,"settings"))
-            {
-                var xs=x.GetProperty("settings");var ys=y.GetProperty("settings");
-                if(Raw(xs,"v30190Google")!=Raw(ys,"v30190Google"))return "google-settings";
-                return "board-settings";
-            }
-            if(x.GetRawText()!=y.GetRawText())return "other-board";
-            if(Raw(old,"localStorage")!=Raw(next,"localStorage"))return "shared-storage";
-            return "serialization";
-        }catch{return "invalid-snapshot";}
     }
     internal async Task<bool> ResumeConfirmedCopiesAsync(string chosenScope,string expected,long? confirmedEpoch=null)
     {
@@ -719,7 +695,17 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         {
             string? replacement=await ReadResumeSnapshotAsync(chosenScope,epoch);
             if(replacement is null||replacement!=expected)return false;
-            string? archive=await _store.PreserveAndResumeAsync(chosenScope,replacement);
+            async Task<bool> StillConfirmed()
+            {
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return false;
+                string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+                if(raw.Length>WindowsRecoveryStore.MaxBytes*2)return false;
+                using var doc=JsonDocument.Parse(raw);var live=doc.RootElement;
+                return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&_scope==chosenScope&&
+                    live.ValueKind==JsonValueKind.Object&&live.GetProperty("scope").GetString()==chosenScope&&
+                    live.GetProperty("backupJson").GetString()==expected;
+            }
+            string? archive=await _store.PreserveAndResumeAsync(chosenScope,replacement,StillConfirmed);
             if(archive is null||_store.ReviewPending(chosenScope))return false;
             if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&_scope==chosenScope)
             {_review=false;_warningCode=null;}

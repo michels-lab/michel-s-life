@@ -218,7 +218,7 @@ internal sealed class WindowsRecoveryStore
     // Called only after the owner explicitly confirms the current board.
     // Preserve exact bytes before releasing the hold, even for a damaged
     // old generation; a failed copy or check leaves the hold active.
-    internal async Task<string?> PreserveAndResumeAsync(string owner,string replacement)
+    internal async Task<string?> PreserveAndResumeAsync(string owner,string replacement,Func<Task<bool>>? stillConfirmed=null)
     {
         Validate(replacement);
         string scope=Scope(owner);
@@ -280,6 +280,10 @@ internal sealed class WindowsRecoveryStore
             // Publish only after checking all existing bytes.
             Directory.Move(staging,archive);
         }
+        // Preservation can yield for a long time. Only activate the exact
+        // confirmed live snapshot if its identity still holds after archival.
+        // A refused attempt retains the published archive and old active bytes.
+        if(stillConfirmed is not null&&!await stillConfirmed())return null;
         // Keep review through both verified writes. Existing archives remain
         // immutable and available even if activation is interrupted.
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
@@ -290,8 +294,38 @@ internal sealed class WindowsRecoveryStore
             throw new IOException("Confirmed recovery generation readback failed.");
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(dir))
             throw new IOException("A new interrupted write requires review.");
+        // If the account, document or any approved bytes changed during disk
+        // activation, retain review. The prior generations are already in the
+        // immutable archive; never grant a stale confirmation permission to
+        // resume ordinary automatic writes.
+        if(stillConfirmed is not null&&!await stillConfirmed())return null;
+        RejectReparsePoint(marker);
         File.Delete(marker);
         return archive;
+    }
+    // Fixed categories only, never personal values, dynamic field names or
+    // account identifiers. Preserve the original byte comparison as authority.
+    internal static string DescribeSnapshotChange(string before,string after)
+    {
+        try
+        {
+            using var a=JsonDocument.Parse(before);using var b=JsonDocument.Parse(after);
+            var old=a.RootElement;var next=b.RootElement;
+            string Raw(JsonElement e,string key)=>e.TryGetProperty(key,out var value)?value.GetRawText():"";
+            var x=old.GetProperty("state");var y=next.GetProperty("state");
+            if(Raw(x,"createdAt")!=Raw(y,"createdAt"))return "lineage";
+            foreach(string key in new[]{"missions","goals","history","xp","coins","owned","equipped","achievements","projects","chapters","contracts","premiumContracts","v30162StoryChapters","v30162FocusSessions"})
+                if(Raw(x,key)!=Raw(y,key))return "progress";
+            if(Raw(x,"settings")!=Raw(y,"settings"))
+            {
+                var xs=x.GetProperty("settings");var ys=y.GetProperty("settings");
+                if(Raw(xs,"v30190Google")!=Raw(ys,"v30190Google"))return "google-settings";
+                return "board-settings";
+            }
+            if(x.GetRawText()!=y.GetRawText())return "other-board";
+            if(Raw(old,"localStorage")!=Raw(next,"localStorage"))return "shared-storage";
+            return "serialization";
+        }catch{return "invalid-snapshot";}
     }
     // Exact frontend share-policy keys, enforced by source contract test.
     internal static readonly HashSet<string> Shared=new(StringComparer.Ordinal)

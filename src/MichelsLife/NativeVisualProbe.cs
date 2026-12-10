@@ -517,7 +517,8 @@ internal static class NativeVisualProbe
         await Require(core,"!window.MichelsLifeFocusAudio.personalExporting()&&/^(Export canceled|Exportación cancelada)/.test(window.MichelsLifeFocusAudio.personalExportStatus())","Focus export cancel not confirmed",30);
         if(File.Exists(target))throw new InvalidOperationException("Canceled Focus export created target");
         await DriveExportDialogAsync(core,owner,"[data-mlv-audio=export-personal]",true,target);
-        await Require(core,"!window.MichelsLifeFocusAudio.personalExporting()&&/^(Verified music copy exported|Copia de música verificada exportada)/.test(window.MichelsLifeFocusAudio.personalExportStatus())","Focus export did not complete",30);
+        try{await Require(core,"!window.MichelsLifeFocusAudio.personalExporting()&&/^(Verified music copy exported|Copia de música verificada exportada)/.test(window.MichelsLifeFocusAudio.personalExportStatus())","Focus export did not complete",30);}
+        catch(InvalidOperationException){throw new InvalidOperationException("Focus export not confirmed: "+_audioExportReceipt+"; target="+(File.Exists(target)?"present":"missing"));}
         if(!File.Exists(target)||new FileInfo(target).Length!=healthy.Size||
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).ToLowerInvariant()!=healthy.Sha256)
             throw new InvalidOperationException("Exported Focus bytes mismatch: "+_audioExportReceipt+"; target="+(File.Exists(target)?"present":"missing"));
@@ -609,7 +610,8 @@ internal static class NativeVisualProbe
         await Require(core,"document.querySelector('#mlv-alarm-audio-recovery-status')?.dataset.operation==='export-canceled'&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Alarm export cancel not confirmed",30);
         if(File.Exists(target))throw new InvalidOperationException("Canceled alarm export created target");
         await DriveExportDialogAsync(core,owner,"#mlv-alarm-audio-export",false,target);
-        await Require(core,"document.querySelector('#mlv-alarm-audio-recovery-status')?.dataset.operation==='export-success'&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Alarm export not confirmed",30);
+        try{await Require(core,"document.querySelector('#mlv-alarm-audio-recovery-status')?.dataset.operation==='export-success'&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Alarm export not confirmed",30);}
+        catch(InvalidOperationException){throw new InvalidOperationException("Alarm export not confirmed: "+_audioExportReceipt+"; target="+(File.Exists(target)?"present":"missing"));}
         if(!File.Exists(target)||new FileInfo(target).Length!=old.Meta.Size||
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).ToLowerInvariant()!=old.Meta.Sha256)
             throw new InvalidOperationException("Exported alarm bytes mismatch: "+_audioExportReceipt+"; target="+(File.Exists(target)?"present":"missing"));

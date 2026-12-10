@@ -164,6 +164,36 @@ try{
  Check(!await store.CanResumeMeaningfulAsync(preferencesOwner,Prefs("#778899",records:1)),"meaningful resume requires explicit review hold");
  Check(!await store.CanResumePreferencesAsync(emptyOwner,dropped.ToJsonString()),"missing shared preference cannot unlock hold");
  Check(store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#445566"),"eligibility alone does not change review or copies");
+ // Exercise the real preservation transaction with an invalidated live
+ // confirmation at each asynchronous boundary, not a timing-only mock.
+ var fenced=new WindowsRecoveryStore(Path.Combine(root,"resume-confirmation-fence"));
+ string fencedOwner="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+ Check(await fenced.SaveAsync(fencedOwner,Snapshot(40)),"fence fixture first generation");
+ Check(await fenced.SaveAsync(fencedOwner,Snapshot(41)),"fence fixture second generation");
+ fenced.RequireReview(fencedOwner);
+ int fenceChecks=0;
+ var rejectedBefore=await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(42),()=>Task.FromResult(++fenceChecks!=1));
+ Check(rejectedBefore is null&&fenceChecks==1&&fenced.ReviewPending(fencedOwner)&&
+    (await fenced.ReadAsync(fencedOwner,false)).Json==Snapshot(41)&&
+    (await fenced.ReadAsync(fencedOwner,true)).Json==Snapshot(40),"stale confirmation during archive cannot activate replacement");
+ fenceChecks=0;
+ var rejectedAfter=await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(42),()=>Task.FromResult(++fenceChecks==1));
+ Check(rejectedAfter is null&&fenceChecks==2&&fenced.ReviewPending(fencedOwner),"stale confirmation after disk activation cannot release hold");
+ Check(!await fenced.SaveAsync(fencedOwner,Snapshot(99)),"ordinary autosave cannot bypass failed final fence");
+ var retainedFenceCopies=await fenced.ListVerifiedCopiesAsync(fencedOwner);
+ bool prior41=false,prior40=false;
+ foreach(var copy in retainedFenceCopies.Where(x=>x.Archive is not null))
+ {
+     string saved=(await fenced.ReadCopyAsync(fencedOwner,copy)).Json;
+     prior41|=saved==Snapshot(41);prior40|=saved==Snapshot(40);
+ }
+ Check(prior41&&prior40,"failed final fence retains both original generations");
+ Check(await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(43),()=>Task.FromResult(true)) is not null&&
+      !fenced.ReviewPending(fencedOwner)&&(await fenced.ReadAsync(fencedOwner,false)).Json==Snapshot(43),"fresh exact confirmation can safely resume");
+ Check(WindowsRecoveryStore.DescribeSnapshotChange(Snapshot(40),Snapshot(41))=="progress","fixed diagnostic identifies progress without values");
+ Check(WindowsRecoveryStore.DescribeSnapshotChange(Prefs("#445566"),Prefs("#778899")) is "board-settings" or "shared-storage","fixed diagnostic identifies preferences without values");
+ Check(WindowsRecoveryStore.DescribeSnapshotChange("bad","bad")=="invalid-snapshot","malformed diagnostic returns fixed category");
+
  var emptyArchive=await store.PreserveAndResumeAsync(emptyOwner,Prefs("#778899"));
  Check(emptyArchive is not null&&!store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#778899")&&
        (await store.ReadAsync(emptyOwner,true)).Json==Prefs("#445566"),"confirmed preference-only resume keeps earlier generation");
