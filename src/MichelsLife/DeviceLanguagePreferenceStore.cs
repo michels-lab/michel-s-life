@@ -36,7 +36,11 @@ internal sealed class DeviceLanguagePreferenceStore
     private async Task<Preference> WriteAsync(Preference next,Preference? prior)
     {
         string raw=Pack(next);
-        if(next==prior)return next;
+        if(next==prior)
+        {
+            await SeedPreviousAsync(next);
+            return next;
+        }
         if(prior is not null)
         {
             string old=await File.ReadAllTextAsync(PathFor("language.json"));
@@ -45,7 +49,19 @@ internal sealed class DeviceLanguagePreferenceStore
         }
         else await VerifiedBackupFile.WriteAsync(PathFor("language.json"),raw,overwrite:false);
         if(Read()!=next)throw new IOException("Device language readback failed");
+        await SeedPreviousAsync(next);
         return next;
+    }
+    private async Task SeedPreviousAsync(Preference expected)
+    {
+        string previous=PathFor("language.previous.json");
+        if(File.Exists(previous))return; // never overwrite an independent survivor
+        string active=PathFor("language.json");
+        string raw=await File.ReadAllTextAsync(active);
+        if(Read()!=expected)throw new IOException("Device language changed before seed");
+        await VerifiedBackupFile.WriteAsync(previous,raw,overwrite:false);
+        if(await File.ReadAllTextAsync(previous)!=raw)
+            throw new IOException("Device language previous readback failed");
     }
     internal async Task<Preference?> ObserveInstallerAsync(string installBase)
     {

@@ -526,6 +526,14 @@ try{
  var preference=new DeviceLanguagePreferenceStore(languageRoot);
  Check(preference.Read() is null&&await preference.ObserveInstallerAsync("en") is null,"fresh language store does not invent an explicit override");
  Check(await preference.SaveAsync("en","es",true)==new DeviceLanguagePreferenceStore.Preference("en","es"),"legacy explicit language preference migrated");
+ string initialLanguage=Path.Combine(languageRoot,"language.json"),initialLanguagePrevious=Path.Combine(languageRoot,"language.previous.json");
+ Check(File.ReadAllBytes(initialLanguage).SequenceEqual(File.ReadAllBytes(initialLanguagePrevious)),"first language choice seeds independent verified previous generation");
+ File.Delete(initialLanguagePrevious); // synthetic interrupted seed
+ DateTime languageSaved=File.GetLastWriteTimeUtc(initialLanguage);
+ Check(await preference.SaveAsync("en","es",false)==new DeviceLanguagePreferenceStore.Preference("en","es")&&
+       File.GetLastWriteTimeUtc(initialLanguage)==languageSaved&&
+       File.ReadAllBytes(initialLanguage).SequenceEqual(File.ReadAllBytes(initialLanguagePrevious)),
+       "unchanged explicit choice heals missing previous without rotating active");
  Check(new DeviceLanguagePreferenceStore(languageRoot).Read()==new DeviceLanguagePreferenceStore.Preference("en","es"),"language choice survives store reopening");
  Check(await preference.SaveAsync("en","en",true)==new DeviceLanguagePreferenceStore.Preference("en","es"),"legacy startup cannot override a previously confirmed choice");
  Check(await preference.SaveAsync("en","en",false)==new DeviceLanguagePreferenceStore.Preference("en","en"),"explicit language change supersedes earlier choice");
