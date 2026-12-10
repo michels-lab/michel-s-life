@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238: integrated #271 verified updater + #268 recovery/settings; exact CI pending; stable 3.0.237.",
+  "current_phase": "Windows 3.0.238: #271 exact CI continuing; #272 verified Portable startup receipt and #273 single Focus audio transport authority implemented in isolated draft branches. Stable 3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -52,7 +52,9 @@
     "https://github.com/michels-lab/michel-s-life/pull/267",
     "https://github.com/michels-lab/michel-s-life/pull/268",
     "https://github.com/michels-lab/michel-s-life/pull/269",
-    "https://github.com/michels-lab/michel-s-life/pull/271"
+    "https://github.com/michels-lab/michel-s-life/pull/271",
+    "https://github.com/michels-lab/michel-s-life/pull/272",
+    "https://github.com/michels-lab/michel-s-life/pull/273"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -68,81 +70,108 @@
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "source_pr": 271,
-    "head": "383545826d0464cc0ad788b0225086a720193584",
-    "recovery_pr": 268,
-    "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
-    "source_commits": [
-      "64770601bd09880e2835cf095891aa30dd4c57d7",
-      "d30c8713c9892afaa0c99df94387cd8c94707b6f",
-      "3e31d998c19ab6e265e7396c76b95706840d130a",
-      "7d11a3b15ef9b87b30298cdf2dbff1727048b742",
-      "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
-      "383545826d0464cc0ad788b0225086a720193584"
-    ],
-    "implemented": [
-      "Replace legacy shell/copy updater with verified bounded streaming and unique native transactions; portable atomic replacement retains previous executable",
-      "Parent PID/start-time/path, helper readiness and explicit commit after fresh account-bound durable snapshot, real app exit",
-      "Rollback on launch failure; verified offline file matches official digest; Setup route preserved",
-      "Synthetic Windows parent/helper runtime cases: success, uncommitted cancellation, tamper, launch failure and rollback",
-      "Single Settings navigation authority, remove stale captured-key callbacks and legacy coordinate interception, bind preview undo to live picker identity",
-      "Draft branch convergence preserving recovery/Journaling changes and enable exact installed gate"
-    ],
-    "direct_v8": {
-      "old_stale_pane": "google",
-      "new_pane": "general",
-      "old_queued_callbacks": 12,
-      "new_queued_callbacks": 0,
-      "old_unrelated_coordinate_route": "story",
-      "new_unrelated_coordinate_route": "",
-      "old_preview_dismissed": false,
-      "new_preview_dismissed": true,
-      "old_recreated_picker_undo": "#eaeaea",
-      "new_recreated_picker_undo": "#a1c5dd"
-    },
-    "previous_settings_failure": {
-      "run": 48630662376,
-      "job": 149456744023,
-      "error": "Preview trapped navigation or remained attached to hidden picker"
-    },
+    "head": "deb00df718c60978074787b96947f52a68026115",
+    "previous_head": "d63632a8606dac40126079f53657bad4c3391a29",
     "ci": {
       "observed": 19,
-      "passed": 0,
+      "passed": 17,
       "failed": 0,
-      "pending": 19,
+      "pending": 2,
       "other_completed": 0
     },
-    "recovery_ci": {
-      "observed": 16,
-      "passed": 1,
-      "failed": 0,
-      "pending": 15,
-      "other_completed": 0
-    },
-    "installed_run": 48636223795,
-    "update_runtime_run": 48636223712,
-    "source_run": 48636223571,
+    "installed_run": 48658839134,
+    "source_run": 48658838442,
+    "update_runtime_run": 48658838918,
+    "data_health_run": 48658838779,
+    "ui_run": 48658838913,
+    "parallel_blocks": [
+      {
+        "pr": 272,
+        "branch": "granada/windows-update-startup-proof-20261210",
+        "base": "deb00df718c60978074787b96947f52a68026115",
+        "head": "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
+        "source_commits": [
+          "6858faeab6bedc525cf8c01d22c33971154637a2",
+          "dc12520c9c53344b5137309bd7281a0e61bb5ab5"
+        ],
+        "files": 7,
+        "implemented": [
+          "Require create-only startup-ready receipt from actual canonical UI reveal, bound to exact transaction, PID, start time and verified executable SHA-256.",
+          "No automatic downgrade after a replacement starts (possible data migration); retain both executables and distinguish unconfirmed readiness from pre-start rollback.",
+          "Capture and clear process-local ticket before WebView2; six process scenarios and six identity contract checks, source hook ordering and dedicated stacked runtime workflow."
+        ],
+        "ci": {
+          "observed": 5,
+          "passed": 0,
+          "failed": 0,
+          "pending": 5,
+          "other_completed": 0
+        },
+        "runtime_run": 48660829289,
+        "source_run": 48660829301,
+        "local_validation": "Source inspection only; no .NET or Windows runtime locally."
+      },
+      {
+        "pr": 273,
+        "branch": "granada/windows-focus-transport-authority-20261210",
+        "base": "42ab56418dcbd36d7049baccb737250a46f6abb8",
+        "head": "112ba7141f3e7175a7156899c11f8308d203e854",
+        "source_commits": [
+          "112ba7141f3e7175a7156899c11f8308d203e854"
+        ],
+        "files": 3,
+        "implemented": [
+          "Canonical audio owner provides bounded opaque transport revision keyed by collection, mode, exact navigation inventory, shuffle state, generation and playback flags.",
+          "Native mini rejects stale music actions after same-track collection/mode/archive/restart changes; disables unsafe music actions for older bundle while retaining timer.",
+          "No second audio engine; no inventory or IDs in transport revision; seek and language changes do not invalidate same transport."
+        ],
+        "direct_v8": {
+          "before_passed": 1,
+          "after_passed": 7,
+          "total": 7,
+          "actual_production_audio_and_native_guard": true
+        },
+        "ci": {
+          "observed": 14,
+          "passed": 0,
+          "failed": 0,
+          "pending": 13,
+          "other_completed": 1
+        },
+        "source_run": 48661529748,
+        "mini_matrix_run": 48661529872,
+        "installed_gate": "skipped on independent branch; final exact integrated installer required."
+      }
+    ],
+    "source_commits": [
+      "6858faeab6bedc525cf8c01d22c33971154637a2",
+      "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
+      "112ba7141f3e7175a7156899c11f8308d203e854"
+    ],
     "new_release_published": false,
     "owner_acceptance": false,
     "private_data_used": false,
     "remaining": [
-      "Exact integrated C# build, actual portable-process tests, Settings browser regression and native installed upgrade/visual evidence; no old SHA proof transferred.",
-      "Actual GUI launch health after process start is not yet an automatic rollback criterion; prior executable and transaction files retained.",
-      "Local automatic replacement requires official current checksum verification; separate manually verified portable remains possible.",
-      "No merge into main or distribution publication until required exact gates pass; real cleaner/provider acceptance separate; Android suspended."
+      "Complete #271 exact installed, Spanish/roundtrip and palette gates; actual previous acknowledgment blocker not yet resolved by installed evidence.",
+      "Run #272 real synthetic Windows process, .NET build and source gate; exact installed app startup proof must be validated on integrated source before promotion.",
+      "Run #273 exact source and Windows mini matrix; integrate independent change without overwriting #271 or #272; final installed gate must run on converged SHA.",
+      "Real cleaner/provider and human acceptance remain separate. No Android development or public release."
     ]
   },
-  "note": "53% (8/15) unchanged. Root updater and Settings fixes implemented; direct V8 evidence is not Windows runtime acceptance. No release.",
+  "note": "53% (8/15) unchanged: distinct source implementations and direct JS regression evidence, not integrated or released.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "integrated_verified_update_exact_ci_pending",
+    "status": "exact_base_ci_and_independent_windows_continuations",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/271",
       "https://github.com/michels-lab/michel-s-life/pull/268",
-      "https://github.com/michels-lab/michel-s-life/pull/266"
+      "https://github.com/michels-lab/michel-s-life/pull/266",
+      "https://github.com/michels-lab/michel-s-life/pull/272",
+      "https://github.com/michels-lab/michel-s-life/pull/273"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/265",
     "runtime_issue_state": "open",
@@ -150,8 +179,22 @@
     "owner_acceptance": "pending",
     "milestones_verified": 8,
     "total_milestones": 15,
-    "head": "383545826d0464cc0ad788b0225086a720193584",
-    "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5"
+    "head": "deb00df718c60978074787b96947f52a68026115",
+    "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
+    "continuations": [
+      {
+        "pr": 272,
+        "base": "deb00df718c60978074787b96947f52a68026115",
+        "head": "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
+        "branch": "granada/windows-update-startup-proof-20261210"
+      },
+      {
+        "pr": 273,
+        "base": "42ab56418dcbd36d7049baccb737250a46f6abb8",
+        "head": "112ba7141f3e7175a7156899c11f8308d203e854",
+        "branch": "granada/windows-focus-transport-authority-20261210"
+      }
+    ]
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
@@ -244,7 +287,7 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Review exact #271 integrated CI, portable process rollback and installed upgrade; resolve any native/dialog failure, then reconcile source PR ancestry and release gate.",
+  "next_audit": "Read exact #271 CI; use fixed live snapshot category and actual selected file path receipt to distinguish remaining native causes. Resolve all actual failures before integration/publication.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "head": "86901427eb25e6d0ca03842f4a8661f9947ac823",
@@ -6442,6 +6485,78 @@
       "If dialog absent, distinguish product RPC failure from modal discovery with bounded diagnostics.",
       "Check #266 ancestry after #268 merge; reconcile distribution intent and all release gates.",
       "Real cleaner and live provider acceptance separate; Android suspended."
+    ]
+  },
+  "previous_granada_before_recovery_activation_fence_20261210": {
+    "date": "2026-12-10",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "source_pr": 271,
+    "head": "383545826d0464cc0ad788b0225086a720193584",
+    "recovery_pr": 268,
+    "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
+    "source_commits": [
+      "64770601bd09880e2835cf095891aa30dd4c57d7",
+      "d30c8713c9892afaa0c99df94387cd8c94707b6f",
+      "3e31d998c19ab6e265e7396c76b95706840d130a",
+      "7d11a3b15ef9b87b30298cdf2dbff1727048b742",
+      "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
+      "383545826d0464cc0ad788b0225086a720193584"
+    ],
+    "implemented": [
+      "Replace legacy shell/copy updater with verified bounded streaming and unique native transactions; portable atomic replacement retains previous executable",
+      "Parent PID/start-time/path, helper readiness and explicit commit after fresh account-bound durable snapshot, real app exit",
+      "Rollback on launch failure; verified offline file matches official digest; Setup route preserved",
+      "Synthetic Windows parent/helper runtime cases: success, uncommitted cancellation, tamper, launch failure and rollback",
+      "Single Settings navigation authority, remove stale captured-key callbacks and legacy coordinate interception, bind preview undo to live picker identity",
+      "Draft branch convergence preserving recovery/Journaling changes and enable exact installed gate"
+    ],
+    "direct_v8": {
+      "old_stale_pane": "google",
+      "new_pane": "general",
+      "old_queued_callbacks": 12,
+      "new_queued_callbacks": 0,
+      "old_unrelated_coordinate_route": "story",
+      "new_unrelated_coordinate_route": "",
+      "old_preview_dismissed": false,
+      "new_preview_dismissed": true,
+      "old_recreated_picker_undo": "#eaeaea",
+      "new_recreated_picker_undo": "#a1c5dd"
+    },
+    "previous_settings_failure": {
+      "run": 48630662376,
+      "job": 149456744023,
+      "error": "Preview trapped navigation or remained attached to hidden picker"
+    },
+    "ci": {
+      "observed": 19,
+      "passed": 0,
+      "failed": 0,
+      "pending": 19,
+      "other_completed": 0
+    },
+    "recovery_ci": {
+      "observed": 16,
+      "passed": 1,
+      "failed": 0,
+      "pending": 15,
+      "other_completed": 0
+    },
+    "installed_run": 48636223795,
+    "update_runtime_run": 48636223712,
+    "source_run": 48636223571,
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "private_data_used": false,
+    "remaining": [
+      "Exact integrated C# build, actual portable-process tests, Settings browser regression and native installed upgrade/visual evidence; no old SHA proof transferred.",
+      "Actual GUI launch health after process start is not yet an automatic rollback criterion; prior executable and transaction files retained.",
+      "Local automatic replacement requires official current checksum verification; separate manually verified portable remains possible.",
+      "No merge into main or distribution publication until required exact gates pass; real cleaner/provider acceptance separate; Android suspended."
     ]
   }
 }

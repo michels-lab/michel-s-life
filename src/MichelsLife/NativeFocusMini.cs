@@ -34,7 +34,9 @@ internal sealed class NativeFocusMini : IDisposable
           if(!s||!['ready','running','paused'].includes(s.status))return null;
           const ms=Number(api.remaining(s)),total=Number(s.phaseTotalMs);
           if(!Number.isFinite(ms)||!Number.isFinite(total)||ms<0||ms>10800000||total<1000||total>10800000)return null;
-          const audio=window.MichelsLifeFocusAudio,id=audio?.sceneId?.(),playback=audio?.ambientPlayback?.();
+          const audio=window.MichelsLifeFocusAudio,id=audio?.sceneId?.(),transport=audio?.transportState?.();
+          const musicReady=!!transport&&typeof transport.stamp==='string'&&/^[1-9][0-9]{0,15}$/.test(transport.stamp)&&
+            ['playing','available','canNavigate','loading'].every(k=>typeof transport[k]==='boolean');
           const track=audio?.sceneOptions?.().find(x=>x.id===id)?.label||'';
           // Use only engine phase coordinates and audio control state, not
           // mission names, user IDs or a second timer/clock.
@@ -49,10 +51,10 @@ internal sealed class NativeFocusMini : IDisposable
           }
           if(typeof scope.nonce!=='string'||!/^[0-9a-f-]{36}$/i.test(scope.nonce))return null;
           const phaseStamp=JSON.stringify([scope.nonce,s.status,s.mode,s.phaseTotalMs,s.deadlineAt,s.remainingMs]);
-          const musicStamp=JSON.stringify([id||'',!!playback&&!playback.paused,!!audio?.canNavigateAmbient?.()]);
+          const musicStamp=musicReady?transport.stamp:'unavailable';
           return {phaseStamp,musicStamp,status:s.status,mode:s.mode==='break'?'break':'work',
-            track:String(track).slice(0,160),musicPlaying:!!playback&&!playback.paused,
-            musicAvailable:!!id,canNavigate:!!audio?.canNavigateAmbient?.(),
+            track:String(track).slice(0,160),musicPlaying:musicReady&&transport.playing,
+            musicAvailable:musicReady&&transport.available,canNavigate:musicReady&&transport.canNavigate,
             seconds:Math.ceil(ms/1000),total:Math.ceil(total/1000),
             spanish:window.MichelsLifeI18n?.language==='es'};
         }catch(_){return null}})()
@@ -80,7 +82,7 @@ internal sealed class NativeFocusMini : IDisposable
     internal const string CommandGuardScript = """
         (()=>{const live=(__READ__);
           if(!live||!['running','paused'].includes(live.status)||
-             live.phaseStamp!==__PHASE__||(__MUSIC__!==null&&live.musicStamp!==__MUSIC__))return false;
+             live.phaseStamp!==__PHASE__||(__MUSIC__!==null&&(live.musicStamp==='unavailable'||live.musicStamp!==__MUSIC__)))return false;
           return (__ACTION__);
         })()
         """;
