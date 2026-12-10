@@ -13923,6 +13923,7 @@ body.v255-render-lock #tab-missions{
     };
   }
   function applyTheme(pal){
+    if(window.ColorThemeV30184?.apply){window.ColorThemeV30184.apply();return;}
     if(!pal) return;
     const map={
       bg:'--bg', panel:'--panel', card:'--card',
@@ -13936,6 +13937,7 @@ body.v255-render-lock #tab-missions{
     settings().v264Palette={...pal};
   }
   function saveThemeFromInputs(){
+    if(window.ColorThemeV30184?.current)return; // canonical input handlers persist explicit edits
     const ids={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold'};
     const old=themeFromState()||{};
     const pal={...old};
@@ -15403,6 +15405,12 @@ body.ml-theme-ui .v309-search-muted{
   }
 
   function applyVisual(t,saveIt){
+    const owner=window.ColorThemeV30184;
+    if(owner?.current&&owner?.apply){
+      // This legacy renderer also owns search/sky plumbing; retain it, but
+      // never repaint an older palette after the canonical owner is installed.
+      owner.apply();syncInputs(theme(owner.current()));ensureSky();return;
+    }
     // The legacy v3090 controller is kept for Desktop compatibility. On
     // Android, v3130 owns the palette. Never reapply v3090's historical pink
     // defaults on a generic render or onboarding Continue event: the legacy
@@ -15440,6 +15448,7 @@ body.ml-theme-ui .v309-search-muted{
 
   document.addEventListener('input',ev=>{
     if(COLOR_INPUTS.includes(ev.target?.id)){
+      if(window.ColorThemeV30184?.current)return;
       applyVisual(themeFromInputs(),false);
       return;
     }
@@ -15451,6 +15460,7 @@ body.ml-theme-ui .v309-search-muted{
 
   document.addEventListener('change',ev=>{
     if(COLOR_INPUTS.includes(ev.target?.id)){
+      if(window.ColorThemeV30184?.current)return;
       applyVisual(themeFromInputs(),true);
       return;
     }
@@ -16082,9 +16092,11 @@ body.ml-theme-ui [data-tab-panel="contracts"] .v216-contract-card{
   }
 
   function apply(t,key,saveIt){
-    t=theme(t||currentTheme());
+    const owner=window.ColorThemeV30184;
+    const passive=!!(owner?.current&&owner?.apply&&!saveIt);
+    t=theme(passive?owner.current():(t||currentTheme()));
     document.body?.classList.add('ml-theme-ui');
-    setVars(t);
+    if(passive)owner.apply();else setVars(t);
     ensurePresetButtons();
     syncInputs(t);
     syncActive(t);
@@ -19678,6 +19690,9 @@ body.ml-theme-ui .v3048-help{
     });
   }
   function applyCurrent(){
+    // A render, language switch or navigation is not a preset selection.
+    // The canonical owner already applied the saved palette, including custom edits.
+    if(window.ColorThemeV30184?.current){markActive();return;}
     const key=currentPreset();
     if(SMART[key]){
       const old=readTheme();
@@ -29372,9 +29387,10 @@ function validHex(v,fb){v=String(v||'').trim();return /^#[0-9a-f]{6}$/i.test(v)?
 function readJson(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}}
 function currentPalette(){const s=S(),raw=readJson(COLOR_KEY)||readJson('michelsLife.theme.v343')||readJson('michelsLifeTheme.v3000')||readJson('michelsLifePalette.v264')||s.v3000Theme||s.v133Theme||{};return {bg:validHex(raw.bg,'#070914'),panel:validHex(raw.panel||raw.shell,'#11182b'),card:validHex(raw.card,'#10172a'),control:validHex(raw.control||raw.bg,'#070914'),accent:validHex(raw.accent,'#75e4ff'),accent2:validHex(raw.accent2,'#a779ff'),gold:validHex(raw.gold,'#ffd166'),text:validHex(raw.text,'#eef4ff'),muted:validHex(raw.muted,'#9aa8c6')}}
 function rgb(hex){const n=parseInt(hex.slice(1),16);return `${(n>>16)&255},${(n>>8)&255},${n&255}`}
-function applyPalette(p=currentPalette()){const vars={'--bg':p.bg,'--panel':p.panel,'--card':p.card,'--accent':p.accent,'--accent2':p.accent2,'--gold':p.gold,'--text':p.text,'--muted':p.muted,'--ui-bg':p.bg,'--ui-panel':p.panel,'--ui-card':p.card,'--ui-control':p.control,'--ui-accent':p.accent,'--ui-accent2':p.accent2,'--ui-gold':p.gold,'--theme-bg':p.bg,'--theme-panel':p.panel,'--theme-card':p.card,'--theme-accent':p.accent,'--theme-accent2':p.accent2,'--theme-gold':p.gold,'--ml-bg':p.bg,'--ml-panel':p.panel,'--ml-card':p.card,'--ml-accent':p.accent,'--ml-accent-2':p.accent2,'--ml-gold':p.gold,'--ui-bg-rgb':rgb(p.bg),'--ui-panel-rgb':rgb(p.panel),'--ui-card-rgb':rgb(p.card),'--ui-control-rgb':rgb(p.control),'--ui-accent-rgb':rgb(p.accent),'--ui-accent2-rgb':rgb(p.accent2),'--ui-gold-rgb':rgb(p.gold)};[document.documentElement,document.body].filter(Boolean).forEach(el=>Object.entries(vars).forEach(([k,v])=>el.style.setProperty(k,v,'important')));return p}
+function applyPalette(p=currentPalette()){const vars={'--bg':p.bg,'--panel':p.panel,'--card':p.card,'--accent':p.accent,'--accent2':p.accent2,'--gold':p.gold,'--text':p.text,'--muted':p.muted,'--ui-text':p.text,'--ui-muted':p.muted,'--ui-bg':p.bg,'--ui-panel':p.panel,'--ui-card':p.card,'--ui-control':p.control,'--ui-accent':p.accent,'--ui-accent2':p.accent2,'--ui-gold':p.gold,'--theme-bg':p.bg,'--theme-panel':p.panel,'--theme-card':p.card,'--theme-accent':p.accent,'--theme-accent2':p.accent2,'--theme-gold':p.gold,'--ml-bg':p.bg,'--ml-panel':p.panel,'--ml-card':p.card,'--ml-accent':p.accent,'--ml-accent-2':p.accent2,'--ml-gold':p.gold,'--ui-bg-rgb':rgb(p.bg),'--ui-panel-rgb':rgb(p.panel),'--ui-card-rgb':rgb(p.card),'--ui-control-rgb':rgb(p.control),'--ui-accent-rgb':rgb(p.accent),'--ui-accent2-rgb':rgb(p.accent2),'--ui-gold-rgb':rgb(p.gold)};[document.documentElement,document.body].filter(Boolean).forEach(el=>Object.entries(vars).forEach(([k,v])=>{if(el.style.getPropertyValue(k).trim()!==v||el.style.getPropertyPriority(k)!=='important')el.style.setProperty(k,v,'important')}));return p}
 function persistPalette(p,preset){p={...currentPalette(),...p};const s=S();s.v133Theme={bg:p.bg,panel:p.panel,card:p.card,accent:p.accent,accent2:p.accent2,gold:p.gold,text:p.text,muted:p.muted};s.v264Palette={...p};s.v3000Theme={...p,shell:p.panel};s.v2910Theme={...p,shell:p.panel};if(preset!==undefined){if(preset)s.themePreset=preset;else delete s.themePreset;}for(const k of [COLOR_KEY,'michelsLife.theme.v343','michelsLifeTheme.v3000','michelsLifePalette.v264'])try{localStorage.setItem(k,JSON.stringify(p))}catch(_){}if(preset!==undefined){for(const k of ['michelsLife.themePreset.v343','michelsLife.themePreset.v342','michelsLifeThemePreset.v341'])try{preset?localStorage.setItem(k,preset):localStorage.removeItem(k)}catch(_){}}saveSafe();applyPalette(p);return p}
 function paletteFromInputs(){const p=currentPalette(),map={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold',v30168MainText:'text',v30168SecondaryText:'muted'};for(const [id,k] of Object.entries(map)){const el=document.getElementById(id);if(el?.value)p[k]=validHex(el.value,p[k])}p.control=p.bg;return p}
+function persistPaletteField(el){const key={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold',v30168MainText:'text',v30168SecondaryText:'muted'}[el?.id];if(!key)return false;const color=validHex(el.value,null);if(!color)return false;const p={[key]:color};if(key==='bg')p.control=color;persistPalette(p,'');return true}
 function captureComputedPalette(preset){const cs=getComputedStyle(document.documentElement),old=currentPalette(),get=(n,fb)=>validHex(cs.getPropertyValue(n).trim(),fb);persistPalette({bg:get('--ui-bg',old.bg),panel:get('--ui-panel',old.panel),card:get('--ui-card',old.card),control:get('--ui-control',old.control),accent:get('--ui-accent',old.accent),accent2:get('--ui-accent2',old.accent2),gold:get('--ui-gold',old.gold),text:get('--text',old.text),muted:get('--muted',old.muted)},preset)}
 
 function activeChapter(){try{return window.FocusStoryV30162?.activeChapter?.()||null}catch(_){return null}}
@@ -29518,14 +29534,15 @@ document.addEventListener('click',e=>{
  const jn=e.target.closest?.('[data-mlv184-journal-nav]');if(jn){e.preventDefault();e.stopPropagation();flushJournalNow();const a=jn.dataset.mlv184JournalNav,k=journalDate();setJournalDate(a==='today'?todayKey():addDate(k,a==='prev'?-1:1));mountJournal(true);return}
  const th=e.target.closest?.('[data-mlv184-theme]');if(th){e.preventDefault();e.stopPropagation();setTheme(th.dataset.mlv184Theme);return}
  const ch=e.target.closest?.('[data-mlv184-chapter]');if(ch){e.preventDefault();e.stopPropagation();setChapter(ch.dataset.mlv184Chapter);return}
+ const saveColors=e.target.closest?.('[data-action="v133-save-theme"]');if(saveColors){persistPalette(paletteFromInputs(),'');return}
  const preset=e.target.closest?.('[data-action="v133-preset"]');if(preset){const key=String(preset.dataset.key||'').toLowerCase();setTimeout(()=>captureComputedPalette(key),120);setTimeout(()=>applyPalette(),280);return}
  if(e.target.closest?.('[data-tab],[data-v30171-setting],[data-v3093-open],[data-v30171-day]'))setTimeout(()=>{applyPalette();applyBackground(false);renderSettingsOwned();applyChapter(false);applyTransparency(transparency());decorateCalendar();enhanceSidebar()},80)
 },true);
 
 document.addEventListener('pointerover',e=>{const b=e.target.closest?.('.mlv184-theme-card,.mlv184-chapter-card');if(b)b.querySelector('.mlv184-preview-art')?.classList.add('mlv184-preview-hover')},true);
 document.addEventListener('pointerout',e=>{const b=e.target.closest?.('.mlv184-theme-card,.mlv184-chapter-card');if(b&&!b.contains(e.relatedTarget))b.querySelector('.mlv184-preview-art')?.classList.remove('mlv184-preview-hover')},true);
-document.addEventListener('input',e=>{if(e.target?.id==='mlv184JournalTitle'||e.target?.id==='mlv184JournalBody'){scheduleJournalSave();return}const k=e.target?.dataset?.mlv184Tr;if(k){const v=transparency();v.enabled=true;v[k]=Number(e.target.value);const t=document.getElementById('v3060TransparencyEnabled');if(t)t.checked=true;setTransparency(v);return}if(/^v133(Bg|Panel|Card|Accent|Accent2|Gold)$/.test(e.target?.id||'')||['v30168MainText','v30168SecondaryText'].includes(e.target?.id)){persistPalette(paletteFromInputs(),'');return}},true);
-document.addEventListener('change',e=>{if(e.target?.id==='v3060TransparencyEnabled'){const v=transparency();v.enabled=!!e.target.checked;setTransparency(v);return}if(e.target?.id==='setStage'){bgSig='';chapterSig='';applyBackground(true);applyChapter(true)}if(/^v133(Bg|Panel|Card|Accent|Accent2|Gold)$/.test(e.target?.id||'')||['v30168MainText','v30168SecondaryText'].includes(e.target?.id)){persistPalette(paletteFromInputs(),'')}},true);
+document.addEventListener('input',e=>{if(e.target?.id==='mlv184JournalTitle'||e.target?.id==='mlv184JournalBody'){scheduleJournalSave();return}const k=e.target?.dataset?.mlv184Tr;if(k){const v=transparency();v.enabled=true;v[k]=Number(e.target.value);const t=document.getElementById('v3060TransparencyEnabled');if(t)t.checked=true;setTransparency(v);return}if(persistPaletteField(e.target))return},true);
+document.addEventListener('change',e=>{if(e.target?.id==='v3060TransparencyEnabled'){const v=transparency();v.enabled=!!e.target.checked;setTransparency(v);return}if(e.target?.id==='setStage'){bgSig='';chapterSig='';applyBackground(true);applyChapter(true)}persistPaletteField(e.target)},true);
 
 let mq=0;const mo=new MutationObserver(records=>{if(activeTabId()==='journal')return;let relevant=false;for(const r of records){if(r.target?.closest?.('#main')||r.target?.id==='main'){relevant=true;break}}if(!relevant)return;clearTimeout(mq);mq=setTimeout(()=>{applyPalette();applyBackground(false);enhanceSidebar();renderSettingsOwned();applyChapter(false);applyTransparency(transparency());decorateCalendar()},90)});try{mo.observe(document.body,{childList:true,subtree:true})}catch(_){}
 
