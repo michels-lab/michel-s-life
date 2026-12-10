@@ -31381,10 +31381,20 @@ async function signOutLocal(){
  scheduleMount();setTimeout(()=>location.reload(),80);
 }
 async function signOut(){
- const s=await ensureSession().catch(()=>null);
- if(s)assertOwnedBoard(s);
- try{if(s?.access_token)await request('/auth/v1/logout',{method:'POST',access:s.access_token})}catch(_){}
- if(s)assertOwnedBoard(s); // A's delayed logout must not wipe B's session.
+ const requested=String(session()?.user?.id||''),owner=boardOwner();
+ if(!requested&&!owner)return;
+ if(!requested||requested!==owner)throw new Error('Local account identity is inconsistent; sign-out cancelled to preserve progress.');
+ // Refresh may await the provider while another account signs in. Never
+ // convert its rejection into permission to sign out whatever is now live.
+ const s=await ensureSession();
+ if(!s){
+  if(boardOwner()||session())throw new Error('Authenticated account changed during sync. Local state was not modified; sign in again before retrying.');
+  return; // ensureSession already completed local sign-out.
+ }
+ if(String(s.user?.id||'')!==requested)throw new Error('Authenticated account changed during sync. Local state was not modified; sign in again before retrying.');
+ assertOwnedBoard(s);
+ try{if(s.access_token)await request('/auth/v1/logout',{method:'POST',access:s.access_token})}catch(_){}
+ assertOwnedBoard(s); // A's delayed logout must not wipe B's session.
  await signOutLocal()
 }
 async function remoteState(s){
