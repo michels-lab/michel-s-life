@@ -461,6 +461,14 @@ try{
  DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,validMerge);
  Check(true,"merge keeps conflicting existing ID unchanged and appends missing disabled alarm");
   Check(DeviceAlarmRecoveryStore.CountMissing(before,selectedAlarm)==1,"merge preflight counts only new identities");
+  string legacyAlarm=Alarm("legacy").Replace("\"repeat\":\"daily\"","\"repeat\":\"weekly\"")
+      .Replace("\"days\":[]","\"days\":[6,1]").Replace("\"label\":\"Synthetic alarm\"","\"label\":null").Replace("\"date\":\"\"","\"date\":null");
+  string canonicalLegacy=Alarm("legacy",false).Replace("\"repeat\":\"daily\"","\"repeat\":\"weekly\"")
+      .Replace("\"days\":[]","\"days\":[1,6]").Replace("\"label\":\"Synthetic alarm\"","\"label\":\"\"");
+  DeviceAlarmRecoveryStore.ValidateMerge(before,legacyAlarm,Union(before,canonicalLegacy));
+  Check(true,"legacy weekday order and optional null strings normalize only for recovered disabled rows");
+  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,legacyAlarm,Union(before,canonicalLegacy.Replace("\"days\":[1,6]","\"days\":[1,5]")))),"preflight rejects changed weekday");
+  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,legacyAlarm,Union(before,canonicalLegacy.Replace("\"enabled\":false","\"enabled\":true")))),"preflight rejects rearmed recovered row");
   string many="["+string.Join(",",Enumerable.Range(0,80).Select(i=>Alarm("capacity-"+i)[1..^1]))+"]";
   Check(DeviceAlarmRecoveryStore.CountMissing(many,Alarm("capacity-0"))==0,"full schedule permits duplicate no-op");
   await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.CountMissing(many,Alarm("new"))),"over-capacity union rejected before mutation");

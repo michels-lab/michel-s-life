@@ -587,7 +587,15 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||doc.RootElement.ValueKind!=JsonValueKind.Object)return false;
             string? current=doc.RootElement.GetProperty("snapshot").GetString();
             if(current is null)throw new InvalidDataException("Current schedule unavailable");
-            DeviceAlarmRecoveryStore.CountMissing(current,selected);
+            int missing=DeviceAlarmRecoveryStore.CountMissing(current,selected);
+            string previewRaw=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.previewWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+")");
+            using var preview=JsonDocument.Parse(previewRaw);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                preview.RootElement.ValueKind!=JsonValueKind.Object||!preview.RootElement.GetProperty("ok").GetBoolean()||
+                preview.RootElement.GetProperty("added").GetInt32()!=missing)return false;
+            string planned=preview.RootElement.GetProperty("snapshot").GetString()??throw new InvalidDataException("Alarm merge preview missing");
+            // Validate the actual normalized union before any archival or live write.
+            DeviceAlarmRecoveryStore.ValidateMerge(current,selected,planned);
             if(await _alarms.CanSkipUnchangedMergeAsync(current,selected))
             {
                 // No state or generations are changed. Recheck the exact live
@@ -602,12 +610,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             await _alarms.PreserveAsync(current);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
-            string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+")");
+            string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+","+JsonSerializer.Serialize(planned)+")");
             using var merged=JsonDocument.Parse(result);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
                 merged.RootElement.ValueKind!=JsonValueKind.Object||!merged.RootElement.GetProperty("ok").GetBoolean())
                 return false;
             string snapshot=merged.RootElement.GetProperty("snapshot").GetString()??throw new InvalidDataException("Alarm merge snapshot missing");
+            if(snapshot!=planned)return false;
             DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot);
             // Confirm the persisted browser schedule, not just the merge return.
             string verifyRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);

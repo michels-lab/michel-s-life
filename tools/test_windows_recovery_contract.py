@@ -323,5 +323,9 @@ class RecoveryContract(unittest.TestCase):
   merge=host.split('internal async Task<bool> MergeAlarmSnapshotAsync',1)[1].split('private async Task<bool> IsCurrentScopeAsync',1)[0]
   self.assertLess(merge.index('DeviceAlarmRecoveryStore.CountMissing(current,selected)'),merge.index('_alarms.PreserveAsync(current)'))
   self.assertLess(merge.index('_alarms.CanSkipUnchangedMergeAsync(current,selected)'),merge.index('_alarms.PreserveAsync(current)'))
+  self.assertLess(merge.index('previewWindowsRecovery'),merge.index('_alarms.PreserveAsync(current)'))
+  self.assertLess(merge.index('DeviceAlarmRecoveryStore.ValidateMerge(current,selected,planned)'),merge.index('_alarms.PreserveAsync(current)'))
+  self.assertIn('JsonSerializer.Serialize(planned)',merge)
+  self.assertIn('if(snapshot!=planned)return false',merge)
   self.assertIn('OverwritePrompt=false,CheckPathExists=true,AddExtension=false,RestoreDirectory=true',audio)
 if __name__=='__main__':unittest.main()

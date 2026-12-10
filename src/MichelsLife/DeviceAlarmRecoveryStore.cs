@@ -279,10 +279,18 @@ internal sealed class DeviceAlarmRecoveryStore
             var expected=recovered?additions[i-existing.Length]:existing[i];
             var record=actual[i];
             foreach(string field in new[]{"id","label","time","repeat","date","sound"})
-                if(record.GetProperty(field).GetString()!=expected.GetProperty(field).GetString())
+            {
+                string? value=expected.GetProperty(field).GetString();
+                // Legacy envelopes accepted nullable optional strings; the
+                // canonical web model represents them as empty.
+                if(recovered&&(field is "label" or "date"))value??="";
+                if(record.GetProperty(field).GetString()!=value)
                     throw new InvalidDataException("Alarm merge changed record");
+            }
+            IEnumerable<int> expectedDays=expected.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32());
+            if(recovered)expectedDays=expectedDays.OrderBy(x=>x);
             if(record.GetProperty("dueAt").GetInt64()!=expected.GetProperty("dueAt").GetInt64()||
-                !record.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32()).SequenceEqual(expected.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32()))||
+                !record.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32()).SequenceEqual(expectedDays)||
                 record.GetProperty("enabled").GetBoolean()!=(!recovered&&expected.GetProperty("enabled").GetBoolean()))
                 throw new InvalidDataException("Alarm merge changed schedule");
         }

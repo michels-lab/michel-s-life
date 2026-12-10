@@ -406,10 +406,17 @@ test('native local alarm recovery merges missing alarms disabled, retains active
  const snapshot=ui.recoverySnapshot(),existing=JSON.parse(snapshot)[0],incoming=[{...existing,label:'Do not replace'},{...existing,id:'restore-only',enabled:true}];
  assert.equal(ui.mergeWindowsRecovery(incoming,'[]').ok,false);assert.equal(ui.records().length,1);
  assert.equal(ui.mergeWindowsRecovery([...incoming,{...incoming[1]}],snapshot).ok,false);
- const merged=ui.mergeWindowsRecovery(incoming,snapshot);assert.equal(merged.ok,true);assert.equal(merged.added,1);
+ const preview=ui.previewWindowsRecovery(incoming,snapshot);
+  assert.equal(preview.ok,true);assert.equal(preview.added,1);
+  assert.equal(ui.recoverySnapshot(),snapshot);assert.equal(ui.records().length,1);
+  assert.equal(ui.mergeWindowsRecovery(incoming,snapshot,'[]').ok,false);
+  assert.equal(ui.recoverySnapshot(),snapshot);
+  const merged=ui.mergeWindowsRecovery(incoming,snapshot,preview.snapshot);assert.equal(merged.ok,true);assert.equal(merged.added,1);
+  assert.equal(merged.snapshot,preview.snapshot);
  const rows=JSON.parse(merged.snapshot);assert.equal(rows[0].label,existing.label);assert.equal(rows[0].enabled,true);assert.equal(rows[1].enabled,false);
  assert.equal(ui.next(rows[1],Date.now()),0);assert.equal(ui.mergeWindowsRecovery(incoming,merged.snapshot).added,0);
  assert.equal(typeof runtime().mergeWindowsRecovery,'undefined');
+  assert.equal(typeof runtime().previewWindowsRecovery,'undefined');
 });
 
 // Exercise the actual changed import controller on Windows without changing
@@ -482,3 +489,23 @@ test('archive import promotes the exact generation without uploading its bytes a
  assert.equal(await context.window.runImport({...file,name:'different.wav'},archive),false);
  assert.equal(promotions,2);
 });
+
+ test('native alarm preview is pure, normalizes legacy optional fields and weekdays, and fences commit',()=>{
+  const saved=new Map(),window={chrome:{webview:{}}},document={readyState:'loading',documentElement:{dataset:{}},addEventListener(){}};
+  let writes=0,hints=0;window.__MLVRequestNativeCheckpoint=()=>hints++;
+  const localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>{writes++;saved.set(k,String(v));},removeItem:k=>saved.delete(k)};
+  vm.runInNewContext(alarms,{window,document,localStorage,location:{origin:'https://michelslife.local'},console},{timeout:1000});
+  const ui=window.MichelsLifeAlarms;
+  const legacy={id:'weekly-legacy',label:null,time:'09:00',repeat:'weekly',date:null,days:[6,1],sound:'gentle',dueAt:0,enabled:true};
+  const preview=ui.previewWindowsRecovery([legacy],'[]');
+  assert.equal(preview.ok,true);assert.equal(writes,0);assert.equal(hints,0);
+  const row=JSON.parse(preview.snapshot)[0];
+  assert.deepEqual(row.days,[1,6]);assert.equal(row.label,'');assert.equal(row.date,'');assert.equal(row.enabled,false);
+  assert.equal(ui.previewWindowsRecovery([{...legacy,sound:'unavailable'}],'[]').ok,false);
+  assert.equal(ui.mergeWindowsRecovery([legacy],'[]','[]').ok,false);assert.equal(writes,0);
+  assert.equal(ui.quickAlarm(60),true);const current=ui.recoverySnapshot();const beforeWrites=writes;
+  assert.equal(ui.mergeWindowsRecovery([legacy],'[]',preview.snapshot).ok,false);assert.equal(writes,beforeWrites);
+  const fresh=ui.previewWindowsRecovery([legacy],current);
+  assert.equal(ui.mergeWindowsRecovery([legacy],current,fresh.snapshot).snapshot,fresh.snapshot);
+  assert.equal(writes,beforeWrites+1);assert.equal(hints,2);
+ });
