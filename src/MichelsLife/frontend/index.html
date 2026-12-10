@@ -29780,7 +29780,7 @@ async function applyCloudRestore(res){
    incoming=backup.state&&typeof backup.state==='object'?backup.state:null;
  if(!ls&&!incoming)throw new Error('Cloud save is not restorable.');
  runtime.restoring=true;clearTimeout(cloudSaveTimer);
- const previous=mlvSharedStorageSnapshot();
+ const previous=mlvSharedStorageSnapshot(),previousState=JSON.parse(JSON.stringify(state));
  // The Drive response is asynchronous. Never roll back an A restore over B's
  // board if the authenticated account changes while native ACK is pending.
  const identity=()=>({
@@ -29798,31 +29798,61 @@ async function applyCloudRestore(res){
    localStorage.setItem('michelsLife.restoreReview.v1',JSON.stringify({version:1,
      ownerId:originalIdentity.owner,
      source:'google-drive-download',createdAt:new Date().toISOString()}));
-   mlvRestoreSharedStorageKeys(ls||{},{incomingState:incoming,
+   // Adopt the restored live board in the same turn as the storage write.
+   // Otherwise a renderer's delayed save may write the previous board back.
+   const rawBoard=incoming??(typeof ls?.vida_rpg_personal_progress_v2==='string'?JSON.parse(ls.vida_rpg_personal_progress_v2):null);
+   if(rawBoard!==null&&(!rawBoard||!Array.isArray(rawBoard.missions)))throw new Error('Drive backup board is invalid.');
+   const nextState=rawBoard===null?null:migrate(JSON.parse(JSON.stringify(rawBoard)));
+   mlvRestoreSharedStorageKeys(ls||{},{incomingState:nextState,
      replace:!!ls&&backup.cloudPayloadVersion===2});
-   const applied=JSON.stringify(mlvSharedStorageSnapshot());
+   if(nextState!==null)state=nextState;
+   const applied=JSON.stringify([mlvSharedStorageSnapshot(),state]);
    try{
      await bridge('cloudAccept',{hash:res.remoteHash||res.localHash||'',remoteModifiedAt:res.remoteModifiedAt||null});
    }catch(error){
      if(!sameIdentity())
        throw new Error('Account changed during Drive restore acknowledgement. New account data was preserved.');
-     if(JSON.stringify(mlvSharedStorageSnapshot())!==applied)
+     if(JSON.stringify([mlvSharedStorageSnapshot(),state])!==applied)
        throw new Error('Local progress changed during Drive restore acknowledgement. No unsafe rollback was performed.');
      // ACK failure with unchanged account/board: restore exactly the local
      // allowlisted data that existed before the Drive download.
      mlvRestoreSharedStorageKeys(previous,{replace:true,allowEmptyRollback:true});
+     state=previousState;
      throw error;
    }
    if(!sameIdentity())
      throw new Error('Account changed during Drive restore acknowledgement. Stale response ignored.');
-   if(JSON.stringify(mlvSharedStorageSnapshot())!==applied)
+   if(JSON.stringify([mlvSharedStorageSnapshot(),state])!==applied)
      throw new Error('Local progress changed during Drive restore acknowledgement. Stale reload cancelled.');
    // Keep review active; a Drive ACK is not owner consent to upload to Supabase.
    sessionStorage.setItem('mlv191CloudRestored','1');location.reload();
  }finally{runtime.restoring=false}
 }
+// Both Drive entrypoints capture the exact identity and board before the
+// native network request. A late response cannot replace a newer edit or account.
+function captureDriveRestoreBoundary(){
+ const identity=()=>JSON.stringify([localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'',
+   String(window.SupabaseSyncV30216?.session?.()?.user?.id||'')]);
+ const snapshot=()=>JSON.stringify([mlvSharedStorageSnapshot(),state]);
+ const owner=identity(),before=snapshot();
+ return ()=>{
+   if(identity()!==owner)throw new Error('Account changed while fetching Drive backup. No local data was changed.');
+   if(snapshot()!==before)throw new Error('Local progress changed while fetching Drive backup. Review and retry.');
+ };
+}
+async function restoreDriveHistory(fileId){
+ if(typeof fileId!=='string'||!fileId||runtime.cloudBusy||runtime.restoring)
+   throw new Error('Drive restore is busy or the selected backup is invalid.');
+ runtime.cloudBusy=true;
+ try{
+   const backupJson=captureCloudBackup(),assertFresh=captureDriveRestoreBoundary();
+   const res=await bridge('cloudRestoreBackup',{fileId,backupJson});
+   assertFresh();
+   await applyCloudRestore(res);
+ }finally{runtime.cloudBusy=false;mountGoogleSettings();}
+}
 function cloudActionLabel(a){return ({created:'Cloud save created',uploaded:'Uploaded',downloaded:'Restored from cloud',noop:'Up to date',conflict:'Conflict'})[a]||a||''}
-async function syncCloud(mode='auto',opts={}){if(localStorage.getItem('michelsLife.restoreReview.v1')&&!['upload','download'].includes(mode)){runtime.cloudError='Review the restored local backup before running Drive sync. Choose an explicit Upload or Download action.';mountGoogleSettings();return null;}if(mode==='auto'&&window.SupabaseSyncV30216?.runtime?.connected)return null;if(runtime.cloudBusy)return null;if(!runtime.connected){if(!opts.silent)toastSafe('Michel’s Life Cloud','Connect Google first.');return null}if(!runtime.cloudReady){runtime.cloudError='Reconnect Google once to grant Google Drive Cloud Sync permission.';mountGoogleSettings();if(!opts.silent)toastSafe('Michel’s Life Cloud',runtime.cloudError);return null}runtime.cloudBusy=true;runtime.cloudError='';mountGoogleSettings();try{const backupJson=captureCloudBackup();const res=await bridge('cloudSync',{backupJson,localChangedAt:runtime.lastDirtyAt,mode});runtime.cloudAction=cloudActionLabel(res?.action);runtime.cloudLastSync=new Date().toISOString();if(res?.conflict){runtime.cloudConflict=res;if(!opts.silent)toastSafe('Cloud conflict','Both this PC and Google Drive changed. Choose which copy to keep in Settings → Google.');mountGoogleSettings();return res}runtime.cloudConflict=null;if(res?.requiresRestore){await applyCloudRestore(res);return res}if(mode==='upload')localStorage.removeItem('michelsLife.restoreReview.v1');runtime.lastDirtyAt=null;if(!opts.silent)toastSafe('Michel’s Life Cloud',res?.message||runtime.cloudAction||'Synced.');return res}catch(err){runtime.cloudError=String(err?.message||err);if(!opts.silent)toastSafe('Michel’s Life Cloud',runtime.cloudError);return null}finally{runtime.cloudBusy=false;mountGoogleSettings()}}
+async function syncCloud(mode='auto',opts={}){if(localStorage.getItem('michelsLife.restoreReview.v1')&&!['upload','download'].includes(mode)){runtime.cloudError='Review the restored local backup before running Drive sync. Choose an explicit Upload or Download action.';mountGoogleSettings();return null;}if(mode==='auto'&&window.SupabaseSyncV30216?.runtime?.connected)return null;if(runtime.cloudBusy)return null;if(!runtime.connected){if(!opts.silent)toastSafe('Michel’s Life Cloud','Connect Google first.');return null}if(!runtime.cloudReady){runtime.cloudError='Reconnect Google once to grant Google Drive Cloud Sync permission.';mountGoogleSettings();if(!opts.silent)toastSafe('Michel’s Life Cloud',runtime.cloudError);return null}runtime.cloudBusy=true;runtime.cloudError='';mountGoogleSettings();try{const backupJson=captureCloudBackup(),assertFresh=captureDriveRestoreBoundary();const res=await bridge('cloudSync',{backupJson,localChangedAt:runtime.lastDirtyAt,mode});runtime.cloudAction=cloudActionLabel(res?.action);runtime.cloudLastSync=new Date().toISOString();if(res?.conflict){runtime.cloudConflict=res;if(!opts.silent)toastSafe('Cloud conflict','Both this PC and Google Drive changed. Choose which copy to keep in Settings → Google.');mountGoogleSettings();return res}runtime.cloudConflict=null;if(res?.requiresRestore){assertFresh();await applyCloudRestore(res);return res}if(mode==='upload')localStorage.removeItem('michelsLife.restoreReview.v1');runtime.lastDirtyAt=null;if(!opts.silent)toastSafe('Michel’s Life Cloud',res?.message||runtime.cloudAction||'Synced.');return res}catch(err){runtime.cloudError=String(err?.message||err);if(!opts.silent)toastSafe('Michel’s Life Cloud',runtime.cloudError);return null}finally{runtime.cloudBusy=false;mountGoogleSettings()}}
 function scheduleCloudSave(){if(window.SupabaseSyncV30216?.runtime?.connected)return;if(!runtime.cloudInitialDone||runtime.restoring||!settings().cloudAutoSync||!runtime.connected||!runtime.cloudReady)return;clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(()=>{cloudSaveTimer=null;syncCloud('auto',{silent:true})},30000)}
 function onLocalMutation(){if(window.__MICHELSLIFE_PLATFORM__==='android')calendarViewEvents();if(runtime.restoring||!runtime.cloudInitialDone)return;const at=new Date().toISOString();runtime.lastDirtyAt=at;bridge('cloudDirty',{changedAt:at}).catch(()=>{});scheduleCloudSave()}
 function installStorageWatch(){if(storageWatchInstalled)return;storageWatchInstalled=true;const proto=window.Storage&&Storage.prototype;if(!proto)return;for(const name of ['setItem','removeItem','clear']){const original=proto[name];if(typeof original!=='function'||original.__mlv191Cloud)continue;const wrapped=function(){const isLocal=this===localStorage;let changed=false,internal=false;if(isLocal){try{if(name==='setItem'){const k=String(arguments[0]),v=String(arguments[1]);internal=k.startsWith('michelsLife.internal.');changed=this.getItem(k)!==v}else if(name==='removeItem'){const k=String(arguments[0]);internal=k.startsWith('michelsLife.internal.');changed=this.getItem(k)!==null}else if(name==='clear'){changed=this.length>0}}catch(_){changed=true}}const out=original.apply(this,arguments);if(isLocal&&changed&&!internal)onLocalMutation();return out};wrapped.__mlv191Cloud=true;proto[name]=wrapped}}
@@ -29931,7 +29961,7 @@ document.addEventListener('click',e=>{
 const googleSettingsObserver=new MutationObserver(()=>{if(String(state?.activeTab||'')!=='settings')return;const pane=document.querySelector('[data-v30171-pane="google"]');if(pane?.classList.contains('active'))requestAnimationFrame(mountGoogleSettings);else if(googlePanePinned)requestAnimationFrame(forceGooglePaneOpen)});
 try{const main=document.getElementById('main');if(main)googleSettingsObserver.observe(main,{childList:true,subtree:true})}catch(_){}
 queueMicrotask(mountGoogleSettings);requestAnimationFrame(()=>mountGoogleSettings());const mlv216Idle=(fn,timeout=1400)=>{if(typeof requestIdleCallback==='function')requestIdleCallback(()=>fn(),{timeout});else setTimeout(fn,650)};mlv216Idle(()=>{mountGoogleSettings();decorateCalendar();refreshStatus({sync:true,cloud:true})},1400);
-window.GoogleCalendarV30190={version:BUILD,runtime,settings,status:()=>refreshStatus({sync:false,cloud:false}),sync:syncNow,cloudSync:syncCloud,decorateCalendar,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen,localMissions};window.GoogleCloudV30192={version:BUILD,runtime,sync:syncCloud,capture:captureCloudBackup,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen};window.GoogleCloudV30191=window.GoogleCloudV30192;
+window.GoogleCalendarV30190={version:BUILD,runtime,settings,status:()=>refreshStatus({sync:false,cloud:false}),sync:syncNow,cloudSync:syncCloud,decorateCalendar,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen,localMissions};window.GoogleCloudV30192={version:BUILD,runtime,sync:syncCloud,capture:captureCloudBackup,restoreHistory:restoreDriveHistory,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen};window.GoogleCloudV30191=window.GoogleCloudV30192;
 window.__MICHELS_LIFE_BUILD__=BUILD;
 console.info("Michel's Life build "+BUILD+' — Google Drive Cloud Sync + Calendar loaded');
 })();
@@ -30121,17 +30151,6 @@ async function refreshOverview(){
   finally{overviewBusy=false;mountReliability()}
 }
 
-async function applyHistoryRestore(res){
-  if(!res?.backupJson)throw new Error('Drive returned no restorable backup data.');
-  const backup=JSON.parse(res.backupJson),ls=backup.localStorage&&typeof backup.localStorage==='object'?backup.localStorage:null,incoming=backup.state&&typeof backup.state==='object'?backup.state:null;
-  if(!ls&&!incoming)throw new Error('Selected backup is not restorable.');
-  localStorage.clear();
-  if(ls)for(const [k,v] of Object.entries(ls))localStorage.setItem(k,String(v));
-  if(incoming)localStorage.setItem('vida_rpg_personal_progress_v2',JSON.stringify(incoming));
-  await bridge('cloudAccept',{hash:res.remoteHash||res.localHash||'',remoteModifiedAt:res.remoteModifiedAt||null});
-  sessionStorage.setItem('mlv191CloudRestored','1');
-  location.reload();
-}
 
 document.addEventListener('click',async e=>{
   const refresh=e.target.closest?.('[data-mlv197-refresh-cloud]');
@@ -30143,8 +30162,8 @@ document.addEventListener('click',async e=>{
     if(!confirm('Restore this historical cloud backup? Michel’s Life will create a local restore point first, and the current cloud save will also be preserved in history.'))return;
     try{
       restore.disabled=true;notification('Cloud restore','Preparing restore point and historical backup…',{persistent:true});
-      const res=await bridge('cloudRestoreBackup',{fileId,backupJson:capture()});
-      await applyHistoryRestore(res);
+      if(typeof api()?.restoreHistory!=='function')throw new Error('Safe Drive history restore unavailable.');
+      await api().restoreHistory(fileId);
     }catch(err){restore.disabled=false;notification('Cloud restore failed',String(err?.message||err),{kind:'error',persistent:true})}
     return;
   }

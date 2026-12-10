@@ -40,13 +40,14 @@ function fixture(){
   const context={
     window:{},localStorage,sessionStorage,JSON,Map,Set,Date,Object,String,
     Error,Array,clearTimeout:()=>{},cloudSaveTimer:0,
-    runtime:{restoring:false},
+    runtime:{restoring:false,cloudBusy:false},state:JSON.parse(JSON.stringify(A)),migrate:s=>s,
+    captureCloudBackup:()=>JSON.stringify({state:A}),mountGoogleSettings:()=>{},
     bridge:async()=>{events.push('ack');return {};},
     location:{reload:()=>events.push('reload')},
   };
   vm.createContext(context);
   vm.runInContext(shared+'\n'+drive+'\n'+portable+
-    '\nthis.actions={drive:applyCloudRestore,portable:applyBackupJson};',
+    '\nthis.actions={drive:applyCloudRestore,history:restoreDriveHistory,portable:applyBackupJson};',
     context,{timeout:2000});
   return {ctx:context,local:localStorage,session:sessionStorage,events,actions:context.actions};
 }
@@ -163,4 +164,47 @@ test('Drive ACK failure never reverts fresh edits made under the same account wh
   assert.equal(f.local.getItem(BOARD),JSON.stringify(revised),'Async rollback erased new work');
   assert.equal(f.local.getItem(TOKEN),'SYNTHETIC_A_TOKEN');
   assert.equal(f.ctx.runtime.restoring,false);
+});
+
+test('historical Drive restore uses the same safe transaction and adopts the live board',async()=>{
+  const f=fixture(),calls=[];
+  f.ctx.bridge=async(action)=>{calls.push(action);return action==='cloudRestoreBackup'?{backupJson:JSON.stringify({cloudPayloadVersion:2,state:B,localStorage:{[JOURNAL]:'restored',[TOKEN]:'foreign'}})}:{};};
+  await f.actions.history('synthetic-history');
+  assert.deepEqual(calls,['cloudRestoreBackup','cloudAccept']);
+  assert.equal(f.ctx.state.xp,67);
+  assert.equal(f.local.getItem(TOKEN),'SYNTHETIC_A_TOKEN');
+  assert.ok(f.local.getItem(REVIEW));
+  assert.deepEqual(f.events,['reload']);
+});
+test('historical Drive response cannot overwrite an account switched during fetch',async()=>{
+  const f=fixture(),request=deferred();
+  f.ctx.bridge=()=>request.promise;
+  const restore=f.actions.history('synthetic-history');
+  f.local.setItem(OWNER,'account-C');
+  f.local.setItem(BOARD,JSON.stringify(A));
+  request.resolve({backupJson:JSON.stringify({state:B})});
+  await assert.rejects(restore,/Account changed while fetching/);
+  assert.equal(f.local.getItem(REVIEW),null);
+  assert.equal(f.local.getItem(BOARD),JSON.stringify(A));
+  assert.deepEqual(f.events,[]);
+});
+test('historical Drive response cannot overwrite a newer in-memory edit during fetch',async()=>{
+  const f=fixture(),request=deferred();
+  f.ctx.bridge=()=>request.promise;
+  const restore=f.actions.history('synthetic-history');
+  f.ctx.state.xp=99;
+  request.resolve({backupJson:JSON.stringify({state:B})});
+  await assert.rejects(restore,/Local progress changed while fetching/);
+  assert.equal(f.ctx.state.xp,99);
+  assert.equal(f.local.getItem(REVIEW),null);
+  assert.deepEqual(f.events,[]);
+});
+test('failed historical acknowledgement rolls back the live board as well as storage',async()=>{
+  const f=fixture();
+  f.ctx.bridge=async(action)=>{if(action==='cloudRestoreBackup')return {backupJson:JSON.stringify({state:B})};throw Error('synthetic ACK failure');};
+  await assert.rejects(f.actions.history('synthetic-history'),/synthetic ACK failure/);
+  assert.equal(f.ctx.state.xp,33);
+  assert.equal(f.local.getItem(BOARD),JSON.stringify(A));
+  assert.equal(f.local.getItem(TOKEN),'SYNTHETIC_A_TOKEN');
+  assert.deepEqual(f.events,[]);
 });
