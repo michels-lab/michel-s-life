@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 bb187823: outgoing account durability and lineage isolation; intermediate upgrade passed twice (02716fde and 25511bf5), native 45/45 on 02716fde; 215 store assertions and 10 account tests PASS on 25511bf5; final exact 8/17 workflows; P0 hold remains.",
+  "current_phase": "Windows 3.0.238 #263 e134cfe6: native recovery serialization, verified large audio staging and logout identity isolation; db9d8d4 native job PASS, a35af24f 219 store assertions PASS; final exact 2/17 workflows successful at observation; P0 hold remains.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -61,149 +61,74 @@
     "total": 15,
     "source_status": "draft_exact_final_ci_pending",
     "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "candidate_sha": "bb187823c57aae71378aa494ca73dc67eb9e878c",
+    "candidate_sha": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "new_release_published": false,
-    "source_commits": 7,
-    "changed_files": 20,
-    "additions": 751,
-    "deletions": 75,
+    "source_commits": 3,
+    "changed_files": 7,
+    "additions": 149,
+    "deletions": 12,
     "commits_this_granada": [
-      "05879f162d87b97bd43bea9d7b1d19d73d7a08b7",
-      "02716fde46240072de95fce2824b2b1a8fc58e84",
-      "0cf9773731cb166dbb2e6c0aba12b834e160a740",
-      "4631cd7b1ca97065e5c9feea49fdf6093cef5a8c",
-      "25511bf5c586169f64a9dd5d0967122133621bac",
-      "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
-      "bb187823c57aae71378aa494ca73dc67eb9e878c"
+      "db9d8d4bd2c774195daaf25230ddf24ebeb576ec",
+      "a35af24f5e1f8c488042e29868441c3b7cdc05fb",
+      "e134cfe6839c9fd0857af3c7e313c3626b5b74e4"
     ],
     "issues": [
       258,
       108
     ],
     "deliverables": [
-      "Isolate pinned 3.0.237 acquisition in Ubuntu predecessor job, bounded HTTPS downloads and strict receipt plus two SHA-256 validations; Windows independently verifies receipt and inputs. Nonblocking ShowWindowAsync with bounded iconic/visible proof, unchanged installed gates.",
-      "Native immutable outgoing account copy independent of WebView2 periodic writes; exact nonce ack, document/owner/payload checks, archive-only explicit recovery, preserve established generation and review marker.",
-      "Production account-switch/logout guards, preflight target and outgoing vaults, owner-bound v2 copy/readback, rollback shared state/meta/owner/overview, no cross-account refresh tokens, fail closed identity/invalid vault.",
-      "Persist live board before native ack, recheck synchronously after ack, cover post-ack mutation; separate outgoing archive lineage evidence from established recovery copies; six new C# assertions.",
-      "Correct static assertions for central predecessor pin and immediate PowerShell exit-code guard with new argument; no weakening of gates."
+      "Serialize preference recovery read/eligibility against concurrent save hints with bounded wait and redacted rejection categories; actual native overlap regression and held-copy invariants.",
+      "Reopen staged audio on an independent descriptor and verify full digest before promotion; verify alarm pointer readback; synthetic 16 MiB + 137 byte import, streamed export and late-byte same-size corruption regression.",
+      "Capture requested logout identity before asynchronous refresh, reject stale/null/mismatched outcomes and preserve other account; six added production-sourced refresh/logout regressions."
     ],
-    "previous_upgrade_cancellation": {
-      "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
-      "run": 48417649265,
-      "job": 148712608194,
-      "status": "cancelled",
-      "cause": "unproven; log BlobNotFound"
+    "initial_failure": {
+      "head": "bb187823c57aae71378aa494ca73dc67eb9e878c",
+      "success": 16,
+      "total": 17,
+      "native_run": 48434675177,
+      "native_job": 148772910982,
+      "failure": "Verified preference-only resume unavailable",
+      "root_cause": "Identified concurrent capture scope reset; plausible cause, not uniquely established for prior failure.",
+      "upgrade_job": 148772911115,
+      "upgrade_result": "success"
     },
-    "intermediate_installed_evidence": {
-      "head": "02716fde46240072de95fce2824b2b1a8fc58e84",
-      "source_run": 48432202881,
-      "shell_job": 148761504183,
-      "store_assertions": 209,
-      "installer_run": 48432202840,
-      "upgrade_job": 148764887724,
-      "native_job": 148764887607,
-      "upgrade_checks": 7,
-      "native_checks": 45,
-      "pngs_verified": 7,
-      "upgrade_artifact": 16348051388,
-      "upgrade_zip_sha256": "797f0887b64390cd303e987e56a410f27a263b93d04e7909739aa2592764f526",
-      "native_artifact": 16348258571,
-      "native_zip_sha256": "e963c08b1a8fa0c5759c37eb6f0172dc37b4eb9b8eb6c3d914d648578c2f16b0",
-      "setup_sha256": "98f2f37dcd09a38d69ca93dc1117d5fdfb350e96479b6f51d4fc8729fc72ac55",
-      "prior_setup_sha256": "3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
-      "installed_executable_sha256": "190f88d0dbc241214e36a99cfc48bf0d5864f0e139b40bd5b9029c7a669af4f5",
-      "profile_files_verified": 3,
-      "synthetic_backup_preserved": true,
-      "restart": {
-        "first_pid": 9820,
-        "second_pid": 6924,
-        "profile_removed": true,
-        "profile_recreated": true,
-        "forced_termination": true
-      },
-      "source_smoke": "FAIL old inline pin expectation; repaired at 4631cd7b. Evidence scoped to intermediate."
+    "intermediate_native": {
+      "head": "db9d8d4bd2c774195daaf25230ddf24ebeb576ec",
+      "run": 48452870033,
+      "job": 148835226611,
+      "status": "success",
+      "preference_resume_check": "present in bounded manifest; workflow final native PASS; ZIP not independently downloaded",
+      "artifact": 16357682406,
+      "reported_zip_sha256": "cfe77a22119fc5741a55028c8482594561253b924dc2358ad0fe100b90b1e96b"
     },
-    "latest_intermediate_assertions": {
-      "head": "25511bf5c586169f64a9dd5d0967122133621bac",
-      "source_run": 48433901084,
-      "shell_job": 148767471543,
-      "store_assertions": 215,
-      "account_run": 48433900991,
-      "account_job": 148767471587,
-      "account_tests": 10,
-      "source_smoke_job": 148767471980,
-      "source_smoke_failure": "Old immediate exit-code assertion expected -OutputDir at end of command; new -PriorInputDir argument; corrected in 1597c3dc. Product unchanged by test fix."
+    "intermediate_store": {
+      "head": "a35af24f5e1f8c488042e29868441c3b7cdc05fb",
+      "source_run": 48453208294,
+      "job": 148834401156,
+      "assertions": 219,
+      "large_audio": "16 MiB plus tail, restart, stream export and late-byte corruption PASS"
     },
     "latest_ci_observed": {
-      "success": 8,
+      "success": 2,
       "total": 17,
-      "pending": 9,
+      "pending": 15,
       "failed": 0,
       "cancelled": 0
     },
-    "source_run": 48434675462,
-    "native_run": 48434675177,
-    "account_run": 48434675154,
-    "ui_run": 48434675365,
-    "native_validation": {
-      "jobs": [
-        {
-          "id": 148770176268,
-          "name": "installed-windows / build",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 148770176747,
-          "name": "installed-windows / prepare-upgrade-predecessor",
-          "status": "queued",
-          "conclusion": null
-        }
-      ]
-    },
-    "destination_candidate": {
-      "pr": 38,
-      "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
-      "merge_sha": "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6",
-      "preflight_run": 48377927709,
-      "independent_verifier_run": 48377927645,
-      "workflows": {
-        "success": 2,
-        "total": 2,
-        "pending": 0,
-        "failed": 0
-      },
-      "status": "merged_gate_source_native_pending",
-      "publication_intent": false,
-      "new_release_published": false
-    },
+    "source_run": 48453705272,
+    "native_run": 48453705134,
+    "account_run": 48453704995,
+    "ui_run": 48453705031,
     "remaining": [
-      "Inspect final exact source 48434675462, installed 48434675177, account 48434675154 and UI 48434675365; verify exact artifact SHA/manifest and compare current main; no intermediate PASS transfer. Do not merge before required gates pass.",
-      "P0 #258 old inactive account vaults not retroactively migrated, remaining device preferences, authoritative process/power/disk crash window, large audio stress, actual physical CCleaner and live provider/account verification remain open; #108 live account/provider acceptance pending. No physical owner acceptance, Android suspended."
+      "Check exact e134cfe6 source 48453705272, installed 48453705134, account 48453704995, UI 48453705031 and all applicable workflows; verify final artifact manifest/SHA, render and upgrade; reconcile current main and merge only with gates satisfied.",
+      "P0 #258 inactive legacy account vault recovery, other device preferences, process/power/disk crash window, real CCleaner and real provider/account verification remain open. Large audio synthetic store stress passed at a35af24f; final candidate verification required. No physical acceptance; Android suspended."
     ],
     "private_data_used": false,
-    "physical_owner_acceptance": false,
-    "second_intermediate_upgrade": {
-      "head": "25511bf5c586169f64a9dd5d0967122133621bac",
-      "run": 48433900914,
-      "job": 148769831749,
-      "status": "PASS",
-      "checks": 7,
-      "artifact": 16348167179,
-      "zip_sha256": "c70775604be205648b97d40ba2a3e15650ec19533cacdce30b7e35456b8a0fc5",
-      "setup_sha256": "b61a60ffc7359543334fc58bc885535232682602005502fa27300f43795606e7",
-      "profile_files_verified": 3,
-      "synthetic_backup_preserved": true
-    },
-    "final_static_correction": {
-      "head": "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
-      "source_job": 148768392342,
-      "reason": "Old static assertion HasUnreviewedStagesAsync(Folder(owner)) did not match scoped folder local variable; final test asserts scoped save guard before rotate, archive-only detection, both resume evidence paths, and actual preserve-and-resume method ordering. Product unchanged."
-    }
+    "physical_owner_acceptance": false
   },
-  "note": "53%=8/15; intermediate upgrade obstruction cleared by verified hosted PASS, final exact gates pending; no release.",
+  "note": "53%=8/15; three real source packages on #263, intermediate native and store PASS; final exact gates pending; no release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
@@ -312,21 +237,21 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Inspect final exact source 48434675462, installed 48434675177, account 48434675154 and UI 48434675365; verify exact artifact SHA/manifest and compare current main; no intermediate PASS transfer. Do not merge before required gates pass.",
+  "next_audit": "Check exact e134cfe6 source 48453705272, installed 48453705134, account 48453704995, UI 48453705031 and all applicable workflows; verify final artifact manifest/SHA, render and upgrade; reconcile current main and merge only with gates satisfied.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "head": "bb187823c57aae71378aa494ca73dc67eb9e878c",
+    "head": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
     "status": "draft_exact_final_ci_pending",
     "progress_percent": 53,
-    "build_run": 48434675177,
+    "build_run": 48453705134,
     "remaining": [
-      "Inspect final exact source 48434675462, installed 48434675177, account 48434675154 and UI 48434675365; verify exact artifact SHA/manifest and compare current main; no intermediate PASS transfer. Do not merge before required gates pass.",
-      "P0 #258 old inactive account vaults not retroactively migrated, remaining device preferences, authoritative process/power/disk crash window, large audio stress, actual physical CCleaner and live provider/account verification remain open; #108 live account/provider acceptance pending. No physical owner acceptance, Android suspended."
+      "Check exact e134cfe6 source 48453705272, installed 48453705134, account 48453704995, UI 48453705031 and all applicable workflows; verify final artifact manifest/SHA, render and upgrade; reconcile current main and merge only with gates satisfied.",
+      "P0 #258 inactive legacy account vault recovery, other device preferences, process/power/disk crash window, real CCleaner and real provider/account verification remain open. Large audio synthetic store stress passed at a35af24f; final candidate verification required. No physical acceptance; Android suspended."
     ],
     "latest_ci_observed": {
-      "success": 8,
+      "success": 2,
       "total": 17,
-      "pending": 9,
+      "pending": 15,
       "failed": 0,
       "cancelled": 0
     },
@@ -404,7 +329,8 @@
       "limit": "Before semantic boot guard; not proof of final installed restart"
     },
     "source_validation": {
-      "status": "success"
+      "status": "queued",
+      "conclusion": null
     },
     "previous_verified_head": {
       "head": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
@@ -429,26 +355,9 @@
       "merge_delta": "only four progress/log docs; actual source unchanged from tested candidate"
     },
     "native_validation": {
-      "jobs": [
-        {
-          "id": 148548085419,
-          "name": "installed-windows / build",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148551126694,
-          "name": "installed-windows / native-visual",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 148551126706,
-          "name": "installed-windows / upgrade-existing-install",
-          "status": "completed",
-          "conclusion": "success"
-        }
-      ]
+      "head": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
+      "run": 48453705134,
+      "status": "queued"
     },
     "previous_native_evidence": {
       "head": "a732add4aecb7ee63f31221fa7011ad5586cdc6e",
@@ -557,6 +466,22 @@
         "forced_termination": true
       },
       "visual_review": "Mini-Pomodoro clock and controls fit at 96 DPI, wide dashboard sparse, compact About footer near floating controls; not owner acceptance."
+    },
+    "latest_intermediate_native": {
+      "head": "db9d8d4bd2c774195daaf25230ddf24ebeb576ec",
+      "run": 48452870033,
+      "job": 148835226611,
+      "status": "success",
+      "preference_resume_check": "present in bounded manifest; workflow final native PASS; ZIP not independently downloaded",
+      "artifact": 16357682406,
+      "reported_zip_sha256": "cfe77a22119fc5741a55028c8482594561253b924dc2358ad0fe100b90b1e96b"
+    },
+    "latest_intermediate_store": {
+      "head": "a35af24f5e1f8c488042e29868441c3b7cdc05fb",
+      "source_run": 48453208294,
+      "job": 148834401156,
+      "assertions": 219,
+      "large_audio": "16 MiB plus tail, restart, stream export and late-byte corruption PASS"
     }
   },
   "owner_feedback_4b": {
@@ -4569,6 +4494,156 @@
         "forced_termination": true
       },
       "visual_review": "Mini-Pomodoro clock and controls fit at 96 DPI, wide dashboard sparse, compact About footer near floating controls; not owner acceptance."
+    }
+  },
+  "previous_granada_before_resume_audio_logout_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_final_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "candidate_sha": "bb187823c57aae71378aa494ca73dc67eb9e878c",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "source_commits": 7,
+    "changed_files": 20,
+    "additions": 751,
+    "deletions": 75,
+    "commits_this_granada": [
+      "05879f162d87b97bd43bea9d7b1d19d73d7a08b7",
+      "02716fde46240072de95fce2824b2b1a8fc58e84",
+      "0cf9773731cb166dbb2e6c0aba12b834e160a740",
+      "4631cd7b1ca97065e5c9feea49fdf6093cef5a8c",
+      "25511bf5c586169f64a9dd5d0967122133621bac",
+      "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
+      "bb187823c57aae71378aa494ca73dc67eb9e878c"
+    ],
+    "issues": [
+      258,
+      108
+    ],
+    "deliverables": [
+      "Isolate pinned 3.0.237 acquisition in Ubuntu predecessor job, bounded HTTPS downloads and strict receipt plus two SHA-256 validations; Windows independently verifies receipt and inputs. Nonblocking ShowWindowAsync with bounded iconic/visible proof, unchanged installed gates.",
+      "Native immutable outgoing account copy independent of WebView2 periodic writes; exact nonce ack, document/owner/payload checks, archive-only explicit recovery, preserve established generation and review marker.",
+      "Production account-switch/logout guards, preflight target and outgoing vaults, owner-bound v2 copy/readback, rollback shared state/meta/owner/overview, no cross-account refresh tokens, fail closed identity/invalid vault.",
+      "Persist live board before native ack, recheck synchronously after ack, cover post-ack mutation; separate outgoing archive lineage evidence from established recovery copies; six new C# assertions.",
+      "Correct static assertions for central predecessor pin and immediate PowerShell exit-code guard with new argument; no weakening of gates."
+    ],
+    "previous_upgrade_cancellation": {
+      "head": "1d59fcaf35bb111dd65a2cfc9fabfaeed140937b",
+      "run": 48417649265,
+      "job": 148712608194,
+      "status": "cancelled",
+      "cause": "unproven; log BlobNotFound"
+    },
+    "intermediate_installed_evidence": {
+      "head": "02716fde46240072de95fce2824b2b1a8fc58e84",
+      "source_run": 48432202881,
+      "shell_job": 148761504183,
+      "store_assertions": 209,
+      "installer_run": 48432202840,
+      "upgrade_job": 148764887724,
+      "native_job": 148764887607,
+      "upgrade_checks": 7,
+      "native_checks": 45,
+      "pngs_verified": 7,
+      "upgrade_artifact": 16348051388,
+      "upgrade_zip_sha256": "797f0887b64390cd303e987e56a410f27a263b93d04e7909739aa2592764f526",
+      "native_artifact": 16348258571,
+      "native_zip_sha256": "e963c08b1a8fa0c5759c37eb6f0172dc37b4eb9b8eb6c3d914d648578c2f16b0",
+      "setup_sha256": "98f2f37dcd09a38d69ca93dc1117d5fdfb350e96479b6f51d4fc8729fc72ac55",
+      "prior_setup_sha256": "3116606ffcaa1a66871074975756adc82b7f60480f2ca26ad93ac18ab340b9a0",
+      "installed_executable_sha256": "190f88d0dbc241214e36a99cfc48bf0d5864f0e139b40bd5b9029c7a669af4f5",
+      "profile_files_verified": 3,
+      "synthetic_backup_preserved": true,
+      "restart": {
+        "first_pid": 9820,
+        "second_pid": 6924,
+        "profile_removed": true,
+        "profile_recreated": true,
+        "forced_termination": true
+      },
+      "source_smoke": "FAIL old inline pin expectation; repaired at 4631cd7b. Evidence scoped to intermediate."
+    },
+    "latest_intermediate_assertions": {
+      "head": "25511bf5c586169f64a9dd5d0967122133621bac",
+      "source_run": 48433901084,
+      "shell_job": 148767471543,
+      "store_assertions": 215,
+      "account_run": 48433900991,
+      "account_job": 148767471587,
+      "account_tests": 10,
+      "source_smoke_job": 148767471980,
+      "source_smoke_failure": "Old immediate exit-code assertion expected -OutputDir at end of command; new -PriorInputDir argument; corrected in 1597c3dc. Product unchanged by test fix."
+    },
+    "latest_ci_observed": {
+      "success": 8,
+      "total": 17,
+      "pending": 9,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48434675462,
+    "native_run": 48434675177,
+    "account_run": 48434675154,
+    "ui_run": 48434675365,
+    "native_validation": {
+      "jobs": [
+        {
+          "id": 148770176268,
+          "name": "installed-windows / build",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 148770176747,
+          "name": "installed-windows / prepare-upgrade-predecessor",
+          "status": "queued",
+          "conclusion": null
+        }
+      ]
+    },
+    "destination_candidate": {
+      "pr": 38,
+      "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
+      "merge_sha": "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6",
+      "preflight_run": 48377927709,
+      "independent_verifier_run": 48377927645,
+      "workflows": {
+        "success": 2,
+        "total": 2,
+        "pending": 0,
+        "failed": 0
+      },
+      "status": "merged_gate_source_native_pending",
+      "publication_intent": false,
+      "new_release_published": false
+    },
+    "remaining": [
+      "Inspect final exact source 48434675462, installed 48434675177, account 48434675154 and UI 48434675365; verify exact artifact SHA/manifest and compare current main; no intermediate PASS transfer. Do not merge before required gates pass.",
+      "P0 #258 old inactive account vaults not retroactively migrated, remaining device preferences, authoritative process/power/disk crash window, large audio stress, actual physical CCleaner and live provider/account verification remain open; #108 live account/provider acceptance pending. No physical owner acceptance, Android suspended."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false,
+    "second_intermediate_upgrade": {
+      "head": "25511bf5c586169f64a9dd5d0967122133621bac",
+      "run": 48433900914,
+      "job": 148769831749,
+      "status": "PASS",
+      "checks": 7,
+      "artifact": 16348167179,
+      "zip_sha256": "c70775604be205648b97d40ba2a3e15650ec19533cacdce30b7e35456b8a0fc5",
+      "setup_sha256": "b61a60ffc7359543334fc58bc885535232682602005502fa27300f43795606e7",
+      "profile_files_verified": 3,
+      "synthetic_backup_preserved": true
+    },
+    "final_static_correction": {
+      "head": "1597c3dcdb40114bea41a155bc53c2e7ceaf1bd8",
+      "source_job": 148768392342,
+      "reason": "Old static assertion HasUnreviewedStagesAsync(Folder(owner)) did not match scoped folder local variable; final test asserts scoped save guard before rotate, archive-only detection, both resume evidence paths, and actual preserve-and-resume method ordering. Product unchanged."
     }
   }
 }
