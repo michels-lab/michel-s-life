@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 merged after exact 17/17 PASS, 45 native + 7 upgrade checks and 7 PNGs independently verified. #39 distribution merged 2/2, 97 tests. #264 converged mini fix 6cf1a781 awaiting exact runtime proof; stable v3.0.237 unchanged.",
+  "current_phase": "Windows 3.0.238: #264 mini integrated after exact 5/5 and independently verified installed native/upgrade; #265 palette fix #266 in exact CI; distribution #40 mandatory temporal proof merged 2/2 (99 tests). Stable v3.0.237 unchanged.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -47,7 +47,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/259",
     "https://github.com/michels-lab/michel-s-life/pull/262",
     "https://github.com/michels-lab/michel-s-life/pull/263",
-    "https://github.com/michels-lab/michel-s-life/pull/264"
+    "https://github.com/michels-lab/michel-s-life/pull/264",
+    "https://github.com/michels-lab/michel-s-life/pull/266"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -62,111 +63,156 @@
     "total": 15,
     "candidate_version": "3.0.238",
     "baseline": "v3.0.237",
-    "candidate_sha": "86901427eb25e6d0ca03842f4a8661f9947ac823",
-    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "source_status": "recovery_merged_mini_converged_pending_exact_CI",
-    "source_merge_sha": "094bd323487ac5bec20077e3bac2ea70a54bd76b",
-    "source_workflows_passed": 17,
-    "source_workflows_total": 17,
-    "source_run": 48564648438,
-    "installer_run": 48564648209,
-    "prior_cancelled_job": 148886754615,
-    "prior_cancelled_logs": "BlobNotFound; cause unproven",
-    "upgrade_evidence": {
-      "artifact": 16414892567,
-      "zip_sha256": "1838d1fe5e8e009434c6f9d88c1ce592ba5ddfcdf47dc291060ca26432bbed5f",
-      "stage": "complete",
-      "checks": 7,
-      "profile_files_verified": 3,
-      "prior_startup_samples": 245,
-      "upgraded_startup_samples": 240,
-      "white": 0,
-      "black": 0,
-      "job": 149218665981,
-      "checkpoint_artifacts": [
-        16415815735,
-        16416130956,
-        16415881850
-      ]
-    },
-    "native_evidence": {
-      "artifact": 16414937817,
-      "zip_sha256": "edb6f9afc5305683c085eb8edb51ea55a1f83d8d9cfc6aa36369b378df14f8db",
-      "checks": 45,
-      "png_hashes_and_dimensions_verified": 7,
-      "setup_sha256": "aed6500ce03b2032de3f1361aaac53f1b35bf52366c018bb7b3666717fc6a464",
-      "portable_sha256": "19ab6d93b0dbc659151656b1f811827e0d0cd4f4a8ad2e1a742e07f391a1caa2",
-      "startup_samples": 216,
-      "white": 0,
-      "black": 0,
-      "content": 107,
-      "max_gap_ms": 463,
-      "job": 149218666049,
-      "stage": "complete",
-      "render_review": "Seven exact PNG hashes and dimensions verified, decoded and visually inspected; prior mini glyphs indistinguishable, wide dashboard sparse, compact About footer near floating buttons. Not owner review."
-    },
-    "independent_mini": {
+    "mini": {
       "pr": 264,
       "head": "6cf1a781cc034b3b4524c001fd6a2d9d6ed63988",
-      "previous_head": "6744f80e7f3e6ea603ba8dd46ab83a9bd43ef0b1",
-      "previous_matrix_run": 48565517973,
-      "previous_matrix_checks": 615,
-      "previous_native_job": 149222474225,
-      "previous_native_failure": "Native music play did not reach canonical owner; new stale-click and previous/next checks already reached; fixture playback state/command reconciliation gap",
-      "fix": "Disable all command buttons until authoritative render; wait for settled stopped playback; converge exact main including recovery; add three WinForms command state checks.",
-      "workflows": [
+      "merge": "2f88477372725870fdf4a3b6cd1fe003cb7e9866",
+      "workflows": "5/5",
+      "applicable_jobs": "9/9; icon job skipped",
+      "winforms_assertions": 618,
+      "native_run": 48567870428,
+      "native_checks": 46,
+      "upgrade_checks": 7,
+      "native_artifact": 16416353793,
+      "native_zip_sha256": "936ffcb767ab56f9ac46dcaa6fdd3156135bcc3148c187440b735656c8a90de9",
+      "upgrade_artifact": 16416815826,
+      "upgrade_zip_sha256": "12d5c0748b46e9da9127583623013b731a5176de06954018af7efafd6689d2b7",
+      "pngs_verified": 7,
+      "cold_samples": 232,
+      "white": 0,
+      "black": 0,
+      "prior_profile_files": 3,
+      "render_review": "Distinct mini transport arrows; wide dashboard sparse, compact About footer near controls; synthetic DPI not physical."
+    },
+    "palette": {
+      "issue": 265,
+      "pr": 266,
+      "head": "ecf16d266c2b83a5ae33896df7b0ca5fec034457",
+      "source_assertions": 21,
+      "old_fixture_v8_adapter_tests": 8,
+      "old_failure_run": 48578365505,
+      "old_failure": "six mock CSSStyleDeclaration getter errors; mock now implements real readback; existing assertions retained",
+      "runtime": "pending exact CI",
+      "ci": {
+        "success": 1,
+        "total": 15,
+        "failed": 0,
+        "pending": 14,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "runs": [
         {
-          "name": "Android UI smoke",
-          "id": 48567870388,
-          "status": "in_progress",
+          "id": 48578870272,
+          "name": "GRANADA Data Health and recovery safety",
+          "status": "queued",
           "conclusion": null
         },
         {
+          "id": 48578870329,
+          "name": "GRANADA Chapter Pomodoro and Alarms regression",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870270,
+          "name": "GRANADA P0 transactional backup restore",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870025,
+          "name": "GRANADA Settings live color persistence",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870320,
+          "name": "GRANADA Quick Mission and original Pomodoro audio",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870558,
           "name": "UI smoke",
-          "id": 48567870343,
-          "status": "in_progress",
+          "status": "queued",
           "conclusion": null
         },
         {
+          "id": 48578870431,
           "name": "Windows first — exact candidate installer",
-          "id": 48567870428,
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870413,
+          "name": "GRANADA - account boundary contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870393,
+          "name": "GRANADA - Story Focus touch provenance",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870224,
+          "name": "GRANADA Android Calendar mission write",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870340,
+          "name": "GRANADA Android daily mission XP and persistence",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870402,
+          "name": "GRANADA classical Focus excerpts",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870127,
+          "name": "Source validation",
           "status": "in_progress",
           "conclusion": null
         },
         {
-          "name": "Windows mini Pomodoro control matrix",
-          "id": 48567870560,
-          "status": "completed",
-          "conclusion": "success"
+          "id": 48578870323,
+          "name": "GRANADA GRANDE Project Story cloud roundtrip",
+          "status": "in_progress",
+          "conclusion": null
         },
         {
-          "name": "Source validation",
-          "id": 48567870352,
+          "id": 48578870337,
+          "name": "GRANADA safe offline legacy backup converter",
           "status": "completed",
           "conclusion": "success"
         }
       ],
-      "scope": "Synthetic DPI, no physical monitor proof"
+      "coverage": "Canonical gold aliases/brand/heading, ES/EN round trip, five routes and >=10s idle, zero mismatches; raw manifest SHA."
     },
     "destination": {
-      "pr": 39,
-      "head": "81be433e19f2a1ab34ee4e0badb9686cd84e2fe2",
-      "merge_sha": "8432451e7e1eb5b4fd39c8e766197cf3e85a948e",
-      "preflight_run": 48566827750,
-      "public_verifier_run": 48566827930,
-      "tests": 97,
-      "status": "merged_2_of_2_pass",
+      "pr": 40,
+      "head": "4678334f8fde2e43f5fade40986fdd59abdd99a7",
+      "merge": "e9b1dffebd3019fc945fcd074da8624059a86a2b",
+      "workflows": "2/2",
+      "tests": 99,
+      "preflight_run": 48578576672,
+      "public_verifier_run": 48578576608,
+      "status": "merged",
       "publication_intent": false
     },
-    "new_release_published": false,
     "physical_owner_acceptance": false,
     "private_data_used": false,
+    "new_release_published": false,
     "remaining": [
-      "Finish exact #264 source, WinForms, UI and real installed visual/upgrade run 48567870428; verify same-SHA artifacts, merge only if green. Then exact main release-intent validation, applicable P0 #258/#108/provider gates and distribution verification.",
-      "#258 real CCleaner authorized environment, inactive legacy vaults, remaining device preference inventory and physical crash/disk boundaries; no user exclusions or destructive migration.",
-      "#108 live provider acceptance remains pending; Android suspended. No release intent while applicable P0 gate remains."
-    ],
-    "initial_generation_error": "First split commit had duplicated suffix from JS replacement interpolation; detected and fixed before verified exact source. Prior runner cancellation root cause remains unproven."
+      "Check exact #266 CI (including browser palette and installed WebView2 temporal artifact); diagnose failures without weakening thresholds, verify artifacts and integrate only on exact green. Then applicable #258/#108/provider gates and exact main release authorization, no publication while hold remains.",
+      "#258 real CCleaner, inactive legacy vaults, remaining device preferences and crash/disk bounds; #108 live provider acceptance. Android suspended."
+    ]
   },
   "note": "53% = 8/15. Recovery and distribution integrated; exact mini revalidation and applicable P0 acceptance remain. No new verified milestone or release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
@@ -175,13 +221,12 @@
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "recovery_and_destination_merged_mini_exact_ci_pending",
+    "status": "mini_merged_palette_exact_ci_pending",
     "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/263",
-      "https://github.com/michels-lab/michel-s-life/pull/264"
+      "https://github.com/michels-lab/michel-s-life/pull/266"
     ],
-    "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
-    "runtime_issue_state": "closed",
+    "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/265",
+    "runtime_issue_state": "open",
     "new_release_published": false,
     "owner_acceptance": "pending",
     "milestones_verified": 8,
@@ -278,17 +323,16 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Finish exact #264 source, WinForms, UI and real installed visual/upgrade run 48567870428; verify same-SHA artifacts, merge only if green. Then exact main release-intent validation, applicable P0 #258/#108/provider gates and distribution verification.",
+  "next_audit": "Check exact #266 CI (including browser palette and installed WebView2 temporal artifact); diagnose failures without weakening thresholds, verify artifacts and integrate only on exact green. Then applicable #258/#108/provider gates and exact main release authorization, no publication while hold remains.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "head": "86901427eb25e6d0ca03842f4a8661f9947ac823",
-    "status": "merged_exact_PR_native_and_upgrade_verified",
+    "status": "mini_merged_palette_candidate_pending",
     "progress_percent": 53,
     "build_run": 48564648209,
     "remaining": [
-      "Finish exact #264 source, WinForms, UI and real installed visual/upgrade run 48567870428; verify same-SHA artifacts, merge only if green. Then exact main release-intent validation, applicable P0 #258/#108/provider gates and distribution verification.",
-      "#258 real CCleaner authorized environment, inactive legacy vaults, remaining device preference inventory and physical crash/disk boundaries; no user exclusions or destructive migration.",
-      "#108 live provider acceptance remains pending; Android suspended. No release intent while applicable P0 gate remains."
+      "Check exact #266 CI (including browser palette and installed WebView2 temporal artifact); diagnose failures without weakening thresholds, verify artifacts and integrate only on exact green. Then applicable #258/#108/provider gates and exact main release authorization, no publication while hold remains.",
+      "#258 real CCleaner, inactive legacy vaults, remaining device preferences and crash/disk bounds; #108 live provider acceptance. Android suspended."
     ],
     "latest_ci_observed": {
       "success": 17,
@@ -610,6 +654,149 @@
         }
       ],
       "scope": "Synthetic DPI, no physical monitor proof"
+    },
+    "palette_candidate": {
+      "issue": 265,
+      "pr": 266,
+      "head": "ecf16d266c2b83a5ae33896df7b0ca5fec034457",
+      "source_assertions": 21,
+      "old_fixture_v8_adapter_tests": 8,
+      "old_failure_run": 48578365505,
+      "old_failure": "six mock CSSStyleDeclaration getter errors; mock now implements real readback; existing assertions retained",
+      "runtime": "pending exact CI",
+      "ci": {
+        "success": 1,
+        "total": 15,
+        "failed": 0,
+        "pending": 14,
+        "skipped": 0,
+        "cancelled": 0
+      },
+      "runs": [
+        {
+          "id": 48578870272,
+          "name": "GRANADA Data Health and recovery safety",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870329,
+          "name": "GRANADA Chapter Pomodoro and Alarms regression",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870270,
+          "name": "GRANADA P0 transactional backup restore",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870025,
+          "name": "GRANADA Settings live color persistence",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870320,
+          "name": "GRANADA Quick Mission and original Pomodoro audio",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870558,
+          "name": "UI smoke",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870431,
+          "name": "Windows first — exact candidate installer",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870413,
+          "name": "GRANADA - account boundary contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870393,
+          "name": "GRANADA - Story Focus touch provenance",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870224,
+          "name": "GRANADA Android Calendar mission write",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870340,
+          "name": "GRANADA Android daily mission XP and persistence",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870402,
+          "name": "GRANADA classical Focus excerpts",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48578870127,
+          "name": "Source validation",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48578870323,
+          "name": "GRANADA GRANDE Project Story cloud roundtrip",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48578870337,
+          "name": "GRANADA safe offline legacy backup converter",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "coverage": "Canonical gold aliases/brand/heading, ES/EN round trip, five routes and >=10s idle, zero mismatches; raw manifest SHA."
+    },
+    "mini_integration": {
+      "pr": 264,
+      "head": "6cf1a781cc034b3b4524c001fd6a2d9d6ed63988",
+      "merge": "2f88477372725870fdf4a3b6cd1fe003cb7e9866",
+      "workflows": "5/5",
+      "applicable_jobs": "9/9; icon job skipped",
+      "winforms_assertions": 618,
+      "native_run": 48567870428,
+      "native_checks": 46,
+      "upgrade_checks": 7,
+      "native_artifact": 16416353793,
+      "native_zip_sha256": "936ffcb767ab56f9ac46dcaa6fdd3156135bcc3148c187440b735656c8a90de9",
+      "upgrade_artifact": 16416815826,
+      "upgrade_zip_sha256": "12d5c0748b46e9da9127583623013b731a5176de06954018af7efafd6689d2b7",
+      "pngs_verified": 7,
+      "cold_samples": 232,
+      "white": 0,
+      "black": 0,
+      "prior_profile_files": 3,
+      "render_review": "Distinct mini transport arrows; wide dashboard sparse, compact About footer near controls; synthetic DPI not physical."
+    },
+    "destination_palette_gate": {
+      "pr": 40,
+      "head": "4678334f8fde2e43f5fade40986fdd59abdd99a7",
+      "merge": "e9b1dffebd3019fc945fcd074da8624059a86a2b",
+      "workflows": "2/2",
+      "tests": 99,
+      "preflight_run": 48578576672,
+      "public_verifier_run": 48578576608,
+      "status": "merged",
+      "publication_intent": false
     }
   },
   "owner_feedback_4b": {
@@ -5011,5 +5198,119 @@
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false
+  },
+  "previous_granada_before_palette_20261210": {
+    "date": "2026-12-10",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "candidate_version": "3.0.238",
+    "baseline": "v3.0.237",
+    "candidate_sha": "86901427eb25e6d0ca03842f4a8661f9947ac823",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "source_status": "recovery_merged_mini_converged_pending_exact_CI",
+    "source_merge_sha": "094bd323487ac5bec20077e3bac2ea70a54bd76b",
+    "source_workflows_passed": 17,
+    "source_workflows_total": 17,
+    "source_run": 48564648438,
+    "installer_run": 48564648209,
+    "prior_cancelled_job": 148886754615,
+    "prior_cancelled_logs": "BlobNotFound; cause unproven",
+    "upgrade_evidence": {
+      "artifact": 16414892567,
+      "zip_sha256": "1838d1fe5e8e009434c6f9d88c1ce592ba5ddfcdf47dc291060ca26432bbed5f",
+      "stage": "complete",
+      "checks": 7,
+      "profile_files_verified": 3,
+      "prior_startup_samples": 245,
+      "upgraded_startup_samples": 240,
+      "white": 0,
+      "black": 0,
+      "job": 149218665981,
+      "checkpoint_artifacts": [
+        16415815735,
+        16416130956,
+        16415881850
+      ]
+    },
+    "native_evidence": {
+      "artifact": 16414937817,
+      "zip_sha256": "edb6f9afc5305683c085eb8edb51ea55a1f83d8d9cfc6aa36369b378df14f8db",
+      "checks": 45,
+      "png_hashes_and_dimensions_verified": 7,
+      "setup_sha256": "aed6500ce03b2032de3f1361aaac53f1b35bf52366c018bb7b3666717fc6a464",
+      "portable_sha256": "19ab6d93b0dbc659151656b1f811827e0d0cd4f4a8ad2e1a742e07f391a1caa2",
+      "startup_samples": 216,
+      "white": 0,
+      "black": 0,
+      "content": 107,
+      "max_gap_ms": 463,
+      "job": 149218666049,
+      "stage": "complete",
+      "render_review": "Seven exact PNG hashes and dimensions verified, decoded and visually inspected; prior mini glyphs indistinguishable, wide dashboard sparse, compact About footer near floating buttons. Not owner review."
+    },
+    "independent_mini": {
+      "pr": 264,
+      "head": "6cf1a781cc034b3b4524c001fd6a2d9d6ed63988",
+      "previous_head": "6744f80e7f3e6ea603ba8dd46ab83a9bd43ef0b1",
+      "previous_matrix_run": 48565517973,
+      "previous_matrix_checks": 615,
+      "previous_native_job": 149222474225,
+      "previous_native_failure": "Native music play did not reach canonical owner; new stale-click and previous/next checks already reached; fixture playback state/command reconciliation gap",
+      "fix": "Disable all command buttons until authoritative render; wait for settled stopped playback; converge exact main including recovery; add three WinForms command state checks.",
+      "workflows": [
+        {
+          "name": "Android UI smoke",
+          "id": 48567870388,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "UI smoke",
+          "id": 48567870343,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Windows first — exact candidate installer",
+          "id": 48567870428,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Windows mini Pomodoro control matrix",
+          "id": 48567870560,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Source validation",
+          "id": 48567870352,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "scope": "Synthetic DPI, no physical monitor proof"
+    },
+    "destination": {
+      "pr": 39,
+      "head": "81be433e19f2a1ab34ee4e0badb9686cd84e2fe2",
+      "merge_sha": "8432451e7e1eb5b4fd39c8e766197cf3e85a948e",
+      "preflight_run": 48566827750,
+      "public_verifier_run": 48566827930,
+      "tests": 97,
+      "status": "merged_2_of_2_pass",
+      "publication_intent": false
+    },
+    "new_release_published": false,
+    "physical_owner_acceptance": false,
+    "private_data_used": false,
+    "remaining": [
+      "Finish exact #264 source, WinForms, UI and real installed visual/upgrade run 48567870428; verify same-SHA artifacts, merge only if green. Then exact main release-intent validation, applicable P0 #258/#108/provider gates and distribution verification.",
+      "#258 real CCleaner authorized environment, inactive legacy vaults, remaining device preference inventory and physical crash/disk boundaries; no user exclusions or destructive migration.",
+      "#108 live provider acceptance remains pending; Android suspended. No release intent while applicable P0 gate remains."
+    ],
+    "initial_generation_error": "First split commit had duplicated suffix from JS replacement interpolation; detected and fixed before verified exact source. Prior runner cancellation root cause remains unproven."
   }
 }
