@@ -81,6 +81,13 @@ try {
     $startup=$result.startup_metrics
     if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
     $checks=@($result.checks)
+    if($checks -notcontains 'native-language-navigation-palette-stable'){throw 'Native language/navigation palette temporal evidence missing.'}
+    $palettePath=Join-Path $probe 'palette-temporal.json'
+    if(-not (Test-Path $palettePath)){throw 'Temporal palette sample missing.'}
+    $palette=Get-Content -LiteralPath $palettePath -Raw | ConvertFrom-Json
+    if($palette.status -ne 'PASS' -or $palette.badFrames -ne 0 -or $palette.frames -lt 50 -or $palette.brandFrames -lt 30 -or $palette.headingFrames -lt 30 -or $palette.elapsedMs -lt 10000 -or $palette.maxGapMs -gt 1500){throw 'Native palette sample failed or insufficient coverage.'}
+    $report.palette_temporal=[ordered]@{path='palette-temporal.json';sha256=(Get-FileHash $palettePath -Algorithm SHA256).Hash.ToLowerInvariant();frames=$palette.frames;brand_frames=$palette.brandFrames;heading_frames=$palette.headingFrames;bad_frames=$palette.badFrames;elapsed_ms=$palette.elapsedMs;max_gap_ms=$palette.maxGapMs}
+    Copy-Item $palettePath (Join-Path $out 'palette-temporal.json')
     if($startup.officialBrandPainted -ne $true){throw 'Official startup branding not painted.'}
     $brandPath=Join-Path $probe 'windows-startup-brand.png'
     if(-not (Test-Path $brandPath)){throw 'Actual startup cover capture missing.'}
