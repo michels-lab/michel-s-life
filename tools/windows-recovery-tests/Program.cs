@@ -570,6 +570,9 @@ try{
   await Reject(()=>Task.Run(()=>new DeviceAudioRecoveryStore(Path.Combine(externalAlias,Path.GetFileName(audioRoot))).InspectFocus()),"audio store rejects redirected ancestor");
   await Reject(()=>Task.Run(()=>new DeviceLanguagePreferenceStore(Path.Combine(externalAlias,"device-language")).Read()),"language store rejects redirected ancestor");
   await Reject(()=>Task.Run(()=>new DeviceAlarmRecoveryStore(Path.Combine(externalAlias,"redirected-alarms")).Exists()),"alarm store rejects redirected ancestor even for missing leaf");
+  await Reject(()=>Task.Run(()=>new WindowsRecoveryStore(Path.Combine(externalAlias,"redirected-board")).Folder(a)),"account board rejects redirected ancestor even for missing leaf");
+  await Reject(()=>VerifiedBackupFile.WriteAsync(Path.Combine(externalAlias,"device-language","redirected.json"),Snapshot(1),overwrite:false),"verified backup writer rejects redirected ancestor");
+  Check(!File.Exists(Path.Combine(languageRoot,"redirected.json")),"shared backup path guard leaves original store untouched");
  }
  finally{Directory.Delete(externalAlias);}
  Console.WriteLine($"Recovery store: {count} assertions passed");
