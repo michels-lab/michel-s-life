@@ -266,6 +266,8 @@
   function onInput(e){
     const target=e.target,field=FIELDS[target?.id];
     if(!field||!target.closest?.('#tab-settings'))return;
+    // Hidden alias changes persist, but do not own a visible Undo session.
+    if(!visiblePicker(target)){store(field[0],target.value);return;}
     beginEdit(target);
     store(field[0],target.value);
     preview(target);

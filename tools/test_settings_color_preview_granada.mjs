@@ -244,3 +244,12 @@ test('floating preview is nonmodal; only Undo takes pointer events and detached 
  assert.match(f.panel().innerHTML,/pointer-events:auto[^>]*">Undo this color/);
  input.isConnected=false;f.api.restore();assert.equal(f.panel().style.display,'none');assert.equal(f.api.undoColor(),false);
 });
+
+
+test('hidden alias edit never captures stale undo origin for next visible picker',()=>{
+ const f=fixture(),input=f.fields.v133TextColor;f.api.applyColor('text','#eaeaea');input.getClientRects=()=>[];
+ input.value='#d0ecf8';f.fire('document','input',input);assert.equal(f.panel(),null);
+ input.getClientRects=()=>[{}];f.doc.activeElement=input;
+ f.fire('document','focusin',input);input.value='#a1c5dd';f.fire('document','input',input);
+ assert.equal(f.api.undoColor(),true);assert.equal(input.value,'#d0ecf8');
+});
