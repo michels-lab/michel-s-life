@@ -1,4 +1,6 @@
+using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -16,7 +18,7 @@ internal static class WindowsReleaseCatalog
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v)
         && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
     private static bool Flag(JsonElement obj, string name) =>
-        obj.TryGetProperty(name, out var v) && v.ValueKind != JsonValueKind.False;
+        !obj.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.False;
 
     internal static Candidate? Select(IEnumerable<JsonElement> releases, string repo, bool installed = false)
     {
@@ -28,7 +30,8 @@ internal static class WindowsReleaseCatalog
             if (release.ValueKind != JsonValueKind.Object || Flag(release,"draft") || Flag(release,"prerelease")) continue;
             var tag = StringField(release,"tag_name");
             var match = Tag.Match(tag);
-            if (!match.Success || !Version.TryParse(match.Groups[1].Value, out var version)) continue;
+            if (!match.Success || !Version.TryParse(match.Groups[1].Value, out var version) ||
+                version.ToString(3) != match.Groups[1].Value || tag != tag.Trim()) continue;
             if (!release.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) continue;
             var prefix = $"https://github.com/{repo}/releases/download/{tag}/";
             string? Asset(string name)
@@ -87,6 +90,76 @@ internal static class WindowsReleaseCatalog
         if (fields.Length == 2 && fields[1].TrimStart('*') != filename)
             throw new InvalidDataException("Update checksum filename mismatch");
         return fields[0].ToLowerInvariant();
+    }
+
+    // Asset downloads are public and never receive credentials. Inspect every
+    // redirect before following it; the default HttpClient redirect behavior
+    // would otherwise hide the actual checksum/package origin.
+    private static readonly HttpClient AssetHttp = new(new HttpClientHandler { AllowAutoRedirect=false })
+        { Timeout=TimeSpan.FromSeconds(45) };
+    internal const long MaxPackageBytes=1024L*1024*1024;
+    private static bool AssetOrigin(Uri uri) => uri.IsAbsoluteUri && uri.Scheme=="https" &&
+        uri.IsDefaultPort && string.IsNullOrEmpty(uri.UserInfo) &&
+        (uri.Host.Equals("github.com",StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("release-assets.githubusercontent.com",StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("objects.githubusercontent.com",StringComparison.OrdinalIgnoreCase) ||
+         uri.Host.Equals("github-releases.githubusercontent.com",StringComparison.OrdinalIgnoreCase));
+
+    private static async Task<HttpResponseMessage> OpenAssetAsync(HttpClient client,string url,CancellationToken token)
+    {
+        Uri current=new(url,UriKind.Absolute);
+        for(int redirect=0;redirect<=5;redirect++)
+        {
+            if(!AssetOrigin(current))throw new InvalidDataException("Update asset origin rejected.");
+            using var request=new HttpRequestMessage(HttpMethod.Get,current);
+            request.Headers.UserAgent.ParseAdd("MichelsLife/Windows");
+            var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token);
+            if((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
+            {
+                using(response)
+                {
+                    if(response.Headers.Location is not Uri location)throw new InvalidDataException("Update redirect missing location.");
+                    current=new Uri(current,location);
+                }
+                continue;
+            }
+            try
+            {
+                response.EnsureSuccessStatusCode();
+                if(response.RequestMessage?.RequestUri is not Uri final || !AssetOrigin(final))
+                    throw new InvalidDataException("Update response origin rejected.");
+                return response;
+            }
+            catch{response.Dispose();throw;}
+        }
+        throw new InvalidDataException("Update redirect limit exceeded.");
+    }
+
+    internal static async Task<string> ReadChecksumAsync(Candidate candidate,HttpClient? client=null)
+    {
+        using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        using var response=await OpenAssetAsync(client??AssetHttp,candidate.ChecksumUrl,deadline.Token);
+        if(response.Content.Headers.ContentLength is long length && (length<1||length>1024))
+            throw new InvalidDataException("Invalid update checksum size.");
+        await using var input=await response.Content.ReadAsStreamAsync(deadline.Token);
+        using var data=new MemoryStream();
+        byte[] buffer=new byte[256];int read;
+        while((read=await input.ReadAsync(buffer.AsMemory(),deadline.Token))>0)
+        {
+            if(data.Length+read>1024)throw new InvalidDataException("Update checksum too large.");
+            data.Write(buffer,0,read);
+        }
+        return ParseChecksum(System.Text.Encoding.UTF8.GetString(data.ToArray()).TrimStart('\uFEFF'),candidate.DownloadUrl);
+    }
+
+    internal static async Task DownloadVerifiedAsync(Candidate candidate,string destination,string expectedHash,HttpClient? client=null)
+    {
+        using var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        using var response=await OpenAssetAsync(client??AssetHttp,candidate.DownloadUrl,deadline.Token);
+        if(response.Content.Headers.ContentLength is long length && (length<1||length>MaxPackageBytes))
+            throw new InvalidDataException("Update package size rejected.");
+        await using var input=await response.Content.ReadAsStreamAsync(deadline.Token);
+        await WindowsUpdateTransaction.StageAsync(input,destination,expectedHash,MaxPackageBytes,deadline.Token,response.Content.Headers.ContentLength);
     }
 
     internal static async Task<Candidate?> DiscoverAsync(HttpClient client, string repo, bool installed = false)
