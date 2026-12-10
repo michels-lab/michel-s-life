@@ -31978,6 +31978,32 @@ const SECRET_FIELD=/^(access[_-]?token|refresh[_-]?token|authorization|password|
 const PRIVATE_STORAGE=/(supabase\.(session|device|meta)|google\.(auth|token)|auth|credential|session|device|refresh[_-]?token|access[_-]?token|notification\.id)/i;
 const integer=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
 const blankCounts=()=>Object.fromEntries(COLLECTIONS.map(k=>[k,0]));
+// Exact bounded comparison of two copies within one backup envelope. Unlike the
+// cross-backup count summary, copies claiming to represent the same board must
+// not silently diverge in IDs, history, or other data. Object key order is not
+// significant; array order and primitive values are significant.
+function compareEnvelopeCopies(a,b){
+  const stack=[[a,b,0]];
+  let budget=100000;
+  const paired=new WeakMap();
+  while(stack.length){
+    if(--budget<0)return 'limit';
+    const [left,right,depth]=stack.pop();
+    if(left===right)continue;
+    if(!left||!right||typeof left!=='object'||typeof right!=='object'||Array.isArray(left)!==Array.isArray(right))return 'different';
+    if(depth>35)return 'limit';
+    if(paired.has(left)){if(paired.get(left)!==right)return 'limit';continue;}
+    paired.set(left,right);
+    const keys=Object.keys(left);
+    if(keys.length!==Object.keys(right).length)return 'different';
+    if(keys.length>budget||stack.length+keys.length>budget)return 'limit';
+    for(const key of keys){
+      if(!Object.prototype.hasOwnProperty.call(right,key))return 'different';
+      stack.push([left[key],right[key],depth+1]);
+    }
+  }
+  return 'same';
+}
 function inspect(raw,source='selected-file'){
   const report={schema:'mlv.granada.data-health.v1',
     source:source==='saved-progress'?'saved-progress':'selected-file',
@@ -32005,7 +32031,7 @@ function inspect(raw,source='selected-file'){
   let visited=0;
   const walk=(node,depth)=>{
     if(!node||typeof node!=='object'||seen.has(node))return;
-    if(depth>12){add('nested_scan_depth_limit');return;}
+    if(depth>35){add('nested_scan_depth_limit','error');return;}
     seen.add(node);visited++;
     if(visited>50000){add('nested_scan_size_limit','error');return;}
     if(Array.isArray(node)){for(const item of node){walk(item,depth+1);if(visited>50000)break;}return;}
@@ -32021,23 +32047,40 @@ function inspect(raw,source='selected-file'){
     }
   };
   walk(payload,0);
-  let state=payload.state||payload.runtimeState;
+  const copies=[];
+  const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
+  const validCopy=value=>value&&typeof value==='object'&&!Array.isArray(value)&&
+    (Array.isArray(value.missions)||integer(value.xp));
+  const addCopy=(value)=>{
+    if(!validCopy(value)){add('invalid_progress_copy','error');return;}
+    copies.push(value);
+    // A state embedded as JSON text was not visited by the envelope scan.
+    // Inspect its field names before declaring it healthy, without exposing them.
+    walk(value,0);
+  };
+  const explicit=own(payload,'state')||own(payload,'runtimeState');
+  if(own(payload,'state'))addCopy(payload.state);
+  if(own(payload,'runtimeState'))addCopy(payload.runtimeState);
+  if(!explicit&&(Array.isArray(payload.missions)||integer(payload.xp)))addCopy(payload);
   const ls=payload.localStorage;
-  if(!state && ls&&typeof ls==='object'&&typeof ls[CORE_KEY]==='string'){
-    try{state=JSON.parse(ls[CORE_KEY])}catch(_){add('stored_state_invalid_json','error');}
+  if(own(payload,'localStorage')){
+    if(!ls||typeof ls!=='object'||Array.isArray(ls))add('invalid_localstorage_shape','error');
+    else if(own(ls,CORE_KEY)){
+      if(typeof ls[CORE_KEY]!=='string'||ls[CORE_KEY].length>MAX_BYTES)add('stored_state_invalid_json','error');
+      else{
+        try{addCopy(JSON.parse(ls[CORE_KEY]));}catch(_){add('stored_state_invalid_json','error');}
+      }
+    }
   }
-  if(!state && (Array.isArray(payload.missions)||integer(payload.xp)))state=payload;
-  if(!state||typeof state!=='object'||Array.isArray(state)){
+  const state=copies[0];
+  if(!state){
     add('missing_canonical_progress','error');
     report.status='invalid';return report;
   }
-  if(ls&&typeof ls==='object'&&typeof ls[CORE_KEY]==='string'&&payload.state){
-    try{
-      const stored=JSON.parse(ls[CORE_KEY]);
-      if(stored&&typeof stored==='object'&&(Number(stored.xp||0)!==Number(state.xp||0)||
-        COLLECTIONS.some(k=>Array.isArray(stored[k])&&Array.isArray(state[k])&&stored[k].length!==state[k].length)))
-        add('canonical_and_saved_state_disagree');
-    }catch(_){add('stored_state_invalid_json','error');}
+  for(const other of copies.slice(1)){
+    const result=compareEnvelopeCopies(state,other);
+    if(result==='different')add('canonical_and_saved_state_disagree');
+    if(result==='limit')add('canonical_copy_comparison_limit','error');
   }
   if(state.xp!==undefined){
     if(!integer(state.xp))add('invalid_total_xp','error');
@@ -32089,8 +32132,38 @@ const getSaved=()=>{
   try{return inspect(localStorage.getItem(CORE_KEY)||'','saved-progress')}
   catch(_){return inspect('', 'saved-progress');}
 };
-let fileReport=null,currentReport=null,lastExport=null,diagnostic='Run a check to see the result.';
-const esc=(x)=>String(x||'');
+let fileReport=null,currentReport=null,lastExport=null,diagnostic={kind:'message',text:'Run a check to see the result.'};
+const statusLabels={ok:'correcto',invalid:'no válido',review:'requiere revisión',not_comparable:'no comparable',different:'diferente',same_summary:'mismo resumen'};
+const statusLabel=(status,es)=>es?(statusLabels[status]||status):status;
+const healthLanguage=()=>window.MichelsLifeI18n?.language==='es'?'es':'en';
+const uiCopy=text=>window.MichelsLifeI18n?.mapText(text)||text;
+function diagnosticText(info,es){
+  if(info.kind==='report'){
+    const {report,label}=info;
+    const codes=report.findings.map(f=>f.code).join(', ')||(es?'ninguno':'none');
+    const name=es?(label==='Saved progress'?'Progreso guardado':'Respaldo seleccionado'):label;
+    const xp=report.xp===null?(es?'desconocida':'unknown'):report.xp;
+    return es
+      ? name+': '+statusLabel(report.status,true)+'; XP '+xp+'; misiones '+report.counts.missions+'; completadas '+report.completionCount+'; hallazgos '+codes+'. Solo lectura; no garantiza la restauración.'
+      : name+': '+report.status+'; XP '+xp+'; missions '+report.counts.missions+'; completions '+report.completionCount+'; findings '+codes+'. Read-only; not a restore guarantee.';
+  }
+  if(info.kind==='compare'){
+    const {result}=info;
+    const codes=result.differences.join(', ')||(es?'sin diferencias de recuento/XP':'no count/XP difference');
+    return es
+      ? 'Respaldo frente al progreso guardado: '+statusLabel(result.status,true)+'; '+codes+'. NO se comparan los contenidos ni las identidades de los registros.'
+      : 'Backup vs saved progress: '+result.status+'; '+codes+'. Contents and record identities are NOT compared.';
+  }
+  return uiCopy(info.text);
+}
+const setMessage=text=>{diagnostic={kind:'message',text};};
+const textIfChanged=(node,text)=>{if(node&&node.textContent!==text)node.textContent=text;};
+const healthLabels={
+  title:'Data health & backup preflight',
+  description:'Inspect your saved progress or a JSON backup before importing. Checks are read-only and run entirely on this device. Nothing is uploaded or restored.',
+  saved:'Check saved progress','open-file':'Inspect backup JSON',compare:'Compare counts & XP',
+  copy:'Copy safe report',download:'Download report'
+};
 function render(){
   if(typeof document==='undefined')return;
   const pane=document.querySelector('#tab-settings.active .v30171-settings-content > [data-v30171-pane="data"].active');
@@ -32099,31 +32172,32 @@ function render(){
   if(!card){
     card=document.createElement('section');
     card.id='mlvGranadaDataHealth';card.className='card mlv-granada-health';card.dataset.v30171Owner='data';
-    card.innerHTML='<h2>Data health & backup preflight</h2>'+
-      '<p>Inspect your saved progress or a JSON backup before importing. Checks are read-only and run entirely on this device. Nothing is uploaded or restored.</p>'+
+    card.dataset.mlvI18nOwned='source';
+    card.innerHTML='<h2></h2><p></p>'+
       '<div class="mlv-granada-health-actions">'+
-      '<button type="button" class="btn" data-granada-health="saved">Check saved progress</button>'+
-      '<button type="button" class="btn" data-granada-health="open-file">Inspect backup JSON</button>'+
-      '<button type="button" class="btn" data-granada-health="compare">Compare counts & XP</button>'+
-      '<button type="button" class="btn ghost" data-granada-health="copy">Copy safe report</button>'+
-      '<button type="button" class="btn ghost" data-granada-health="download">Download report</button></div>'+
+      '<button type="button" class="btn" data-granada-health="saved"></button>'+
+      '<button type="button" class="btn" data-granada-health="open-file"></button>'+
+      '<button type="button" class="btn" data-granada-health="compare"></button>'+
+      '<button type="button" class="btn ghost" data-granada-health="copy"></button>'+
+      '<button type="button" class="btn ghost" data-granada-health="download"></button></div>'+
       '<input type="file" data-granada-health-file accept=".json,.michelslife,application/json">'+
       '<div class="mlv-granada-health-output" role="status" aria-live="polite" aria-atomic="true">'+
-      '<strong data-granada-health-status>Not checked</strong>'+
-      '<small data-granada-health-summary>Read-only preflight. A healthy result does not guarantee a successful restore.</small></div>';
+      '<strong data-granada-health-status></strong><small data-granada-health-summary></small></div>';
     pane.insertBefore(card,pane.querySelector(':scope > .card, :scope > section.card, :scope > div.card')||null);
   }
+  const es=healthLanguage()==='es';
+  textIfChanged(card.querySelector('h2'),uiCopy(healthLabels.title));
+  textIfChanged(card.querySelector('p'),uiCopy(healthLabels.description));
+  for(const button of card.querySelectorAll('[data-granada-health]'))
+    textIfChanged(button,uiCopy(healthLabels[button.dataset.granadaHealth]));
   const a=card.querySelector('[data-granada-health-status]');
   const b=card.querySelector('[data-granada-health-summary]');
   const report=fileReport||currentReport;
-  a.textContent=report?('Data health: '+report.status):'Not checked';
-  b.textContent=diagnostic;
+  textIfChanged(a,report?(es?'Estado de los datos: ':'Data health: ')+statusLabel(report.status,es):uiCopy('Not checked'));
+  textIfChanged(b,diagnosticText(diagnostic,es));
 }
 function setReport(report,label){
-  const codes=report.findings.map(f=>f.code).join(', ')||'none';
-  diagnostic=label+': '+report.status+'; XP '+(report.xp===null?'unknown':report.xp)+
-    '; missions '+report.counts.missions+'; completions '+report.completionCount+
-    '; findings '+codes+'. Read-only; not a restore guarantee.';
+  diagnostic={kind:'report',report,label};
   lastExport=makeReport(fileReport,currentReport);
   render();
 }
@@ -32131,7 +32205,7 @@ async function inspectFile(file){
   if(!file)return;
   if(file.size>MAX_BYTES){
     fileReport=inspect('', 'selected-file');
-    diagnostic='Selected file exceeds the 10 MiB safety limit.';
+    setMessage('Selected file exceeds the 10 MiB safety limit.');
     lastExport=makeReport(fileReport,currentReport);render();return;
   }
   try{
@@ -32140,35 +32214,35 @@ async function inspectFile(file){
     setReport(fileReport,'Selected backup');
   }catch(_){
     fileReport=inspect('', 'selected-file');
-    diagnostic='The selected file could not be read.';
+    setMessage('The selected file could not be read.');
     lastExport=makeReport(fileReport,currentReport);render();
   }
 }
 async function copyReport(){
-  if(!lastExport){diagnostic='Run a check before exporting.';render();return;}
+  if(!lastExport){setMessage('Run a check before exporting.');render();return;}
   const json=JSON.stringify(lastExport,null,2);
   try{
     if(!navigator.clipboard?.writeText)throw Error('unavailable');
     await navigator.clipboard.writeText(json);
-    diagnostic='Redacted report copied. No mission names, credentials or journal text included.';
+    setMessage('Redacted report copied. No mission names, credentials or journal text included.');
   }catch(_){
     const input=document.createElement('textarea');input.value=json;
     input.setAttribute('readonly','');input.style.position='fixed';
     input.style.opacity='0';document.body.appendChild(input);input.select();
     const copied=!!document.execCommand?.('copy');input.remove();
-    diagnostic=copied?'Redacted report copied.':'Clipboard unavailable. Use Download report instead.';
+    setMessage(copied?'Redacted report copied.':'Clipboard unavailable. Use Download report instead.');
   }
   render();
 }
 function download(){
-  if(!lastExport){diagnostic='Run a check before exporting.';render();return;}
+  if(!lastExport){setMessage('Run a check before exporting.');render();return;}
   try{
     const blob=new Blob([JSON.stringify(lastExport,null,2)+'\n'],{type:'application/json'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');a.href=url;a.download='michels-life-data-health-redacted.json';
     document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
-    diagnostic='Requested redacted JSON download. Check your device downloads.';
-  }catch(_){diagnostic='Browser download unavailable. Try Copy safe report.';}
+    setMessage('Requested redacted JSON download. Check your device downloads.');
+  }catch(_){setMessage('Browser download unavailable. Try Copy safe report.');}
   render();
 }
 if(typeof document!=='undefined'){
@@ -32181,12 +32255,10 @@ if(typeof document!=='undefined'){
     if(action==='open-file')button.closest('.mlv-granada-health')
       ?.querySelector('[data-granada-health-file]')?.click();
     if(action==='compare'){
-      if(!fileReport){diagnostic='Inspect a backup file first.';render();return;}
+      if(!fileReport){setMessage('Inspect a backup file first.');render();return;}
       currentReport=getSaved();
       const result=compare(currentReport,fileReport);
-      diagnostic='Backup vs saved progress: '+result.status+
-        '; '+(result.differences.join(', ')||'no count/XP difference')+
-        '. Contents and record identities are NOT compared.';
+      diagnostic={kind:'compare',result};
       lastExport=makeReport(fileReport,currentReport);render();
     }
     if(action==='copy')copyReport();
@@ -32201,6 +32273,7 @@ if(typeof document!=='undefined'){
   document.addEventListener('click',e=>{
     if(e.target.closest?.('[data-v30171-setting="data"]'))setTimeout(render,140);
   },true);
+  window.addEventListener('michelslife:languagechange',render);
   setTimeout(render,650);
   setInterval(()=>{
     const pane=document.querySelector('#tab-settings.active .v30171-settings-content > [data-v30171-pane="data"].active');

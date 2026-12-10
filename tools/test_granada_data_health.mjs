@@ -170,3 +170,33 @@ test('redacted report API never exports raw state',()=>{
   assert.equal(r.cannotGuaranteeRestore,true);
   assert(!JSON.stringify(r).includes('TOP SECRET'));
 });
+
+test('same-count same-XP conflicting canonical copies are not healthy',()=>{
+  const a=fixture(),b=fixture();b.missions[0].id='SECRET_DIFFERENT_ID';
+  const result=api.inspect({state:a,localStorage:{vida_rpg_personal_progress_v2:JSONdata(b)}});
+  assert.equal(result.status,'review');
+  assert(code(result,'canonical_and_saved_state_disagree'));
+  assert(!JSON.stringify(result).includes('SECRET_DIFFERENT_ID'));
+});
+test('runtimeState is independently validated even when state is present',()=>{
+  const a=fixture(),b=fixture();b.missions[0].completions=['2026-10-20'];
+  assert(code(api.inspect({state:a,runtimeState:b}),'canonical_and_saved_state_disagree'));
+  assert.equal(api.inspect({state:a,runtimeState:[]}).status,'invalid');
+});
+test('object key ordering does not create a false conflict',()=>{
+  const a=fixture(),b=Object.fromEntries(Object.entries(a).reverse());
+  assert.equal(api.inspect({state:a,runtimeState:b}).status,'ok');
+});
+test('credentials hidden in the JSON-encoded canonical copy are rejected and redacted',()=>{
+  const a=fixture();a.extra={refresh_token:'SYNTHETIC_PRIVATE_TOKEN'};
+  const result=api.inspect({localStorage:{vida_rpg_personal_progress_v2:JSONdata(a)}});
+  assert.equal(result.status,'invalid');
+  assert(code(result,'credential_field_detected'));
+  assert(!JSON.stringify(result).includes('SYNTHETIC_PRIVATE_TOKEN'));
+});
+test('malformed alternate canonical copies cannot be silently ignored',()=>{
+  const a=fixture();
+  for(const alternate of ['[]','null','{}','{broken'])
+    assert.equal(api.inspect({state:a,localStorage:{vida_rpg_personal_progress_v2:alternate}}).status,'invalid');
+  assert.equal(api.inspect({state:a,localStorage:[]}).status,'invalid');
+});
