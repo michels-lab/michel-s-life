@@ -50,7 +50,14 @@ internal static class Program
         Check(NativeFocusMini.ClampToWorkArea(new Point(-1800,1000),new Size(540,327),leftMonitor)==new Point(-1600,573),"negative monitor coordinates");
         Check(NativeFocusMini.ClampToWorkArea(new Point(300,300),new Size(540,327),new Rectangle(10,20,320,200))==new Point(10,20),"oversized window anchors in small work area");
         Check(NativeFocusMini.ClampToWorkArea(new Point(100,200),new Size(360,218),new Rectangle(0,0,1280,800))==new Point(100,200),"valid drag position retained");
+        mini.SuspendCommands();
+        Check(!mini.Toggle.Enabled&&!mini.MusicToggle.Enabled&&!mini.Previous.Enabled&&!mini.Next.Enabled,"all command controls disabled until reconciliation");
         var tokenFixture=new NativeFocusMini.Snapshot("running","work",60,60,true,"",false,true,true,"phase-unique","[\"__PHASE__\",false,true]");
+        mini.Render(tokenFixture);
+        Check(mini.Toggle.Enabled&&mini.MusicToggle.Enabled&&mini.Previous.Enabled&&mini.Next.Enabled,"authoritative snapshot restores controls");
+        mini.SuspendCommands();
+        mini.Render(tokenFixture with {MusicAvailable=false,CanNavigate=false});
+        Check(mini.Toggle.Enabled&&!mini.MusicToggle.Enabled&&!mini.Previous.Enabled&&!mini.Next.Enabled,"unavailable audio remains disabled after reconciliation");
         var guarded=NativeFocusMini.GuardedScript(tokenFixture,NativeFocusMini.MusicNextScript,true);
         Check(guarded.Contains(System.Text.Json.JsonSerializer.Serialize(tokenFixture.MusicStamp),StringComparison.Ordinal),"template substitutions never rewrite custom music stamp");
         Check(guarded.Contains(System.Text.Json.JsonSerializer.Serialize(tokenFixture.PhaseStamp),StringComparison.Ordinal),"phase stamp independently serialized");

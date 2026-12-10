@@ -16,14 +16,30 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private readonly System.Windows.Forms.Timer _hintTimer=new(){Interval=750};
     private bool _hintPending;
     private const string HintMessage="mlv-native-checkpoint-v1";
+    private const string AccountCheckpointChannel="mlv-native-account-checkpoint-v1";
+    private static string? AccountRequestNonce(string raw)
+    {
+        if(raw.Length>160||!raw.StartsWith('{'))return null;
+        try
+        {
+            using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
+            if(r.ValueKind!=JsonValueKind.Object||r.EnumerateObject().Count()!=2||
+               !r.TryGetProperty("channel",out var channel)||channel.ValueKind!=JsonValueKind.String||
+               channel.GetString()!=AccountCheckpointChannel||!r.TryGetProperty("nonce",out var token)||
+               token.ValueKind!=JsonValueKind.String)return null;
+            string? nonce=token.GetString();
+            return Guid.TryParseExact(nonce,"D",out _)?nonce:null;
+        }catch(JsonException){return null;}
+    }
     internal static bool IsHint(CoreWebView2WebMessageReceivedEventArgs e)
-        =>e.WebMessageAsJson==JsonSerializer.Serialize(HintMessage);
+        =>e.WebMessageAsJson==JsonSerializer.Serialize(HintMessage)||AccountRequestNonce(e.WebMessageAsJson) is not null;
     private bool _busy,_disposed,_review,_bootChecked;
     private string? _scope,_warningCode;
     private Task? _capture;
     private ulong? _navigationId;
     private long _documentEpoch;
-    private bool _selecting;
+    private bool _selecting,_readingResume;
+    internal string LastResumeOutcome {get;private set;}="not-run";
     // Fixed diagnostic categories only: never include a board, path, ID or arbitrary exception message.
     internal string LastCaptureOutcome {get;private set;}="not-run";
     internal string LastAlarmCaptureOutcome {get;private set;}="not-run";
@@ -51,6 +67,20 @@ internal sealed class NativeDurableCheckpoint : IDisposable
           try{if(window.top===window&&location.origin==='https://michelslife.local'&&location.pathname==='/index.html'&&window.chrome?.webview){
             window.chrome.webview.postMessage('mlv-native-checkpoint-v1');return true;}}catch(_){}return false;
         },configurable:false,writable:false});
+        // Only a nonce crosses the bridge. Native independently reads the
+        // actual account-bound board and acknowledges verified durable bytes.
+        Object.defineProperty(window,'__MLVPreserveAccountCheckpoint',{value:()=>new Promise(resolve=>{
+          try{
+            if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html'||!window.chrome?.webview){resolve(false);return;}
+            const channel='mlv-native-account-checkpoint-v1',nonce=crypto.randomUUID(),host=window.chrome.webview;
+            let timer=0,done=false;
+            const finish=ok=>{if(done)return;done=true;clearTimeout(timer);host.removeEventListener('message',receive);resolve(ok===true);};
+            const receive=e=>{const d=e.data;if(d?.channel===channel&&d.nonce===nonce)finish(d.ok===true);};
+            host.addEventListener('message',receive);
+            timer=setTimeout(()=>finish(false),15000);
+            try{host.postMessage({channel,nonce});}catch(_){finish(false);}
+          }catch(_){resolve(false);}
+        }),configurable:false,writable:false});
         const raw=localStorage.getItem('vida_rpg_personal_progress_v2');let valid=false;
         // Inspect before migrations/defaults can erase the evidence of a corrupt
         // but parseable board. Mirror native identity and XP invariants without
@@ -104,8 +134,10 @@ internal sealed class NativeDurableCheckpoint : IDisposable
           const board=JSON.parse(raw);if(!Array.isArray(board?.missions))return null;
           // An empty guest or newly created account must not replace a
           // previously nonempty checkpoint after cleaning or sign-out.
-          const meaningful=Number(board.xp||0)>0||Number(board.coins||0)>0||
-            ['missions','goals','history','owned','projects','chapters','premiumContracts','contracts'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
+          const meaningful=Number(board.xp||0)>0||Number(board.coins||0)>0||Number(board.totalCoinsEarned||0)>0||
+            (!!board.equipped&&typeof board.equipped==='object'&&!Array.isArray(board.equipped)&&Object.values(board.equipped).some(v=>typeof v==='string'&&v.trim().length>0))||
+            ['missions','goals','history','owned','achievements','projects','chapters','premiumContracts','contracts','v30162StoryChapters','v30162FocusSessions'].some(k=>Array.isArray(board[k])&&board[k].length>0)||
+            ['v30106Projects','v30106Inbox','v30106Decisions','v260DeletedMissionIds','v260DeletedMissionKeys','v259DeletedMissionIds','v259DeletedMissionKeys','deletedMissionIds','deletedMissionKeys'].some(k=>Array.isArray(board.settings?.[k])&&board.settings[k].length>0)||
             (typeof board.settings?.characterName==='string'&&!['','Player'].includes(board.settings.characterName))||
             (!!local['michelsLife.journal.v30184']&&!['{}','[]','null'].includes(local['michelsLife.journal.v30184']));
           const preferencesReady=localStorage.getItem('michelsLife.onboarding.v30200')==='done'||board.settings?.onboardingRequired===false;
@@ -134,13 +166,52 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _timer.Tick+=async (_,_)=>await CaptureAsync();
         _timer.Start();
     }
-    private void OnHint(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
+    private async void OnHint(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
     {
         if(_disposed||_navigationId.HasValue||!Local()||!LocalUri(e.Source)||!IsHint(e))return;
+        string? nonce=AccountRequestNonce(e.WebMessageAsJson);
+        if(nonce is not null)
+        {
+            long epoch=_documentEpoch;
+            bool ok=false;
+            try{ok=await PreserveCurrentAccountAsync(epoch);}catch{Warn("failed");}
+            if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local())
+                try{_web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new {channel=AccountCheckpointChannel,nonce,ok}));}catch{}
+            return;
+        }
         _hintPending=true;
         // Do not reset an already running timer: sustained writes must not
         // postpone capture indefinitely. One fixed coalesced hint per interval.
         if(!_hintTimer.Enabled)_hintTimer.Start();
+    }
+    internal async Task<bool> PreserveCurrentAccountAsync(long? confirmedEpoch=null)
+    {
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(_disposed||_selecting||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+        if(_capture is {IsCompleted:false} capture)
+            await capture.WaitAsync(TimeSpan.FromSeconds(6));
+        if(_disposed||_busy||_selecting||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+        _selecting=true;
+        try
+        {
+            string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return false;
+            using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
+            if(r.ValueKind!=JsonValueKind.Object)return false;
+            string scope=r.GetProperty("scope").GetString()??"",payload=r.GetProperty("backupJson").GetString()??"";
+            _=WindowsRecoveryStore.Scope(scope);WindowsRecoveryStore.Validate(payload);
+            // A truly unfinished first-run guest need not create an archive.
+            // Meaningful or configured preference-only boards always qualify.
+            if(r.GetProperty("meaningful").GetBoolean()||r.GetProperty("preferencesReady").GetBoolean())
+                await _store.PreserveOutgoingAsync(scope,payload);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+            string current=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+            using var liveDoc=JsonDocument.Parse(current);var live=liveDoc.RootElement;
+            return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&
+                live.ValueKind==JsonValueKind.Object&&live.GetProperty("scope").GetString()==scope&&
+                live.GetProperty("backupJson").GetString()==payload;
+        }
+        finally{_selecting=false;}
     }
     private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)
     {
@@ -240,10 +311,21 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 {
                     _store.RequireReview(scope);LastCaptureOutcome="review-pending";Warn("review");return;
                 }
+                // Eligibility reads disk asynchronously. Never commit an old
+                // preference-only snapshot after the live account/board changed.
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
+                string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+                using var liveDoc=JsonDocument.Parse(liveRaw);
+                var live=liveDoc.RootElement;
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                   live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=scope||
+                   live.GetProperty("backupJson").GetString()!=payload||!live.GetProperty("preferencesReady").GetBoolean())
+                {LastCaptureOutcome="changed-before-write";return;}
             }
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
             bool saved=await _store.SaveAsync(scope,payload);
             LastCaptureOutcome=saved?"saved":_store.ReviewPending(scope)?"review-pending":"unchanged";
+            if(LastCaptureOutcome=="review-pending"){Warn("review");return;}
             _warningCode=null;
         }
         catch(Exception ex)
@@ -283,7 +365,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
             foreach(var copy in copies)
             {
-                string kind=copy.Archive is null?"Actual / Current":"Preservada / Preserved";
+                string kind=copy.Archive is null?"Actual / Current":WindowsRecoveryStore.IsOutgoingArchive(copy.Archive)?"Salida de cuenta / Account exit":"Preservada / Preserved";
                 string generation=copy.Interrupted is not null?"Escritura interrumpida / Interrupted write":copy.Previous?"Anterior / Previous":"Última / Latest";
                 list.Items.Add($"{kind} · {generation} · {copy.Saved:g}");
             }
@@ -464,15 +546,57 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     internal async Task<string?> ReadResumeSnapshotAsync(string chosenScope,long? confirmedEpoch=null)
     {
         long epoch=confirmedEpoch??_documentEpoch;
+        if(_readingResume)return null;
+        _readingResume=true;
+        bool wasSelecting=_selecting;
+        _selecting=true;
+        try
+        {
+            // Native save hints can arrive while the WebView/disk awaits yield.
+            // An overlapping CaptureCoreAsync clears _scope before reading;
+            // serialize eligibility without stopping future automatic captures.
+            if(_capture is {IsCompleted:false} capture)
+                await capture.WaitAsync(TimeSpan.FromSeconds(6));
+            return await ReadResumeSnapshotCoreAsync(chosenScope,epoch);
+        }
+        catch(TimeoutException){LastResumeOutcome="capture-timeout";return null;}
+        finally{_selecting=wasSelecting;_readingResume=false;}
+    }
+    private async Task<string?> ReadResumeSnapshotCoreAsync(string chosenScope,long epoch)
+    {
+        LastResumeOutcome="scope-not-ready";
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        LastResumeOutcome="snapshot-not-ready";
         string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        if(raw.Length>WindowsRecoveryStore.MaxBytes*2){LastResumeOutcome="snapshot-size";return null;}
         using var doc=JsonDocument.Parse(raw);
         var snapshot=doc.RootElement;
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope||
-            snapshot.ValueKind!=JsonValueKind.Object||snapshot.GetProperty("scope").GetString()!=chosenScope||
-            !snapshot.GetProperty("meaningful").GetBoolean())return null;
+            snapshot.ValueKind!=JsonValueKind.Object||snapshot.GetProperty("scope").GetString()!=chosenScope)return null;
         string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
         WindowsRecoveryStore.Validate(replacement);
+        bool meaningful=snapshot.GetProperty("meaningful").GetBoolean();
+        LastResumeOutcome=meaningful?"meaningful-ineligible":"preferences-ineligible";
+        if(meaningful)
+        {
+            if(!await _store.CanResumeMeaningfulAsync(chosenScope,replacement))return null;
+        }
+        else if(!snapshot.GetProperty("preferencesReady").GetBoolean()||
+                !await _store.CanResumePreferencesAsync(chosenScope,replacement))return null;
+        // Checking verified files introduces an asynchronous boundary for
+        // both routes. A changed board/account cannot inherit eligibility.
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        LastResumeOutcome="live-snapshot-changed";
+        string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        if(liveRaw.Length>WindowsRecoveryStore.MaxBytes*2){LastResumeOutcome="snapshot-size";return null;}
+        using var liveDoc=JsonDocument.Parse(liveRaw);
+        var live=liveDoc.RootElement;
+        if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope||
+           live.GetProperty("backupJson").GetString()!=replacement||
+           live.GetProperty("meaningful").GetBoolean()!=meaningful||
+           (!meaningful&&!live.GetProperty("preferencesReady").GetBoolean()))return null;
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        LastResumeOutcome="eligible";
         return replacement;
     }
     internal async Task<bool> ResumeConfirmedCopiesAsync(string chosenScope,string expected,long? confirmedEpoch=null)
@@ -503,7 +627,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         try
         {
             string? expected=await ReadResumeSnapshotAsync(chosenScope,confirmedEpoch);
-            if(expected is null||confirmedEpoch!=_documentEpoch)return;
+            if(confirmedEpoch!=_documentEpoch)return;
+            if(expected is null)
+            {
+                MessageBox.Show(owner,"El tablero actual todavía no coincide con una copia verificada. Recupera y revisa tus datos antes de reanudar. / The current board is not ready to resume. Restore and review your data first.",
+                    "Michel’s Life · Recuperación",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
             if(MessageBox.Show(owner,
                 "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
                 "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;

@@ -187,16 +187,16 @@ internal sealed class NativeFocusMini : IDisposable
     {
         var shown=_last;
         if(_disposed||_command||shown is null||!Local()||!CanShow||!_window.Visible)return;
-        _command=true;_last=null;_window.Toggle.Enabled=false;
+        _command=true;_last=null;_window.SuspendCommands();
         try{await _web.CoreWebView2.ExecuteScriptAsync(GuardedScript(shown,shown.Status=="running"?PauseScript:ResumeScript,false));}
         catch{ /* next authoritative read reconciles the display */ }
-        finally{_command=false;if(!_disposed){_window.Toggle.Enabled=true;await RefreshAsync();}}
+        finally{_command=false;if(!_disposed)await RefreshAsync();}
     }
     private async Task MusicAsync(string script)
     {
         var shown=_last;
         if(_disposed||_command||shown is null||!Local()||!CanShow||!_window.Visible)return;
-        _command=true;_last=null;
+        _command=true;_last=null;_window.SuspendCommands();
         try{await _web.CoreWebView2.ExecuteScriptAsync(GuardedScript(shown,script,true));}
         catch{ /* The next authoritative read reports actual playback. */ }
         finally{_command=false;if(!_disposed)await RefreshAsync();}
@@ -371,8 +371,14 @@ internal sealed class NativeFocusMini : IDisposable
             }
             return true;
         }
+        // Keep commands unavailable until the authoritative result is rendered.
+        internal void SuspendCommands()
+        {
+            Toggle.Enabled=MusicToggle.Enabled=Previous.Enabled=Next.Enabled=false;
+        }
         internal void Render(Snapshot state)
         {
+            Toggle.Enabled=true;
             bool es=state.Spanish,paused=state.Status=="paused";
             _accent=state.Mode=="break"?BreakAccent:Accent;
             _phase.ForeColor=_accent;

@@ -98,6 +98,11 @@ console.log('PASS: actual native mini guard rejects stale phase, document, accou
         self.assertIn("WorkingArea.Contains(mini.ProbeWindow.Bounds)",self.probe)
         self.assertIn("native-mini-distinct-transport-and-stale-command-rejected",read("tools/windows_native_visual_smoke.ps1"))
         self.assertIn("michelsLife.supabase.boardOwner.v30218",read("src/MichelsLife/frontend/index.html"))
+    def test_transport_awaits_authoritative_reconciliation(self):
+        self.assertEqual(self.code.count("_command=true;_last=null;_window.SuspendCommands();"),2)
+        self.assertIn("Toggle.Enabled=MusicToggle.Enabled=Previous.Enabled=Next.Enabled=false",self.code)
+        self.assertIn("mini.ProbeIdle&&mini.ProbeMusicToggle.Enabled",self.probe)
+        self.assertIn("Native music control not reconciled to stopped owner",self.probe)
     def test_close_app_rejected(self):
         with self.assertRaises(AssertionError):validate(self.code.replace("_dismissed=true;_window.Hide()","_main.Close()"),self.shell,self.probe)
     def test_second_deadline_rejected(self):
