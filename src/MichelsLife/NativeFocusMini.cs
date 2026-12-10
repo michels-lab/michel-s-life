@@ -3,6 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Web.WebView2.Core;
 
 namespace MichelsLife;
 
@@ -18,7 +19,9 @@ internal sealed class NativeFocusMini : IDisposable
     private readonly System.Windows.Forms.Timer _poll;
     private bool _busy, _command, _disposed, _enabled=true, _dismissed;
     private Snapshot? _last;
-    private sealed record Snapshot(string Status,string Mode,int Seconds,int Total,bool Spanish,string Track,bool MusicPlaying,bool MusicAvailable,bool CanNavigate);
+    private ulong? _navigationId;
+    private long _documentEpoch;
+    private sealed record Snapshot(string Status,string Mode,int Seconds,int Total,bool Spanish,string Track,bool MusicPlaying,bool MusicAvailable,bool CanNavigate,string PhaseStamp,string MusicStamp);
     private static readonly Color Background=Color.FromArgb(16,23,40);
     private static readonly Color Foreground=Color.FromArgb(239,245,255);
     private static readonly Color Accent=Color.FromArgb(117,228,255);
@@ -33,7 +36,11 @@ internal sealed class NativeFocusMini : IDisposable
           if(!Number.isFinite(ms)||!Number.isFinite(total)||ms<0||ms>10800000||total<1000||total>10800000)return null;
           const audio=window.MichelsLifeFocusAudio,id=audio?.sceneId?.(),playback=audio?.ambientPlayback?.();
           const track=audio?.sceneOptions?.().find(x=>x.id===id)?.label||'';
-          return {status:s.status,mode:s.mode==='break'?'break':'work',
+          // Use only engine phase coordinates and audio control state, not
+          // mission names, user IDs or a second timer/clock.
+          const phaseStamp=JSON.stringify([s.status,s.mode,s.phaseTotalMs,s.deadlineAt,s.remainingMs]);
+          const musicStamp=JSON.stringify([id||'',!!playback&&!playback.paused,!!audio?.canNavigateAmbient?.()]);
+          return {phaseStamp,musicStamp,status:s.status,mode:s.mode==='break'?'break':'work',
             track:String(track).slice(0,160),musicPlaying:!!playback&&!playback.paused,
             musicAvailable:!!id,canNavigate:!!audio?.canNavigateAmbient?.(),
             seconds:Math.ceil(ms/1000),total:Math.ceil(total/1000),
@@ -56,6 +63,23 @@ internal sealed class NativeFocusMini : IDisposable
     internal const string MusicPreviousScript = "(()=>window.MichelsLifeFocusAudio?.moveAmbient?.(-1)===true)()";
     internal const string MusicNextScript = "(()=>window.MichelsLifeFocusAudio?.moveAmbient?.(1)===true)()";
 
+    // A command must act on the same engine phase displayed to the user.
+    // In-document resets, automatic break transitions and audio changes can
+    // occur between a poll and a click; a stale click is a no-op, not a
+    // request to start/pause a different phase or invert a new audio state.
+    internal const string CommandGuardScript = """
+        (()=>{const live=(__READ__);
+          if(!live||!['running','paused'].includes(live.status)||
+             live.phaseStamp!==__PHASE__||(__MUSIC__!==null&&live.musicStamp!==__MUSIC__))return false;
+          return (__ACTION__);
+        })()
+        """;
+    private static string GuardedScript(Snapshot shown,string action,bool music)=>CommandGuardScript
+        .Replace("__READ__",ReadScript,StringComparison.Ordinal)
+        .Replace("__ACTION__",action,StringComparison.Ordinal)
+        .Replace("__MUSIC__",JsonSerializer.Serialize(music?shown.MusicStamp:null),StringComparison.Ordinal)
+        .Replace("__PHASE__",JsonSerializer.Serialize(shown.PhaseStamp),StringComparison.Ordinal);
+
     internal NativeFocusMini(Form main,WebView2 web,Action restore,bool autoPoll=true)
     {
         _main=main;_web=web;_restore=restore;
@@ -69,6 +93,8 @@ internal sealed class NativeFocusMini : IDisposable
         _window.FormClosing+=(_,e)=>{
             if(e.CloseReason==CloseReason.UserClosing){e.Cancel=true;Dismiss();}
         };
+        _web.CoreWebView2.NavigationStarting+=OnNavigationStarting;
+        _web.CoreWebView2.NavigationCompleted+=OnNavigationCompleted;
         _main.Resize+=MainChanged;
         _main.VisibleChanged+=MainChanged;
         _poll=new System.Windows.Forms.Timer{Interval=500};
@@ -83,8 +109,17 @@ internal sealed class NativeFocusMini : IDisposable
     }
     private bool Backgrounded=>!_main.Visible||_main.WindowState==FormWindowState.Minimized;
     private bool CanShow=>!_disposed&&_enabled&&Backgrounded&&!_dismissed;
+    private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)
+    {
+        _navigationId=e.NavigationId;_documentEpoch++;_last=null;_window.Hide();
+    }
+    private void OnNavigationCompleted(object? sender,CoreWebView2NavigationCompletedEventArgs e)
+    {
+        if(_navigationId==e.NavigationId)_navigationId=null;
+    }
     private bool Local()
     {
+        if(_navigationId.HasValue)return false;
         var source=_web.CoreWebView2?.Source;
         return Uri.TryCreate(source,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&
             uri.Host=="michelslife.local"&&uri.IsDefaultPort&&string.IsNullOrEmpty(uri.UserInfo)&&uri.AbsolutePath=="/index.html";
@@ -106,8 +141,9 @@ internal sealed class NativeFocusMini : IDisposable
         try
         {
             if(!Local()){_window.Hide();return;}
+            long epoch=_documentEpoch;
             var raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            if(_disposed)return;
+            if(_disposed||epoch!=_documentEpoch||_command||!Local())return;
             using var doc=JsonDocument.Parse(raw);
             var root=doc.RootElement;
             if(root.ValueKind!=JsonValueKind.Object){_last=null;_window.Hide();return;}
@@ -115,10 +151,12 @@ internal sealed class NativeFocusMini : IDisposable
                 root.GetProperty("mode").GetString()??"",
                 root.GetProperty("seconds").GetInt32(),root.GetProperty("total").GetInt32(),
                 root.GetProperty("spanish").GetBoolean(),root.GetProperty("track").GetString()??"",
-                root.GetProperty("musicPlaying").GetBoolean(),root.GetProperty("musicAvailable").GetBoolean(),root.GetProperty("canNavigate").GetBoolean());
+                root.GetProperty("musicPlaying").GetBoolean(),root.GetProperty("musicAvailable").GetBoolean(),root.GetProperty("canNavigate").GetBoolean(),
+                root.GetProperty("phaseStamp").GetString()??"",root.GetProperty("musicStamp").GetString()??"");
             if(state.Status=="ready"){_last=null;_dismissed=false;_window.Hide();return;}
             if(state.Status is not ("running" or "paused")||state.Mode is not ("work" or "break")||
-                state.Seconds<0||state.Total<1||state.Seconds>10800||state.Total>10800)
+                state.Seconds<0||state.Total<1||state.Seconds>10800||state.Total>10800||
+                state.PhaseStamp.Length is <1 or >256||state.MusicStamp.Length is <1 or >512)
             {_last=null;_window.Hide();return;}
             _last=state;
             if(!CanShow){_window.Hide();return;}
@@ -131,17 +169,19 @@ internal sealed class NativeFocusMini : IDisposable
     }
     internal async Task ChangeAsync()
     {
-        if(_disposed||_command||_last is null||!Local())return;
-        _command=true;_window.Toggle.Enabled=false;
-        try{await _web.CoreWebView2.ExecuteScriptAsync(_last.Status=="running"?PauseScript:ResumeScript);}
+        var shown=_last;
+        if(_disposed||_command||shown is null||!Local()||!CanShow||!_window.Visible)return;
+        _command=true;_last=null;_window.Toggle.Enabled=false;
+        try{await _web.CoreWebView2.ExecuteScriptAsync(GuardedScript(shown,shown.Status=="running"?PauseScript:ResumeScript,false));}
         catch{ /* next authoritative read reconciles the display */ }
         finally{_command=false;if(!_disposed){_window.Toggle.Enabled=true;await RefreshAsync();}}
     }
     private async Task MusicAsync(string script)
     {
-        if(_disposed||_command||_last is null||!Local())return;
-        _command=true;
-        try{await _web.CoreWebView2.ExecuteScriptAsync(script);}
+        var shown=_last;
+        if(_disposed||_command||shown is null||!Local()||!CanShow||!_window.Visible)return;
+        _command=true;_last=null;
+        try{await _web.CoreWebView2.ExecuteScriptAsync(GuardedScript(shown,script,true));}
         catch{ /* The next authoritative read reports actual playback. */ }
         finally{_command=false;if(!_disposed)await RefreshAsync();}
     }
@@ -160,9 +200,18 @@ internal sealed class NativeFocusMini : IDisposable
     {
         if(_disposed)return;
         _disposed=true;
+        if(_web.CoreWebView2 is { } core)
+        {
+            core.NavigationStarting-=OnNavigationStarting;
+            core.NavigationCompleted-=OnNavigationCompleted;
+        }
         _main.Resize-=MainChanged;_main.VisibleChanged-=MainChanged;
         _poll.Stop();_poll.Dispose();_window.Dispose();
     }
+
+    internal static Point ClampToWorkArea(Point desired,Size window,Rectangle work)
+        =>new(Math.Clamp(desired.X,work.Left,Math.Max(work.Left,work.Right-window.Width)),
+            Math.Clamp(desired.Y,work.Top,Math.Max(work.Top,work.Bottom-window.Height)));
 
     private sealed class MiniWindow : Form
     {
@@ -195,15 +244,25 @@ internal sealed class NativeFocusMini : IDisposable
             Toggle=ButtonAt("Pausar",226,83,116,42,Accent,Background);
             OpenApp=ButtonAt("Abrir",230,9,76,32,Color.FromArgb(38,48,68),Foreground);
             Dismiss=ButtonAt("×",312,9,30,32,Color.FromArgb(38,48,68),Foreground);
-            Previous=ButtonAt("⏮",17,178,56,32,Color.FromArgb(38,48,68),Foreground);
+            Previous=ButtonAt("‹",17,178,56,32,Color.FromArgb(38,48,68),Foreground);
             MusicToggle=ButtonAt("Música ▶",80,178,199,32,Color.FromArgb(38,48,68),Foreground);
-            Next=ButtonAt("⏭",286,178,56,32,Color.FromArgb(38,48,68),Foreground);
+            Next=ButtonAt("›",286,178,56,32,Color.FromArgb(38,48,68),Foreground);
+            // Text arrows remain distinct in Segoe UI; emoji transport
+            // glyphs can both fall back to identical missing-glyph boxes.
+            Previous.Font=new Font("Segoe UI",15,FontStyle.Bold);
+            Next.Font=new Font("Segoe UI",15,FontStyle.Bold);
             Dismiss.AccessibleName="Ocultar mini Pomodoro / Hide mini Pomodoro";
             _tips.SetToolTip(Dismiss,"Ocultar sin detener / Hide without stopping");
             _tips.SetToolTip(OpenApp,"Abrir Michel’s Life / Open Michel’s Life");
             foreach(Control c in new Control[]{_brand,_phase,Clock})c.MouseDown+=Drag;
             MouseDown+=Drag;
             Resize+=(_,_)=>RoundCorners();
+            Shown+=(_,_)=>Place(Screen.FromRectangle(Bounds).WorkingArea);
+            DpiChanged+=(_,_)=>{
+                if(IsHandleCreated&&!IsDisposed)BeginInvoke((Action)(()=>{
+                    if(!IsDisposed&&Visible)Place(Screen.FromRectangle(Bounds).WorkingArea);
+                }));
+            };
             RoundCorners();
         }
         private Label LabelAt(string text,int x,int y,int w,int h,float font,Color color,FontStyle style)
@@ -233,23 +292,24 @@ internal sealed class NativeFocusMini : IDisposable
         {
             if(e.Button!=MouseButtons.Left)return;
             ReleaseCapture();SendMessage(Handle,0xA1,(IntPtr)2,IntPtr.Zero);_placed=true;
+            Place(Screen.FromRectangle(Bounds).WorkingArea);
         }
         internal void Place(Rectangle work)
         {
-            if(!_placed){Location=new Point(work.Right-Width-18,work.Bottom-Height-18);_placed=true;}
-            else
-            {
-                var actual=Screen.FromRectangle(Bounds).WorkingArea;
-                Location=new Point(Math.Clamp(Left,actual.Left,Math.Max(actual.Left,actual.Right-Width)),
-                    Math.Clamp(Top,actual.Top,Math.Max(actual.Top,actual.Bottom-Height)));
-            }
+            int margin=(int)Math.Round(18*DeviceDpi/96.0);
+            Point desired=_placed?Location:new Point(work.Right-Width-margin,work.Bottom-Height-margin);
+            var actual=_placed?Screen.FromRectangle(Bounds).WorkingArea:work;
+            Location=ClampToWorkArea(desired,Size,actual);
+            _placed=true;
         }
         internal bool TextFits()
         {
             foreach(Control c in new Control[]{Clock,_phase,_brand,OpenApp,Dismiss,Toggle,MusicToggle,Previous,Next})
             {
-                var measured=TextRenderer.MeasureText(c.Text,c.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
-                if(measured.Width+4>c.ClientSize.Width||measured.Height+4>c.ClientSize.Height||
+                using var dc=c.CreateGraphics();
+                var measured=TextRenderer.MeasureText(dc,c.Text,c.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
+                int padding=(int)Math.Ceiling(4*c.DeviceDpi/96.0);
+                if(measured.Width+padding>c.ClientSize.Width||measured.Height+padding>c.ClientSize.Height||
                     !ClientRectangle.Contains(c.Bounds))return false;
             }
             return true;
