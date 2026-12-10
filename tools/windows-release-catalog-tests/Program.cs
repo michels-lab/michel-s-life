@@ -144,8 +144,10 @@ async Task RejectUpdate(Func<Task> action,string name)
     try{await action();}catch(Exception ex)when(ex is IOException or InvalidDataException or InvalidOperationException or HttpRequestException or OperationCanceledException){rejected=true;}
     Require(rejected,name);
 }
-using(var catalogUnknown=System.Text.Json.JsonDocument.Parse("""[{"tag_name":"v99.0.0","prerelease":false,"assets":[]}]"""))
-    Require(WindowsReleaseCatalog.Select(catalogUnknown.RootElement.EnumerateArray(),"michels-lab/michel-s-life-releases",false) is null,"missing stable flags rejected");
+var unknownDraft=JsonSerializer.SerializeToElement(new {tag_name="v3.0.236",prerelease=false,assets=win.GetProperty("assets")});
+Require(WindowsReleaseCatalog.Select(new[]{unknownDraft},repo,false) is null,"valid asset pair with missing draft flag rejected");
+var unknownPreview=JsonSerializer.SerializeToElement(new {tag_name="v3.0.236",draft=false,assets=win.GetProperty("assets")});
+Require(WindowsReleaseCatalog.Select(new[]{unknownPreview},repo,false) is null,"valid asset pair with missing prerelease flag rejected");
 using(var lease=WindowsUpdateTransaction.Acquire())
     await RejectUpdate(()=>Task.Run(()=>{using var other=WindowsUpdateTransaction.Acquire();}),"concurrent update rejected");
 using(var nextLease=WindowsUpdateTransaction.Acquire())Require(true,"update lease released");

@@ -148,10 +148,16 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
             var actual=TryGetExecutableVersion(package);
             if(actual is null||actual.ToString(3)!=candidate.Version.ToString(3))
                 throw new InvalidDataException("Verified executable version does not match the release.");
-            await WriteRestorePointAsync(backupJson,"before_update_"+candidate.Version.ToString(3).Replace('.','_'));
+            // The confirmation payload may be minutes old after a download.
+            // Capture the live account-bound board from the native recovery
+            // authority rather than accepting that stale copy as current.
+            var initial=await ReadUpdateSnapshotAsync();
+            string reason="before_update_"+candidate.Version.ToString(3).Replace('.','_');
+            await WriteRestorePointAsync(initial.Json,reason);
             if(installed)
             {
                 await DesktopShell.WithVerifiedUpdateCheckpointAsync(async()=>{
+                    await VerifyFinalUpdateSnapshotAsync(initial,reason);
                     if(await Task.Run(()=>WindowsUpdateTransaction.HashFile(package))!=hash)
                         throw new InvalidDataException("Verified Setup changed before launch.");
                     using var installer=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo{
@@ -169,7 +175,10 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                     await Task.Delay(900);
                     int helperPid=0;
                     await DesktopShell.WithVerifiedUpdateCheckpointAsync(async()=>{helperPid=await WindowsUpdateTransaction.StartHelperAsync(job,plan);},
-                        exit:true,authorizeExit:()=>WindowsUpdateTransaction.AuthorizeHelper(job,helperPid));
+                        exit:true,authorizeExit:async()=>{
+                            await VerifyFinalUpdateSnapshotAsync(initial,reason);
+                            WindowsUpdateTransaction.AuthorizeHelper(job,helperPid);
+                        });
                 }
                 catch(Exception ex)
                 {
@@ -183,6 +192,28 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                 fileName=Path.GetFileName(new Uri(candidate.DownloadUrl).AbsolutePath),restorePointCreated=true};
         }
         finally{if(!deferred)lease.Dispose();}
+    }
+
+    private async Task<(string Scope,string Json)> ReadUpdateSnapshotAsync()
+    {
+        var core=_webView.CoreWebView2??throw new InvalidOperationException("Recovery is not ready.");
+        string flush=await core.ExecuteScriptAsync("(()=>{const j=window.JournalV30189;if(typeof j?.flush!=='function'||typeof j?.hasPending!=='function')return false;j.flush();return !j.hasPending()})()");
+        if(flush!="true")throw new InvalidOperationException("Journal must be saved before an update.");
+        string raw=await core.ExecuteScriptAsync(NativeDurableCheckpoint.ReadScript);
+        using var doc=JsonDocument.Parse(raw);
+        if(doc.RootElement.ValueKind!=JsonValueKind.Object)throw new InvalidOperationException("Current account checkpoint unavailable.");
+        string scope=doc.RootElement.GetProperty("scope").GetString()??"";
+        string json=doc.RootElement.GetProperty("backupJson").GetString()??"";
+        _=WindowsRecoveryStore.Scope(scope);WindowsRecoveryStore.Validate(json);
+        return (scope,json);
+    }
+    private async Task VerifyFinalUpdateSnapshotAsync((string Scope,string Json) initial,string reason)
+    {
+        var latest=await ReadUpdateSnapshotAsync();
+        if(latest.Scope!=initial.Scope)throw new InvalidOperationException("La cuenta cambió durante la actualización. / Account changed during the update.");
+        if(latest.Json!=initial.Json)await WriteRestorePointAsync(latest.Json,reason+"_final");
+        var recheck=await ReadUpdateSnapshotAsync();
+        if(recheck!=latest)throw new InvalidOperationException("El tablero cambió durante el respaldo. / Board changed during backup.");
     }
 
 '''+text[hi:]

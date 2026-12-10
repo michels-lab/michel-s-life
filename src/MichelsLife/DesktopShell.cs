@@ -545,7 +545,7 @@ internal static class DesktopShell
 
     // Updates must pass the same durable checkpoint boundary as explicit
     // Exit, but unlike ordinary Exit there is no override for an unsafe save.
-    internal static async Task WithVerifiedUpdateCheckpointAsync(Func<Task> launch,bool exit,Action? authorizeExit=null)
+    internal static async Task WithVerifiedUpdateCheckpointAsync(Func<Task> launch,bool exit,Func<Task>? authorizeExit=null)
     {
         if(_exitRequested||_exitInProgress||_recovery is null)
             throw new InvalidOperationException("The application is not ready for a verified update.");
@@ -557,6 +557,7 @@ internal static class DesktopShell
         try
         {
             if(form is not null)form.Enabled=false;
+            await FlushUpdateJournalAsync();
             if(!await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)))
                 throw new InvalidOperationException("A current local recovery checkpoint could not be verified; update cancelled.");
             await launch();
@@ -564,9 +565,10 @@ internal static class DesktopShell
             {
                 // The helper cannot replace anything merely because the parent
                 // later closes: a second verified save must authorize this exit.
+                await FlushUpdateJournalAsync();
                 if(!await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)))
                     throw new InvalidOperationException("Final recovery checkpoint failed; update cancelled.");
-                authorizeExit!();
+                await authorizeExit!();
                 _exitRequested=true;closing=true;
                 Dispose();
                 if(_form is {IsDisposed:false})_form.Close();
@@ -578,6 +580,13 @@ internal static class DesktopShell
             if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();}
             _exitInProgress=false;
         }
+    }
+
+    private static async Task FlushUpdateJournalAsync()
+    {
+        if(_webView?.CoreWebView2 is not { } core||
+            await core.ExecuteScriptAsync("(()=>{const journal=window.JournalV30189;if(typeof journal?.flush!=='function'||typeof journal?.hasPending!=='function')return false;journal.flush();return !journal.hasPending()})()").WaitAsync(TimeSpan.FromSeconds(5))!="true")
+            throw new InvalidOperationException("No se pudo guardar el diario; actualización cancelada. / Journal could not be saved; update cancelled.");
     }
 
     private static async void ExitApplication()

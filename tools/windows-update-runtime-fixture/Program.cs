@@ -1,0 +1,39 @@
+using System.Reflection;
+using System.Text.RegularExpressions;
+using MichelsLife;
+
+// Only an isolated GitHub-hosted Windows test process. No real app profile,
+// executable, account, cloud, installer, or owner data is used here.
+if(!OperatingSystem.IsWindows()||Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true"||
+   Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT")!="github-hosted")return 97;
+if(args.Length>0&&args[0]==WindowsUpdateTransaction.HelperArg)
+    return WindowsUpdateTransaction.RunHelper(args,out _)?0:1;
+
+string exe=Path.GetFullPath(Environment.ProcessPath??throw new InvalidOperationException());
+string folder=Path.GetDirectoryName(exe)!;
+string temp=Path.GetFullPath(Environment.GetEnvironmentVariable("RUNNER_TEMP")??throw new InvalidOperationException());
+if(!string.Equals(Path.GetDirectoryName(folder),temp,StringComparison.OrdinalIgnoreCase)||
+   !Regex.IsMatch(Path.GetFileName(folder),@"\Amlv-update-runtime-[a-f0-9]{32}\z"))return 98;
+VerifiedBackupFile.RejectRedirect(folder);
+string mutexName=@"Local\MichelsLab.MichelsLife."+System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value+".Instance";
+using var mutex=new Mutex(true,mutexName,out bool primary);
+if(!primary)return 99;
+if(args.Length==0)
+{
+    File.WriteAllText(Path.Combine(folder,"launched.txt"),Assembly.GetExecutingAssembly().GetName().Version!.ToString());
+    return 0;
+}
+if(args.Length!=3||args[0]!="--fixture-parent"||args[2] is not ("success" or "cancel" or "tamper" or "rollback"))return 96;
+string source=Path.GetFullPath(args[1]);
+if(!source.StartsWith(temp+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))return 95;
+string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"MichelsLife","Updates");
+string job=WindowsUpdateTransaction.CreateJob(root);
+File.WriteAllText(Path.Combine(folder,"job.txt"),job);
+string hash=WindowsUpdateTransaction.HashFile(source);
+string payload=Path.Combine(job,"payload.exe");
+await WindowsUpdateTransaction.CopyVerifiedAsync(source,payload,hash);
+var plan=await WindowsUpdateTransaction.PreparePortableAsync(job,exe,hash);
+int helper=await WindowsUpdateTransaction.StartHelperAsync(job,plan);
+if(args[2]=="tamper")File.WriteAllText(payload,"synthetic changed payload");
+if(args[2]!="cancel")WindowsUpdateTransaction.AuthorizeHelper(job,helper);
+return 0;
