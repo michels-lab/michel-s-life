@@ -18379,6 +18379,10 @@ body.ml-theme-ui .v3042-help{
     addRow(base,'v133TextColor','Main text',getColor('text'),'Controls main text color.');
     addRow(base,'v133MutedTextColor','Secondary text',getColor('muted'),'Controls helper/small text color.');
 
+    // The canonical owner and preview hydrate existing controls. This
+    // compatibility renderer may create missing rows but must never replace
+    // an uncommitted input value (including a nonfocused color event).
+    if(window.ColorThemeV30184?.current)return;
     ['v133Atmosphere','v133TextColor','v133MutedTextColor'].forEach(id=>{
       const el=document.getElementById(id);
       if(!el || document.activeElement===el) return;
@@ -18395,6 +18399,7 @@ body.ml-theme-ui .v3042-help{
   }
 
   document.addEventListener('input',ev=>{
+    if(window.ColorThemeV30184?.current)return;
     if(ev.target && ['v133Atmosphere','v133TextColor','v133MutedTextColor'].includes(ev.target.id)) apply();
   },true);
   document.addEventListener('change',ev=>{
@@ -29613,8 +29618,8 @@ document.addEventListener('click',e=>{
 
 document.addEventListener('pointerover',e=>{const b=e.target.closest?.('.mlv184-theme-card,.mlv184-chapter-card');if(b)b.querySelector('.mlv184-preview-art')?.classList.add('mlv184-preview-hover')},true);
 document.addEventListener('pointerout',e=>{const b=e.target.closest?.('.mlv184-theme-card,.mlv184-chapter-card');if(b&&!b.contains(e.relatedTarget))b.querySelector('.mlv184-preview-art')?.classList.remove('mlv184-preview-hover')},true);
-document.addEventListener('input',e=>{if(e.target?.id==='mlv184JournalTitle'||e.target?.id==='mlv184JournalBody'){scheduleJournalSave();return}const k=e.target?.dataset?.mlv184Tr;if(k){const v=transparency();v.enabled=true;v[k]=Number(e.target.value);const t=document.getElementById('v3060TransparencyEnabled');if(t)t.checked=true;setTransparency(v);return}if(persistPaletteField(e.target))return},true);
-document.addEventListener('change',e=>{if(e.target?.id==='v3060TransparencyEnabled'){const v=transparency();v.enabled=!!e.target.checked;setTransparency(v);return}if(e.target?.id==='setStage'){bgSig='';chapterSig='';applyBackground(true);applyChapter(true)}persistPaletteField(e.target)},true);
+document.addEventListener('input',e=>{if(e.target?.id==='mlv184JournalTitle'||e.target?.id==='mlv184JournalBody'){scheduleJournalSave();return}const k=e.target?.dataset?.mlv184Tr;if(k){const v=transparency();v.enabled=true;v[k]=Number(e.target.value);const t=document.getElementById('v3060TransparencyEnabled');if(t)t.checked=true;setTransparency(v);return}if(!window.MLColorFloatingPreview&&persistPaletteField(e.target))return},true);
+document.addEventListener('change',e=>{if(e.target?.id==='v3060TransparencyEnabled'){const v=transparency();v.enabled=!!e.target.checked;setTransparency(v);return}if(e.target?.id==='setStage'){bgSig='';chapterSig='';applyBackground(true);applyChapter(true)}if(!window.MLColorFloatingPreview)persistPaletteField(e.target)},true);
 
 let mq=0;const mo=new MutationObserver(records=>{if(activeTabId()==='journal')return;let relevant=false;for(const r of records){if(r.target?.closest?.('#main')||r.target?.id==='main'){relevant=true;break}}if(!relevant)return;clearTimeout(mq);mq=setTimeout(()=>{applyPalette();applyBackground(false);enhanceSidebar();renderSettingsOwned();applyChapter(false);applyTransparency(transparency());decorateCalendar()},90)});try{mo.observe(document.body,{childList:true,subtree:true})}catch(_){}
 
@@ -31548,6 +31553,7 @@ async function push(reason='manual',opts={}){
  // A successful server ACK only proves receipt of the earlier captured snapshot.
  // Preserve the unsent edit (even when the new JSON has exactly the same length).
  const pendingLocalChanges=capture()!==raw;
+ if(!pendingLocalChanges&&typeof rememberSharedImage==='function')rememberSharedImage();
  runtime.cloudConflict=null;runtime.firstMasterPending=false;
  saveMeta({revision:nextRevision,lastSync:now,lastRemoteAt:now,lastLocalHash:raw.length,dirty:pendingLocalChanges});
  runtime.cloudLastSync=now;runtime.revision=nextRevision;runtime.lastRemoteAt=now;
@@ -31587,6 +31593,7 @@ async function pull({reload=true}={}){
  if((typeof window!=='undefined'&&window.JournalV30189?.hasPending?.())||capture()!==localRaw)
   throw new Error('Local data changed during cloud download. No progress was overwritten; review and retry the download.');
  applySnapshot(remote.snapshot);localStorage.removeItem(RESTORE_REVIEW_KEY);
+ if(typeof rememberSharedImage==='function')rememberSharedImage();
  const now=new Date().toISOString();saveMeta({revision:Number(remote.revision||0),lastSync:now,lastRemoteAt:remote.updated_at||now,dirty:false});runtime.cloudLastSync=now;runtime.revision=Number(remote.revision||0);runtime.lastRemoteAt=remote.updated_at||now;runtime.cloudConflict=null;await touchDevice(s,'download');if(reload)location.reload();return remote
 }
 async function sync(mode='auto',opts={}){
@@ -31772,12 +31779,27 @@ const syncPaneObserver=new MutationObserver(()=>{
  },35);
 });
 try{syncPaneObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']})}catch(_){}
-const oldSave=window.save;if(typeof oldSave==='function'&&!oldSave.__mlv216Supabase){const wrapped=function(){const out=oldSave.apply(this,arguments);scheduleAutoSync();return out};wrapped.__mlv216Supabase=true;window.save=wrapped;try{save=wrapped}catch(_){}}
+// Track the last durable shared image, not the number of calls to save().
+ // Legacy shared writers may update storage before invoking save(), so
+ // compare against the prior observation, not only before/after board bytes.
+ let observedShared=null,observedBoard=null,observedOwner='';
+ function rememberSharedImage(){
+  try{observedShared=JSON.stringify(sharePolicy().capture());observedOwner=boardOwner();observedBoard=state;}catch(_){}
+ }
+ function observeSharedSave(){
+  if(applying||!runtime.connected)return;
+  const owner=boardOwner();if(!owner||String(session()?.user?.id||'')!==owner)return;
+  let raw='';try{raw=JSON.stringify(sharePolicy().capture());}catch(_){}
+  if(!raw||owner!==observedOwner||state!==observedBoard||raw!==observedShared){
+   observedOwner=owner;observedBoard=state;observedShared=raw;scheduleAutoSync();
+  }
+ }
+ const oldSave=window.save;if(typeof oldSave==='function'&&!oldSave.__mlv216Supabase){const wrapped=function(){const out=oldSave.apply(this,arguments);observeSharedSave();return out};wrapped.__mlv216Supabase=true;window.save=wrapped;try{save=wrapped}catch(_){}}
 window.addEventListener('focus',()=>{if(runtime.connected){refreshOverview();if(Date.now()-Date.parse(runtime.cloudLastSync||0)>POLL_MS)sync('auto',{silent:true}).catch(()=>{})}});
 syncRuntime();
 ensureSession().then(s=>{if(s){refreshOverview();clearInterval(pollTimer);pollTimer=setInterval(()=>{refreshOverview();sync('auto',{silent:true}).catch(()=>{})},POLL_MS)}}).catch(err=>{runtime.cloudError=String(err.message||err);scheduleMount()});
 setTimeout(mount,500);
-window.SupabaseSyncV30216={version:BUILD,provider:'Supabase',runtime,signIn,signUp,requestOtp,verifyOtp,authMode,setAuthMode,signOut,sync,push,pull,capture,refreshOverview,getOverview,session,deviceId,platform,applySnapshot,mount,markSharedDirty:scheduleAutoSync};
+window.SupabaseSyncV30216={version:BUILD,provider:'Supabase',runtime,signIn,signUp,requestOtp,verifyOtp,authMode,setAuthMode,signOut,sync,push,pull,capture,refreshOverview,getOverview,session,deviceId,platform,applySnapshot,mount,markSharedDirty:observeSharedSave};
 })();
 </script>
 

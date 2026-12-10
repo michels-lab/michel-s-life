@@ -38,6 +38,21 @@ function legacyAuthorityProbe(html,assert){
  assert(writes.every(k=>k.startsWith('--v30')),'legacy passive renderer still wrote shared CSS tokens');
 }
 
+function legacyInputProbe(html,assert){
+ const start=html.indexOf('<script id="v3042-glass-authority-text-color-script">');
+ const block=html.slice(start,html.indexOf('</script>',start));
+ const a=block.indexOf('  function ensureInputs(){'),b=block.indexOf('\n  function apply(){',a);
+ const input={id:'v133TextColor',value:'#d0ecf8'};
+ const doc={querySelectorAll:()=>[],getElementById:id=>id===input.id?input:null,activeElement:null};
+ const w={ColorThemeV30184:{current:()=>({text:'#eef6ff'})}};
+ new Function('document','window','addRow','getColor',block.slice(a,b)+'\nensureInputs()')(doc,w,()=>{},()=> '#eef6ff');
+ assert(input.value==='#d0ecf8','passive legacy input hydration erased the explicit color before canonical handler');
+ const c=block.indexOf("  document.addEventListener('input',ev=>{",b),d=block.indexOf("  document.addEventListener('change'",c);
+ let calls=0;
+ new Function('document','window','apply',block.slice(c,d))({addEventListener:(_type,fn)=>fn({target:input})},w,()=>calls++);
+ assert(calls===0,'legacy input listener still competes with canonical owner');
+}
+
 function languageAuthorityProbe(s,assert){
  const a=s.indexOf('function ensureLanguageControl()'),b=s.indexOf('function updateLanguageControls()',a),c=s.indexOf('function setLanguage(next,'),d=s.indexOf('const mo=new MutationObserver',c);
  let cards=[],renders=0,updates=0,events=0;
@@ -54,5 +69,6 @@ function languageAuthorityProbe(s,assert){
 
 languageAuthorityProbe(fs.readFileSync(new URL('../src/MichelsLife/frontend/i18n.js',import.meta.url),'utf8'),assert);
 legacyAuthorityProbe(fs.readFileSync(new URL('../src/MichelsLife/frontend/index.html',import.meta.url),'utf8'),assert);
+legacyInputProbe(fs.readFileSync(new URL('../src/MichelsLife/frontend/index.html',import.meta.url),'utf8'),assert);
 probe(fs.readFileSync(new URL('../src/MichelsLife/frontend/index.html',import.meta.url),'utf8'),assert);
 console.log('PASS: passive preset, canonical style idempotence and field isolation');

@@ -58,6 +58,15 @@ async function run(viewport){
       'Floating preview is clipped outside the viewport: '+JSON.stringify(selected.bounds));
     assert(selected.applied==='#d0ecf8'&&selected.persisted==='#d0ecf8',
       'Color not live/persisted: '+JSON.stringify(selected));
+    // Open the actual section containing the picker, and edit a visible control.
+    const pane=await page.evaluate(()=>document.querySelector('#tab-settings #v133TextColor, #tab-settings #v30168MainText')?.closest('[data-v30171-pane]')?.dataset.v30171Pane);
+    assert(!!pane,'Canonical picker is not assigned to a Settings pane');
+    await page.locator('[data-v30171-setting="'+pane+'"]').click();
+    const picker=page.locator('#tab-settings .v30171-settings-pane.active #v133TextColor:visible, #tab-settings .v30171-settings-pane.active #v30168MainText:visible').first();
+    await picker.waitFor({state:'visible'});
+    await picker.evaluate(el=>{el.focus();el.value='#a1c5dd';el.dispatchEvent(new Event('input',{bubbles:true}));});
+    assert(await page.evaluate(()=>window.ColorThemeV30184.current().text)==='#a1c5dd','Visible picker did not update canonical palette');
+    await picker.evaluate(el=>{el.value='#d0ecf8';el.dispatchEvent(new Event('input',{bubbles:true}));});
     await page.evaluate(()=>window.LeftNavV30171.route('dashboard'));
     await page.waitForTimeout(350);
     await page.evaluate(()=>window.LeftNavV30171.route('settings'));
