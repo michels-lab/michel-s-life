@@ -3,8 +3,8 @@
   "audit_kind": "deterministic_full_tracked_tree",
   "tracked_files_total": 605,
   "classified_files_total": 601,
-  "docs_content_inspected": 140,
-  "large_docs_skipped": 0,
+  "docs_content_inspected": 139,
+  "large_docs_skipped": 1,
   "excluded_reports": 4,
   "roles": {
     "agent": 9,
@@ -30,7 +30,7 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 7,
-  "inventory_fingerprint": "e6b8c9c6e8f39ae5e1d98ed807c85a142bfad7c5333e202c1bed2db8b7e8c94c",
+  "inventory_fingerprint": "d45a0fc67a1c0a63a63cf0134ecfefe27c278f6a07c9d04721272b45686992fd",
   "evidence_fingerprint": "f6dd38078b47d416b69fa54605836d0d96487fe9a37e6ffe904fd261639f4999",
   "untracked_audited": false,
   "ignored_audited": false,
