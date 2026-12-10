@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #271: native acknowledgment discovery, 26 recovery UI translations, exact envelope comparison and semantic bilingual Data Health; final exact CI pending. Stable 3.0.237.",
+  "current_phase": "Windows 3.0.238: #271 exact CI continuing; #272 verified Portable startup receipt and #273 single Focus audio transport authority implemented in isolated draft branches. Stable 3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -52,7 +52,9 @@
     "https://github.com/michels-lab/michel-s-life/pull/267",
     "https://github.com/michels-lab/michel-s-life/pull/268",
     "https://github.com/michels-lab/michel-s-life/pull/269",
-    "https://github.com/michels-lab/michel-s-life/pull/271"
+    "https://github.com/michels-lab/michel-s-life/pull/271",
+    "https://github.com/michels-lab/michel-s-life/pull/272",
+    "https://github.com/michels-lab/michel-s-life/pull/273"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -70,49 +72,11 @@
     "source_pr": 271,
     "head": "deb00df718c60978074787b96947f52a68026115",
     "previous_head": "d63632a8606dac40126079f53657bad4c3391a29",
-    "previous_ci": {
-      "total": 19,
-      "passed": 17,
-      "failed": 2,
-      "installed_build": "success",
-      "upgrade_existing": "success",
-      "portable_update_runtime": "success",
-      "portable_runtime_run": 48651248166,
-      "native_visual": "failure",
-      "native_run": 48651248191,
-      "native_job": 149533640487,
-      "ui_run": 48651248231,
-      "ui_job": 149526952992
-    },
-    "source_commits": [
-      "769128545f1cf192f11285475a5ebf2ab55757fa",
-      "deb00df718c60978074787b96947f52a68026115"
-    ],
-    "implemented": [
-      "Canonical Spanish dictionary 26 previously missing UI strings, including mixed mission phrase and adjacent recovery actions.",
-      "Native alarm acknowledgment discovery based on exact owned dialog, single visible enabled button, allowed caption and default identity; actual multi-choice confirmation must be rejected by acknowledgment routine; default Cancel and bytes checks retained.",
-      "Read-only Data Health validates all canonical copies, exact bounded structural comparison, detects embedded credential fields and rejects malformed alternatives.",
-      "Source-owned bilingual diagnostics preserve redacted report and avoid identical DOM writes; real browser roundtrip regression added."
-    ],
-    "direct_v8": {
-      "translation_exact_before": 0,
-      "translation_exact_after": 26,
-      "translation_reverse_after": 26,
-      "generated_corpus_assertions": 184568,
-      "inspector_before": {
-        "passed": 19,
-        "failed": 4
-      },
-      "inspector_after": {
-        "passed": 23,
-        "failed": 0
-      }
-    },
     "ci": {
       "observed": 19,
-      "passed": 0,
+      "passed": 17,
       "failed": 0,
-      "pending": 19,
+      "pending": 2,
       "other_completed": 0
     },
     "installed_run": 48658839134,
@@ -120,28 +84,94 @@
     "update_runtime_run": 48658838918,
     "data_health_run": 48658838779,
     "ui_run": 48658838913,
+    "parallel_blocks": [
+      {
+        "pr": 272,
+        "branch": "granada/windows-update-startup-proof-20261210",
+        "base": "deb00df718c60978074787b96947f52a68026115",
+        "head": "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
+        "source_commits": [
+          "6858faeab6bedc525cf8c01d22c33971154637a2",
+          "dc12520c9c53344b5137309bd7281a0e61bb5ab5"
+        ],
+        "files": 7,
+        "implemented": [
+          "Require create-only startup-ready receipt from actual canonical UI reveal, bound to exact transaction, PID, start time and verified executable SHA-256.",
+          "No automatic downgrade after a replacement starts (possible data migration); retain both executables and distinguish unconfirmed readiness from pre-start rollback.",
+          "Capture and clear process-local ticket before WebView2; six process scenarios and six identity contract checks, source hook ordering and dedicated stacked runtime workflow."
+        ],
+        "ci": {
+          "observed": 5,
+          "passed": 0,
+          "failed": 0,
+          "pending": 5,
+          "other_completed": 0
+        },
+        "runtime_run": 48660829289,
+        "source_run": 48660829301,
+        "local_validation": "Source inspection only; no .NET or Windows runtime locally."
+      },
+      {
+        "pr": 273,
+        "branch": "granada/windows-focus-transport-authority-20261210",
+        "base": "42ab56418dcbd36d7049baccb737250a46f6abb8",
+        "head": "112ba7141f3e7175a7156899c11f8308d203e854",
+        "source_commits": [
+          "112ba7141f3e7175a7156899c11f8308d203e854"
+        ],
+        "files": 3,
+        "implemented": [
+          "Canonical audio owner provides bounded opaque transport revision keyed by collection, mode, exact navigation inventory, shuffle state, generation and playback flags.",
+          "Native mini rejects stale music actions after same-track collection/mode/archive/restart changes; disables unsafe music actions for older bundle while retaining timer.",
+          "No second audio engine; no inventory or IDs in transport revision; seek and language changes do not invalidate same transport."
+        ],
+        "direct_v8": {
+          "before_passed": 1,
+          "after_passed": 7,
+          "total": 7,
+          "actual_production_audio_and_native_guard": true
+        },
+        "ci": {
+          "observed": 14,
+          "passed": 0,
+          "failed": 0,
+          "pending": 13,
+          "other_completed": 1
+        },
+        "source_run": 48661529748,
+        "mini_matrix_run": 48661529872,
+        "installed_gate": "skipped on independent branch; final exact integrated installer required."
+      }
+    ],
+    "source_commits": [
+      "6858faeab6bedc525cf8c01d22c33971154637a2",
+      "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
+      "112ba7141f3e7175a7156899c11f8308d203e854"
+    ],
     "new_release_published": false,
     "owner_acceptance": false,
     "private_data_used": false,
     "remaining": [
-      "Exact final SHA CI, installed visual and upgrade gates; prior SHA evidence must not be transferred.",
-      "Native acknowledgment actual button ID/layout/post failure still needs hosted reproduction; new fail-closed matcher and fixed diagnostic distinguish cases, not a confirmed production defect.",
-      "Browser language roundtrip in actual Data Health, C# compile and actual native process not executed locally.",
-      "No merge or official release until applicable gates pass; real cleaner/provider acceptance separate; Android suspended."
+      "Complete #271 exact installed, Spanish/roundtrip and palette gates; actual previous acknowledgment blocker not yet resolved by installed evidence.",
+      "Run #272 real synthetic Windows process, .NET build and source gate; exact installed app startup proof must be validated on integrated source before promotion.",
+      "Run #273 exact source and Windows mini matrix; integrate independent change without overwriting #271 or #272; final installed gate must run on converged SHA.",
+      "Real cleaner/provider and human acceptance remain separate. No Android development or public release."
     ]
   },
-  "note": "53% (8/15) unchanged; actual prior build/upgrade/Portable passed; new source changes tested directly in V8, exact hosted gates pending.",
+  "note": "53% (8/15) unchanged: distinct source implementations and direct JS regression evidence, not integrated or released.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "native_acknowledgment_and_backup_inspector_exact_ci_pending",
+    "status": "exact_base_ci_and_independent_windows_continuations",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/271",
       "https://github.com/michels-lab/michel-s-life/pull/268",
-      "https://github.com/michels-lab/michel-s-life/pull/266"
+      "https://github.com/michels-lab/michel-s-life/pull/266",
+      "https://github.com/michels-lab/michel-s-life/pull/272",
+      "https://github.com/michels-lab/michel-s-life/pull/273"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/265",
     "runtime_issue_state": "open",
@@ -150,7 +180,21 @@
     "milestones_verified": 8,
     "total_milestones": 15,
     "head": "deb00df718c60978074787b96947f52a68026115",
-    "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5"
+    "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
+    "continuations": [
+      {
+        "pr": 272,
+        "base": "deb00df718c60978074787b96947f52a68026115",
+        "head": "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
+        "branch": "granada/windows-update-startup-proof-20261210"
+      },
+      {
+        "pr": 273,
+        "base": "42ab56418dcbd36d7049baccb737250a46f6abb8",
+        "head": "112ba7141f3e7175a7156899c11f8308d203e854",
+        "branch": "granada/windows-focus-transport-authority-20261210"
+      }
+    ]
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
