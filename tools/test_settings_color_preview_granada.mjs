@@ -11,7 +11,17 @@ function fixture(saved=new Map(),language='es'){
   const events={document:new Map(),window:new Map()};
   const writes=[],nodes=new Map(),timeouts=[],dispatched=[];
   let panel=null,saveCalls=0;
-  const style=()=>({setProperty:(name,value,priority)=>writes.push({name,value,priority})});
+  const style=()=>{
+    const values=new Map(),priorities=new Map();
+    return {
+      setProperty(name,value,priority=''){
+        values.set(name,String(value));priorities.set(name,priority);
+        writes.push({name,value,priority});
+      },
+      getPropertyValue(name){return values.get(name)||'';},
+      getPropertyPriority(name){return priorities.get(name)||'';}
+    };
+  };
   const fieldIds={
     v133Bg:'#151525',v133Panel:'#222233',v133Card:'#333344',
     v133Accent:'#445566',v133Accent2:'#778899',v133Gold:'#aabbcc',
