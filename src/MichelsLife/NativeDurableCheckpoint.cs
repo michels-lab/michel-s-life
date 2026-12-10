@@ -528,7 +528,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 using var preview=JsonDocument.Parse(external);
                 int count=preview.RootElement.GetArrayLength();
                 if(epoch!=_documentEpoch||_navigationId.HasValue||!Local()||
-                    MessageBox.Show(owner,$"{count} alarmas en el archivo verificado. Se conservarán las actuales; solo se agregarán las faltantes y estarán desactivadas. / {count} alarms in the verified file. Existing alarms stay unchanged; only missing alarms are added disabled.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+                    MessageBox.Show(owner,$"{count} alarmas en el archivo verificado. Se conservarán las actuales; solo se agregarán las faltantes y estarán desactivadas. / {count} alarms in the verified file. Existing alarms stay unchanged; only missing alarms are added disabled.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
                 if(!await MergeAlarmSnapshotAsync(external,epoch))throw new InvalidOperationException("Alarm import not confirmed");
             }
             else if(action==DialogResult.OK&&list.SelectedIndex>=0)

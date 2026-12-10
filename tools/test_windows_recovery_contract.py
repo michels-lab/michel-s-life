@@ -279,4 +279,15 @@ class RecoveryContract(unittest.TestCase):
   for cp in ('native-device-alarm-recovery-disabled-and-reloaded','native-device-alarm-archive-recovery-idempotent','native-recovery-stale-confirmation-rejected','native-recovery-confirmed-resume-rotates-and-reloads','native-save-hint-checkpoint-without-periodic-flush'):
    self.assertIn(cp,probe)
    self.assertIn(cp,runner)
+ def test_owned_file_dialog_driver_and_safe_alarm_confirmation(self):
+  probe=(ROOT/'src/MichelsLife/NativeVisualProbe.cs').read_text()
+  host=(ROOT/'src/MichelsLife/NativeDurableCheckpoint.cs').read_text()
+  audio=(ROOT/'src/MichelsLife/NativeDeviceAudioBridge.cs').read_text()
+  # Regression: global foreground matching and SendKeys were vulnerable to focus loss.
+  self.assertNotIn('GetForegroundWindow',probe)
+  self.assertNotIn('SendKeys.SendWait',probe)
+  for marker in ('EnumThreadWindows(thread','GetWindow(h,4)!=owner','matches.Count==1','OwnedProbeDialog(IntPtr.Zero,titles)','Native filename field readback mismatch','cancelConfirmation:true','Canceled alarm confirmation modified live or durable schedule'):
+   self.assertIn(marker,probe)
+  self.assertIn('MessageBoxButtons.OKCancel,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2',host)
+  self.assertIn('OverwritePrompt=false,CheckPathExists=true,AddExtension=false,RestoreDirectory=true',audio)
 if __name__=='__main__':unittest.main()

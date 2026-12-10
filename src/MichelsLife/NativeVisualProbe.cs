@@ -616,12 +616,14 @@ internal static class NativeVisualProbe
     }
     // Drive only this process's own explicitly named WinForms recovery form
     // and native file dialogs. No generic input or owner profile is accepted.
-    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel)
+    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false)
     {
         string expected=Path.Combine(_root!,"synthetic-alarm-schedule-export.json");
         if(!Active||RestartRecovery||!string.Equals(Path.GetFullPath(target),expected,StringComparison.OrdinalIgnoreCase)||
            !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z")||
-           (export?File.Exists(target):!File.Exists(target)))throw new InvalidOperationException("Unsafe alarm archive probe target");
+           (export?File.Exists(target):!File.Exists(target))||(cancelConfirmation&&(export||cancel)))throw new InvalidOperationException("Unsafe alarm archive probe target");
+        WriteProbeStage(export?(cancel?"alarm-schedule-export-cancel":"alarm-schedule-export-save"):
+            cancel?"alarm-schedule-import-picker-cancel":cancelConfirmation?"alarm-schedule-import-confirmation-cancel":"alarm-schedule-import-confirmed");
         int stage=0;string? failure=null;
         string picker=export?"Exportar alarmas locales / Export local alarms":"Importar alarmas locales / Import local alarms";
         var deadline=DateTime.UtcNow.AddSeconds(35);
@@ -637,6 +639,8 @@ internal static class NativeVisualProbe
                     timer.Stop();
                     IntPtr h=OwnedProbeDialog(owner.Handle,picker);
                     if(h!=IntPtr.Zero)PressRecoveryControl(h,2);
+                    IntPtr message=OwnedProbeDialog(owner.Handle,"Michel’s Life");
+                    if(message!=IntPtr.Zero)DismissFailedRecoveryMessage(message);
                     var opened=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);
                     opened?.Close();return;
                 }
@@ -670,14 +674,20 @@ internal static class NativeVisualProbe
                 }
                 IntPtr message=OwnedProbeDialog(owner.Handle,"Michel’s Life");if(message==IntPtr.Zero)return;
                 if(stage==2&&!export&&DialogTextContains(message,"solo se agregarán las faltantes y estarán desactivadas"))
-                {if(!PressRecoveryControl(message,1))throw new InvalidOperationException("Alarm archive confirmation unavailable");stage=3;return;}
+                {
+                    long def=RecoverySendMessage(message,0x0400,IntPtr.Zero,IntPtr.Zero).ToInt64();
+                    if(((def>>16)&0xffff)!=0x534b||(def&0xffff)!=2||RecoveryGetDlgItem(message,1)==IntPtr.Zero)
+                        throw new InvalidOperationException("Alarm import confirmation must default to Cancel");
+                    if(!PressRecoveryControl(message,cancelConfirmation?2:1))throw new InvalidOperationException("Alarm archive confirmation unavailable");
+                    stage=cancelConfirmation?4:3;return;
+                }
                 if((stage==2&&export&&DialogTextContains(message,"Copia de alarmas verificada exportada"))||
                    (stage==3&&!export&&DialogTextContains(message,"Copias preservadas. Revisa las alarmas recuperadas")))
                 {if(!PressRecoveryControl(message,1))throw new InvalidOperationException("Alarm archive acknowledgment unavailable");stage=4;return;}
                 if(DialogTextContains(message,"No se pudo completar la recuperación de alarmas"))
                 {failure="Native alarm archive dialog reported failure";stage=-1;DismissFailedRecoveryMessage(message);}
             }
-            catch(Exception ex){failure=ex.GetType().Name+": "+ex.Message;IntPtr h=OwnedProbeDialog(owner.Handle,picker);if(h!=IntPtr.Zero)PressRecoveryControl(h,2);var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);dialog?.Close();}
+            catch(Exception ex){failure=ex.GetType().Name+": "+ex.Message;IntPtr h=OwnedProbeDialog(owner.Handle,picker);if(h!=IntPtr.Zero)PressRecoveryControl(h,2);IntPtr message=OwnedProbeDialog(owner.Handle,"Michel’s Life");if(message!=IntPtr.Zero)DismissFailedRecoveryMessage(message);var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);dialog?.Close();}
             finally{driving=false;}
         };
         timer.Start();
@@ -1161,6 +1171,9 @@ internal static class NativeVisualProbe
             throw new InvalidOperationException("Canceled alarm import modified live or durable schedule");
         string importedAlarms=await alarmStore.ReadExternalAsync(alarmExport);
         if(importedAlarms!=alarmsBefore)throw new InvalidOperationException("External alarm copy changed");
+        await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,false,cancelConfirmation:true);
+        if(await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=beforeExternal||await alarmStore.ReadAsync()!=alarmsBefore||!alarmStore.ReviewPending)
+            throw new InvalidOperationException("Canceled alarm confirmation modified live or durable schedule");
         await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,false);
         string restoredAlarms=await alarmStore.ReadAsync();
         using var alarmResult=JsonDocument.Parse(restoredAlarms);

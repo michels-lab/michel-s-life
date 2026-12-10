@@ -114,7 +114,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
                     {
                         Title=focusExport?(spanish?"Guardar copia de música":"Save music copy"):(spanish?"Guardar copia de sonido":"Save sound copy"),
                         FileName=suggested,Filter=spanish?"Archivos de audio (*.mp3;*.wav;*.ogg)|*.mp3;*.wav;*.ogg|Todos los archivos (*.*)|*.*":"Audio files (*.mp3;*.wav;*.ogg)|*.mp3;*.wav;*.ogg|All files (*.*)|*.*",
-                        OverwritePrompt=false,CheckPathExists=true,AddExtension=false
+                        OverwritePrompt=false,CheckPathExists=true,AddExtension=false,RestoreDirectory=true
                     })
                     {
                         if(dialog.ShowDialog(_form)!=DialogResult.OK){value=false;break;}
