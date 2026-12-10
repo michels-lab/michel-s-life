@@ -843,8 +843,15 @@ internal static class NativeVisualProbe
             WriteProbeStage("preference-lineage-review");
             preferenceStore.RequireReview("guest");
             await preferenceCheckpoint.FlushAsync();
-            if(await preferenceCheckpoint.ReadResumeSnapshotAsync("guest") is null)
-                throw new InvalidOperationException("Verified preference-only resume unavailable");
+            // Reproduce the in-flight capture race without relying on a runner's
+            // timer schedule: eligibility owns the read across both awaits.
+            var eligible=preferenceCheckpoint.ReadResumeSnapshotAsync("guest");
+            await preferenceCheckpoint.CaptureAsync();
+            if(await eligible is null)
+                throw new InvalidOperationException("Verified preference-only resume unavailable: "+preferenceCheckpoint.LastResumeOutcome);
+            if(!preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||
+                (await preferenceStore.ReadAsync("guest",true)).Json!=previous)
+                throw new InvalidOperationException("Concurrent eligibility changed held copies");
             // Separate mutation, live proof, eligibility and durable hold
             // assertions. A failed fixture write is not a failed data gate.
             if(!await Eval(core,"(()=>{state.createdAt='2026-02-02T00:00:00Z';save();return true;})()"))

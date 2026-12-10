@@ -38,7 +38,8 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private Task? _capture;
     private ulong? _navigationId;
     private long _documentEpoch;
-    private bool _selecting;
+    private bool _selecting,_readingResume;
+    internal string LastResumeOutcome {get;private set;}="not-run";
     // Fixed diagnostic categories only: never include a board, path, ID or arbitrary exception message.
     internal string LastCaptureOutcome {get;private set;}="not-run";
     internal string LastAlarmCaptureOutcome {get;private set;}="not-run";
@@ -545,8 +546,29 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     internal async Task<string?> ReadResumeSnapshotAsync(string chosenScope,long? confirmedEpoch=null)
     {
         long epoch=confirmedEpoch??_documentEpoch;
+        if(_readingResume)return null;
+        _readingResume=true;
+        bool wasSelecting=_selecting;
+        _selecting=true;
+        try
+        {
+            // Native save hints can arrive while the WebView/disk awaits yield.
+            // An overlapping CaptureCoreAsync clears _scope before reading;
+            // serialize eligibility without stopping future automatic captures.
+            if(_capture is {IsCompleted:false} capture)
+                await capture.WaitAsync(TimeSpan.FromSeconds(6));
+            return await ReadResumeSnapshotCoreAsync(chosenScope,epoch);
+        }
+        catch(TimeoutException){LastResumeOutcome="capture-timeout";return null;}
+        finally{_selecting=wasSelecting;_readingResume=false;}
+    }
+    private async Task<string?> ReadResumeSnapshotCoreAsync(string chosenScope,long epoch)
+    {
+        LastResumeOutcome="scope-not-ready";
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        LastResumeOutcome="snapshot-not-ready";
         string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        if(raw.Length>WindowsRecoveryStore.MaxBytes*2){LastResumeOutcome="snapshot-size";return null;}
         using var doc=JsonDocument.Parse(raw);
         var snapshot=doc.RootElement;
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope||
@@ -554,6 +576,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         string replacement=snapshot.GetProperty("backupJson").GetString()??throw new InvalidDataException("Missing recovery payload");
         WindowsRecoveryStore.Validate(replacement);
         bool meaningful=snapshot.GetProperty("meaningful").GetBoolean();
+        LastResumeOutcome=meaningful?"meaningful-ineligible":"preferences-ineligible";
         if(meaningful)
         {
             if(!await _store.CanResumeMeaningfulAsync(chosenScope,replacement))return null;
@@ -563,7 +586,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         // Checking verified files introduces an asynchronous boundary for
         // both routes. A changed board/account cannot inherit eligibility.
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        LastResumeOutcome="live-snapshot-changed";
         string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+        if(liveRaw.Length>WindowsRecoveryStore.MaxBytes*2){LastResumeOutcome="snapshot-size";return null;}
         using var liveDoc=JsonDocument.Parse(liveRaw);
         var live=liveDoc.RootElement;
         if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope||
@@ -571,6 +596,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
            live.GetProperty("meaningful").GetBoolean()!=meaningful||
            (!meaningful&&!live.GetProperty("preferencesReady").GetBoolean()))return null;
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
+        LastResumeOutcome="eligible";
         return replacement;
     }
     internal async Task<bool> ResumeConfirmedCopiesAsync(string chosenScope,string expected,long? confirmedEpoch=null)

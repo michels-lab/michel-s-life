@@ -115,6 +115,12 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('live.GetProperty("backupJson").GetString()!=replacement',bridge)
   self.assertIn('preferencesReady',bridge.split('internal async Task<string?> ReadResumeSnapshotAsync',1)[1])
   self.assertIn('RetainsPreferenceSnapshot(prior,json)',native)
+  resume=bridge.split('internal async Task<string?> ReadResumeSnapshotAsync',1)[1].split('private async Task<string?> ReadResumeSnapshotCoreAsync',1)[0]
+  self.assertLess(resume.index('_selecting=true'),resume.index('await ReadResumeSnapshotCoreAsync'))
+  self.assertIn('finally{_selecting=wasSelecting;_readingResume=false;}',resume)
+  probe=(ROOT/'src/MichelsLife/NativeVisualProbe.cs').read_text()
+  self.assertIn('await preferenceCheckpoint.CaptureAsync();',probe)
+  self.assertIn('Concurrent eligibility changed held copies',probe)
   self.assertIn('Initial recovery copy readback failed',native)
   self.assertIn('Seeded recovery copy readback failed',native)
   alarm=(ROOT/'src/MichelsLife/DeviceAlarmRecoveryStore.cs').read_text()
