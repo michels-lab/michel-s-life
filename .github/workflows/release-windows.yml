@@ -384,7 +384,7 @@ jobs:
     if: ${{ inputs.native_visual == true }}
     needs: [build, prepare-upgrade-predecessor]
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -401,16 +401,65 @@ jobs:
       - name: Prepare hosted display for cold and existing-profile startup sampling
         shell: pwsh
         run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-upgrade/display-preflight.json
-      - name: Upgrade previous stable actual Windows installation in place
+      - name: Verify both packages and install pinned stable Setup
         shell: pwsh
-        # Leave time for uploading bounded failure evidence before the job cap.
-        timeout-minutes: 16
+        timeout-minutes: 4
         env:
           EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
           CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
         run: |
-          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
-          if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed.' }
+          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -Phase prior-install -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
+          if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed: prior-install.' }
+      - name: Launch prior stable and snapshot synthetic profile
+        shell: pwsh
+        timeout-minutes: 4
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -Phase prior-launch -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
+          if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed: prior-launch.' }
+      - name: Retain independently completed predecessor checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-upgrade-prior-checkpoint
+          path: artifacts/windows-upgrade/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Install candidate over prior stable and verify exact profile
+        shell: pwsh
+        timeout-minutes: 4
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -Phase candidate-install -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
+          if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed: candidate-install.' }
+      - name: Retain independently completed in-place installation checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-upgrade-install-checkpoint
+          path: artifacts/windows-upgrade/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Launch upgraded candidate and sample real startup
+        shell: pwsh
+        timeout-minutes: 4
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -Phase candidate-launch -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
+          if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed: candidate-launch.' }
+      - name: Uninstall upgraded candidate and verify backup survives
+        shell: pwsh
+        timeout-minutes: 3
+        env:
+          EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
+          CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -Phase uninstall -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
+          if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed: uninstall.' }
       - name: Upload non-private installed upgrade evidence
         if: always()
         uses: actions/upload-artifact@v4

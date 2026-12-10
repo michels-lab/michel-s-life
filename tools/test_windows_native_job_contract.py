@@ -16,7 +16,14 @@ def validate(wf,display):
     for job in (upgrade,visual):
         assert "continue-on-error:" not in job
         assert "inputs.native_visual == true" in job
-    assert "windows_upgrade_smoke.ps1" in upgrade
+    phases=("prior-install","prior-launch","candidate-install","candidate-launch","uninstall")
+    offsets=[upgrade.index("-Phase "+phase) for phase in phases]
+    assert offsets == sorted(offsets)
+    assert upgrade.count("windows_upgrade_smoke.ps1")==5
+    assert upgrade.count("if ($LASTEXITCODE -ne 0)")==5
+    assert offsets[1] < upgrade.index("name: windows-upgrade-prior-checkpoint") < offsets[2]
+    assert offsets[2] < upgrade.index("name: windows-upgrade-install-checkpoint") < offsets[3]
+    assert offsets[4] < upgrade.index("name: windows-installed-upgrade-proof")
     for marker in ("windows_native_display_prepare.ps1","windows_native_visual_smoke.ps1","windows-source-sha.txt","Candidate checksum mismatch","Installed executable is not the exact canonical Portable payload","windows-installed-native-visual"):
         assert marker in visual
     assert "EnumDisplaySettings(IntPtr device" in display
@@ -33,6 +40,10 @@ class Contract(unittest.TestCase):
         with self.assertRaises(AssertionError):validate(self.wf.replace("  build:\n","  build:\n    # windows_native_display_prepare.ps1\n"),self.ps)
     def test_reject_unpinned_upgrade_dependency(self):
         with self.assertRaises(AssertionError):validate(self.wf.replace("needs: [build, prepare-upgrade-predecessor]","needs: build"),self.ps)
+    def test_reject_missing_upgrade_phase(self):
+        with self.assertRaises((AssertionError,ValueError)):validate(self.wf.replace("-Phase candidate-install","-Phase prior-install"),self.ps)
+    def test_reject_missing_intermediate_evidence(self):
+        with self.assertRaises((AssertionError,ValueError)):validate(self.wf.replace("name: windows-upgrade-prior-checkpoint","name: discarded-checkpoint"),self.ps)
     def test_reject_tolerated_visual_failure(self):
         with self.assertRaises(AssertionError):validate(self.wf.replace("    name: native-visual","    name: native-visual\n    continue-on-error: true"),self.ps)
 if __name__=="__main__":unittest.main()
