@@ -9,6 +9,7 @@ on:
       - 'tools/test_granada_local_vault_checkpoint.mjs'
       - 'tools/test_granada_supabase_account_race.mjs'
       - 'tools/test_granada_supabase_inflight_edits.mjs'
+      - 'tools/test_granada_supabase_scheduler.mjs'
       - 'tools/test_granada_supabase_inflight_restore.mjs'
       - 'tools/test_granada_restore_review_gate.mjs'
       - 'tools/test_granada_supabase_stale_overview_guest.mjs'
@@ -50,6 +51,8 @@ jobs:
         run: |
           node --check tools/test_granada_supabase_account_race.mjs
           node tools/test_granada_supabase_account_race.mjs
+      - name: Verify bounded dirty scheduler and account-bound timer
+        run: node tools/test_granada_supabase_scheduler.mjs
       - name: Preserve concurrent mission and Journal edits during Supabase uploads
         run: |
           node --check tools/test_granada_supabase_inflight_edits.mjs

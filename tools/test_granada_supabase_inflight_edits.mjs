@@ -48,7 +48,8 @@ function fixture(){
   touchDevice:()=>{touchCalls++;return touch.promise},
   clearTimeout:handle=>cancelled.push(handle),
   setTimeout:(callback,delay)=>{scheduled.push({callback,delay});return scheduled.length},
-  sync:async()=>{},syncTimer:0
+  sync:async()=>{},syncTimer:0,
+  armAutoSync:()=>scheduled.push({delay:2500})
  };
  vm.createContext(ctx);
  vm.runInContext(productionPush+'\nthis.pushFromProduction=push;',ctx,{timeout:3000});
