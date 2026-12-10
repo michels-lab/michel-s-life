@@ -406,6 +406,44 @@ try{
   await Reject(()=>partial.FinishAsync(),"incomplete audio is not promoted");
  }
  Check(audio.List().Count==1&&!Directory.EnumerateDirectories(audioRoot,".pending-*").Any(),"cancelled audio transfer leaves no selected generation");
+ // Exercise realistic multi-megabyte transport without whole-file buffering
+ // in the store and a same-length late-byte corruption before publication.
+ string largeRoot=Path.Combine(root,"large-device-audio");
+ var largeAudio=new DeviceAudioRecoveryStore(largeRoot);
+ string largeTrack="my_"+new string('c',32);
+ const int fullChunks=64;
+ long largeSize=(long)DeviceAudioRecoveryStore.ChunkBytes*fullChunks+137;
+ byte[] Block(int n,int length)=>Enumerable.Range(0,length).Select(i=>(byte)((i+n)%251)).ToArray();
+ DeviceAudioRecoveryStore.Item largeItem;
+ using(var digest=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+ using(var writer=largeAudio.Begin(largeTrack,"Synthetic large audio.wav",largeSize,"audio/wav",false))
+ {
+  for(int n=0;n<=fullChunks;n++)
+  {
+   byte[] block=Block(n,n==fullChunks?137:DeviceAudioRecoveryStore.ChunkBytes);
+   digest.AppendData(block);await writer.AppendAsync((long)n*DeviceAudioRecoveryStore.ChunkBytes,block);
+  }
+  largeItem=await writer.FinishAsync();
+  Check(largeItem.Size==largeSize&&largeItem.Sha256==Convert.ToHexString(digest.GetHashAndReset()).ToLowerInvariant(),
+        "16 MiB plus tail verified durable audio import");
+ }
+ string largeDir=Path.Combine(largeRoot,"focus-"+largeTrack);
+ await DeviceAudioRecoveryStore.VerifyStagedAsync(largeDir,largeItem);
+ string largeExport=Path.Combine(root,"large-focus-export.wav");
+ await new DeviceAudioRecoveryStore(largeRoot).ExportFocusCopyAsync(largeTrack,largeItem.Sha256,largeExport);
+ using(var exportedLarge=File.OpenRead(largeExport))
+  Check(exportedLarge.Length==largeSize&&Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(exportedLarge)).ToLowerInvariant()==largeItem.Sha256,
+        "large audio restart and streamed export preserve all bytes");
+ string syntheticStage=Path.Combine(root,"synthetic-audio-stage");
+ Directory.CreateDirectory(syntheticStage);
+ File.Copy(Path.Combine(largeDir,"audio.bin"),Path.Combine(syntheticStage,"audio.bin"));
+ File.Copy(Path.Combine(largeDir,"metadata.json"),Path.Combine(syntheticStage,"metadata.json"));
+ using(var fault=new FileStream(Path.Combine(syntheticStage,"audio.bin"),FileMode.Open,FileAccess.ReadWrite))
+ {fault.Position=largeSize-1;int last=fault.ReadByte();fault.Position=largeSize-1;fault.WriteByte((byte)(last^1));}
+ await Reject(()=>DeviceAudioRecoveryStore.VerifyStagedAsync(syntheticStage,largeItem),"independent staging readback rejects same-size late-byte corruption");
+ using(var independent=await largeAudio.OpenAsync(largeTrack))
+  Check(new FileInfo(Path.Combine(syntheticStage,"audio.bin")).Length==largeSize&&File.Exists(largeExport)&&
+       independent?.Info==largeItem,"late-stage corruption leaves independent original and export intact");
  // Isolate broken metadata without hiding independent Focus tracks.
  string damagedId="my_"+new string('b',32),damagedDir=Path.Combine(audioRoot,"focus-"+damagedId);
  Directory.CreateDirectory(damagedDir);File.WriteAllText(Path.Combine(damagedDir,"metadata.json"),"{bad");
