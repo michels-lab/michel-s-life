@@ -209,3 +209,29 @@ test('oversized or noncanonical vault identity is rejected without reading arbit
  const x=vaultFixture([[vaultPrefix+'../outside',vault(a)],[vaultPrefix+a,'x'.repeat(8*1024*1024+1)],[vaultPrefix+b,vault(b)]]);
  const result=x.read();assert.equal(result.rejected,2);assert.equal(result.entries.length,1);assert.equal(result.entries[0].ownerId,b);
 });
+
+
+// Exercise the actual canonical board save body with synthetic storage.
+// Renderer-driven identical calls should not produce a native capture storm;
+// actual edits and external loss must still schedule a durable checkpoint.
+test('canonical board save emits a native hint only after changed bytes persist',()=>{
+ const html=fs.readFileSync('src/MichelsLife/frontend/index.html','utf8');
+ const from=html.indexOf('function save(){'),to=html.indexOf('function log(',from);
+ assert.ok(from>=0&&to>from);
+ const data=new Map(),hints=[],writes=[];
+ const context={STORAGE_KEY:boardKey,state:{missions:[],xp:0},
+  localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>{writes.push(k);data.set(k,v)}},
+  window:{__MLVRequestNativeCheckpoint:()=>hints.push(data.get(boardKey))}};
+ vm.createContext(context);vm.runInContext(html.slice(from,to),context);
+ for(let i=0;i<100;i++)context.save();
+ assert.equal(writes.length,1);assert.equal(hints.length,1);
+ context.state.xp=1;context.save();context.save();
+ assert.equal(writes.length,2);assert.equal(hints.length,2);
+ data.delete(boardKey);context.save();
+ assert.equal(writes.length,3);assert.equal(hints.length,3);
+ assert.equal(JSON.parse(hints.at(-1)).xp,1);
+ context.state.xp=2;
+ context.localStorage.setItem=()=>{throw new Error('synthetic quota failure')};
+ assert.throws(()=>context.save(),/quota/);assert.equal(hints.length,3);
+ assert.equal(JSON.parse(data.get(boardKey)).xp,1);
+});

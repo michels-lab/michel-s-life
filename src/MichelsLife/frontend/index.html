@@ -851,7 +851,16 @@ function defaultState(){return {version:2,settings:{characterName:'Player',onboa
 let state=loadState();
 function loadState(){try{const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return defaultState();const s=JSON.parse(raw);return migrate(s)}catch(e){console.error(e);return defaultState()}}
 function migrate(s){const d=defaultState();const out={...d,...s,settings:{...d.settings,...(s.settings||{})},affirmations:s.affirmations||d.affirmations,goals:s.goals||[],owned:s.owned||[],equipped:s.equipped||{},achievements:s.achievements||[],history:s.history||[]};if(s&&s.settings&&!Object.prototype.hasOwnProperty.call(s.settings,'onboardingRequired'))out.settings.onboardingRequired=false;return out}
-function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify(state));window.__MLVRequestNativeCheckpoint?.()}
+function save(){
+  const serialized=JSON.stringify(state);
+  // Rendering, legacy compatibility wrappers and periodic updates may all
+  // request save(). A byte-identical board is not a new durable mutation.
+  // Compare actual storage, not a cached digest: a cleaner can remove the
+  // live value and the same in-memory board must then be written again.
+  if(localStorage.getItem(STORAGE_KEY)===serialized)return;
+  localStorage.setItem(STORAGE_KEY,serialized);
+  window.__MLVRequestNativeCheckpoint?.();
+}
 function log(type,description,data={}){state.history.unshift({id:uid('h'),type,description,at:nowISO(),date:dateKey(),time:timeLabel(),...data});state.history=state.history.slice(0,2000)}
 function toast(title,msg='',kind='',opts={}){
   if(String(title||'').trim().toLowerCase()==='cloud overview')return null;
