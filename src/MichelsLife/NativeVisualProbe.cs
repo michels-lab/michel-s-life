@@ -1315,8 +1315,8 @@ internal static class NativeVisualProbe
          const owner=window.ColorThemeV30184, nav=window.LeftNavV30171, i18n=window.MichelsLifeI18n;
          if(!owner?.persist||!nav?.route||!i18n?.setLanguage||!window.MLColorFloatingPreview)throw Error('palette probe API missing');
          const key='michelsLife.granadaColorPreview.v1', prior={palette:owner.current(),preset:localStorage.getItem('michelsLife.themePreset.v343'),language:i18n.language,cache:localStorage.getItem(key)};
-         const gold='#d6b86a', purple='#a779ff', expected='rgb(214, 184, 106)';
-         owner.persist({gold,accent2:purple},'');
+         const gold='#d6b86a', purple='#a779ff', text='#e1ecfb', expected='rgb(214, 184, 106)', expectedText='rgb(225, 236, 251)';
+         owner.persist({gold,accent2:purple,text},'');
          nav.route('settings');nav.activateSetting('general');
          let running=false,restored=false,startAt=0,last=0;
          const report={status:'prepared',frames:0,brandFrames:0,headingFrames:0,badFrames:0,elapsedMs:0,maxGapMs:0,firstBad:null};
@@ -1333,12 +1333,13 @@ internal static class NativeVisualProbe
             const v=cs.getPropertyValue(token).trim().toLowerCase();
             if(v!==gold)mismatch.push(name+':'+token+'='+v.slice(0,30));
            }
+           for(const token of ['--text','--ui-text','--preset-text']){const v=cs.getPropertyValue(token).trim().toLowerCase();if(v!==text)mismatch.push(name+':'+token+'='+v.slice(0,30));}
           }
           for(const [label,el] of [['brand',document.querySelector('#v30171Sidebar .v30171-brand-title')],['heading',document.querySelector('#tab-settings.active [data-v30171-pane].active .v30171-pane-title')]]){
            if(!visible(el))continue;
            report[label+'Frames']++;
            const c=getComputedStyle(el).color;
-           if(c!==expected)mismatch.push(label+':'+c.slice(0,40));
+           if(c!==(label==='brand'?expected:expectedText))mismatch.push(label+':'+c.slice(0,40));
           }
           if(mismatch.length){report.badFrames++;if(!report.firstBad)report.firstBad=mismatch.slice(0,10)}
           requestAnimationFrame(sample);
@@ -1382,7 +1383,7 @@ internal static class NativeVisualProbe
             bool es=await Eval(core,"window.MichelsLifeI18n.language==='es'");
             foreach(string lang in new[]{es?"en":"es",es?"es":"en"})
             {
-                await ClickVisible(core,"[data-mlv-language-choice='"+lang+"']","Language choice not clickable during temporal palette probe");
+                await ClickVisible(core,"#tab-settings.active [data-v30171-pane=general] [data-mlv-language-choice='"+lang+"']","Language choice not clickable during temporal palette probe");
                 await Require(core,"window.MichelsLifeI18n.language==="+JsonSerializer.Serialize(lang),"Language did not change during palette probe");
                 await Task.Delay(300);
             }

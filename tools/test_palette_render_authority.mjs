@@ -11,7 +11,7 @@ function probe(html,assert){
  const style={getPropertyValue:k=>values.get(k)||'',getPropertyPriority:k=>priorities.get(k)||'',setProperty(k,v,p){values.set(k,v);priorities.set(k,p);writes++}};
  const pal={bg:'#070914',panel:'#11182b',card:'#10172a',control:'#070914',accent:'#75e4ff',accent2:'#a779ff',gold:'#ab76ff',text:'#eef4ff',muted:'#9aa8c6'};
  const ap=new Function('document','currentPalette','rgb',line+'\nreturn applyPalette')({documentElement:{style},body:null},()=>pal,x=>x.slice(1));
- ap();assert(values.get('--ui-text')===pal.text&&values.get('--ui-muted')===pal.muted,'missing canonical text aliases');
+ ap();assert(values.get('--ui-text')===pal.text&&values.get('--ui-muted')===pal.muted&&values.get('--preset-text')===pal.text&&values.get('--preset-muted')===pal.muted&&values.get('--soft')===pal.muted,'missing canonical text aliases');
  const before=writes;ap();assert(writes===before,'unchanged canonical palette still writes CSS');
  const field=html.split('\n').find(l=>l.startsWith('function persistPaletteField('));assert(!!field,'missing single-field persistence');
  let saved=null;const persist=new Function('validHex','persistPalette',field+'\nreturn persistPaletteField')((v,fb)=>/^#[0-9a-f]{6}$/i.test(v)?v:fb,(p,k)=>saved={p,k});

@@ -13,7 +13,7 @@ function exercise(source,assert){
  const data=new Map([[key,JSON.stringify({gold:'#ffd166',accent:'#75e4ff'})],[legacy,JSON.stringify({gold:'#ab76ff'})]]);
  const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,String(v))};
  const win={addEventListener(){},MutationObserver:class{constructor(fn){observers.push(fn)}observe(){}},
- ColorThemeV30184:{current:()=>JSON.parse(storage.getItem(key)||storage.getItem('michelsLife.theme.v343')),apply(){for(const el of [doc.documentElement,doc.body])for(const k of ['gold','accent'])for(const alias of ['--'+k,'--ui-'+k]){const v=this.current()[k];if(el.style.getPropertyValue(alias)!==v||el.style.getPropertyPriority(alias)!=='important')el.style.setProperty(alias,v,'important')}}}};
+ ColorThemeV30184:{current:()=>JSON.parse(storage.getItem(key)||storage.getItem('michelsLife.theme.v343')),persist(p){storage.setItem(key,JSON.stringify({...this.current(),...p}));this.apply()},apply(){for(const el of [doc.documentElement,doc.body])for(const k of ['gold','accent'])for(const alias of ['--'+k,'--ui-'+k]){const v=this.current()[k];if(el.style.getPropertyValue(alias)!==v||el.style.getPropertyPriority(alias)!=='important')el.style.setProperty(alias,v,'important')}}}};
  new Function('window','document','localStorage','setTimeout','clearTimeout',source)(win,doc,storage,(fn)=>{timers.set(++id,fn);return id},n=>timers.delete(n));
  assert(doc.body.style.getPropertyValue('--ui-gold')==='#ffd166','stale preview overwrote canonical gold on startup');
  assert(input.value==='#ffd166','stale preview overwrote reconstructed color input');

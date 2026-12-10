@@ -19,7 +19,9 @@ try{
    await page.waitForTimeout(650);
    await page.evaluate(()=>window.__mlv265Probe.start());
    for(const lang of ['es','en']){
-    await page.locator('[data-mlv-language-choice="'+lang+'"]').click();
+    const control=page.locator('#tab-settings.active [data-v30171-pane=general] [data-mlv-language-choice="'+lang+'"]');
+    assert.equal(await page.locator('#tab-settings [data-mlv-language-card]').count(),1,'duplicate language card');
+    await control.click();
     await page.waitForFunction(l=>window.MichelsLifeI18n.language===l,lang);
     await page.waitForTimeout(300);
    }

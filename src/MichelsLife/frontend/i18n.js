@@ -2779,8 +2779,15 @@ function translateNode(node){
   [...el.childNodes].forEach(translateNode);
 }
 function ensureLanguageControl(){
-  const pane=document.querySelector('[data-v30171-pane="general"]')||document.querySelector('#tab-settings');
-  if(!pane||pane.querySelector('[data-mlv-language-card]'))return;
+  const pane=document.querySelector('[data-v30171-pane="general"]');
+  if(!pane)return; // never mount a second card in the transient root
+  const cards=[...document.querySelectorAll('#tab-settings [data-mlv-language-card]')];
+  const existing=cards.find(card=>card.parentElement===pane)||cards[0];
+  if(existing){
+    if(existing.parentElement!==pane)pane.prepend(existing);
+    for(const duplicate of cards)if(duplicate!==existing)duplicate.remove();
+    return;
+  }
   const card=document.createElement('section');
   card.className='card';
   card.dataset.mlvLanguageCard='v1';
@@ -2879,6 +2886,7 @@ function applyInstalledLanguage(next){
 }
 function setLanguage(next,{userInitiated=false}={}){
   if(next!=='en'&&next!=='es')return;
+  const changed=language!==next;
   language=next;
   try{
     localStorage.setItem(KEY,next);
@@ -2889,6 +2897,7 @@ function setLanguage(next,{userInitiated=false}={}){
     }
   }catch(_){}
 
+  if(!changed){updateLanguageControls();return;} // repeated choice is not a full render
   if(next==='en'){
     // Restore only legacy DOM values previously changed by this translation layer.
     restoreTranslatedNode(document.body);

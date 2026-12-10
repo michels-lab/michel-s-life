@@ -97,12 +97,20 @@
         el.style.setProperty(css,color,'important');changed=true;
       }
     }
+    if(key==='atmosphere'){const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)).join(',');for(const el of [document.documentElement,document.body].filter(Boolean))for(const name of ['--glass-atmosphere-rgb','--ui-atmosphere-rgb']){if(el.style.getPropertyValue(name)!==rgb||el.style.getPropertyPriority(name)!=='important'){el.style.setProperty(name,rgb,'important');changed=true;}}}
     return changed;
   }
   function store(key,color) {
     if(!valid(color))return;
     const saved={...read(STORAGE),[key]:color};
     try{localStorage.setItem(STORAGE,JSON.stringify(saved))}catch(_){}
+    const owner=paletteOwner();
+    if(key!=='atmosphere'&&owner?.persist){
+      if(owner.current()?.[key]!==color)owner.persist({[key]:color,...(key==='bg'?{control:color}:{})},'');
+      else owner.apply?.();
+      if(key==='text'||key==='muted'){syncRelatedInputs(key,color);notifyDayText();}
+      return;
+    }
     if(key==='atmosphere') {
       try{localStorage.setItem('michelsLife.glassAtmosphere.v3042',color)}catch(_){}
     }else{
