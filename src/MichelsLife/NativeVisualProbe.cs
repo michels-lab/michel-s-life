@@ -639,6 +639,40 @@ internal static class NativeVisualProbe
         },IntPtr.Zero);
         return found;
     }
+    // Native message boxes need not expose their sole acknowledgment as a direct
+    // IDOK child (the native implementation may use IDCANCEL for a one-button
+    // message). Match the actual visible button and verify the modal's identity.
+    // This must NEVER acknowledge a multi-choice confirmation.
+    private static bool TryAcknowledgeAlarmNotice(IntPtr owner,IntPtr dialog,string expected,out string reason)
+    {
+        reason="wrong-dialog";
+        if(OwnedProbeDialog(owner,"Michel’s Life")!=dialog||!DialogTextContains(dialog,expected))return false;
+        var buttons=new List<IntPtr>();
+        EnumChildWindows(dialog,(child,_)=>{
+            if(!IsWindowVisible(child))return true;
+            var kind=new StringBuilder(64);GetClassName(child,kind,kind.Capacity);
+            if(kind.ToString().Equals("Button",StringComparison.OrdinalIgnoreCase))buttons.Add(child);
+            return true;
+        },IntPtr.Zero);
+        reason="visible-button-count-"+buttons.Count;
+        if(buttons.Count!=1)return false;
+        IntPtr button=buttons[0];
+        int id=GetDlgCtrlID(button);
+        reason="sole-button-id-"+id;
+        if((id!=1&&id!=2)||!IsWindowEnabled(button)||
+           GetWindowThreadProcessId(button,out uint pid)!=GetCurrentThreadId()||pid!=(uint)Environment.ProcessId)return false;
+        var caption=new StringBuilder(64);GetWindowText(button,caption,caption.Capacity);
+        string label=caption.ToString().Replace("&","").Trim();
+        reason="unexpected-acknowledgment-caption";
+        if(!label.Equals("OK",StringComparison.OrdinalIgnoreCase)&&!label.Equals("Aceptar",StringComparison.OrdinalIgnoreCase))return false;
+        long def=RecoverySendMessage(dialog,0x0400,IntPtr.Zero,IntPtr.Zero).ToInt64();
+        reason="default-button-conflict";
+        if(((def>>16)&0xffff)==0x534b&&(def&0xffff)!=id)return false;
+        if(OwnedProbeDialog(owner,"Michel’s Life")!=dialog){reason="dialog-changed";return false;}
+        SetActiveWindow(dialog);
+        reason="button-post-failed";
+        return RecoveryPostMessage(button,0x00F5,IntPtr.Zero,IntPtr.Zero);
+    }
     // Drive only this process's own explicitly named WinForms recovery form
     // and native file dialogs. No generic input or owner profile is accepted.
     private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false)
@@ -703,12 +737,19 @@ internal static class NativeVisualProbe
                     long def=RecoverySendMessage(message,0x0400,IntPtr.Zero,IntPtr.Zero).ToInt64();
                     if(((def>>16)&0xffff)!=0x534b||(def&0xffff)!=2||RecoveryGetDlgItem(message,1)==IntPtr.Zero)
                         throw new InvalidOperationException("Alarm import confirmation must default to Cancel");
+                    if(TryAcknowledgeAlarmNotice(owner.Handle,message,"solo se agregarán las faltantes y estarán desactivadas",out string rejected)||rejected!="visible-button-count-2")
+                        throw new InvalidOperationException("Informational acknowledgment must reject a confirmation");
                     if(!PressRecoveryControl(message,cancelConfirmation?2:1))throw new InvalidOperationException("Alarm archive confirmation unavailable");
                     stage=cancelConfirmation?4:3;return;
                 }
                 if((stage==2&&export&&DialogTextContains(message,"Copia de alarmas verificada exportada"))||
                    (stage==3&&!export&&DialogTextContains(message,"Copias preservadas. Revisa las alarmas recuperadas")))
-                {if(!PressRecoveryControl(message,1))throw new InvalidOperationException("Alarm archive acknowledgment unavailable");stage=4;return;}
+                {
+                    string expectedNotice=export?"Copia de alarmas verificada exportada":"Copias preservadas. Revisa las alarmas recuperadas";
+                    if(!TryAcknowledgeAlarmNotice(owner.Handle,message,expectedNotice,out string reason))
+                        throw new InvalidOperationException("Alarm archive acknowledgment unavailable: "+reason);
+                    stage=4;return;
+                }
                 if(DialogTextContains(message,"No se pudo completar la recuperación de alarmas"))
                 {failure="Native alarm archive dialog reported failure";stage=-1;DismissFailedRecoveryMessage(message);}
             }
