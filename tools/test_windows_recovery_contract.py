@@ -110,6 +110,16 @@ class RecoveryContract(unittest.TestCase):
   self.assertLess(bridge.index('_store.FreezeExisting()'),bridge.index('_bootChecked=true'))
   desktop=(ROOT/'src/MichelsLife/DesktopShell.cs').read_text()
   self.assertIn('await _recovery.FlushForExitAsync()',desktop)
+  self.assertIn('RecoveryExitPolicy.VerifyCloseAsync(',desktop)
+  close=desktop.split('private static Task<bool> VerifyCloseCheckpointAsync()',1)[1].split('private static async void ExitApplication()',1)[0]
+  self.assertLess(close.index('JournalReadyAsync(true)'),close.index('FlushForExitAsync()'))
+  self.assertLess(close.index('FlushForExitAsync()'),close.index('JournalReadyAsync(false)'))
+  exit_method=desktop.split('private static async void ExitApplication()',1)[1].split('private static void Dispose()',1)[0]
+  self.assertLess(exit_method.index('form.Enabled=false'),exit_method.index('await VerifyCloseCheckpointAsync()'))
+  self.assertIn('if(!ConfirmUnverifiedExit(_form,spanish))return;',exit_method)
+  self.assertIn('form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled()',exit_method)
+  update=desktop.split('internal static async Task WithVerifiedUpdateCheckpointAsync',1)[1].split('private static async Task<bool> JournalReadyAsync',1)[0]
+  self.assertEqual(update.count('await VerifyCloseCheckpointAsync()'),2)
   self.assertIn('_recovery?.ResumeAfterExitCanceled()',desktop)
   self.assertIn('MessageBoxDefaultButton.Button2',desktop)
   self.assertIn('RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome)',bridge)

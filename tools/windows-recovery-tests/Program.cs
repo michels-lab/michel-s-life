@@ -46,6 +46,21 @@ try{
  Check(RecoveryExitPolicy.Verified("saved","verified")&&RecoveryExitPolicy.Verified("unchanged","verified"),"normal exit requires verified board and alarms");
  foreach(var outcome in new[]{"review-pending","review-held","io-failed","not-ready","navigation-or-size","no-eligible-snapshot"})
   Check(!RecoveryExitPolicy.Verified(outcome,"verified")&&!RecoveryExitPolicy.Verified("saved",outcome),"unverified close status rejected: "+outcome);
+ // Close uses actual production ordering, with failure/dirty-state fixtures.
+ var closeOrder=new List<string>();
+ Task<bool> CloseStep(string name,bool result){closeOrder.Add(name);return Task.FromResult(result);}
+ async Task<bool> Close(bool flush,bool capture,bool clean)
+ {
+   closeOrder.Clear();
+   return await RecoveryExitPolicy.VerifyCloseAsync(()=>CloseStep("journal-flush",flush),
+       ()=>CloseStep("durable-capture",capture),()=>CloseStep("journal-recheck",clean));
+ }
+ Check(await Close(true,true,true)&&closeOrder.SequenceEqual(new[]{"journal-flush","durable-capture","journal-recheck"}),"close drains journal before durable checkpoint and rechecks");
+ Check(!await Close(false,true,true)&&closeOrder.SequenceEqual(new[]{"journal-flush"}),"unsaved journal cannot be certified by old checkpoint");
+ Check(!await Close(true,false,true)&&closeOrder.SequenceEqual(new[]{"journal-flush","durable-capture"}),"durable failure blocks close gate");
+ Check(!await Close(true,true,false)&&closeOrder.Count==3,"journal changed during disk capture blocks close gate");
+ Check(!await RecoveryExitPolicy.VerifyCloseAsync(()=>Task.FromException<bool>(new IOException("synthetic journal failure")),
+   ()=>Task.FromResult(true),()=>Task.FromResult(true)),"exception fails close gate without auto approval");
  // Actual production outgoing coordinator: every changed revision requires
  // its own proof; scope/lineage changes and continuous edits fail closed.
  string OutgoingPayload(int value,string lineage="2026-01-01T00:00:00Z")
@@ -66,21 +81,21 @@ try{
    return await RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult(reads.Dequeue()),
      item=>{preserved.Add(item);return Task.CompletedTask;});
  }
- var outgoing=await RunOutgoing(out1,out2,out2);
- Check(outgoing.Verified&&outgoing.Digest==VerifiedBackupFile.ContentDigest(out2.Json)&&preserved.SequenceEqual(new[]{out1,out2}),"outgoing mutation during archive preserves exact final revision");
- outgoing=await RunOutgoing(out1,out2 with {Scope=b});
- Check(!outgoing.Verified&&outgoing.Outcome=="scope-changed"&&preserved.SequenceEqual(new[]{out1}),"outgoing scope change cannot inherit approval");
- outgoing=await RunOutgoing(out1,out2 with {Json=OutgoingPayload(11,"2026-02-02T00:00:00Z")});
- Check(!outgoing.Verified&&outgoing.Outcome=="lineage-changed"&&preserved.SequenceEqual(new[]{out1}),"outgoing board replacement cannot inherit approval");
- outgoing=await RunOutgoing(out1,out2,out3,out4,out5);
- Check(!outgoing.Verified&&outgoing.ChangeKind=="progress"&&preserved.SequenceEqual(new[]{out1,out2,out3,out4}),"continuously changing board bounded and not acknowledged");
- outgoing=await RunOutgoing(out1,null);
- Check(!outgoing.Verified&&preserved.SequenceEqual(new[]{out1}),"navigation or unavailable snapshot not acknowledged");
+ var outgoingResult=await RunOutgoing(out1,out2,out2);
+ Check(outgoingResult.Verified&&outgoingResult.Digest==VerifiedBackupFile.ContentDigest(out2.Json)&&preserved.SequenceEqual(new[]{out1,out2}),"outgoing mutation during archive preserves exact final revision");
+ outgoingResult=await RunOutgoing(out1,out2 with {Scope=b});
+ Check(!outgoingResult.Verified&&outgoingResult.Outcome=="scope-changed"&&preserved.SequenceEqual(new[]{out1}),"outgoing scope change cannot inherit approval");
+ outgoingResult=await RunOutgoing(out1,out2 with {Json=OutgoingPayload(11,"2026-02-02T00:00:00Z")});
+ Check(!outgoingResult.Verified&&outgoingResult.Outcome=="lineage-changed"&&preserved.SequenceEqual(new[]{out1}),"outgoing board replacement cannot inherit approval");
+ outgoingResult=await RunOutgoing(out1,out2,out3,out4,out5);
+ Check(!outgoingResult.Verified&&outgoingResult.ChangeKind=="progress"&&preserved.SequenceEqual(new[]{out1,out2,out3,out4}),"continuously changing board bounded and not acknowledged");
+ outgoingResult=await RunOutgoing(out1,null);
+ Check(!outgoingResult.Verified&&preserved.SequenceEqual(new[]{out1}),"navigation or unavailable snapshot not acknowledged");
  var notEligible=out1 with {Eligible=false};
- outgoing=await RunOutgoing(notEligible,notEligible);
- Check(outgoing.Verified&&preserved.Count==0,"unfinished unchanged guest needs no outgoing archive");
- outgoing=await RunOutgoing(notEligible,out1,out1);
- Check(outgoing.Verified&&preserved.SequenceEqual(new[]{out1}),"newly eligible same lineage needs its own verified copy");
+ outgoingResult=await RunOutgoing(notEligible,notEligible);
+ Check(outgoingResult.Verified&&preserved.Count==0,"unfinished unchanged guest needs no outgoing archive");
+ outgoingResult=await RunOutgoing(notEligible,out1,out1);
+ Check(outgoingResult.Verified&&preserved.SequenceEqual(new[]{out1}),"newly eligible same lineage needs its own verified copy");
  await Reject(()=>RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult<RecoveryOutgoingCheckpoint.Snapshot?>(out1),
      _=>throw new InvalidDataException("synthetic disk failure")),"outgoing write failure cannot acknowledge transition");
  // Simulate the files left by a process that died after verified staging

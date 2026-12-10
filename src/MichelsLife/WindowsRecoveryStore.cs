@@ -659,6 +659,16 @@ internal static class RecoveryExitPolicy
 {
     internal static bool Verified(string board,string alarm)=>
         (board is "saved" or "unchanged" or "empty-board")&&(alarm is "verified" or "not-configured");
+
+    // Both native Exit and update must drain the actual Journal editor
+    // before capturing durable data, and verify it did not become dirty
+    // during the asynchronous disk work. Never treat a stale status as proof.
+    internal static async Task<bool> VerifyCloseAsync(Func<Task<bool>> flushJournal,
+        Func<Task<bool>> capture,Func<Task<bool>> journalStillClean)
+    {
+        try{return await flushJournal()&&await capture()&&await journalStillClean();}
+        catch{return false;}
+    }
 }
 
 // An outgoing account transition needs the latest live revision, not a
