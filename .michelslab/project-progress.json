@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238: #271 exact CI continuing; #272 verified Portable startup receipt and #273 single Focus audio transport authority implemented in isolated draft branches. Stable 3.0.237.",
+  "current_phase": "Windows 3.0.238 integrated #271: updater, mini audio authority, outgoing revision and unified Journal close checkpoint; exact native gates pending. Stable 3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -70,108 +70,103 @@
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "source_pr": 271,
-    "head": "deb00df718c60978074787b96947f52a68026115",
-    "previous_head": "d63632a8606dac40126079f53657bad4c3391a29",
-    "ci": {
+    "head": "c61becff032ec34741638299bc134ce802860b8f",
+    "previous_head": "deb00df718c60978074787b96947f52a68026115",
+    "prior_ci": {
       "observed": 19,
-      "passed": 17,
-      "failed": 0,
-      "pending": 2,
-      "other_completed": 0
+      "passed": 18,
+      "failed": 1,
+      "installed_run": 48658839134,
+      "native_job": 149564900238,
+      "native_error": "Outgoing live checkpoint not acknowledged",
+      "startup_samples": {
+        "count": 222,
+        "white": 0,
+        "black": 0,
+        "clean": true
+      },
+      "actual_upgrade": "PASS",
+      "native_palette": "PASS",
+      "native_mini": "PASS",
+      "setup_sha256": "99e6095f5813f13f62f99dd10d44d5e4b75c4340b6d23130e22e7903ffc44bdd",
+      "installed_sha256": "877d709b7291e613ee8182323f5d6e25ddb7b9334f2330434549cf0458557eab"
     },
-    "installed_run": 48658839134,
-    "source_run": 48658838442,
-    "update_runtime_run": 48658838918,
-    "data_health_run": 48658838779,
-    "ui_run": 48658838913,
-    "parallel_blocks": [
+    "converged": [
       {
         "pr": 272,
-        "branch": "granada/windows-update-startup-proof-20261210",
-        "base": "deb00df718c60978074787b96947f52a68026115",
         "head": "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
-        "source_commits": [
-          "6858faeab6bedc525cf8c01d22c33971154637a2",
-          "dc12520c9c53344b5137309bd7281a0e61bb5ab5"
-        ],
-        "files": 7,
-        "implemented": [
-          "Require create-only startup-ready receipt from actual canonical UI reveal, bound to exact transaction, PID, start time and verified executable SHA-256.",
-          "No automatic downgrade after a replacement starts (possible data migration); retain both executables and distinguish unconfirmed readiness from pre-start rollback.",
-          "Capture and clear process-local ticket before WebView2; six process scenarios and six identity contract checks, source hook ordering and dedicated stacked runtime workflow."
-        ],
-        "ci": {
-          "observed": 5,
-          "passed": 0,
-          "failed": 0,
-          "pending": 5,
-          "other_completed": 0
-        },
-        "runtime_run": 48660829289,
-        "source_run": 48660829301,
-        "local_validation": "Source inspection only; no .NET or Windows runtime locally."
+        "state": "merged into candidate only",
+        "ci": "5/5 PASS",
+        "runtime_run": 48660829289
       },
       {
         "pr": 273,
-        "branch": "granada/windows-focus-transport-authority-20261210",
-        "base": "42ab56418dcbd36d7049baccb737250a46f6abb8",
         "head": "112ba7141f3e7175a7156899c11f8308d203e854",
-        "source_commits": [
-          "112ba7141f3e7175a7156899c11f8308d203e854"
-        ],
-        "files": 3,
-        "implemented": [
-          "Canonical audio owner provides bounded opaque transport revision keyed by collection, mode, exact navigation inventory, shuffle state, generation and playback flags.",
-          "Native mini rejects stale music actions after same-track collection/mode/archive/restart changes; disables unsafe music actions for older bundle while retaining timer.",
-          "No second audio engine; no inventory or IDs in transport revision; seek and language changes do not invalidate same transport."
-        ],
-        "direct_v8": {
-          "before_passed": 1,
-          "after_passed": 7,
-          "total": 7,
-          "actual_production_audio_and_native_guard": true
-        },
-        "ci": {
-          "observed": 14,
-          "passed": 0,
-          "failed": 0,
-          "pending": 13,
-          "other_completed": 1
-        },
-        "source_run": 48661529748,
-        "mini_matrix_run": 48661529872,
-        "installed_gate": "skipped on independent branch; final exact integrated installer required."
+        "state": "closed superseded; exact ancestor",
+        "ci": "11/14 PASS, 2 failed, 1 skipped",
+        "mini_matrix": 48661529872,
+        "failures": [
+          "Ubuntu 26.04 missing Chromium font packages; pinned Noble",
+          "Android-only classical source assertions wrongly selected for isolated Windows branch; existing #271 Windows scope retained"
+        ]
+      },
+      {
+        "pr": 268,
+        "head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
+        "state": "closed superseded; exact ancestor"
+      },
+      {
+        "pr": 266,
+        "head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
+        "state": "closed superseded; exact ancestor"
       }
     ],
     "source_commits": [
-      "6858faeab6bedc525cf8c01d22c33971154637a2",
-      "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
-      "112ba7141f3e7175a7156899c11f8308d203e854"
+      "57e98278ab6060c6ff5fad2856283355a6c896f2",
+      "68feec742de00e20273512f59b9c328c233b314a",
+      "f1f7d9fc7b1e5d75006f280a3f1cf9b953da8e8f",
+      "c61becff032ec34741638299bc134ce802860b8f"
     ],
+    "functional": [
+      "Serialized outgoing capture before existing await; same scope/lineage bounded exact revision archiving, refuse eligibility loss, distinct fixed failure categories and exact digest for native fixture. Actual store+coordinator regression, no confirmed native root yet.",
+      "Unify ordinary Exit and update through Journal flush, verified board/vault/alarm checkpoint and clean-Journal recheck; freeze main and native interactions, explicit default No preserved, cancel resumes.",
+      "Suspend mini only as an input surface during close and drain in-flight command; no session/audio stop; installed real session/dismissal regression required.",
+      "Converge updater/mini/palette/vault heads preserving main administrative files; pin daily ledger runner Ubuntu 24.04, retain real browser and Windows-scoped classical suite."
+    ],
+    "ci": {
+      "observed": 21,
+      "passed": 0,
+      "failed": 0,
+      "pending": 21,
+      "other_completed": 0
+    },
+    "installed_run": 48664828872,
+    "source_run": 48664828760,
+    "update_runtime_run": 48664828834,
+    "mini_run": 48664828755,
+    "ledger_run": 48664829014,
+    "data_health_run": 48664828737,
+    "ui_run": null,
     "new_release_published": false,
     "owner_acceptance": false,
     "private_data_used": false,
     "remaining": [
-      "Complete #271 exact installed, Spanish/roundtrip and palette gates; actual previous acknowledgment blocker not yet resolved by installed evidence.",
-      "Run #272 real synthetic Windows process, .NET build and source gate; exact installed app startup proof must be validated on integrated source before promotion.",
-      "Run #273 exact source and Windows mini matrix; integrate independent change without overwriting #271 or #272; final installed gate must run on converged SHA.",
-      "Real cleaner/provider and human acceptance remain separate. No Android development or public release."
+      "Exact integrated CI and native installed gate; outgoing observed cause remains unconfirmed until actual stage and diagnostic.",
+      "Complete native alarm archive/consent/byte/restart checks; prior acknowledgment failure not reached in latest failed native run.",
+      "Browser runner and classical scope must pass on new exact head; no Android feature work.",
+      "Verify final main/release-intent source, installed upgrade and distribution; real CCleaner/provider and human review remain distinct."
     ]
   },
-  "note": "53% (8/15) unchanged: distinct source implementations and direct JS regression evidence, not integrated or released.",
+  "note": "53% (8/15) unchanged; four duplicate PRs removed from active queue without functional main merge.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "exact_base_ci_and_independent_windows_continuations",
+    "status": "integrated_windows_candidate_exact_ci_pending",
     "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/271",
-      "https://github.com/michels-lab/michel-s-life/pull/268",
-      "https://github.com/michels-lab/michel-s-life/pull/266",
-      "https://github.com/michels-lab/michel-s-life/pull/272",
-      "https://github.com/michels-lab/michel-s-life/pull/273"
+      "https://github.com/michels-lab/michel-s-life/pull/271"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/265",
     "runtime_issue_state": "open",
@@ -179,21 +174,35 @@
     "owner_acceptance": "pending",
     "milestones_verified": 8,
     "total_milestones": 15,
-    "head": "deb00df718c60978074787b96947f52a68026115",
+    "head": "c61becff032ec34741638299bc134ce802860b8f",
     "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
-    "continuations": [
+    "continuations": [],
+    "converged": [
       {
         "pr": 272,
-        "base": "deb00df718c60978074787b96947f52a68026115",
         "head": "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
-        "branch": "granada/windows-update-startup-proof-20261210"
+        "state": "merged into candidate only"
       },
       {
         "pr": 273,
-        "base": "42ab56418dcbd36d7049baccb737250a46f6abb8",
         "head": "112ba7141f3e7175a7156899c11f8308d203e854",
-        "branch": "granada/windows-focus-transport-authority-20261210"
+        "state": "closed superseded; exact ancestor"
+      },
+      {
+        "pr": 268,
+        "head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
+        "state": "closed superseded; exact ancestor"
+      },
+      {
+        "pr": 266,
+        "head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
+        "state": "closed superseded; exact ancestor"
       }
+    ],
+    "open_prs": [
+      271,
+      244,
+      166
     ]
   },
   "active_release_staging": {
@@ -6557,6 +6566,103 @@
       "Actual GUI launch health after process start is not yet an automatic rollback criterion; prior executable and transaction files retained.",
       "Local automatic replacement requires official current checksum verification; separate manually verified portable remains possible.",
       "No merge into main or distribution publication until required exact gates pass; real cleaner/provider acceptance separate; Android suspended."
+    ]
+  },
+  "previous_granada_parallel_20261210": {
+    "date": "2026-12-10",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "source_pr": 271,
+    "head": "deb00df718c60978074787b96947f52a68026115",
+    "previous_head": "d63632a8606dac40126079f53657bad4c3391a29",
+    "ci": {
+      "observed": 19,
+      "passed": 17,
+      "failed": 0,
+      "pending": 2,
+      "other_completed": 0
+    },
+    "installed_run": 48658839134,
+    "source_run": 48658838442,
+    "update_runtime_run": 48658838918,
+    "data_health_run": 48658838779,
+    "ui_run": 48658838913,
+    "parallel_blocks": [
+      {
+        "pr": 272,
+        "branch": "granada/windows-update-startup-proof-20261210",
+        "base": "deb00df718c60978074787b96947f52a68026115",
+        "head": "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
+        "source_commits": [
+          "6858faeab6bedc525cf8c01d22c33971154637a2",
+          "dc12520c9c53344b5137309bd7281a0e61bb5ab5"
+        ],
+        "files": 7,
+        "implemented": [
+          "Require create-only startup-ready receipt from actual canonical UI reveal, bound to exact transaction, PID, start time and verified executable SHA-256.",
+          "No automatic downgrade after a replacement starts (possible data migration); retain both executables and distinguish unconfirmed readiness from pre-start rollback.",
+          "Capture and clear process-local ticket before WebView2; six process scenarios and six identity contract checks, source hook ordering and dedicated stacked runtime workflow."
+        ],
+        "ci": {
+          "observed": 5,
+          "passed": 0,
+          "failed": 0,
+          "pending": 5,
+          "other_completed": 0
+        },
+        "runtime_run": 48660829289,
+        "source_run": 48660829301,
+        "local_validation": "Source inspection only; no .NET or Windows runtime locally."
+      },
+      {
+        "pr": 273,
+        "branch": "granada/windows-focus-transport-authority-20261210",
+        "base": "42ab56418dcbd36d7049baccb737250a46f6abb8",
+        "head": "112ba7141f3e7175a7156899c11f8308d203e854",
+        "source_commits": [
+          "112ba7141f3e7175a7156899c11f8308d203e854"
+        ],
+        "files": 3,
+        "implemented": [
+          "Canonical audio owner provides bounded opaque transport revision keyed by collection, mode, exact navigation inventory, shuffle state, generation and playback flags.",
+          "Native mini rejects stale music actions after same-track collection/mode/archive/restart changes; disables unsafe music actions for older bundle while retaining timer.",
+          "No second audio engine; no inventory or IDs in transport revision; seek and language changes do not invalidate same transport."
+        ],
+        "direct_v8": {
+          "before_passed": 1,
+          "after_passed": 7,
+          "total": 7,
+          "actual_production_audio_and_native_guard": true
+        },
+        "ci": {
+          "observed": 14,
+          "passed": 0,
+          "failed": 0,
+          "pending": 13,
+          "other_completed": 1
+        },
+        "source_run": 48661529748,
+        "mini_matrix_run": 48661529872,
+        "installed_gate": "skipped on independent branch; final exact integrated installer required."
+      }
+    ],
+    "source_commits": [
+      "6858faeab6bedc525cf8c01d22c33971154637a2",
+      "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
+      "112ba7141f3e7175a7156899c11f8308d203e854"
+    ],
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "private_data_used": false,
+    "remaining": [
+      "Complete #271 exact installed, Spanish/roundtrip and palette gates; actual previous acknowledgment blocker not yet resolved by installed evidence.",
+      "Run #272 real synthetic Windows process, .NET build and source gate; exact installed app startup proof must be validated on integrated source before promotion.",
+      "Run #273 exact source and Windows mini matrix; integrate independent change without overwriting #271 or #272; final installed gate must run on converged SHA.",
+      "Real cleaner/provider and human acceptance remain separate. No Android development or public release."
     ]
   }
 }
