@@ -79,7 +79,13 @@ try {
     $helperId=[int][IO.File]::ReadAllText($ready)
     $helper=Get-Process -Id $helperId -ErrorAction SilentlyContinue
     if($helper -and $helper.Path -eq (Join-Path $job 'helper.exe')){if(-not $helper.WaitForExit(20000)){throw 'Synthetic helper did not terminate'}}
-    Start-Sleep -Milliseconds 500
+    if(Test-Path -LiteralPath (Join-Path $folder 'launched-process.txt')){
+      $childId=[int][IO.File]::ReadAllText((Join-Path $folder 'launched-process.txt'))
+      $child=Get-Process -Id $childId -ErrorAction SilentlyContinue
+      if($child -and $child.Path -eq $target){
+        if(-not $child.WaitForExit(20000)){throw 'Synthetic replacement did not terminate'}
+      }
+    }
   }
 }finally{
   # Never touch any existing profile or generic Updates directory.

@@ -22,6 +22,8 @@ if(!primary)return 99;
 if(args.Length==0)
 {
     string scenario=File.ReadAllText(Path.Combine(folder,"scenario.txt"));
+    using(var live=System.Diagnostics.Process.GetCurrentProcess())
+        Publish(Path.Combine(folder,"launched-process.txt"),live.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
     Publish(Path.Combine(folder,"launched.txt"),Assembly.GetExecutingAssembly().GetName().Version!.ToString());
     if(scenario=="early-exit")return 7;
     if(scenario=="wrong-receipt")

@@ -1,7 +1,9 @@
 name: Windows verified update transaction runtime
 on:
   pull_request:
-    branches: [main]
+    # The dependent startup-proof branch can run its real process tests while
+    # the base candidate finishes installed CI; it cannot publish anything.
+    branches: [main, granada/windows-atomic-update-20261210]
     paths:
       - 'src/MichelsLife/WindowsUpdateTransaction.cs'
       - 'src/MichelsLife/WindowsReleaseCatalog.cs'

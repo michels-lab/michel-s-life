@@ -29,6 +29,15 @@ class StartupTests(unittest.TestCase):
     def check(self,host=None,surface=None,probe=None,wrapper=None):
         validate(host or self.host,surface or self.surface,probe or self.probe,wrapper or self.wrapper)
     def test_actual(self):self.check()
+    def test_update_receipt_after_real_reveal(self):
+        capture=self.host.index("WindowsUpdateTransaction.CaptureStartupTicket();")
+        configure=self.host.index("if (!NativeVisualProbe.Configure(args)) return;")
+        reveal=self.host.index("await _startupSurface.NavigateAndRevealAsync(")
+        confirm=self.host.index("if (!NativeVisualProbe.Active) _ = WindowsUpdateTransaction.ConfirmStartupAsync();")
+        self.assertLess(capture,configure)
+        self.assertLess(reveal,confirm)
+        self.assertEqual(self.host.count("WindowsUpdateTransaction.ConfirmStartupAsync()"),1)
+        self.assertEqual(self.host.count("WindowsUpdateTransaction.CaptureStartupTicket()"),1)
     def test_official_branded_cover(self):
         for marker in ("MichelsLife.michels_life_icon.ico","MichelsLife.StartupLab.png","Elaborado por Michel’s Lab","officialBrandPainted"):
             self.assertIn(marker,self.surface)
