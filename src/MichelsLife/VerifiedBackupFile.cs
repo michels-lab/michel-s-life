@@ -94,6 +94,9 @@ internal static class VerifiedBackupFile
         if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),expected))
             throw new IOException("Recovery changed before rotation.");
         // Success consumes the stage. Failure does not authorize its deletion.
+        RejectRedirect(staged);
+        RejectRedirect(path);
+        RejectRedirect(prior);
         File.Replace(staged,path,prior,ignoreMetadataErrors:false);
         if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),next)||
            !CryptographicOperations.FixedTimeEquals(await DigestFileAsync(prior),expected))
@@ -111,7 +114,13 @@ internal static class VerifiedBackupFile
         // blocks export aliases through a parent directory junction.
         for(string? current=Path.GetFullPath(path);current is not null;current=Path.GetDirectoryName(current))
         {
-            if((File.Exists(current)||Directory.Exists(current))&&File.GetAttributes(current).HasFlag(FileAttributes.ReparsePoint))
+            // Exists follows targets and can hide broken links. Inspect the
+            // entry itself, allowing absence but not inaccessible ancestors.
+            FileAttributes attributes;
+            try{attributes=File.GetAttributes(current);}
+            catch(FileNotFoundException){continue;}
+            catch(DirectoryNotFoundException){continue;}
+            if(attributes.HasFlag(FileAttributes.ReparsePoint))
                 throw new InvalidDataException("Backup path redirected.");
         }
     }
@@ -126,21 +135,25 @@ internal static class VerifiedBackupFile
         RejectRedirect(path);
         var partial = Path.Combine(parent,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
         var bytes = new UTF8Encoding(false,true).GetBytes(json);
+        bool created=false;
         try
         {
             await using (var output = new FileStream(partial,FileMode.CreateNew,FileAccess.Write,FileShare.None))
             {
+                created=true;
                 await output.WriteAsync(bytes);
                 await output.FlushAsync();
                 output.Flush(flushToDisk:true);
             }
+            RejectRedirect(partial);
             byte[] actual;
             await using (var input=File.OpenRead(partial)) actual=await SHA256.HashDataAsync(input);
             if (!CryptographicOperations.FixedTimeEquals(actual,SHA256.HashData(bytes)))
                 throw new IOException("Backup readback verification failed.");
+            RejectRedirect(partial);
             RejectRedirect(path);
             File.Move(partial,path,overwrite:overwrite);
         }
-        finally { try { File.Delete(partial); } catch { } }
+        finally { if(created)try { RejectRedirect(partial);File.Delete(partial); } catch { } }
     }
 }

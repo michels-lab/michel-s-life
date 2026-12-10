@@ -20,11 +20,7 @@ internal sealed class WindowsRecoveryStore
         if(!Guid.TryParseExact(owner,"D",out var id))throw new InvalidDataException("Invalid recovery scope");
         return "account-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id.ToString("D")))).ToLowerInvariant();
     }
-    private static void RejectReparsePoint(string path)
-    {
-        if ((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Recovery path is a reparse point.");
-    }
+    private static void RejectReparsePoint(string path)=>VerifiedBackupFile.RejectRedirect(path);
     internal string Folder(string owner)
     {
         RejectReparsePoint(_root);
@@ -90,8 +86,11 @@ internal sealed class WindowsRecoveryStore
             throw new IOException("Recovery copy changed; select again.");
         return candidate;
     }
-    internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.checkpoint"))||
-        File.Exists(Path.Combine(Folder(owner),"previous.checkpoint"));
+    internal bool Exists(string owner)
+    {
+        string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
+        return File.Exists(latest)||File.Exists(previous);
+    }
     private static bool HasGenerationFiles(string folder)=>File.Exists(Path.Combine(folder,"latest.checkpoint"))||
         File.Exists(Path.Combine(folder,"previous.checkpoint"))||VerifiedBackupFile.StageNames(folder).Any();
     private static IEnumerable<string> ArchiveFolders(string folder)
@@ -142,7 +141,12 @@ internal sealed class WindowsRecoveryStore
     // Recovery review is independent of WebView2 and survives app restarts.
     // Do not rotate a recovered account's only old copies into a new board.
     private static string ReviewPath(string folder)=>Path.Combine(folder,"review.pending");
-    internal bool ReviewPending(string owner)=>File.Exists(ReviewPath(Folder(owner)));
+    internal bool ReviewPending(string owner)
+    {
+        string marker=ReviewPath(Folder(owner));
+        RejectReparsePoint(marker);
+        return File.Exists(marker);
+    }
     private static void MarkReview(string dir)
     {
         var marker=ReviewPath(dir);

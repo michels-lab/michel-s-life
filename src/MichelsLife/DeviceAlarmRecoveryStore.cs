@@ -16,11 +16,8 @@ internal sealed class DeviceAlarmRecoveryStore
     internal DeviceAlarmRecoveryStore(string root)=>_root=Path.GetFullPath(root);
     private string PathFor(string name)
     {
-        if(Directory.Exists(_root)&&File.GetAttributes(_root).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Alarm recovery root redirected");
         string path=Path.Combine(_root,name);
-        if((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Alarm recovery file redirected");
+        VerifiedBackupFile.RejectRedirect(path);
         return path;
     }
     internal bool Exists(bool previous=false)=>File.Exists(PathFor(previous?"previous.json":"latest.json"));
@@ -98,8 +95,7 @@ internal sealed class DeviceAlarmRecoveryStore
             throw new InvalidDataException("Alarm archive identity");
         string directory=PathFor(archive);
         string path=Path.Combine(directory,generation);
-        if((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Alarm archive file redirected");
+        VerifiedBackupFile.RejectRedirect(path);
         return path;
     }
     internal IReadOnlyList<Copy> ListCopies()
