@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 integrated #271: updater, mini audio authority, outgoing revision and unified Journal close checkpoint; exact native gates pending. Stable 3.0.237.",
+  "current_phase": "Windows 3.0.238 #271: native alarm notice and canonical recovery preflight/commit, unchanged-generation protection; exact installed gate pending. Stable 3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -70,101 +70,72 @@
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "source_pr": 271,
-    "head": "c61becff032ec34741638299bc134ce802860b8f",
-    "previous_head": "deb00df718c60978074787b96947f52a68026115",
+    "head": "dc716430eefded9fd97657b3cbfb1540fd992dcf",
+    "previous_head": "c61becff032ec34741638299bc134ce802860b8f",
     "prior_ci": {
-      "observed": 19,
-      "passed": 18,
-      "failed": 1,
-      "installed_run": 48658839134,
-      "native_job": 149564900238,
-      "native_error": "Outgoing live checkpoint not acknowledged",
-      "startup_samples": {
-        "count": 222,
-        "white": 0,
-        "black": 0,
-        "clean": true
-      },
+      "observed": 22,
+      "passed": 20,
+      "failed": 2,
+      "installed_run": 48664828872,
+      "native_job": 149584711264,
+      "native_error": "Alarm archive acknowledgment unavailable: default-button-conflict",
+      "source_run": 48664828760,
+      "source_job": 149575008629,
+      "source_error": "CS0128 duplicate local preserved; CS1503 consequent type mismatch",
+      "actual_build": "PASS",
       "actual_upgrade": "PASS",
-      "native_palette": "PASS",
-      "native_mini": "PASS",
-      "setup_sha256": "99e6095f5813f13f62f99dd10d44d5e4b75c4340b6d23130e22e7903ffc44bdd",
-      "installed_sha256": "877d709b7291e613ee8182323f5d6e25ddb7b9334f2330434549cf0458557eab"
+      "update_runtime": "PASS",
+      "mini_matrix": "PASS",
+      "native_checkpoint_and_audio": "passed stages before alarm archive failure"
     },
-    "converged": [
-      {
-        "pr": 272,
-        "head": "dc12520c9c53344b5137309bd7281a0e61bb5ab5",
-        "state": "merged into candidate only",
-        "ci": "5/5 PASS",
-        "runtime_run": 48660829289
-      },
-      {
-        "pr": 273,
-        "head": "112ba7141f3e7175a7156899c11f8308d203e854",
-        "state": "closed superseded; exact ancestor",
-        "ci": "11/14 PASS, 2 failed, 1 skipped",
-        "mini_matrix": 48661529872,
-        "failures": [
-          "Ubuntu 26.04 missing Chromium font packages; pinned Noble",
-          "Android-only classical source assertions wrongly selected for isolated Windows branch; existing #271 Windows scope retained"
-        ]
-      },
-      {
-        "pr": 268,
-        "head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
-        "state": "closed superseded; exact ancestor"
-      },
-      {
-        "pr": 266,
-        "head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
-        "state": "closed superseded; exact ancestor"
-      }
-    ],
     "source_commits": [
-      "57e98278ab6060c6ff5fad2856283355a6c896f2",
-      "68feec742de00e20273512f59b9c328c233b314a",
-      "f1f7d9fc7b1e5d75006f280a3f1cf9b953da8e8f",
-      "c61becff032ec34741638299bc134ce802860b8f"
+      "c0e29c39807c2e3d8fd4f19723654d567a583c87",
+      "dc716430eefded9fd97657b3cbfb1540fd992dcf"
     ],
     "functional": [
-      "Serialized outgoing capture before existing await; same scope/lineage bounded exact revision archiving, refuse eligibility loss, distinct fixed failure categories and exact digest for native fixture. Actual store+coordinator regression, no confirmed native root yet.",
-      "Unify ordinary Exit and update through Journal flush, verified board/vault/alarm checkpoint and clean-Journal recheck; freeze main and native interactions, explicit default No preserved, cancel resumes.",
-      "Suspend mini only as an input surface during close and drain in-flight command; no session/audio stop; installed real session/dismissal regression required.",
-      "Converge updater/mini/palette/vault heads preserving main administrative files; pin daily ledger runner Ubuntu 24.04, retain real browser and Windows-scoped classical suite."
+      "Native informational notice explicitly uses one OK button; probe directly targets exact sole visible enabled owned button, not keyboard default; two-choice import retains mandatory default Cancel and negative rejection.",
+      "Capacity preflight rejects oversized union before review hold or mutation. Healthy duplicate import verifies both generations and exact live schedule without rotating; damaged/held generations cannot skip recovery.",
+      "Single pure browser recovery planner; native verifies normalized union before archive and binds commit to exact current/planned result; recovered legacy weekdays sorted and nullable optional strings canonicalized, existing rows unchanged and new rows disabled."
     ],
+    "direct_v8": {
+      "direct_old": "1/8",
+      "direct_new": "8/8",
+      "repo_targeted_tests_old": "0/2",
+      "repo_targeted_tests_new": "2/2",
+      "assertions_new": 36,
+      "scope": "Actual frontend source with synthetic storage and VM adapter, not Windows/WebView2/native .NET"
+    },
     "ci": {
-      "observed": 21,
+      "observed": 22,
       "passed": 0,
       "failed": 0,
-      "pending": 21,
+      "pending": 22,
       "other_completed": 0
     },
-    "installed_run": 48664828872,
-    "source_run": 48664828760,
-    "update_runtime_run": 48664828834,
-    "mini_run": 48664828755,
-    "ledger_run": 48664829014,
-    "data_health_run": 48664828737,
-    "ui_run": null,
+    "installed_run": 48675706856,
+    "source_run": 48675706790,
+    "alarm_contract_run": 48675706952,
+    "update_runtime_run": 48675707004,
+    "mini_run": 48675706822,
+    "data_health_run": 48675706940,
+    "ui_run": 48675706799,
     "new_release_published": false,
     "owner_acceptance": false,
     "private_data_used": false,
     "remaining": [
-      "Exact integrated CI and native installed gate; outgoing observed cause remains unconfirmed until actual stage and diagnostic.",
-      "Complete native alarm archive/consent/byte/restart checks; prior acknowledgment failure not reached in latest failed native run.",
-      "Browser runner and classical scope must pass on new exact head; no Android feature work.",
-      "Verify final main/release-intent source, installed upgrade and distribution; real CCleaner/provider and human review remain distinct."
+      "Exact native C# compile, installed notice/consent and archive/restore/restart; prior default conflict root in fixture semantics, actual pass not established.",
+      "Exact final CI, merge against fresh main, protected stable publication only after applicable gates. Actual CCleaner/provider and human acceptance remain distinct.",
+      "No new Android work; retain signed Android feed and v3.0.237."
     ]
   },
-  "note": "53% (8/15) unchanged; four duplicate PRs removed from active queue without functional main merge.",
+  "note": "53% (8/15) unchanged: alarm recovery vertical implemented on existing draft #271, exact integrated installed gate pending.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "integrated_windows_candidate_exact_ci_pending",
+    "status": "windows_candidate_alarm_recovery_preflight_exact_ci_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/271"
     ],
@@ -174,7 +145,7 @@
     "owner_acceptance": "pending",
     "milestones_verified": 8,
     "total_milestones": 15,
-    "head": "c61becff032ec34741638299bc134ce802860b8f",
+    "head": "dc716430eefded9fd97657b3cbfb1540fd992dcf",
     "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
     "continuations": [],
     "converged": [
