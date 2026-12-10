@@ -639,8 +639,8 @@ internal static class NativeVisualProbe
                     timer.Stop();
                     IntPtr h=OwnedProbeDialog(owner.Handle,picker);
                     if(h!=IntPtr.Zero)PressRecoveryControl(h,2);
-                    IntPtr message=OwnedProbeDialog(owner.Handle,"Michel’s Life");
-                    if(message!=IntPtr.Zero)DismissFailedRecoveryMessage(message);
+                    IntPtr timedOutMessage=OwnedProbeDialog(owner.Handle,"Michel’s Life");
+                    if(timedOutMessage!=IntPtr.Zero)DismissFailedRecoveryMessage(timedOutMessage);
                     var opened=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);
                     opened?.Close();return;
                 }
