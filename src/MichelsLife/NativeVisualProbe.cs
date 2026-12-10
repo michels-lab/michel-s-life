@@ -968,6 +968,11 @@ internal static class NativeVisualProbe
             """))throw new InvalidOperationException("Could not create synthetic recovery fixture.");
         await Require(core,"window.MichelsLifeAlarms?.recoveryReady?.()===true","Alarm recovery API not ready");
         if(!await Eval(core,"window.MichelsLifeAlarms.quickAlarm(60)===true"))throw new InvalidOperationException("Could not create alarm recovery fixture");
+        const string inactiveAId="11111111-1111-1111-1111-111111111111",inactiveBId="22222222-2222-2222-2222-222222222222";
+        if(!await Eval(core,"""
+            (()=>{for(const [id,mission] of [['11111111-1111-1111-1111-111111111111','synthetic-inactive-A'],['22222222-2222-2222-2222-222222222222','synthetic-inactive-B']]){
+              const b={missions:[{id:mission}],xp:71};localStorage.setItem('michelsLife.supabase.localAccount.v30218.'+id,JSON.stringify({version:2,ownerId:id,snapshot:{cloudPayloadVersion:2,state:b,localStorage:{vida_rpg_personal_progress_v2:JSON.stringify(b)}},meta:{private:'synthetic-vault-meta-excluded'}}));}return true;})()
+            """))throw new InvalidOperationException("Could not seed inactive account vault fixtures");
         using var checkpoint=new NativeDurableCheckpoint(web,store,_=>{},alarmStore);
         async Task CaptureFixture(int xp,bool previousExpected)
         {
@@ -994,6 +999,13 @@ internal static class NativeVisualProbe
         }
         WriteProbeStage("recovery-domain-first-copies");
         await CaptureFixture(137,false);
+        if(checkpoint.LastVaultCaptureOutcome!="verified")throw new InvalidOperationException("Inactive vault projection not verified");
+        var inactiveACopy=(await store.ListVerifiedCopiesAsync(inactiveAId)).Single();var inactiveBCopy=(await store.ListVerifiedCopiesAsync(inactiveBId)).Single();
+        string inactiveA=(await store.ReadCopyAsync(inactiveAId,inactiveACopy)).Json,inactiveB=(await store.ReadCopyAsync(inactiveBId,inactiveBCopy)).Json;
+        if(!inactiveA.Contains("synthetic-inactive-A")||inactiveA.Contains("synthetic-inactive-B")||!inactiveB.Contains("synthetic-inactive-B")||inactiveB.Contains("synthetic-inactive-A")||
+           inactiveA.Contains("synthetic-vault-meta-excluded")||inactiveB.Contains("synthetic-vault-meta-excluded")||store.Exists(inactiveAId)||store.Exists(inactiveBId))
+            throw new InvalidOperationException("Inactive account vault scope or projection failed");
+        checks.Add("native-inactive-account-vaults-archived");
         Verify((await store.ReadAsync("guest",true)).Json,137);
         if(await alarmStore.ReadAsync(true)!=await alarmStore.ReadAsync())
             throw new InvalidOperationException("First alarm checkpoint did not seed two matching generations");
@@ -1056,6 +1068,9 @@ internal static class NativeVisualProbe
         // Same live checkpoint object: a reload after cleaning must not rely
         // on the process being restarted to invalidate the previous boot check.
         await checkpoint.FlushAsync();
+        if(!store.ReviewPending(inactiveAId)||!store.ReviewPending(inactiveBId)||(await store.ReadCopyAsync(inactiveAId,inactiveACopy)).Json!=inactiveA||(await store.ReadCopyAsync(inactiveBId,inactiveBCopy)).Json!=inactiveB)
+            throw new InvalidOperationException("Inactive account vault copies lost after browser storage clean");
+        checks.Add("native-inactive-account-vaults-survive-clean");
         if(!store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||
             (await store.ReadAsync("guest",true)).Json!=previous)
             throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
@@ -1263,6 +1278,13 @@ internal static class NativeVisualProbe
                 await alarmStore.ReadAsync()!=alarmPayload)
                 throw new InvalidOperationException("Restart replaced pre-cleanup recovery data");
             checks.Add("native-full-profile-restart-preserves-generations");
+            foreach(var (id,mission,foreign) in new[]{("11111111-1111-1111-1111-111111111111","synthetic-inactive-A","synthetic-inactive-B"),("22222222-2222-2222-2222-222222222222","synthetic-inactive-B","synthetic-inactive-A")})
+            {
+                var copy=(await store.ListVerifiedCopiesAsync(id)).Single();string payload=(await store.ReadCopyAsync(id,copy)).Json;
+                if(!store.ReviewPending(id)||store.Exists(id)||!payload.Contains(mission)||payload.Contains(foreign)||payload.Contains("synthetic-vault-meta-excluded"))
+                    throw new InvalidOperationException("Inactive vault lost or activated during full profile restart");
+            }
+            checks.Add("native-inactive-account-vaults-survive-full-profile-restart");
             var staged=(await store.ListVerifiedCopiesAsync("guest")).Where(c=>c.Interrupted is not null&&c.Archive is null).ToArray();
             if(staged.Length!=1)throw new InvalidOperationException("Interrupted board not independently recoverable");
             string interruptedBoard=(await store.ReadCopyAsync("guest",staged[0])).Json;
