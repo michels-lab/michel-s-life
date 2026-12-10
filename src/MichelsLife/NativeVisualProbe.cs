@@ -339,25 +339,73 @@ internal static class NativeVisualProbe
             "Device language override not applied after profile loss");
     }
 
-    // Drive only the fixed-purpose hosted probe's own actual native file
-    // dialog. Never accept a browser-supplied path or send input to another PID.
-    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    // The hosted probe must not depend on whichever app happens to have desktop
+    // focus. Drive only a uniquely identified, visible, owned UI-thread modal.
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd,out uint processId);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd,StringBuilder value,int count);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd,StringBuilder value,int count);
-    private static IntPtr OwnedExportDialog(bool focus)
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window,uint command);
+    [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr window);
+    [DllImport("user32.dll")] [return:MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr SetActiveWindow(IntPtr window);
+    [DllImport("user32.dll",EntryPoint="SendMessageW",CharSet=CharSet.Unicode)]
+    private static extern IntPtr SetProbeControlText(IntPtr window,uint message,IntPtr wParam,string text);
+
+    private static IntPtr OwnedProbeDialog(IntPtr owner,params string[] titles)
     {
-        if(!Active||RestartRecovery)return IntPtr.Zero;
-        IntPtr h=GetForegroundWindow();
-        if(h==IntPtr.Zero||GetWindowThreadProcessId(h,out uint pid)==0||pid!=(uint)Environment.ProcessId)return IntPtr.Zero;
-        var title=new StringBuilder(128);var kind=new StringBuilder(64);
-        GetWindowText(h,title,title.Capacity);GetClassName(h,kind,kind.Capacity);
-        string en=focus?"Save music copy":"Save sound copy",es=focus?"Guardar copia de música":"Guardar copia de sonido";
-        return kind.ToString()=="#32770"&&(title.ToString()==en||title.ToString()==es)?h:IntPtr.Zero;
+        if(!Active||RestartRecovery||owner==IntPtr.Zero||titles.Length==0)return IntPtr.Zero;
+        uint thread=GetCurrentThreadId();
+        if(GetWindowThreadProcessId(owner,out uint ownerPid)!=thread||ownerPid!=(uint)Environment.ProcessId)return IntPtr.Zero;
+        var matches=new List<IntPtr>();
+        EnumThreadWindows(thread,(h,_)=>{
+            if(!IsWindowVisible(h)||GetWindow(h,4)!=owner||
+               GetWindowThreadProcessId(h,out uint pid)!=thread||pid!=(uint)Environment.ProcessId)return true;
+            var title=new StringBuilder(128);var kind=new StringBuilder(64);
+            GetWindowText(h,title,title.Capacity);GetClassName(h,kind,kind.Capacity);
+            if(kind.ToString()=="#32770"&&titles.Contains(title.ToString(),StringComparer.Ordinal))matches.Add(h);
+            return true;
+        },IntPtr.Zero);
+        return matches.Count==1?matches[0]:IntPtr.Zero;
     }
-    private static async Task DriveExportDialogAsync(CoreWebView2 core,string selector,bool focus,string? destination)
+    private static void DriveOwnedFilePicker(IntPtr owner,IntPtr dialog,string? destination,params string[] titles)
     {
-        if(!Active||RestartRecovery||!Local(core.Source))throw new InvalidOperationException("Unsafe export probe context");
+        if(OwnedProbeDialog(owner,titles)!=dialog||
+           OwnedProbeDialog(IntPtr.Zero,titles)!=IntPtr.Zero||
+           OwnedProbeDialog(owner,"synthetic-unrelated-title")!=IntPtr.Zero)
+            throw new InvalidOperationException("File picker ownership or negative isolation check failed");
+        if(destination is not null)
+        {
+            // Modern and classic common dialogs expose their filename Edit
+            // via ID 1001 or edt1 (0x480). Refuse an ambiguous or missing field.
+            var edits=new List<IntPtr>();
+            EnumChildWindows(dialog,(child,_)=>{
+                if(!IsWindowVisible(child)||!IsWindowEnabled(child)||
+                   GetWindowThreadProcessId(child,out uint pid)!=GetCurrentThreadId()||pid!=(uint)Environment.ProcessId)return true;
+                var kind=new StringBuilder(64);GetClassName(child,kind,kind.Capacity);
+                if(kind.ToString()=="Edit"&&GetDlgCtrlID(child) is 1001 or 0x480)edits.Add(child);
+                return true;
+            },IntPtr.Zero);
+            if(edits.Count!=1)throw new InvalidOperationException("Unique native filename field unavailable");
+            if(SetProbeControlText(edits[0],0x000C,IntPtr.Zero,destination)==IntPtr.Zero)
+                throw new InvalidOperationException("Native filename field rejected text");
+            var observed=new StringBuilder(destination.Length+2);
+            GetWindowText(edits[0],observed,observed.Capacity);
+            if(observed.ToString()!=destination)throw new InvalidOperationException("Native filename field readback mismatch");
+        }
+        if(OwnedProbeDialog(owner,titles)!=dialog)throw new InvalidOperationException("Native file picker changed before action");
+        int id=destination is null?2:1;
+        IntPtr button=RecoveryGetDlgItem(dialog,id);
+        if(button==IntPtr.Zero||!IsWindowVisible(button)||!IsWindowEnabled(button)||
+           GetWindowThreadProcessId(button,out uint buttonPid)!=GetCurrentThreadId()||buttonPid!=(uint)Environment.ProcessId)
+            throw new InvalidOperationException("Native file picker action unavailable");
+        // BM_CLICK requires an active dialog; activate only this UI thread's
+        // already verified HWND, never broadcast keys to the desktop.
+        SetActiveWindow(dialog);
+        if(!PressRecoveryControl(dialog,id))throw new InvalidOperationException("Native file picker action rejected");
+    }
+    private static async Task DriveExportDialogAsync(CoreWebView2 core,Form owner,string selector,bool focus,string? destination)
+    {
+        if(!Active||RestartRecovery||!LocalIndex(core.Source))throw new InvalidOperationException("Unsafe export probe context");
         if(destination is not null)
         {
             string expected=Path.Combine(_root!,focus?"synthetic-focus-export.wav":"synthetic-alarm-export.wav");
@@ -365,31 +413,37 @@ internal static class NativeVisualProbe
                !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z"))
                 throw new InvalidOperationException("Invalid synthetic export target");
         }
+        string[] titles=focus?new[]{"Save music copy","Guardar copia de música"}:new[]{"Save sound copy","Guardar copia de sonido"};
+        string phase=(focus?"focus":"alarm")+"-audio-export-"+(destination is null?"cancel":"save");
+        WriteProbeStage(phase);
         var driven=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var deadline=DateTime.UtcNow.AddSeconds(20);
         using var timer=new System.Windows.Forms.Timer{Interval=100};
         timer.Tick+=(_,_)=>{
-            IntPtr h=OwnedExportDialog(focus);
-            if(h==IntPtr.Zero){if(DateTime.UtcNow>=deadline){timer.Stop();driven.TrySetResult(false);}return;}
-            timer.Stop();
-            try
+            IntPtr h=OwnedProbeDialog(owner.Handle,titles);
+            if(h==IntPtr.Zero)
             {
-                void Send(string keys)
-                {
-                    if(OwnedExportDialog(focus)!=h)throw new InvalidOperationException("Native export dialog lost focus");
-                    SendKeys.SendWait(keys);
-                }
-                if(destination is null)Send("{ESC}");
-                else{Send("%n");Send("^a");Send(destination);Send("{ENTER}");}
-                driven.TrySetResult(true);
+                if(DateTime.UtcNow>=deadline){timer.Stop();driven.TrySetException(new InvalidOperationException(phase+": expected owned native dialog absent"));}
+                return;
             }
-            catch{driven.TrySetResult(false);}
+            timer.Stop();
+            try{DriveOwnedFilePicker(owner.Handle,h,destination,titles);driven.TrySetResult(true);}
+            catch(Exception ex)
+            {
+                // Escape only the already matched synthetic modal, then fail.
+                PressRecoveryControl(h,2);
+                driven.TrySetException(new InvalidOperationException(phase+": "+ex.Message));
+            }
         };
         timer.Start();
-        await ClickVisible(core,selector,"Native export action not clickable");
-        if(!await driven.Task)throw new InvalidOperationException("Owned native save dialog was not driven");
+        try
+        {
+            await ClickVisible(core,selector,"Native export action not clickable");
+            await driven.Task;
+        }
+        finally{timer.Stop();}
     }
-    private static async Task ExerciseFocusIsolationAndExportAsync(CoreWebView2 core,string root,List<string> checks)
+    private static async Task ExerciseFocusIsolationAndExportAsync(CoreWebView2 core,Form owner,string root,List<string> checks)
     {
         string audioRoot=Path.Combine(root,"synthetic-device-audio");
         var store=new DeviceAudioRecoveryStore(audioRoot);
@@ -440,10 +494,10 @@ internal static class NativeVisualProbe
         if(!await Eval(core,"(()=>{const s=document.querySelector('[data-mlv-personal-backup]');s.value="+id+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+id+";})()"))
             throw new InvalidOperationException("Focus backup selection failed");
         string target=Path.Combine(root,"synthetic-focus-export.wav");
-        await DriveExportDialogAsync(core,"[data-mlv-audio=export-personal]",true,null);
+        await DriveExportDialogAsync(core,owner,"[data-mlv-audio=export-personal]",true,null);
         await Require(core,"!window.MichelsLifeFocusAudio.personalExporting()&&/^(Export canceled|Exportación cancelada)/.test(window.MichelsLifeFocusAudio.personalExportStatus())","Focus export cancel not confirmed",30);
         if(File.Exists(target))throw new InvalidOperationException("Canceled Focus export created target");
-        await DriveExportDialogAsync(core,"[data-mlv-audio=export-personal]",true,target);
+        await DriveExportDialogAsync(core,owner,"[data-mlv-audio=export-personal]",true,target);
         await Require(core,"!window.MichelsLifeFocusAudio.personalExporting()&&/^(Verified music copy exported|Copia de música verificada exportada)/.test(window.MichelsLifeFocusAudio.personalExportStatus())","Focus export did not complete",30);
         if(!File.Exists(target)||new FileInfo(target).Length!=healthy.Size||
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).ToLowerInvariant()!=healthy.Sha256)
@@ -452,7 +506,7 @@ internal static class NativeVisualProbe
         await core.ExecuteScriptAsync("window.MichelsLifeFocusImmersive.minimize()");
     }
 
-    private static async Task ExerciseAlarmAudioPickerAsync(CoreWebView2 core,string root,List<string> checks)
+    private static async Task ExerciseAlarmAudioPickerAsync(CoreWebView2 core,Form owner,string root,List<string> checks)
     {
         var store=new DeviceAudioRecoveryStore(Path.Combine(root,"synthetic-device-audio"));
         var copies=store.ListAlarmCopies();
@@ -530,10 +584,10 @@ internal static class NativeVisualProbe
         if(!await Eval(core,"(()=>{const s=document.querySelector('#mlv-alarm-audio-copies');s.value="+exportId+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+exportId+";})()"))
             throw new InvalidOperationException("Alarm export selection failed");
         string target=Path.Combine(root,"synthetic-alarm-export.wav");
-        await DriveExportDialogAsync(core,"#mlv-alarm-audio-export",false,null);
+        await DriveExportDialogAsync(core,owner,"#mlv-alarm-audio-export",false,null);
         await Require(core,"document.querySelector('#mlv-alarm-audio-recovery-status')?.dataset.operation==='export-canceled'&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Alarm export cancel not confirmed",30);
         if(File.Exists(target))throw new InvalidOperationException("Canceled alarm export created target");
-        await DriveExportDialogAsync(core,"#mlv-alarm-audio-export",false,target);
+        await DriveExportDialogAsync(core,owner,"#mlv-alarm-audio-export",false,target);
         await Require(core,"document.querySelector('#mlv-alarm-audio-recovery-status')?.dataset.operation==='export-success'&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Alarm export not confirmed",30);
         if(!File.Exists(target)||new FileInfo(target).Length!=old.Meta.Size||
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).ToLowerInvariant()!=old.Meta.Sha256)
@@ -549,15 +603,6 @@ internal static class NativeVisualProbe
     [DllImport("user32.dll")]
     [return:MarshalAs(UnmanagedType.Bool)]
     private static extern bool EnumChildWindows(IntPtr parent,ChildWindowCallback callback,IntPtr parameter);
-    private static IntPtr ProbeDialog(string title)
-    {
-        if(!Active||RestartRecovery)return IntPtr.Zero;
-        IntPtr h=GetForegroundWindow();
-        if(h==IntPtr.Zero||GetWindowThreadProcessId(h,out uint pid)==0||pid!=(uint)Environment.ProcessId)return IntPtr.Zero;
-        var name=new StringBuilder(128);var kind=new StringBuilder(64);
-        GetWindowText(h,name,name.Capacity);GetClassName(h,kind,kind.Capacity);
-        return name.ToString()==title&&kind.ToString()=="#32770"?h:IntPtr.Zero;
-    }
     private static bool DialogTextContains(IntPtr dialog,string expected)
     {
         bool found=false;
@@ -590,8 +635,8 @@ internal static class NativeVisualProbe
                 {
                     failure="Native alarm archive dialog timed out";
                     timer.Stop();
-                    IntPtr h=ProbeDialog(picker);
-                    if(h!=IntPtr.Zero)SendKeys.SendWait("{ESC}");
+                    IntPtr h=OwnedProbeDialog(owner.Handle,picker);
+                    if(h!=IntPtr.Zero)PressRecoveryControl(h,2);
                     var opened=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);
                     opened?.Close();return;
                 }
@@ -618,27 +663,21 @@ internal static class NativeVisualProbe
                 }
                 if(stage==1)
                 {
-                    IntPtr h=ProbeDialog(picker);if(h==IntPtr.Zero)return;
+                    IntPtr h=OwnedProbeDialog(owner.Handle,picker);if(h==IntPtr.Zero)return;
+                    DriveOwnedFilePicker(owner.Handle,h,cancel?null:target,picker);
                     stage=cancel?4:2;
-                    void Send(string keys)
-                    {
-                        if(ProbeDialog(picker)!=h)throw new InvalidOperationException("Alarm archive picker lost focus");
-                        SendKeys.SendWait(keys);
-                    }
-                    if(cancel)Send("{ESC}");
-                    else{Send("%n");Send("^a");Send(target);Send("{ENTER}");}
                     return;
                 }
-                IntPtr message=ProbeDialog("Michel’s Life");if(message==IntPtr.Zero)return;
+                IntPtr message=OwnedProbeDialog(owner.Handle,"Michel’s Life");if(message==IntPtr.Zero)return;
                 if(stage==2&&!export&&DialogTextContains(message,"solo se agregarán las faltantes y estarán desactivadas"))
-                {stage=3;SendKeys.SendWait("{ENTER}");return;}
+                {if(!PressRecoveryControl(message,1))throw new InvalidOperationException("Alarm archive confirmation unavailable");stage=3;return;}
                 if((stage==2&&export&&DialogTextContains(message,"Copia de alarmas verificada exportada"))||
                    (stage==3&&!export&&DialogTextContains(message,"Copias preservadas. Revisa las alarmas recuperadas")))
-                {stage=4;SendKeys.SendWait("{ENTER}");return;}
+                {if(!PressRecoveryControl(message,1))throw new InvalidOperationException("Alarm archive acknowledgment unavailable");stage=4;return;}
                 if(DialogTextContains(message,"No se pudo completar la recuperación de alarmas"))
-                {failure="Native alarm archive dialog reported failure";stage=-1;SendKeys.SendWait("{ENTER}");}
+                {failure="Native alarm archive dialog reported failure";stage=-1;DismissFailedRecoveryMessage(message);}
             }
-            catch(Exception ex){failure=ex.GetType().Name;var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);dialog?.Close();}
+            catch(Exception ex){failure=ex.GetType().Name+": "+ex.Message;IntPtr h=OwnedProbeDialog(owner.Handle,picker);if(h!=IntPtr.Zero)PressRecoveryControl(h,2);var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);dialog?.Close();}
             finally{driving=false;}
         };
         timer.Start();
@@ -1064,13 +1103,13 @@ internal static class NativeVisualProbe
         checks.Add("native-device-audio-same-metadata-conflicts-preserved");
         string audioRoot=Path.Combine(root,"synthetic-device-audio");
         if(Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()!=2)throw new InvalidOperationException("Old alarm sound was not retained");
-        await ExerciseAlarmAudioPickerAsync(core,root,checks);
-        await ExerciseFocusIsolationAndExportAsync(core,root,checks);
+        var alarmOwner=web.FindForm()??throw new InvalidOperationException("Native recovery owner missing");
+        await ExerciseAlarmAudioPickerAsync(core,alarmOwner,root,checks);
+        await ExerciseFocusIsolationAndExportAsync(core,alarmOwner,root,checks);
         string alarmsBefore=await alarmStore.ReadAsync();
         using var originalAlarms=JsonDocument.Parse(alarmsBefore);
         if(originalAlarms.RootElement.GetArrayLength()==0)throw new InvalidOperationException("Device alarm fixture missing");
         string alarmExport=Path.Combine(root,"synthetic-alarm-schedule-export.json");
-        var alarmOwner=web.FindForm()??throw new InvalidOperationException("Native alarm archive owner missing");
         await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,true);
         if(File.Exists(alarmExport)||await alarmStore.ReadAsync()!=alarmsBefore)
             throw new InvalidOperationException("Canceled schedule export modified files");
