@@ -203,7 +203,7 @@ async function importSound(file,archive=null){
   if(token){nativeResult(native.finishCustomAlarmSound(token));committed=true;}
   else if(window.MLVNativeDeviceAudio){
    if(archive){
-    const result=await window.MLVNativeDeviceAudio.selectAlarmCopy(archive.generation,archive.meta.sha256);
+    const result=await window.MLVNativeDeviceAudio.recoverAlarmCopy(archive.generation,archive.meta.sha256);
     if(result?.id!=='selected'||result.name!==storedName||result.size!==file.size||result.type!==file.type||result.sha256!==archive.meta.sha256)throw Error('Archive promotion mismatch');
    }else await window.MLVNativeDeviceAudio.put('selected',storedName,file,true);
    committed=true;
@@ -802,7 +802,7 @@ function create(){
  q('#mlv-alarm-audio-restore',screen).addEventListener('click',async()=>{
   const generation=q('#mlv-alarm-audio-copies',screen).value,copy=alarmAudioCopies.find(x=>x.generation===generation);
   if(!copy||alarmAudioRestoring||alarmAudioListing||importingAudio)return;
-  if(!window.confirm(tr('Restore the selected sound? Current audio copies will be retained.','¿Recuperar el sonido seleccionado? Se conservarán las copias actuales.')))return;
+  if(!window.confirm(tr('Restore the selected sound? Current audio copies and the previous selection will be retained. Alarm schedules will not change.','¿Recuperar el sonido seleccionado? Se conservarán las copias de audio y la selección anterior. Los horarios de las alarmas no cambiarán.')))return;
   if(await restoreAlarmAudioCopy(copy)){
    const refreshed=await loadAlarmAudioCopies();
    const status=q('#mlv-alarm-audio-recovery-status',screen);

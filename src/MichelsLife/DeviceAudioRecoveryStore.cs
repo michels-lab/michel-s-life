@@ -150,6 +150,43 @@ internal sealed class DeviceAudioRecoveryStore
             await PromoteAlarmAsync(generation);
         return target.Info;
     }
+    // Explicit archive recovery is deliberately different from ordinary import
+    // or selection. The user has chosen an exact generation and confirmed
+    // recovery. A malformed pointer or damaged formerly selected recording
+    // cannot prevent that recovery; no generation is replaced or removed.
+    internal async Task<Item> RecoverAlarmCopyAsync(string generation,string expectedHash)
+    {
+        using var target=await OpenAlarmCopyAsync(generation,expectedHash);
+        string pointer=Child("alarm-current.txt");
+        if(Directory.Exists(pointer))throw new InvalidDataException("Invalid alarm selection path");
+        if(File.Exists(pointer)&&new FileInfo(pointer).Length==32&&
+           File.ReadAllText(pointer)==generation)return target.Info;
+        string stage=Child(".pointer-recovery-"+Guid.NewGuid().ToString("N"));
+        string archive=Child(".previous-alarm-pointer-"+Guid.NewGuid().ToString("N")+".bin");
+        bool created=false;
+        try
+        {
+            await using(var output=new FileStream(stage,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                created=true;
+                await output.WriteAsync(System.Text.Encoding.ASCII.GetBytes(generation));
+                await output.FlushAsync();output.Flush(true);
+            }
+            RejectLink(stage);RejectLink(pointer);RejectLink(archive);
+            if(File.Exists(pointer))
+            {
+                // One filesystem replacement archives the exact previous bytes,
+                // even when malformed; never discard the only old pointer.
+                if(File.Exists(archive)||Directory.Exists(archive))throw new IOException("Alarm pointer archive already exists");
+                File.Replace(stage,pointer,archive,ignoreMetadataErrors:false);
+            }
+            else File.Move(stage,pointer,overwrite:false);
+            if(!string.Equals(DirectoryFor("selected"),Child("alarm-"+generation),StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Alarm recovery selection readback failed");
+            return target.Info;
+        }
+        finally{if(created)try{RejectLink(stage);File.Delete(stage);}catch{}}
+    }
     // Export is independent of the selected pointer and uses a path chosen
     // by the native SaveFileDialog, never a browser-supplied destination.
     internal async Task ExportAlarmCopyAsync(string generation,string expectedHash,string destination)
