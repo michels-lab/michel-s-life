@@ -507,6 +507,25 @@ internal static class NativeVisualProbe
         await VerifySelected(current);
         checks.Add("native-device-audio-archive-confirm-cancel-restore");
         checks.Add("native-device-audio-archive-reuses-generations-and-keeps-schedules");
+        // Synthetic profile only: a broken selection must not make the verified
+        // generations inaccessible, and cancel must not modify its evidence.
+        string audioRoot=Path.Combine(root,"synthetic-device-audio");
+        string pointer=Path.Combine(audioRoot,"alarm-current.txt");
+        byte[] malformed=Encoding.UTF8.GetBytes("synthetic-invalid-pointer");
+        File.WriteAllBytes(pointer,malformed);
+        await ClickVisible(core,"#mlv-alarm-audio-refresh","Refresh damaged alarm selection");
+        await Require(core,"(()=>{const s=document.querySelector('#mlv-alarm-audio-copies');return s?.options.length===2&&!s.disabled&&Array.from(s.options).every(o=>o.dataset.current==='false');})()","Damaged selection did not expose both verified generations");
+        await Choose(old,false);
+        if(!File.ReadAllBytes(pointer).SequenceEqual(malformed)||store.ListAlarmCopies().Count!=2||
+            await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=before)
+            throw new InvalidOperationException("Cancel modified damaged selection or schedule");
+        await Choose(old,true);
+        await VerifySelected(old);
+        if(!Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*.bin").Any(p=>File.ReadAllBytes(p).SequenceEqual(malformed)))
+            throw new InvalidOperationException("Original damaged pointer not preserved");
+        await Choose(current,true);
+        await VerifySelected(current);
+        checks.Add("native-device-alarm-damaged-selection-explicit-recovery");
         string exportId=JsonSerializer.Serialize(old.Generation);
         if(!await Eval(core,"(()=>{const s=document.querySelector('#mlv-alarm-audio-copies');s.value="+exportId+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+exportId+";})()"))
             throw new InvalidOperationException("Alarm export selection failed");
