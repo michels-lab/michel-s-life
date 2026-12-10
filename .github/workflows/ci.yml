@@ -137,6 +137,9 @@ jobs:
       - name: Exercise actual startup evidence verdict on synthetic frames
         shell: pwsh
         run: pwsh -NoProfile -File tools/test_windows_startup_evidence.ps1
+      - name: Validate upgrade script parser and fail-closed transition fixtures
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/test_windows_upgrade_phases.ps1
       - name: Materialize Windows host and check alarm tray integration
         shell: pwsh
         run: |

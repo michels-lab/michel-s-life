@@ -410,6 +410,13 @@ jobs:
         run: |
           pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -Phase prior-install -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
           if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed: prior-install.' }
+      - name: Retain independently completed predecessor installation checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-upgrade-prior-install-checkpoint
+          path: artifacts/windows-upgrade/
+          if-no-files-found: error
+          retention-days: 14
       - name: Launch prior stable and snapshot synthetic profile
         shell: pwsh
         timeout-minutes: 4

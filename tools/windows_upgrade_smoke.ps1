@@ -80,6 +80,35 @@ function Install-Setup([string]$Setup,[string]$Expected){
     if($product -notmatch ('^'+[regex]::Escape($Expected)+'(?:[.+-]|$)')){throw 'Installed version mismatch.'}
     return $exe
 }
+function Invoke-LaunchBounded([string[]]$Arguments,[string]$Label){
+    # Bound the entire separate launch process, not merely individual waits
+    # inside it. A hung diagnostics/interop call must not hold the job forever.
+    $info=[Diagnostics.ProcessStartInfo]::new()
+    $info.FileName=Join-Path $PSHOME 'pwsh.exe'
+    $info.UseShellExecute=$false
+    $info.RedirectStandardOutput=$true
+    $info.RedirectStandardError=$true
+    foreach($arg in @('-NoProfile','-NonInteractive','-File',(Join-Path $PSScriptRoot 'windows_launch_smoke.ps1'))+$Arguments){$info.ArgumentList.Add($arg)}
+    $child=[Diagnostics.Process]::new()
+    $child.StartInfo=$info
+    try{
+        if(-not $child.Start()){throw 'Failed to start bounded launch worker.'}
+        $stdout=$child.StandardOutput.ReadToEndAsync()
+        $stderr=$child.StandardError.ReadToEndAsync()
+        if(-not $child.WaitForExit(180000)){
+            try{$child.Kill($true);[void]$child.WaitForExit(5000)}catch{}
+            throw "Bounded launch worker timed out: $Label."
+        }
+        if(-not [Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]@($stdout,$stderr),5000)){throw "Launch worker streams did not close: $Label."}
+        $stdout.Result | Set-Content -LiteralPath (Join-Path $out "$Label-worker-stdout.txt") -Encoding utf8
+        $stderr.Result | Set-Content -LiteralPath (Join-Path $out "$Label-worker-stderr.txt") -Encoding utf8
+        Write-Host $stdout.Result
+        if($child.ExitCode -ne 0){throw "Bounded launch worker failed: $Label (exit $($child.ExitCode))."}
+    }finally{
+        try{if(-not $child.HasExited){$child.Kill($true)}}catch{}
+        $child.Dispose()
+    }
+}
 function Profile-Snapshot {
     $web=Join-Path $profileRoot 'WebView2Profile'
     if(-not (Test-Path $web)){throw 'Old installed app did not create WebView2 profile.'}
@@ -118,8 +147,7 @@ try {
     $priorArgs=@('-ExePath',$exe,'-MinimumAliveSeconds','18','-WindowTimeoutSeconds','40','-EvidencePath',(Join-Path $out 'prior-launch.txt'))
     if([version]$Version -ge [version]'3.0.237'){$priorArgs+=@('-StartupFrameEvidencePath',(Join-Path $out 'prior-startup-frames.json'))}
     Set-UpgradeStage 'launch-prior-stable'
-    pwsh -NoProfile -File tools/windows_launch_smoke.ps1 @priorArgs
-    if($LASTEXITCODE -ne 0){throw 'Previous stable executable failed to launch.'}
+    Invoke-LaunchBounded $priorArgs 'prior-launch'
     $report.checks+=@('prior-stable-installed-and-launched')
     # This file is a synthetic on-disk restore point; no real user data is copied or uploaded.
     New-Item -ItemType Directory -Force $backups | Out-Null
@@ -150,8 +178,7 @@ try {
     $newArgs=@('-ExePath',$exe,'-MinimumAliveSeconds','18','-WindowTimeoutSeconds','40','-EvidencePath',(Join-Path $out 'upgraded-launch.txt'))
     if([version]$Version -ge [version]'3.0.237'){$newArgs+=@('-StartupFrameEvidencePath',(Join-Path $out 'upgraded-startup-frames.json'),'-RequireCleanStartup')}
     Set-UpgradeStage 'launch-upgraded-candidate'
-    pwsh -NoProfile -File tools/windows_launch_smoke.ps1 @newArgs
-    if($LASTEXITCODE -ne 0){throw 'Upgraded installed app failed launch.'}
+    Invoke-LaunchBounded $newArgs 'upgraded-launch'
     if((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.synthetic_backup_sha256){throw 'Upgraded runtime modified existing backup.'}
     $report.checks+=@('upgraded-executable-launched','synthetic-backup-survives-relaunch')
     if([version]$Version -ge [version]'3.0.237'){
