@@ -203,7 +203,7 @@ async function importSound(file,archive=null){
   if(token){nativeResult(native.finishCustomAlarmSound(token));committed=true;}
   else if(window.MLVNativeDeviceAudio){
    if(archive){
-    const result=await window.MLVNativeDeviceAudio.selectAlarmCopy(archive.generation,archive.meta.sha256);
+    const result=await window.MLVNativeDeviceAudio.recoverAlarmCopy(archive.generation,archive.meta.sha256);
     if(result?.id!=='selected'||result.name!==storedName||result.size!==file.size||result.type!==file.type||result.sha256!==archive.meta.sha256)throw Error('Archive promotion mismatch');
    }else await window.MLVNativeDeviceAudio.put('selected',storedName,file,true);
    committed=true;

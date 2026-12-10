@@ -522,6 +522,26 @@ try{
  Check(File.ReadAllBytes(exported).SequenceEqual(sound)&&!File.Exists(Path.Combine(root,"stale.wav"))&&!Directory.EnumerateFiles(root,".mlv-audio-export-*").Any(),"failed export retains original and no partial file");
  using(var archivedAudio=await audio.OpenAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256))
   Check(archivedAudio.Info==alarmOriginal,"archived read independent of corrupt selection");
+ // Explicit recovery must not be confused with ordinary import or passive selection.
+ byte[] brokenPointer=File.ReadAllBytes(pointer);
+ await Reject(()=>audio.RecoverAlarmCopyAsync(oldCopy.Generation,new string('0',64)),"explicit repair rejects stale archive digest");
+ Check(File.ReadAllBytes(pointer).SequenceEqual(brokenPointer)&&!Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*").Any(),"failed repair does not change pointer or create archive");
+ await audio.RecoverAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256);
+ Check((await GetAudio(audio,"selected")).SequenceEqual(sound)&&audio.ListAlarmCopies().Single(x=>x.Selected).Generation==oldCopy.Generation,"explicit repair restores exact verified generation despite malformed pointer");
+ var preservedPointers=Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*").ToArray();
+ Check(preservedPointers.Length==1&&File.ReadAllBytes(preservedPointers[0]).SequenceEqual(brokenPointer),"explicit repair preserves exact damaged pointer bytes");
+ await audio.RecoverAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256);
+ Check(Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*").Count()==1,"same recovered selection is idempotent");
+ string selectedDamaged=Path.Combine(audioRoot,"alarm-"+oldCopy.Generation,"audio.bin");
+ File.WriteAllBytes(selectedDamaged,second); // corrupt only this synthetic fixture
+ await Reject(()=>audio.RecoverAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256),"explicit repair rejects damaged target bytes");
+ await audio.RecoverAlarmCopyAsync(replacementCopy.Generation,replacementCopy.Meta.Sha256);
+ Check((await GetAudio(new DeviceAudioRecoveryStore(audioRoot),"selected")).SequenceEqual(second)&&File.ReadAllBytes(selectedDamaged).SequenceEqual(second),"explicit repair bypasses damaged former audio without changing it");
+ Check(Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()==3&&Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*").Count()==2,"both previous selections and every audio generation survive");
+ File.Delete(pointer); // isolated synthetic cleaner removed only the selection
+ Check(audio.ListAlarmCopies().All(x=>!x.Selected),"missing pointer does not select a generation by guessing");
+ await audio.RecoverAlarmCopyAsync(replacementCopy.Generation,replacementCopy.Meta.Sha256);
+ Check((await GetAudio(new DeviceAudioRecoveryStore(audioRoot),"selected")).SequenceEqual(second)&&Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*").Count()==2,"missing pointer recreated only through explicit verified recovery");
  var languageRoot=Path.Combine(root,"device-language");
  var preference=new DeviceLanguagePreferenceStore(languageRoot);
  Check(preference.Read() is null&&await preference.ObserveInstallerAsync("en") is null,"fresh language store does not invent an explicit override");

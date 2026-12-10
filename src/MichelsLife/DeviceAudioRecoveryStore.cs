@@ -150,6 +150,16 @@ internal sealed class DeviceAudioRecoveryStore
             await PromoteAlarmAsync(generation);
         return target.Info;
     }
+    // Explicit archive recovery is deliberately different from ordinary import
+    // or selection. The user has chosen an exact generation and confirmed
+    // recovery. A malformed pointer or damaged formerly selected recording
+    // cannot prevent that recovery; no generation is replaced or removed.
+    internal async Task<Item> RecoverAlarmCopyAsync(string generation,string expectedHash)
+    {
+        using var target=await OpenAlarmCopyAsync(generation,expectedHash);
+        await PromoteAlarmAsync(generation,preservePrevious:true);
+        return target.Info;
+    }
     // Export is independent of the selected pointer and uses a path chosen
     // by the native SaveFileDialog, never a browser-supplied destination.
     internal async Task ExportAlarmCopyAsync(string generation,string expectedHash,string destination)
@@ -217,18 +227,43 @@ internal sealed class DeviceAudioRecoveryStore
         using var read=await OpenDirectoryAsync(directory,expected.Id);
         if(read.Info!=expected)throw new InvalidDataException("Audio staging readback mismatch");
     }
-    private async Task PromoteAlarmAsync(string generation)
+    // Both ordinary selection and explicit recovery use one pointer publisher.
+    // Only explicit recovery may replace a damaged pointer, and then the exact
+    // previous bytes must be atomically preserved. Ordinary callers validate
+    // the existing selected recording before reaching this method.
+    private async Task PromoteAlarmAsync(string generation,bool preservePrevious=false)
     {
         if(!Generation(generation))throw new InvalidDataException("Invalid alarm generation");
+        string pointer=Child("alarm-current.txt");
+        if(Directory.Exists(pointer))throw new InvalidDataException("Invalid alarm selection path");
+        if(File.Exists(pointer)&&new FileInfo(pointer).Length==32&&File.ReadAllText(pointer)==generation)return;
         string partial=Child(".pointer-"+Guid.NewGuid().ToString("N"));
+        bool created=false;
         try
         {
-            await WriteNew(partial,generation);
-            File.Move(partial,Child("alarm-current.txt"),overwrite:true);
+            await using(var output=new FileStream(partial,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+            {
+                created=true;
+                await output.WriteAsync(System.Text.Encoding.ASCII.GetBytes(generation));
+                await output.FlushAsync();output.Flush(true);
+            }
+            RejectLink(partial);RejectLink(pointer);
+            if(preservePrevious)
+            {
+                string archive=Child(".previous-alarm-pointer-"+Guid.NewGuid().ToString("N")+".bin");
+                if(File.Exists(pointer))
+                {
+                    if(File.Exists(archive)||Directory.Exists(archive))throw new IOException("Alarm pointer archive already exists");
+                    RejectLink(archive);
+                    File.Replace(partial,pointer,archive,ignoreMetadataErrors:false);
+                }
+                else File.Move(partial,pointer,overwrite:false);
+            }
+            else File.Move(partial,Child("alarm-current.txt"),overwrite:true);
             if(!string.Equals(DirectoryFor("selected"),Child("alarm-"+generation),StringComparison.OrdinalIgnoreCase))
                 throw new IOException("Alarm selection readback failed");
         }
-        finally{if(File.Exists(partial))File.Delete(partial);}
+        finally{if(created)try{RejectLink(partial);File.Delete(partial);}catch{}}
     }
     internal Writer Begin(string id,string name,long size,string type,bool replace,bool preserve=false)
     {
