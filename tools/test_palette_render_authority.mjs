@@ -38,6 +38,21 @@ function legacyAuthorityProbe(html,assert){
  assert(writes.every(k=>k.startsWith('--v30')),'legacy passive renderer still wrote shared CSS tokens');
 }
 
+function languageAuthorityProbe(s,assert){
+ const a=s.indexOf('function ensureLanguageControl()'),b=s.indexOf('function updateLanguageControls()',a),c=s.indexOf('function setLanguage(next,'),d=s.indexOf('const mo=new MutationObserver',c);
+ let cards=[],renders=0,updates=0,events=0;
+ const pane={querySelector:()=>cards.find(x=>x.parentElement===pane)||null,prepend(card){card.parentElement=this;if(!cards.includes(card))cards.push(card)}},root={};
+ const mk=parent=>({parentElement:parent,remove(){cards=cards.filter(x=>x!==this)},querySelectorAll:()=>[],dataset:{}});
+ cards=[mk(root),mk(pane)];
+ const doc={querySelector:sel=>sel.includes('general')?pane:root,querySelectorAll:()=>cards.slice(),createElement:()=>mk(null),documentElement:{},body:{}};
+ const win={renderAll(){renders++},dispatchEvent(){events++}};
+ const api=new Function('document','window','localStorage','installedDefault','KEY','USER_OVERRIDE_BASE_KEY','restoreTranslatedNode','restoreEnglishWeekdayInitials','refresh','updateLanguageControls','translateNode','CustomEvent','console',"let language='en';\n"+s.slice(a,b)+s.slice(c,d)+'\nreturn {ensureLanguageControl,setLanguage}')(doc,win,{setItem(){}},()=> 'en','lang','base',()=>{},()=>{},()=>{},()=>updates++,()=>{},class{}, {error(){}});
+ api.ensureLanguageControl();assert(cards.length===1&&cards[0].parentElement===pane,'transient Settings generated duplicate language controls');
+ api.setLanguage('en');assert(renders===0&&events===0&&updates===1,'same language rebuilt the application');
+ api.setLanguage('es');assert(renders===1&&events===1,'real language switch did not rebuild exactly once');
+}
+
+languageAuthorityProbe(fs.readFileSync(new URL('../src/MichelsLife/frontend/i18n.js',import.meta.url),'utf8'),assert);
 legacyAuthorityProbe(fs.readFileSync(new URL('../src/MichelsLife/frontend/index.html',import.meta.url),'utf8'),assert);
 probe(fs.readFileSync(new URL('../src/MichelsLife/frontend/index.html',import.meta.url),'utf8'),assert);
 console.log('PASS: passive preset, canonical style idempotence and field isolation');

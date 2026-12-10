@@ -29576,6 +29576,10 @@ function flushJournalNow(){
 function openJournal(k){const raw=String(k||journalDate()),next=/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:journalDate(),changed=next!==journalDate();if(changed||!document.getElementById('tab-journal')){flushJournalNow();if(hasPendingJournal())return false;}setJournalDate(next);try{state.activeTab='journal'}catch(_){}saveSafe();mountJournal(changed||!document.getElementById('tab-journal'));try{window.LeftNavV30171?.renderNav?.()}catch(_){}enhanceSidebar();applyPalette();applyBackground(false);applyChapter(false);applyTransparency(transparency());return true}
 function scheduleJournalSave(){
  const date=journalDate(),title=document.getElementById('mlv184JournalTitle')?.value||'',body=document.getElementById('mlv184JournalBody')?.value||'';
+ if(journalDraft&&journalDraft.board!==journalBoardIdentity()){
+  const status=document.getElementById('mlv184JournalSaveState');if(status)status.textContent='Could not save. Edit or try again before leaving.';
+  return false; // retain the original pending content; never replace it with another board's editor
+ }
  if(journalDraft&&journalDraft.date!==date){flushJournalNow();if(hasPendingJournal())return false;}
  clearTimeout(journalTimer);
  journalDraft={date,title,body,board:journalDraft?.board??journalBoardIdentity(),base:journalDraft?.base??journalStorageIdentity()};

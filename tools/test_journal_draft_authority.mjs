@@ -26,6 +26,7 @@ function exercise(html,assert){
  const restored=JSON.stringify({'2026-12-11':{title:'Restored account',body:'Protected'}});
  data.set(key,restored);api.replaceBoard({id:'B'});api.flushJournalNow();
  assert(data.get(key)===restored&&api.hasPendingJournal(),'delayed draft overwrote new board');
+ editor('New account editor','Must not replace the old pending draft');assert(api.scheduleJournalSave()===false,'foreign editor replaced pending draft');
  api.replaceBoard(board);data.set(key,JSON.stringify(saved));api.flushJournalNow();
  assert(JSON.parse(data.get(key))['2026-12-11'].body==='Never write into restored data'&&!api.hasPendingJournal(),'original draft could not resume on original board');
  data.set(key,'{bad json');editor('Do not overwrite','Old content');api.scheduleJournalSave();api.flushJournalNow();assert(data.get(key)==='{bad json'&&api.hasPendingJournal(),'corrupt prior store overwritten');
