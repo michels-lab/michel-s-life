@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 e134cfe6: native recovery serialization, verified large audio staging and logout identity isolation; db9d8d4 native job PASS, a35af24f 219 store assertions PASS; final exact 2/17 workflows successful at observation; P0 hold remains.",
+  "current_phase": "Windows 3.0.238 #263 e134cfe6: 16 source/shared workflows PASS, exact native 45 checks and 7 captures independently verified; upgrade attempt 2 in_progress/pending. Independent #264 fead7b36 mini phase/music safety and DPI layout: hosted WinForms 613 checks PASS; final source and installed convergence pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -46,7 +46,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/257",
     "https://github.com/michels-lab/michel-s-life/pull/259",
     "https://github.com/michels-lab/michel-s-life/pull/262",
-    "https://github.com/michels-lab/michel-s-life/pull/263"
+    "https://github.com/michels-lab/michel-s-life/pull/263",
+    "https://github.com/michels-lab/michel-s-life/pull/264"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -59,85 +60,119 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_status": "draft_exact_final_ci_pending",
-    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "candidate_sha": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
-    "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "baseline": "v3.0.237",
     "new_release_published": false,
-    "source_commits": 3,
-    "changed_files": 7,
-    "additions": 149,
-    "deletions": 12,
-    "commits_this_granada": [
-      "db9d8d4bd2c774195daaf25230ddf24ebeb576ec",
-      "a35af24f5e1f8c488042e29868441c3b7cdc05fb",
-      "e134cfe6839c9fd0857af3c7e313c3626b5b74e4"
-    ],
-    "issues": [
-      258,
-      108
-    ],
-    "deliverables": [
-      "Serialize preference recovery read/eligibility against concurrent save hints with bounded wait and redacted rejection categories; actual native overlap regression and held-copy invariants.",
-      "Reopen staged audio on an independent descriptor and verify full digest before promotion; verify alarm pointer readback; synthetic 16 MiB + 137 byte import, streamed export and late-byte same-size corruption regression.",
-      "Capture requested logout identity before asynchronous refresh, reject stale/null/mismatched outcomes and preserve other account; six added production-sourced refresh/logout regressions."
-    ],
-    "initial_failure": {
-      "head": "bb187823c57aae71378aa494ca73dc67eb9e878c",
-      "success": 16,
-      "total": 17,
-      "native_run": 48434675177,
-      "native_job": 148772910982,
-      "failure": "Verified preference-only resume unavailable",
-      "root_cause": "Identified concurrent capture scope reset; plausible cause, not uniquely established for prior failure.",
-      "upgrade_job": 148772911115,
-      "upgrade_result": "success"
-    },
-    "intermediate_native": {
-      "head": "db9d8d4bd2c774195daaf25230ddf24ebeb576ec",
-      "run": 48452870033,
-      "job": 148835226611,
-      "status": "success",
-      "preference_resume_check": "present in bounded manifest; workflow final native PASS; ZIP not independently downloaded",
-      "artifact": 16357682406,
-      "reported_zip_sha256": "cfe77a22119fc5741a55028c8482594561253b924dc2358ad0fe100b90b1e96b"
-    },
-    "intermediate_store": {
-      "head": "a35af24f5e1f8c488042e29868441c3b7cdc05fb",
-      "source_run": 48453208294,
-      "job": 148834401156,
-      "assertions": 219,
-      "large_audio": "16 MiB plus tail, restart, stream export and late-byte corruption PASS"
-    },
-    "latest_ci_observed": {
-      "success": 2,
-      "total": 17,
-      "pending": 15,
-      "failed": 0,
-      "cancelled": 0
-    },
+    "source_status": "exact_native_verified_upgrade_rerun_pending",
+    "source_workflows_passed": 16,
+    "source_workflows_total": 17,
     "source_run": 48453705272,
-    "native_run": 48453705134,
     "account_run": 48453704995,
-    "ui_run": 48453705031,
+    "installer_run": 48453705134,
+    "initial_upgrade_job": 148838489659,
+    "initial_upgrade_result": "cancelled",
+    "cancelled_previous_jobs": [
+      148836228730,
+      148835226743
+    ],
+    "cancellation_logs": "BlobNotFound; exact cancellation root cause unproven",
+    "upgrade_rerun": {
+      "attempt": 2,
+      "job": 148886754615,
+      "status": "in_progress",
+      "conclusion": null
+    },
+    "native_evidence": {
+      "artifact": 16356634865,
+      "zip_sha256": "9b66095888b0a52827654791319ad51b2fde4832e1ee6cf37724b6d13551930d",
+      "setup_sha256": "e6e3eb74903c7961e2e9ca45df3e5c70b4e025149d56921d09f30021c1068b94",
+      "portable_sha256": "7da16a6b9d9fc2ad0a728c550d411ba9b33a671d44d6442c5376aa356697d0a0",
+      "checks": 45,
+      "png_hashes_and_dimensions_verified": 7,
+      "render_review": "Seven synthetic PNGs independently decoded and reviewed. Mini clock fits at captured scale; previous/next emoji glyphs indistinguishable; wide dashboard sparse; compact About footer close to floating controls. Not owner acceptance.",
+      "startup_samples": 239,
+      "white": 0,
+      "black": 0,
+      "content": 139
+    },
+    "recovery_store_assertions": 219,
+    "logout_identity_regressions": 6,
+    "independent_mini": {
+      "pr": "https://github.com/michels-lab/michel-s-life/pull/264",
+      "head": "fead7b36c7b516bb5be9f742627b90341d427066",
+      "commits": [
+        "aabf50a208b7b23d00106d878ec72faa164edad1",
+        "fead7b36c7b516bb5be9f742627b90341d427066"
+      ],
+      "files": 5,
+      "additions": 281,
+      "deletions": 35,
+      "source_first_commit_run": 48469345968,
+      "source_first_commit_conclusion": "success",
+      "matrix_run": 48469744009,
+      "matrix_job": 148890658335,
+      "matrix_checks": 613,
+      "matrix_status": "success",
+      "matrix_scope": "Actual WinForms controls, synthetic logical 96/120/144 DPI; not physical DPI",
+      "workflows": [
+        {
+          "name": "UI smoke",
+          "id": 48469744005,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Windows first — exact candidate installer",
+          "id": 48469743875,
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Android UI smoke",
+          "id": 48469743806,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Source validation",
+          "id": 48469744118,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Windows mini Pomodoro control matrix",
+          "id": 48469744009,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "deliverables": [
+        "Reject stale timer phase and audio control commands via live production script guard; invalidate navigation-crossing native reads.",
+        "Distinct readable transport arrows and localized accessibility; work area clamp after drag/show/monitor change.",
+        "One logical WinForms layout rederived at each DPI, explicit pixel fonts, real control matrix across EN/ES, phases, states, audio and scale roundtrip."
+      ]
+    },
     "remaining": [
-      "Check exact e134cfe6 source 48453705272, installed 48453705134, account 48453704995, UI 48453705031 and all applicable workflows; verify final artifact manifest/SHA, render and upgrade; reconcile current main and merge only with gates satisfied.",
-      "P0 #258 inactive legacy account vault recovery, other device preferences, process/power/disk crash window, real CCleaner and real provider/account verification remain open. Large audio synthetic store stress passed at a35af24f; final candidate verification required. No physical acceptance; Android suspended."
+      "Complete exact #263 upgrade attempt 2 job 148886754615; download/hash/validate manifest and source/payload; compare fresh main, merge only if all required exact gates pass, then independently exact-main release intent and destination gates. If cancelled, get stage/log evidence; do not transfer another SHA's success.",
+      "#264 must reconcile after #263; source/shared CI and actual installed native validation required; branch allowlist currently intentionally skips installed workflow. Real monitor DPI/owner visual acceptance remains separate.",
+      "#258 inactive old vaults, remaining device preferences, real CCleaner/provider/physical acceptance, power/disk crash limits remain open. #108 real provider account acceptance pending. No new Android work."
     ],
     "private_data_used": false,
     "physical_owner_acceptance": false
   },
-  "note": "53%=8/15; three real source packages on #263, intermediate native and store PASS; final exact gates pending; no release.",
+  "note": "53% = 8/15; verified exact native evidence, targeted upgrade rerun and independent mini implementation. No release or new milestone.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "draft_exact_final_ci_pending",
+    "status": "convergence_and_independent_mini",
     "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/263"
+      "https://github.com/michels-lab/michel-s-life/pull/263",
+      "https://github.com/michels-lab/michel-s-life/pull/264"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/168",
     "runtime_issue_state": "closed",
@@ -237,21 +272,22 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Check exact e134cfe6 source 48453705272, installed 48453705134, account 48453704995, UI 48453705031 and all applicable workflows; verify final artifact manifest/SHA, render and upgrade; reconcile current main and merge only with gates satisfied.",
+  "next_audit": "Complete exact #263 upgrade attempt 2 job 148886754615; download/hash/validate manifest and source/payload; compare fresh main, merge only if all required exact gates pass, then independently exact-main release intent and destination gates. If cancelled, get stage/log evidence; do not transfer another SHA's success.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "head": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
-    "status": "draft_exact_final_ci_pending",
+    "status": "exact_native_verified_upgrade_rerun_pending",
     "progress_percent": 53,
     "build_run": 48453705134,
     "remaining": [
-      "Check exact e134cfe6 source 48453705272, installed 48453705134, account 48453704995, UI 48453705031 and all applicable workflows; verify final artifact manifest/SHA, render and upgrade; reconcile current main and merge only with gates satisfied.",
-      "P0 #258 inactive legacy account vault recovery, other device preferences, process/power/disk crash window, real CCleaner and real provider/account verification remain open. Large audio synthetic store stress passed at a35af24f; final candidate verification required. No physical acceptance; Android suspended."
+      "Complete exact #263 upgrade attempt 2 job 148886754615; download/hash/validate manifest and source/payload; compare fresh main, merge only if all required exact gates pass, then independently exact-main release intent and destination gates. If cancelled, get stage/log evidence; do not transfer another SHA's success.",
+      "#264 must reconcile after #263; source/shared CI and actual installed native validation required; branch allowlist currently intentionally skips installed workflow. Real monitor DPI/owner visual acceptance remains separate.",
+      "#258 inactive old vaults, remaining device preferences, real CCleaner/provider/physical acceptance, power/disk crash limits remain open. #108 real provider account acceptance pending. No new Android work."
     ],
     "latest_ci_observed": {
-      "success": 2,
+      "success": 16,
       "total": 17,
-      "pending": 15,
+      "pending": 1,
       "failed": 0,
       "cancelled": 0
     },
@@ -357,7 +393,13 @@
     "native_validation": {
       "head": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
       "run": 48453705134,
-      "status": "queued"
+      "visual": "success",
+      "upgrade": {
+        "attempt": 2,
+        "job": 148886754615,
+        "status": "in_progress",
+        "conclusion": null
+      }
     },
     "previous_native_evidence": {
       "head": "a732add4aecb7ee63f31221fa7011ad5586cdc6e",
@@ -482,6 +524,19 @@
       "job": 148834401156,
       "assertions": 219,
       "large_audio": "16 MiB plus tail, restart, stream export and late-byte corruption PASS"
+    },
+    "latest_exact_native": {
+      "artifact": 16356634865,
+      "zip_sha256": "9b66095888b0a52827654791319ad51b2fde4832e1ee6cf37724b6d13551930d",
+      "setup_sha256": "e6e3eb74903c7961e2e9ca45df3e5c70b4e025149d56921d09f30021c1068b94",
+      "portable_sha256": "7da16a6b9d9fc2ad0a728c550d411ba9b33a671d44d6442c5376aa356697d0a0",
+      "checks": 45,
+      "png_hashes_and_dimensions_verified": 7,
+      "render_review": "Seven synthetic PNGs independently decoded and reviewed. Mini clock fits at captured scale; previous/next emoji glyphs indistinguishable; wide dashboard sparse; compact About footer close to floating controls. Not owner acceptance.",
+      "startup_samples": 239,
+      "white": 0,
+      "black": 0,
+      "content": 139
     }
   },
   "owner_feedback_4b": {
@@ -4645,5 +4700,135 @@
       "source_job": 148768392342,
       "reason": "Old static assertion HasUnreviewedStagesAsync(Folder(owner)) did not match scoped folder local variable; final test asserts scoped save guard before rotate, archive-only detection, both resume evidence paths, and actual preserve-and-resume method ordering. Product unchanged."
     }
+  },
+  "previous_granada_resume_audio_logout_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_status": "draft_exact_final_ci_pending",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "candidate_sha": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "new_release_published": false,
+    "source_commits": 3,
+    "changed_files": 7,
+    "additions": 149,
+    "deletions": 12,
+    "commits_this_granada": [
+      "db9d8d4bd2c774195daaf25230ddf24ebeb576ec",
+      "a35af24f5e1f8c488042e29868441c3b7cdc05fb",
+      "e134cfe6839c9fd0857af3c7e313c3626b5b74e4"
+    ],
+    "issues": [
+      258,
+      108
+    ],
+    "deliverables": [
+      "Serialize preference recovery read/eligibility against concurrent save hints with bounded wait and redacted rejection categories; actual native overlap regression and held-copy invariants.",
+      "Reopen staged audio on an independent descriptor and verify full digest before promotion; verify alarm pointer readback; synthetic 16 MiB + 137 byte import, streamed export and late-byte same-size corruption regression.",
+      "Capture requested logout identity before asynchronous refresh, reject stale/null/mismatched outcomes and preserve other account; six added production-sourced refresh/logout regressions."
+    ],
+    "initial_failure": {
+      "head": "bb187823c57aae71378aa494ca73dc67eb9e878c",
+      "success": 16,
+      "total": 17,
+      "native_run": 48434675177,
+      "native_job": 148772910982,
+      "failure": "Verified preference-only resume unavailable",
+      "root_cause": "Identified concurrent capture scope reset; plausible cause, not uniquely established for prior failure.",
+      "upgrade_job": 148772911115,
+      "upgrade_result": "success"
+    },
+    "intermediate_native": {
+      "head": "db9d8d4bd2c774195daaf25230ddf24ebeb576ec",
+      "run": 48452870033,
+      "job": 148835226611,
+      "status": "success",
+      "preference_resume_check": "present in bounded manifest; workflow final native PASS; ZIP not independently downloaded",
+      "artifact": 16357682406,
+      "reported_zip_sha256": "cfe77a22119fc5741a55028c8482594561253b924dc2358ad0fe100b90b1e96b"
+    },
+    "intermediate_store": {
+      "head": "a35af24f5e1f8c488042e29868441c3b7cdc05fb",
+      "source_run": 48453208294,
+      "job": 148834401156,
+      "assertions": 219,
+      "large_audio": "16 MiB plus tail, restart, stream export and late-byte corruption PASS"
+    },
+    "latest_ci_observed": {
+      "success": 2,
+      "total": 17,
+      "pending": 15,
+      "failed": 0,
+      "cancelled": 0
+    },
+    "source_run": 48453705272,
+    "native_run": 48453705134,
+    "account_run": 48453704995,
+    "ui_run": 48453705031,
+    "remaining": [
+      "Check exact e134cfe6 source 48453705272, installed 48453705134, account 48453704995, UI 48453705031 and all applicable workflows; verify final artifact manifest/SHA, render and upgrade; reconcile current main and merge only with gates satisfied.",
+      "P0 #258 inactive legacy account vault recovery, other device preferences, process/power/disk crash window, real CCleaner and real provider/account verification remain open. Large audio synthetic store stress passed at a35af24f; final candidate verification required. No physical acceptance; Android suspended."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false
+  },
+  "independent_mini_20261209": {
+    "pr": "https://github.com/michels-lab/michel-s-life/pull/264",
+    "head": "fead7b36c7b516bb5be9f742627b90341d427066",
+    "commits": [
+      "aabf50a208b7b23d00106d878ec72faa164edad1",
+      "fead7b36c7b516bb5be9f742627b90341d427066"
+    ],
+    "files": 5,
+    "additions": 281,
+    "deletions": 35,
+    "source_first_commit_run": 48469345968,
+    "source_first_commit_conclusion": "success",
+    "matrix_run": 48469744009,
+    "matrix_job": 148890658335,
+    "matrix_checks": 613,
+    "matrix_status": "success",
+    "matrix_scope": "Actual WinForms controls, synthetic logical 96/120/144 DPI; not physical DPI",
+    "workflows": [
+      {
+        "name": "UI smoke",
+        "id": 48469744005,
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Windows first — exact candidate installer",
+        "id": 48469743875,
+        "status": "completed",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "Android UI smoke",
+        "id": 48469743806,
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "name": "Source validation",
+        "id": 48469744118,
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "name": "Windows mini Pomodoro control matrix",
+        "id": 48469744009,
+        "status": "completed",
+        "conclusion": "success"
+      }
+    ],
+    "deliverables": [
+      "Reject stale timer phase and audio control commands via live production script guard; invalidate navigation-crossing native reads.",
+      "Distinct readable transport arrows and localized accessibility; work area clamp after drag/show/monitor change.",
+      "One logical WinForms layout rederived at each DPI, explicit pixel fonts, real control matrix across EN/ES, phases, states, audio and scale roundtrip."
+    ]
   }
 }
