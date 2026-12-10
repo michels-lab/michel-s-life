@@ -234,3 +234,13 @@ test('sidebar preview follows selected palette tokens without changing the real 
   assert.doesNotMatch(source,/document\.querySelector\(['"]nav|\.sidebar/,
     'preview must remain isolated and must not repaint the product navigation');
 });
+
+
+test('floating preview is nonmodal; only Undo takes pointer events and detached picker dismisses',()=>{
+ const f=fixture(),input=f.fields.v133TextColor;f.doc.activeElement=input;
+ input.isConnected=true;input.getClientRects=()=>[{}];
+ f.fire('document','focusin',input);input.value='#a1c5dd';f.fire('document','input',input);
+ assert.match(f.panel().style.cssText,/pointer-events:none/);
+ assert.match(f.panel().innerHTML,/pointer-events:auto[^>]*">Undo this color/);
+ input.isConnected=false;f.api.restore();assert.equal(f.panel().style.display,'none');assert.equal(f.api.undoColor(),false);
+});

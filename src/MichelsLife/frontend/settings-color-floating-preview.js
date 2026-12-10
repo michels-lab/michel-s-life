@@ -145,6 +145,7 @@
     saveTimer=setTimeout(()=>{try{if(typeof window.save==='function')window.save()}catch(_){}},110);
   }
   function restore() {
+    if(active&&!visiblePicker(active))dismissPreview();
     const c=stateColors(),owner=paletteOwner();
     const before=['text','muted'].map(key=>document.documentElement.style.getPropertyValue(VARS[key][0]));
     if(owner?.apply)owner.apply();
@@ -171,13 +172,15 @@
     panel.setAttribute('aria-live','off');
     panel.setAttribute('role','region');
     panel.setAttribute('aria-label','Color preview');
-    panel.style.cssText='position:fixed;z-index:2147482500;width:300px;box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;background:#141a29;color:#f4f6fb;border:1px solid #58647c;border-radius:16px;box-shadow:0 18px 48px #000a;padding:14px;font:13px system-ui,sans-serif;pointer-events:auto;display:none;';
-    panel.innerHTML='<div data-ml-label style="font-weight:750;font-size:12px;margin-bottom:10px"></div><div data-ml-sample style="border-radius:12px;padding:13px;border:1px solid #596277"><div data-ml-title style="font-size:18px;font-weight:750;margin-bottom:5px">Your next chapter</div><div data-ml-copy style="font-size:12px;margin-bottom:10px">Make today count.</div><div data-ml-sidebar style="border:1px solid;border-radius:9px;padding:8px;margin-bottom:8px"><strong data-ml-sidebar-heading style="display:block;font-size:10px;margin-bottom:5px">Sidebar navigation</strong><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px"><span data-ml-sidebar-active style="border-radius:6px;padding:5px 3px;text-align:center;font-size:10px">Today</span><span data-ml-sidebar-muted style="border-radius:6px;padding:5px 3px;text-align:center;font-size:10px">Pomodoro</span><span data-ml-sidebar-settings style="border-radius:6px;padding:5px 3px;text-align:center;font-size:10px">Settings</span></div></div><div data-ml-card style="border-radius:8px;padding:9px;margin-bottom:8px">Today · 3 / 5 missions</div><div data-ml-focus style="border:1px solid;border-radius:9px;padding:8px;margin-bottom:7px"><strong data-ml-focus-title>Focus · Deep work</strong><div data-ml-focus-copy>One step at a time</div></div><div data-ml-alarm style="border:1px solid;border-radius:9px;padding:8px;margin-bottom:8px"><strong data-ml-alarm-title>Alarm · First Light</strong></div><div data-ml-weekdays style="border:1px solid #657386;border-radius:9px;padding:8px;margin-bottom:8px"><strong data-ml-weekdays-heading style="display:block;font-size:11px;margin-bottom:5px">Weekday letters · Example</strong><div data-ml-weekday-strip style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center"><span data-ml-day="0" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="1" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="2" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="3" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="4" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="5" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="6" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span></div><span data-ml-weekdays-help style="display:block;font-size:10px;margin-top:5px">Active: Main text; inactive: Secondary text (66%).</span></div><span data-ml-button style="display:inline-block;padding:7px 12px;border-radius:8px;font-weight:700">Start mission</span></div><div data-ml-contrast style="font-size:12px;margin-top:9px"></div><div data-ml-hex style="font-size:11px;opacity:.75;margin-top:8px"></div><button id="ml-granada-undo-color" data-ml-undo type="button" style="margin-top:9px;min-height:34px;width:100%;background:#27334b;color:#fff;border:1px solid #7082a0;border-radius:8px;cursor:pointer">Undo this color</button>';
+    panel.style.cssText='position:fixed;z-index:2147482500;width:300px;box-sizing:border-box;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;background:#141a29;color:#f4f6fb;border:1px solid #58647c;border-radius:16px;box-shadow:0 18px 48px #000a;padding:14px;font:13px system-ui,sans-serif;pointer-events:none;display:none;';
+    panel.innerHTML='<div data-ml-label style="font-weight:750;font-size:12px;margin-bottom:10px"></div><div data-ml-sample style="border-radius:12px;padding:13px;border:1px solid #596277"><div data-ml-title style="font-size:18px;font-weight:750;margin-bottom:5px">Your next chapter</div><div data-ml-copy style="font-size:12px;margin-bottom:10px">Make today count.</div><div data-ml-sidebar style="border:1px solid;border-radius:9px;padding:8px;margin-bottom:8px"><strong data-ml-sidebar-heading style="display:block;font-size:10px;margin-bottom:5px">Sidebar navigation</strong><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px"><span data-ml-sidebar-active style="border-radius:6px;padding:5px 3px;text-align:center;font-size:10px">Today</span><span data-ml-sidebar-muted style="border-radius:6px;padding:5px 3px;text-align:center;font-size:10px">Pomodoro</span><span data-ml-sidebar-settings style="border-radius:6px;padding:5px 3px;text-align:center;font-size:10px">Settings</span></div></div><div data-ml-card style="border-radius:8px;padding:9px;margin-bottom:8px">Today · 3 / 5 missions</div><div data-ml-focus style="border:1px solid;border-radius:9px;padding:8px;margin-bottom:7px"><strong data-ml-focus-title>Focus · Deep work</strong><div data-ml-focus-copy>One step at a time</div></div><div data-ml-alarm style="border:1px solid;border-radius:9px;padding:8px;margin-bottom:8px"><strong data-ml-alarm-title>Alarm · First Light</strong></div><div data-ml-weekdays style="border:1px solid #657386;border-radius:9px;padding:8px;margin-bottom:8px"><strong data-ml-weekdays-heading style="display:block;font-size:11px;margin-bottom:5px">Weekday letters · Example</strong><div data-ml-weekday-strip style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center"><span data-ml-day="0" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="1" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="2" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="3" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="4" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="5" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span><span data-ml-day="6" style="padding:5px 0;border-radius:6px;font-weight:750;font-size:11px">D</span></div><span data-ml-weekdays-help style="display:block;font-size:10px;margin-top:5px">Active: Main text; inactive: Secondary text (66%).</span></div><span data-ml-button style="display:inline-block;padding:7px 12px;border-radius:8px;font-weight:700">Start mission</span></div><div data-ml-contrast style="font-size:12px;margin-top:9px"></div><div data-ml-hex style="font-size:11px;opacity:.75;margin-top:8px"></div><button id="ml-granada-undo-color" data-ml-undo type="button" style="margin-top:9px;min-height:34px;width:100%;background:#27334b;color:#fff;border:1px solid #7082a0;border-radius:8px;cursor:pointer;pointer-events:auto">Undo this color</button>';
     document.body.appendChild(panel);
     return panel;
   }
+  function visiblePicker(input){return !!input&&input.isConnected!==false&&(!input.getClientRects||input.getClientRects().length>0);}
+  function dismissPreview(){if(panel)panel.style.display='none';editOrigin.clear();active=null;}
   function preview(input){
-    const field=FIELDS[input?.id];if(!field||!input.closest('#tab-settings'))return;
+    const field=FIELDS[input?.id];if(!field||!input.closest('#tab-settings')||!visiblePicker(input))return;
     const [key,label]=field, color=valid(input.value);if(!color)return;
     active=input;
     const p=ensure(),q=s=>p.querySelector(s),saved={...palette(),...stateColors(),[key]:color};
@@ -245,10 +248,20 @@
     q('[data-ml-contrast]').style.color=ratio!==null&&ratio<4.5?'#ffd48b':'#bfeacb';
     q('[data-ml-undo]').disabled=!editOrigin.has(input.id)||editOrigin.get(input.id)===color;
     p.style.display='block';
-    const rect=input.getBoundingClientRect(),width=300,screenWidth=window.innerWidth||1024,screenHeight=window.innerHeight||768;
-    const left=rect.right+14+width<screenWidth?rect.right+14:Math.max(12,rect.left-width-14);
-    p.style.left=Math.min(screenWidth-24,Math.max(12,left))+'px';
-    p.style.top=Math.max(12,Math.min(screenHeight-p.offsetHeight-12,rect.top-40))+'px';
+    const rect=input.getBoundingClientRect(),screenWidth=window.innerWidth||1024,screenHeight=window.innerHeight||768;
+    const width=p.offsetWidth||Math.min(300,screenWidth-24),height=p.offsetHeight||0,gap=14;
+    const maxLeft=Math.max(12,screenWidth-width-12),maxTop=Math.max(12,screenHeight-height-12);
+    let left,top=rect.top-40;
+    if(rect.right+gap+width<=screenWidth-12)left=rect.right+gap;
+    else if(rect.left-gap-width>=12)left=rect.left-gap-width;
+    else{
+      left=rect.left;
+      if(rect.bottom+gap+height<=screenHeight-12)top=rect.bottom+gap;
+      else if(rect.top-gap-height>=12)top=rect.top-gap-height;
+      else top=rect.top<screenHeight/2?maxTop:12;
+    }
+    p.style.left=Math.min(maxLeft,Math.max(12,left))+'px';
+    p.style.top=Math.min(maxTop,Math.max(12,top))+'px';
   }
   function onInput(e){
     const target=e.target,field=FIELDS[target?.id];
@@ -258,7 +271,7 @@
     preview(target);
   }
   function undoColor(){
-    if(!active)return false;
+    if(!active||!visiblePicker(active)){dismissPreview();return false;}
     const field=FIELDS[active.id],original=editOrigin.get(active.id);
     if(!field||!valid(original))return false;
     active.value=original;
@@ -268,16 +281,12 @@
   }
   document.addEventListener('input',onInput,true);
   document.addEventListener('change',onInput,true);
-  document.addEventListener('focusin',e=>{if(FIELDS[e.target?.id]){beginEdit(e.target);preview(e.target)}},true);
+  document.addEventListener('focusin',e=>{if(FIELDS[e.target?.id]&&visiblePicker(e.target)){beginEdit(e.target);preview(e.target)}else if(active&&!panel?.contains(e.target))dismissPreview()},true);
   document.addEventListener('pointerdown',e=>{
     if(panel?.contains(e.target))return;
-    if(active&&!e.target.closest?.('#tab-settings input[type="color"]')){
-      panel.style.display='none';
-      editOrigin.clear();
-      active=null;
-    }
+    if(active&&!e.target.closest?.('#tab-settings input[type="color"]'))dismissPreview();
   },true);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel){panel.style.display='none';editOrigin.clear();active=null}},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel)dismissPreview()},true);
   document.addEventListener('click',e=>{
     if(e.target?.closest?.('#ml-granada-undo-color')){e.preventDefault?.();undoColor();return;}
     scheduleRestore();
