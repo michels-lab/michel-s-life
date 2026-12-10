@@ -29538,11 +29538,17 @@ function journalHistoryHTML(k){const data=journalData(),rows=Object.entries(data
 function renderJournal(){const k=journalDate(),e=journalEntry(k),words=String(e.body||'').trim()?String(e.body).trim().split(/\s+/).length:0;return `<div class="mlv184-journal-layout"><section class="mlv184-journal-sheet"><div class="mlv184-journal-toolbar"><div class="mlv184-journal-group"><button type="button" class="btn ghost" data-mlv184-journal-nav="prev">←</button><button type="button" class="btn" data-mlv184-journal-nav="today">Today</button><button type="button" class="btn ghost" data-mlv184-journal-nav="next">→</button></div><span class="pill gold">Journal</span></div><div class="mlv184-journal-datehead"><small>Personal Journal</small><h2>${esc(prettyDate(k))}</h2><p>Write what deserves to remain from this day.</p></div><div class="mlv184-journal-editor"><input id="mlv184JournalTitle" value="${esc(e.title||'')}" placeholder="Give this day a title…" autocomplete="off"><textarea id="mlv184JournalBody" placeholder="Write freely…">${esc(e.body||'')}</textarea></div><div class="mlv184-journal-status"><span id="mlv184JournalSaveState">${e.body||e.title?'Saved':'Nothing saved yet'}</span><span id="mlv184JournalWords">${words} word${words===1?'':'s'}</span></div></section><aside class="mlv184-journal-history"><h3>Past entries</h3><p>Only days with actual writing are kept.</p><div class="mlv184-journal-history-list">${journalHistoryHTML(k)}</div></aside></div>`}
 function mountJournal(force=false){if(activeTabId()!=='journal')return false;const main=document.getElementById('main');if(!main)return false;const existing=main.querySelector('#tab-journal');if(existing&&!force){existing.classList.add('active');return true}flushJournalNow();if(hasPendingJournal())return false;main.innerHTML='<section class="tab active" id="tab-journal">'+renderJournal()+'</section>';return true}
 let journalTimer=0,journalDraft=null;
+function journalBoardIdentity(){try{return state}catch(_){return null}}
+function journalStorageIdentity(){try{return {ok:true,raw:localStorage.getItem(JOURNAL_KEY)}}catch(_){return {ok:false,raw:null}}}
 function hasPendingJournal(){return journalDraft!==null}
 function flushJournalNow(){
  clearTimeout(journalTimer);journalTimer=0;
  const draft=journalDraft;if(!draft)return null;
- const result=writeJournal(draft.date,draft.title,draft.body);
+ // A delayed callback must never write into a newly restored board or
+ // another account. Keep the draft in memory on conflict, never overwrite.
+ const current=journalStorageIdentity();
+ const sameBoard=draft.board===journalBoardIdentity()&&draft.base.ok&&current.ok&&draft.base.raw===current.raw;
+ const result=sameBoard?writeJournal(draft.date,draft.title,draft.body):{ok:false,entry:null};
  if(result.ok&&journalDraft===draft)journalDraft=null;
  if(activeTabId()==='journal'&&journalDate()===draft.date){
   const x=document.getElementById('mlv184JournalSaveState');
@@ -29556,7 +29562,7 @@ function scheduleJournalSave(){
  const date=journalDate(),title=document.getElementById('mlv184JournalTitle')?.value||'',body=document.getElementById('mlv184JournalBody')?.value||'';
  if(journalDraft&&journalDraft.date!==date){flushJournalNow();if(hasPendingJournal())return false;}
  clearTimeout(journalTimer);
- journalDraft={date,title,body};
+ journalDraft={date,title,body,board:journalDraft?.board??journalBoardIdentity(),base:journalDraft?.base??journalStorageIdentity()};
  const stateEl=document.getElementById('mlv184JournalSaveState');if(stateEl)stateEl.textContent='Saving…';
  const words=body.trim()?body.trim().split(/\s+/).length:0;const count=document.getElementById('mlv184JournalWords');if(count)count.textContent=`${words} word${words===1?'':'s'}`;
  journalTimer=setTimeout(flushJournalNow,360);return true;
