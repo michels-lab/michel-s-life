@@ -507,6 +507,25 @@ internal static class NativeVisualProbe
         await VerifySelected(current);
         checks.Add("native-device-audio-archive-confirm-cancel-restore");
         checks.Add("native-device-audio-archive-reuses-generations-and-keeps-schedules");
+        // Synthetic profile only: a broken selection must not make the verified
+        // generations inaccessible, and cancel must not modify its evidence.
+        string audioRoot=Path.Combine(root,"synthetic-device-audio");
+        string pointer=Path.Combine(audioRoot,"alarm-current.txt");
+        byte[] malformed=Encoding.UTF8.GetBytes("synthetic-invalid-pointer");
+        File.WriteAllBytes(pointer,malformed);
+        await ClickVisible(core,"#mlv-alarm-audio-refresh","Refresh damaged alarm selection");
+        await Require(core,"(()=>{const s=document.querySelector('#mlv-alarm-audio-copies');return s?.options.length===2&&!s.disabled&&Array.from(s.options).every(o=>o.dataset.current==='false');})()","Damaged selection did not expose both verified generations");
+        await Choose(old,false);
+        if(!File.ReadAllBytes(pointer).SequenceEqual(malformed)||store.ListAlarmCopies().Count!=2||
+            await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=before)
+            throw new InvalidOperationException("Cancel modified damaged selection or schedule");
+        await Choose(old,true);
+        await VerifySelected(old);
+        if(!Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*.bin").Any(p=>File.ReadAllBytes(p).SequenceEqual(malformed)))
+            throw new InvalidOperationException("Original damaged pointer not preserved");
+        await Choose(current,true);
+        await VerifySelected(current);
+        checks.Add("native-device-alarm-damaged-selection-explicit-recovery");
         string exportId=JsonSerializer.Serialize(old.Generation);
         if(!await Eval(core,"(()=>{const s=document.querySelector('#mlv-alarm-audio-copies');s.value="+exportId+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+exportId+";})()"))
             throw new InvalidOperationException("Alarm export selection failed");
@@ -1332,6 +1351,100 @@ internal static class NativeVisualProbe
         }
     }
 
+    internal const string PaletteTemporalScript = """
+        (() => {
+         const owner=window.ColorThemeV30184, nav=window.LeftNavV30171, i18n=window.MichelsLifeI18n;
+         if(!owner?.persist||!nav?.route||!i18n?.setLanguage||!window.MLColorFloatingPreview)throw Error('palette probe API missing');
+         const key='michelsLife.granadaColorPreview.v1', prior={palette:owner.current(),preset:localStorage.getItem('michelsLife.themePreset.v343'),language:i18n.language,cache:localStorage.getItem(key)};
+         const gold='#d6b86a', purple='#a779ff', text='#e1ecfb', expected='rgb(214, 184, 106)', expectedText='rgb(225, 236, 251)';
+         owner.persist({gold,accent2:purple,text},'');
+         nav.route('settings');nav.activateSetting('general');
+         let running=false,restored=false,startAt=0,last=0;
+         const report={status:'prepared',frames:0,brandFrames:0,headingFrames:0,badFrames:0,elapsedMs:0,maxGapMs:0,firstBad:null};
+         const visible=el=>{if(!el)return false;const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'};
+         function sample(now){
+          if(!running)return;
+          report.frames++;
+          if(last)report.maxGapMs=Math.max(report.maxGapMs,Math.round(now-last));
+          last=now;
+          const mismatch=[];
+          for(const [name,el] of [['html',document.documentElement],['body',document.body]]){
+           const cs=getComputedStyle(el);
+           for(const token of ['--gold','--ui-gold','--theme-gold','--ml-gold']){
+            const v=cs.getPropertyValue(token).trim().toLowerCase();
+            if(v!==gold)mismatch.push(name+':'+token+'='+v.slice(0,30));
+           }
+           for(const token of ['--text','--ui-text','--preset-text']){const v=cs.getPropertyValue(token).trim().toLowerCase();if(v!==text)mismatch.push(name+':'+token+'='+v.slice(0,30));}
+          }
+          for(const [label,el] of [['brand',document.querySelector('#v30171Sidebar .v30171-brand-title')],['heading',document.querySelector('#tab-settings.active [data-v30171-pane].active .v30171-pane-title')]]){
+           if(!visible(el))continue;
+           report[label+'Frames']++;
+           const c=getComputedStyle(el).color;
+           if(c!==(label==='brand'?expected:expectedText))mismatch.push(label+':'+c.slice(0,40));
+          }
+          if(mismatch.length){report.badFrames++;if(!report.firstBad)report.firstBad=mismatch.slice(0,10)}
+          requestAnimationFrame(sample);
+         }
+         function restore(){
+          if(restored)return;
+          restored=true;running=false;
+          if(prior.cache===null)localStorage.removeItem(key);else localStorage.setItem(key,prior.cache);
+          owner.persist(prior.palette,prior.preset||'');
+          i18n.setLanguage(prior.language);
+          nav.route('dashboard');
+         }
+         window.__mlv265Probe={
+          start(){
+           if(running)throw Error('palette sample already running');
+           // The historical cache intentionally differs from the newer canonical
+           // palette; neither rendering nor navigation may promote this stale value.
+           localStorage.setItem(key,JSON.stringify({gold:purple}));
+           startAt=performance.now();running=true;report.status='running';
+           requestAnimationFrame(sample);
+          },
+          finish(){
+           report.elapsedMs=Math.round(performance.now()-startAt);
+           report.status=report.badFrames===0&&report.frames>=50&&report.brandFrames>=30&&report.headingFrames>=30&&report.elapsedMs>=10000&&report.maxGapMs<=1500?'PASS':'FAIL';
+           restore();return report;
+          },
+          abort:restore
+         };
+         return true;
+        })()
+        """;
+
+    private static async Task ExercisePaletteTemporalAsync(CoreWebView2 core,string root,List<string> checks)
+    {
+        await Require(core,"!!window.ColorThemeV30184&&!!window.MLColorFloatingPreview&&!!window.MichelsLifeI18n","Palette probe API unavailable");
+        if(!await Eval(core,PaletteTemporalScript))throw new InvalidOperationException("Palette fixture failed");
+        try
+        {
+            await Task.Delay(650); // settle the explicitly selected synthetic color, not navigation
+            await core.ExecuteScriptAsync("window.__mlv265Probe.start()");
+            bool es=await Eval(core,"window.MichelsLifeI18n.language==='es'");
+            foreach(string lang in new[]{es?"en":"es",es?"es":"en"})
+            {
+                await ClickVisible(core,"#tab-settings.active [data-v30171-pane=general] [data-mlv-language-choice='"+lang+"']","Language choice not clickable during temporal palette probe");
+                await Require(core,"window.MichelsLifeI18n.language==="+JsonSerializer.Serialize(lang),"Language did not change during palette probe");
+                await Task.Delay(300);
+            }
+            foreach(string route in new[]{"dashboard","calendar","journal","story","settings"})
+            {
+                await core.ExecuteScriptAsync("window.LeftNavV30171.route("+JsonSerializer.Serialize(route)+")");
+                await Task.Delay(250);
+            }
+            await core.ExecuteScriptAsync("window.LeftNavV30171.activateSetting('general')");
+            await Task.Delay(10000); // observe idle as well as transitions
+            var raw=await core.ExecuteScriptAsync("window.__mlv265Probe.finish()");
+            await File.WriteAllTextAsync(Path.Combine(root,"palette-temporal.json"),raw);
+            using var doc=JsonDocument.Parse(raw);
+            if(doc.RootElement.GetProperty("status").GetString()!="PASS")
+                throw new InvalidOperationException("Native palette temporal regression: "+raw);
+            checks.Add("native-language-navigation-palette-stable");
+        }
+        finally { await core.ExecuteScriptAsync("window.__mlv265Probe?.abort()"); }
+    }
+
     private static async Task RunAsync(Form form, WebView2 web, StartupSurface startup, bool navigationSucceeded)
     {
         var root = _root!;
@@ -1409,6 +1522,8 @@ internal static class NativeVisualProbe
             // Initialization may be delayed; the persisted record must be the same ID.
             await Require(core, $"window.MichelsLifeAlarms.records().some(a=>a.id==={JsonSerializer.Serialize(expected[0])})", "Synthetic alarm missing after reload");
             checks.Add("synthetic-alarm-persisted-after-reload");
+            SetStage("language-navigation-palette-temporal");
+            await ExercisePaletteTemporalAsync(core,root,checks);
             SetStage("floating-focus-mini");
             await Require(core,"!!window.FocusStoryV30162 && typeof window.FocusStoryV30162.startFocus==='function'","Focus API unavailable");
             // Use the real, isolated synthetic profile's existing timer engine.

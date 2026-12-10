@@ -11,7 +11,17 @@ function fixture(saved=new Map(),language='es'){
   const events={document:new Map(),window:new Map()};
   const writes=[],nodes=new Map(),timeouts=[],dispatched=[];
   let panel=null,saveCalls=0;
-  const style=()=>({setProperty:(name,value,priority)=>writes.push({name,value,priority})});
+  const style=()=>{
+    const values=new Map(),priorities=new Map();
+    return {
+      setProperty(name,value,priority=''){
+        values.set(name,String(value));priorities.set(name,priority);
+        writes.push({name,value,priority});
+      },
+      getPropertyValue(name){return values.get(name)||'';},
+      getPropertyPriority(name){return priorities.get(name)||'';}
+    };
+  };
   const fieldIds={
     v133Bg:'#151525',v133Panel:'#222233',v133Card:'#333344',
     v133Accent:'#445566',v133Accent2:'#778899',v133Gold:'#aabbcc',
@@ -223,4 +233,23 @@ test('sidebar preview follows selected palette tokens without changing the real 
   assert.equal(f.node('[data-ml-sidebar-settings]').style.color,'#eef4ff');
   assert.doesNotMatch(source,/document\.querySelector\(['"]nav|\.sidebar/,
     'preview must remain isolated and must not repaint the product navigation');
+});
+
+
+test('floating preview is nonmodal; only Undo takes pointer events and detached picker dismisses',()=>{
+ const f=fixture(),input=f.fields.v133TextColor;f.doc.activeElement=input;
+ input.isConnected=true;input.getClientRects=()=>[{}];
+ f.fire('document','focusin',input);input.value='#a1c5dd';f.fire('document','input',input);
+ assert.match(f.panel().style.cssText,/pointer-events:none/);
+ assert.match(f.panel().innerHTML,/pointer-events:auto[^>]*">Undo this color/);
+ input.isConnected=false;f.api.restore();assert.equal(f.panel().style.display,'none');assert.equal(f.api.undoColor(),false);
+});
+
+
+test('hidden alias edit never captures stale undo origin for next visible picker',()=>{
+ const f=fixture(),input=f.fields.v133TextColor;f.api.applyColor('text','#eaeaea');input.getClientRects=()=>[];
+ input.value='#d0ecf8';f.fire('document','input',input);assert.equal(f.panel(),null);
+ input.getClientRects=()=>[{}];f.doc.activeElement=input;
+ f.fire('document','focusin',input);input.value='#a1c5dd';f.fire('document','input',input);
+ assert.equal(f.api.undoColor(),true);assert.equal(input.value,'#d0ecf8');
 });

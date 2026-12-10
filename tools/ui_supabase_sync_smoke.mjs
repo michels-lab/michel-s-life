@@ -47,7 +47,9 @@ try{
         }
         const params=new URL(u).searchParams,expected=Number(String(params.get('revision')||'').replace(/^eq\./,''));
         if(!window.__supaMock.remote||Number(window.__supaMock.remote.revision)!==expected)return json([]);
-        window.__supaMock.remote={...window.__supaMock.remote,...body};window.__supaMock.pushes++;return json([window.__supaMock.remote]);
+        window.__supaMock.remote={...window.__supaMock.remote,...body};window.__supaMock.pushes++;
+        if(window.__dirtyStorm){clearInterval(window.__dirtyStorm);window.__dirtyStorm=0;}
+        return json([window.__supaMock.remote]);
       }
       if(path.startsWith('/rest/v1/ml_state?on_conflict=')){
         window.__supaMock.remote=body;window.__supaMock.pushes++;return json([body]);
@@ -145,13 +147,28 @@ try{
     initial.ownerId==='00000000-0000-0000-0000-000000000216',
     'Explicit owner upload did not create a correctly scoped cloud master: '+JSON.stringify(initial));
 
-  await page.evaluate(()=>{state.xp=Number(state.xp||0)+1;window.save();});
-  await page.waitForTimeout(2900);
+  // Continuous saves reproduce the old sliding-debounce starvation.
+  await page.evaluate(()=>{state.xp=Number(state.xp||0)+1;window.save();
+    window.__dirtyStorm=setInterval(()=>window.save(),150);});
+  try{
+    await page.waitForFunction(expected=>window.__supaMock.remote?.revision===expected,
+      initial.revision+1,{timeout:10000});
+  }finally{await page.evaluate(()=>clearInterval(window.__dirtyStorm));}
+  await page.waitForFunction(()=>!window.SupabaseSyncV30216.runtime.cloudBusy,null,{timeout:10000});
   const dirtyPush=await page.evaluate(()=>({revision:window.__supaMock.remote?.revision,pushes:window.__supaMock.pushes,meta:JSON.parse(localStorage.getItem('michelsLife.supabase.meta.v30216')||'{}')}));
   ok(dirtyPush.revision===initial.revision+1&&dirtyPush.pushes===initial.pushes+1,'Dirty save did not generate exactly one new revision: '+JSON.stringify(dirtyPush));
   ok(dirtyPush.meta.dirty===false,'Dirty flag was not cleared after upload');
 
-  const beforeConflict=dirtyPush.pushes;
+  await page.evaluate(()=>{for(let i=0;i<10;i++)window.save();});
+  await page.waitForTimeout(2900);
+  ok((await page.evaluate(()=>window.__supaMock.pushes))===dirtyPush.pushes,'No-op renderer saves created another revision');
+  await page.evaluate(()=>window.JournalV30189.save('2026-12-10','Synthetic journal','Direct journal mutation'));
+  await page.waitForFunction(expected=>window.__supaMock.remote?.revision===expected,dirtyPush.revision+1,{timeout:10000});
+  await page.waitForFunction(()=>!window.SupabaseSyncV30216.runtime.cloudBusy,null,{timeout:10000});
+  const journalPush=await page.evaluate(()=>({revision:window.__supaMock.remote.revision,pushes:window.__supaMock.pushes,
+    journal:JSON.parse(window.__supaMock.remote.snapshot.localStorage['michelsLife.journal.v30184']||'{}')}));
+  ok(journalPush.pushes===dirtyPush.pushes+1&&journalPush.journal['2026-12-10']?.body==='Direct journal mutation','Direct Journal save did not sync exactly once');
+  const beforeConflict=journalPush.pushes;
   await page.evaluate(()=>{
     window.__supaMock.remote={...window.__supaMock.remote,revision:9,updated_at:new Date(Date.now()+60000).toISOString(),source_device_id:'android_test',source_platform:'android'};
   });
@@ -172,7 +189,7 @@ try{
   ok(downloaded.meta.revision===9,'Explicit cloud download did not adopt remote revision');
   ok(downloaded.meta.dirty===false,'Download left local state dirty');
   const downloadHistory=await page.evaluate(()=>window.__supaMock.history.map(x=>({revision:x.revision,reason:x.reason,source_device_id:x.source_device_id})));
-  ok(downloadHistory.some(x=>x.reason==='before_download_local'&&Number(x.revision)===dirtyPush.revision),'Cloud download did not preserve the pre-download local state: '+JSON.stringify(downloadHistory));
+  ok(downloadHistory.some(x=>x.reason==='before_download_local'&&Number(x.revision)===journalPush.revision),'Cloud download did not preserve the pre-download local state: '+JSON.stringify(downloadHistory));
 
   const beforeRace=await page.evaluate(()=>window.__supaMock.pushes);
   await page.evaluate(()=>{
@@ -203,6 +220,12 @@ try{
   ok(forced.pushes===beforeRace+1&&forced.remote?.revision===11,'Explicit force upload did not advance the master exactly once: '+JSON.stringify(forced));
   ok(forced.history.some(x=>Number(x.revision)===10),'Force upload did not preserve the replaced remote revision in history');
 
+  const beforeForceRace=forced.pushes;
+  await page.evaluate(()=>{window.__supaMock.raceOnNextPatch=true;});
+  const forcedRace=await page.evaluate(async()=>window.SupabaseSyncV30216.sync('upload',{silent:true}));
+  const winner=await page.evaluate(()=>({remote:window.__supaMock.remote,pushes:window.__supaMock.pushes}));
+  ok(forcedRace?.conflict===true&&winner.remote.revision===12&&winner.remote.source_device_id==='android_race'&&winner.pushes===beforeForceRace,
+    'Explicit upload overwrote a revision created after its history capture');
   console.log('OK: password-default auth + optional OTP + first upload + dirty sync + remote conflict + CAS race protection + explicit force upload/download');
 } finally {
   await browser.close();
