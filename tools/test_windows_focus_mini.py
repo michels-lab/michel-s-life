@@ -50,9 +50,11 @@ const scripts=JSON.parse(process.argv[1]);
 let state={status:'running',mode:'work',phaseTotalMs:1500000,deadlineAt:1700000000000,remainingMs:1500000},scene='moonlight',playing=false,paused=0,resumed=0,moved=0,toggled=0;
 const api={focusState:()=>state,remaining:()=>1000,pauseFocus:()=>{paused++;state={...state,status:'paused',deadlineAt:null,remainingMs:1000}},startFocus:()=>{resumed++;state={...state,status:'running',deadlineAt:1700000001000}}};
 const audio={sceneId:()=>scene,sceneOptions:()=>[],ambientPlayback:()=>({paused:!playing}),canNavigateAmbient:()=>true,toggleAmbientPlayback:()=>{toggled++;playing=!playing;return true},moveAmbient:()=>{moved++;return true}};
-const ctx=vm.createContext({window:{FocusStoryV30162:api,MichelsLifeFocusAudio:audio}});
+let owner='synthetic-owner-A',nonce=0;
+const freshDocument=()=>({FocusStoryV30162:api,MichelsLifeFocusAudio:audio,localStorage:{getItem:()=>owner},crypto:{randomUUID:()=>('00000000-0000-4000-8000-'+String(++nonce).padStart(12,'0'))}});
+const ctx=vm.createContext({window:freshDocument()});
 const read=()=>vm.runInContext(scripts.ReadScript,ctx);
-const command=(shown,action,music=false)=>vm.runInContext(scripts.CommandGuardScript.replaceAll('__READ__',scripts.ReadScript).replaceAll('__ACTION__',scripts[action]).replaceAll('__MUSIC__',JSON.stringify(music?shown.musicStamp:null)).replaceAll('__PHASE__',JSON.stringify(shown.phaseStamp)),ctx);
+const command=(shown,action,music=false)=>vm.runInContext(scripts.CommandGuardScript.replace(/__READ__|__ACTION__|__MUSIC__|__PHASE__/g,token=>({'__READ__':scripts.ReadScript,'__ACTION__':scripts[action],'__MUSIC__':JSON.stringify(music?shown.musicStamp:null),'__PHASE__':JSON.stringify(shown.phaseStamp)})[token]),ctx);
 const first=read();
 state={...state,mode:'break',phaseTotalMs:300000,deadlineAt:1700000002000};
 assert.equal(command(first,'PauseScript'),false);assert.equal(paused,0);
@@ -65,9 +67,18 @@ const oldMusic=read();scene='celestial';assert.equal(command(oldMusic,'MusicNext
 assert.equal(command(read(),'MusicNextScript',true),true);assert.equal(moved,1);
 const oldToggle=read();playing=true;assert.equal(command(oldToggle,'MusicToggleScript',true),false);assert.equal(toggled,0);
 assert.equal(command(read(),'MusicToggleScript',true),true);assert.equal(toggled,1);
+const preNavigation=read();ctx.window=freshDocument();
+assert.equal(command(preNavigation,'PauseScript'),false,'same phase after reload must reject old command');
+assert.equal(paused,1);
+const preAccount=read();owner='synthetic-owner-B';
+assert.equal(command(preAccount,'PauseScript'),false,'same phase after account switch must reject old command');
+assert.equal(paused,1);
+assert.equal(JSON.stringify(read()).includes(owner),false,'raw account marker must not cross the native bridge');
+assert.equal(command(read(),'PauseScript'),true);assert.equal(paused,2);
+assert.equal(command(read(),'ResumeScript'),true);assert.equal(resumed,2);
 const ready=read();state={...state,status:'ready'};
 assert.equal(command(ready,'MusicPreviousScript',true),false);assert.equal(moved,1);
-console.log('PASS: actual native mini command guard rejects stale phase, pause, audio, and ready-state clicks');
+console.log('PASS: actual native mini guard rejects stale phase, document, account and audio commands without exporting account marker');
 """
         subprocess.run(["node","-e",program,json.dumps(scripts)],check=True)
     def test_navigation_epoch_and_monitor_placement_contract(self):

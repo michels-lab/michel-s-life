@@ -38,7 +38,17 @@ internal sealed class NativeFocusMini : IDisposable
           const track=audio?.sceneOptions?.().find(x=>x.id===id)?.label||'';
           // Use only engine phase coordinates and audio control state, not
           // mission names, user IDs or a second timer/clock.
-          const phaseStamp=JSON.stringify([s.status,s.mode,s.phaseTotalMs,s.deadlineAt,s.remainingMs]);
+          // Scope is generated inside this document. An account marker never
+          // crosses the native bridge; only a random ephemeral nonce does.
+          // Recreate the scope if the local account changes without navigation.
+          const key='__mlvNativeFocusMiniScopeV1',owner=window.localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'';
+          let scope=window[key];
+          if(!scope||scope.owner!==owner){
+            scope=Object.freeze({owner,nonce:window.crypto.randomUUID()});
+            Object.defineProperty(window,key,{value:scope,configurable:true,enumerable:false});
+          }
+          if(typeof scope.nonce!=='string'||!/^[0-9a-f-]{36}$/i.test(scope.nonce))return null;
+          const phaseStamp=JSON.stringify([scope.nonce,s.status,s.mode,s.phaseTotalMs,s.deadlineAt,s.remainingMs]);
           const musicStamp=JSON.stringify([id||'',!!playback&&!playback.paused,!!audio?.canNavigateAmbient?.()]);
           return {phaseStamp,musicStamp,status:s.status,mode:s.mode==='break'?'break':'work',
             track:String(track).slice(0,160),musicPlaying:!!playback&&!playback.paused,
@@ -74,11 +84,17 @@ internal sealed class NativeFocusMini : IDisposable
           return (__ACTION__);
         })()
         """;
-    private static string GuardedScript(Snapshot shown,string action,bool music)=>CommandGuardScript
-        .Replace("__READ__",ReadScript,StringComparison.Ordinal)
-        .Replace("__ACTION__",action,StringComparison.Ordinal)
-        .Replace("__MUSIC__",JsonSerializer.Serialize(music?shown.MusicStamp:null),StringComparison.Ordinal)
-        .Replace("__PHASE__",JsonSerializer.Serialize(shown.PhaseStamp),StringComparison.Ordinal);
+    // Substitute only template tokens, never text inside already-inserted
+    // JSON (for example a custom track ID containing "__PHASE__").
+    internal static string GuardedScript(Snapshot shown,string action,bool music)=>
+        System.Text.RegularExpressions.Regex.Replace(CommandGuardScript,"__READ__|__ACTION__|__MUSIC__|__PHASE__",match=>match.Value switch
+        {
+            "__READ__"=>ReadScript,
+            "__ACTION__"=>action,
+            "__MUSIC__"=>JsonSerializer.Serialize(music?shown.MusicStamp:null),
+            "__PHASE__"=>JsonSerializer.Serialize(shown.PhaseStamp),
+            _=>throw new InvalidOperationException("Unknown mini command token")
+        });
 
     internal NativeFocusMini(Form main,WebView2 web,Action restore,bool autoPoll=true)
     {
