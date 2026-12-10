@@ -78,6 +78,7 @@ try {
     }finally{$brand.Dispose()}
     Copy-Item $brandPath (Join-Path $out 'windows-startup-brand.png')
     if($checks -notcontains 'visible-focus-music-transport-with-advanced-closed' -or $checks -notcontains 'native-floating-focus-text-fit-and-music-control'){throw 'Owner music control checks missing.'}
+    if($checks -notcontains 'native-mini-distinct-transport-and-stale-command-rejected'){throw 'Native mini transport/command safety evidence missing.'}
     if($checks -notcontains 'native-floating-focus-pause-resume-dismiss-restore-hide' -or $checks -notcontains 'native-floating-focus-close-keeps-app-and-session'){throw 'Native mini focus acceptance missing.'}
     $miniPath=Join-Path $probe 'windows-mini-pomodoro.png'
     if(-not (Test-Path $miniPath)){throw 'Actual native floating timer capture missing.'}

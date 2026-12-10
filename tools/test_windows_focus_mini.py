@@ -91,6 +91,13 @@ console.log('PASS: actual native mini guard rejects stale phase, document, accou
             self.assertIn(marker,self.code)
         self.assertNotIn('ButtonAt("⏮"',self.code)
         self.assertNotIn('ButtonAt("⏭"',self.code)
+    def test_installed_probe_checks_both_transport_directions_and_stale_click(self):
+        self.assertIn("native-mini-distinct-transport-and-stale-command-rejected",self.probe)
+        self.assertIn("Stale native next mutated new music selection",self.probe)
+        self.assertIn("mini.ProbePrevious.PerformClick()",self.probe)
+        self.assertIn("WorkingArea.Contains(mini.ProbeWindow.Bounds)",self.probe)
+        self.assertIn("native-mini-distinct-transport-and-stale-command-rejected",read("tools/windows_native_visual_smoke.ps1"))
+        self.assertIn("michelsLife.supabase.boardOwner.v30218",read("src/MichelsLife/frontend/index.html"))
     def test_close_app_rejected(self):
         with self.assertRaises(AssertionError):validate(self.code.replace("_dismissed=true;_window.Hide()","_main.Close()"),self.shell,self.probe)
     def test_second_deadline_rejected(self):
