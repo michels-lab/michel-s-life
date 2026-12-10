@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 602; classified: 598; readable documents: 140; above read cap: 0; findings: 8.
+Tracked: 602; classified: 598; readable documents: 140; above read cap: 0; findings: 7.
 
 ## File roles
 
@@ -31,7 +31,6 @@ Tracked: 602; classified: 598; readable documents: 140; above read cap: 0; findi
 
 ## Findings (human review required)
 
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** GIT_AUDIT_LOG.md: 29 implementation/config paths changed since this log's last commit; examples: .github/workflows/ci.yml, .github/workflows/granada-account-boundary.yml, .github/workflows/granada-classical-focus.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/DeviceAlarmRecoveryStore.cs. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID b8b969c31593a53c)
 - **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 173 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 5cb7f90182b7fa21)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_aurora.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID 5f24662c6e85f329)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_glass.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID a3f98f17133ad740)
