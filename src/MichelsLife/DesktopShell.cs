@@ -543,6 +543,34 @@ internal static class DesktopShell
             "Michel’s Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
     }
 
+    // Updates must pass the same durable checkpoint boundary as explicit
+    // Exit, but unlike ordinary Exit there is no override for an unsafe save.
+    internal static async Task WithVerifiedUpdateCheckpointAsync(Func<Task> launch,bool exit)
+    {
+        if(_exitRequested||_exitInProgress||_recovery is null)
+            throw new InvalidOperationException("The application is not ready for a verified update.");
+        _exitInProgress=true;
+        bool closing=false;
+        try
+        {
+            if(!await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)))
+                throw new InvalidOperationException("A current local recovery checkpoint could not be verified; update cancelled.");
+            await launch();
+            if(exit)
+            {
+                _exitRequested=true;closing=true;
+                Dispose();
+                if(_form is {IsDisposed:false})_form.Close();
+                else Application.Exit();
+            }
+        }
+        finally
+        {
+            if(!closing)_recovery?.ResumeAfterExitCanceled();
+            _exitInProgress=false;
+        }
+    }
+
     private static async void ExitApplication()
     {
         if(_exitRequested||_exitInProgress)return;

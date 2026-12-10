@@ -135,8 +135,10 @@ internal static class WindowsUpdateTransaction
     }
     private static void Receipt(string path,string value)
     {
-        using var file=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.Read);
-        byte[] data=System.Text.Encoding.UTF8.GetBytes(value);file.Write(data);file.Flush(true);
+        string staged=path+".pending";
+        using(var file=new FileStream(staged,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+        {byte[] data=System.Text.Encoding.UTF8.GetBytes(value);file.Write(data);file.Flush(true);}
+        File.Move(staged,path,overwrite:false);
     }
     // Stage on the target volume and replace atomically. Original bytes are
     // retained beside the target; no fallback that truncates the running app.
@@ -200,31 +202,41 @@ internal static class WindowsUpdateTransaction
             if(!parent.WaitForExit(90000))throw new TimeoutException("Application did not exit; no replacement performed.");
             parentExited=true;
             // Never replace while a second application instance is active.
-            using var guard=new Mutex(false,@"Local\MichelsLab.MichelsLife."+System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value+".Instance");
-            bool held=false;
-            try
+            string mutexName=@"Local\MichelsLab.MichelsLife."+System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value+".Instance";
+            string previous;
+            using(var guard=new Mutex(false,mutexName))
             {
-                try{held=guard.WaitOne(TimeSpan.FromSeconds(10));}catch(AbandonedMutexException){held=true;}
-                if(!held)throw new InvalidOperationException("Another application instance is active.");
-                string previous=ReplacePortableAsync(payload,plan.Target,id,plan.OldHash,plan.NewHash).GetAwaiter().GetResult();
+                bool held=false;
                 try
                 {
-                    // Release the product mutex before the new instance starts.
-                    guard.ReleaseMutex();held=false;
-                    using var launched=Process.Start(new ProcessStartInfo{FileName=plan.Target,WorkingDirectory=Path.GetDirectoryName(plan.Target)!,UseShellExecute=false})
-                        ??throw new InvalidOperationException("Could not relaunch updated application.");
+                    try{held=guard.WaitOne(TimeSpan.FromSeconds(10));}catch(AbandonedMutexException){held=true;}
+                    if(!held)throw new InvalidOperationException("Another application instance is active.");
+                    previous=ReplacePortableAsync(payload,plan.Target,id,plan.OldHash,plan.NewHash).GetAwaiter().GetResult();
                 }
-                catch
+                finally{if(held)guard.ReleaseMutex();}
+            }
+            // Dispose the mutex handle, not just its ownership: DesktopShell
+            // treats an existing named mutex as another application instance.
+            try
+            {
+                using var launched=Process.Start(new ProcessStartInfo{FileName=plan.Target,WorkingDirectory=Path.GetDirectoryName(plan.Target)!,UseShellExecute=false})
+                    ??throw new InvalidOperationException("Could not relaunch updated application.");
+            }
+            catch
+            {
+                using var guard=new Mutex(false,mutexName);
+                bool held=false;
+                try
                 {
                     try{held=guard.WaitOne(TimeSpan.FromSeconds(10));}catch(AbandonedMutexException){held=true;}
                     if(!held)throw;
                     RollbackPortableAsync(previous,plan.Target,id,plan.OldHash,plan.NewHash).GetAwaiter().GetResult();
-                    throw;
                 }
-                Receipt(Path.Combine(job,"result"),"replacement-launched");
-                return true;
+                finally{if(held)guard.ReleaseMutex();}
+                throw;
             }
-            finally{if(held)guard.ReleaseMutex();}
+            Receipt(Path.Combine(job,"result"),"replacement-launched");
+            return true;
         }
         catch
         {
