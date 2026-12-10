@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238: #267 merged 4/4 and native/upgrade evidence verified; #266 converged root-cause picker, bounded cloud scheduler, Journal/account safety and manual CAS in exact combined CI. Stable v3.0.237 unchanged.",
+  "current_phase": "Windows 3.0.238: #266 prior 16/17 with 719 stable palette frames; nonmodal preview/Undo fixed on new head. #268 native inactive account vault and sole-generation recovery in exact CI; 251 prior store assertions PASS. Stable v3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -49,7 +49,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/263",
     "https://github.com/michels-lab/michel-s-life/pull/264",
     "https://github.com/michels-lab/michel-s-life/pull/266",
-    "https://github.com/michels-lab/michel-s-life/pull/267"
+    "https://github.com/michels-lab/michel-s-life/pull/267",
+    "https://github.com/michels-lab/michel-s-life/pull/268"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -62,186 +63,217 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "candidate_version": "3.0.238",
     "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
     "pr": 266,
-    "head": "311d882cb736dcae887fc547d6188c03097ce67a",
-    "commits": [
-      "7981973c001154f250f5c154a8d3908fd06c0c31",
-      "59c45600639175ad955f92cc4902972ceeb5b287",
-      "311d882cb736dcae887fc547d6188c03097ce67a"
-    ],
+    "head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
     "root_causes": [
-      "Bound first dirty deadline, scope timer to board/account, retry busy; unchanged shared images do not create dirty generations.",
-      "Retire legacy v3042 picker hydration; canonical preview owns explicit edit.",
-      "Flush pending Journal before account/cloud replacement; direct Journal writes enqueue sync.",
-      "Use CAS even for explicit upload after history capture; concurrent winner preserved."
+      "Nonmodal color preview: only Undo receives pointer events; hidden/detached input cannot own visible preview/undo; viewport clamping and real navigation test on canonical Windows browser bundle.",
+      "Inactive v2 browser account vaults lacked durable native copies; project only owner-bound portable payload, native revalidation and immutable archive, no provider metadata or auto-activation.",
+      "Missing latest generation with divergent sole previous could rotate away original on following save; board and alarm review hold, identical bytes heal.",
+      "Outgoing directory publication interruption could hide verified bytes; use existing atomic file writer and recognize prior hidden outgoing directories."
     ],
-    "negative_direct_v8": {
-      "scheduler_old": "repeated saves cannot slide initial deadline",
-      "scheduler_new": 5,
-      "palette_old": "legacy hydration erased explicit input",
-      "palette_new": 2,
-      "forced_upload_old": "POST overwrites concurrent winner",
-      "forced_upload_new": "PATCH CAS preserves winner and dirty flag; positive control succeeds"
-    },
     "previous_palette": {
-      "head": "143f57d65a1658553aad38d73c3f2228eb274816",
-      "ci": "15/17 success; UI and Settings browser failed",
-      "ui_job": 149296164464,
-      "settings_job": 149310430778,
-      "installed_run": 48586993608,
-      "artifact": 16424984155,
-      "zip_sha256": "5d9d20097f4aa9c32e06c972eca1ad543918975ebd304cbac6935b91cda675a8",
+      "head": "311d882cb736dcae887fc547d6188c03097ce67a",
+      "workflows": "16/17 PASS",
+      "failed_run": 48594089135,
+      "failed_job": 149327682880,
+      "error": "Preview and Android fixture topbar intercepted real settings navigation; earlier nonfocused color write now passed.",
+      "native_run": 48594089141,
+      "native_artifact": 16430300185,
+      "native_zip_sha256": "e0e272d44acd31f6ab5d8ed5494fe0de094960f34208e2bcd36097fc94de435a",
+      "upgrade_artifact": 16429098416,
+      "upgrade_zip_sha256": "e5ee733c80004be8255706767bfa11a92bbe28e7e1a172533a6fd4f7cbfb104d",
       "native_checks": 47,
-      "pngs_verified": 7,
-      "frames": 714,
-      "bad_frames": 0,
-      "elapsed_ms": 12824,
-      "heading_frames": 668,
-      "cold_samples": 229,
-      "white": 0,
-      "black": 0
-    },
-    "native_recovery": {
-      "pr": 267,
-      "head": "107739d10b31f79e5fb2d0275e7b6c28112b20ee",
-      "merged_sha": "6ce974c912d062fec59fe949fc6cf82a2048343e",
-      "workflows": "4/4 PASS",
-      "store_assertions": 238,
-      "source_run": 48590134998,
-      "source_job": 149307442712,
-      "installed_run": 48590135859,
-      "native_artifact": 16426827639,
-      "native_zip_sha256": "b7f18af4f7b24bef6047373444b2ac4268ffd05a0922ea6935f792d0f44054a5",
-      "upgrade_artifact": 16426872276,
-      "upgrade_zip_sha256": "4b48a93e490b1048b3f9185c824731cf5c7326e4f25229bad259c0ce8de455d4",
-      "native_checks": 46,
       "upgrade_checks": 7,
       "pngs_verified": 7,
-      "cold_samples": 231,
-      "upgrade_samples": 236,
+      "frames": 719,
+      "bad_frames": 0,
+      "heading_frames": 673,
+      "elapsed_ms": 12852,
+      "cold_samples": 223,
+      "upgraded_samples": 222,
       "white": 0,
       "black": 0,
       "profile_files_verified": 3,
-      "setup_sha256": "2ad34664ee948688fbaf9ad88a1e1bf11f573bc46493cd41245e57863355d7df",
-      "portable_sha256": "409217af7c02a46a7b04bb7221b2a6f6f3ac12f6cfe3981ea76a613bcd74ad66"
+      "setup_sha256": "d47ab701a2814a3ee64d15a146b34baf25e1d1ff3612dc849ea6eac9b5cdd493",
+      "portable_sha256": "87e8e2f122e9ad36f363f2b4ac6fe5c68c1ce1544a45dc940a15adfe1ae013f0"
     },
-    "ci": {
+    "palette_ci": {
       "total": 17,
-      "success": 2,
+      "success": 6,
       "failed": 0,
-      "pending": 15
+      "pending": 11
     },
-    "runs": [
+    "palette_runs": [
       {
-        "id": 48594089005,
-        "name": "GRANADA classical Focus excerpts",
+        "id": 48598871004,
+        "name": "GRANADA Chapter Pomodoro and Alarms regression",
         "status": "queued",
         "conclusion": null
       },
       {
-        "id": 48594088987,
-        "name": "GRANADA Android Google Calendar read integration",
-        "status": "queued",
-        "conclusion": null
-      },
-      {
-        "id": 48594089135,
-        "name": "GRANADA Settings live color persistence",
-        "status": "queued",
-        "conclusion": null
-      },
-      {
-        "id": 48594088904,
-        "name": "Android UI smoke",
-        "status": "queued",
-        "conclusion": null
-      },
-      {
-        "id": 48594088898,
+        "id": 48598871053,
         "name": "GRANADA Quick Mission and original Pomodoro audio",
         "status": "queued",
         "conclusion": null
       },
       {
-        "id": 48594089141,
-        "name": "Windows first — exact candidate installer",
+        "id": 48598870984,
+        "name": "GRANADA classical Focus excerpts",
         "status": "queued",
         "conclusion": null
       },
       {
-        "id": 48594088941,
-        "name": "GRANADA P0 transactional backup restore",
-        "status": "queued",
-        "conclusion": null
-      },
-      {
-        "id": 48594088989,
-        "name": "GRANADA Android daily mission XP and persistence",
-        "status": "pending",
-        "conclusion": null
-      },
-      {
-        "id": 48594089118,
-        "name": "GRANADA - account boundary contract",
-        "status": "queued",
-        "conclusion": null
-      },
-      {
-        "id": 48594088948,
-        "name": "GRANADA - Story Focus touch provenance",
-        "status": "queued",
-        "conclusion": null
-      },
-      {
-        "id": 48594089024,
+        "id": 48598871285,
         "name": "Source validation",
         "status": "queued",
         "conclusion": null
       },
       {
-        "id": 48594089061,
-        "name": "GRANADA safe offline legacy backup converter",
+        "id": 48598871826,
+        "name": "UI smoke",
         "status": "queued",
         "conclusion": null
       },
       {
-        "id": 48594089009,
-        "name": "GRANADA Data Health and recovery safety",
-        "status": "in_progress",
+        "id": 48598871204,
+        "name": "GRANADA Android daily mission XP and persistence",
+        "status": "pending",
         "conclusion": null
       },
       {
-        "id": 48594089015,
+        "id": 48598870913,
+        "name": "GRANADA GRANDE Project Story cloud roundtrip",
+        "status": "pending",
+        "conclusion": null
+      },
+      {
+        "id": 48598871031,
+        "name": "GRANADA P0 transactional backup restore",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48598870930,
+        "name": "GRANADA Settings live color persistence",
+        "status": "queued",
+        "conclusion": null
+      },
+      {
+        "id": 48598870931,
         "name": "GRANADA Android Calendar mission write",
         "status": "completed",
         "conclusion": "success"
       },
       {
-        "id": 48594088984,
-        "name": "GRANADA Chapter Pomodoro and Alarms regression",
+        "id": 48598871047,
+        "name": "GRANADA - account boundary contract",
         "status": "completed",
         "conclusion": "success"
       },
       {
-        "id": 48594088906,
-        "name": "GRANADA GRANDE Project Story cloud roundtrip",
+        "id": 48598871248,
+        "name": "GRANADA Data Health and recovery safety",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48598871587,
+        "name": "GRANADA - Story Focus touch provenance",
         "status": "in_progress",
         "conclusion": null
       },
       {
-        "id": 48594088974,
-        "name": "UI smoke",
+        "id": 48598871232,
+        "name": "Android UI smoke",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 48598870918,
+        "name": "GRANADA safe offline legacy backup converter",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48598871023,
+        "name": "GRANADA Android Google Calendar read integration",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 48598871259,
+        "name": "Windows first — exact candidate installer",
         "status": "in_progress",
         "conclusion": null
       }
     ],
-    "private_data_used": false,
+    "vault_pr": {
+      "pr": 268,
+      "head": "a4043ef01329001788b3ae5326a84495346861fa",
+      "commits": [
+        "c3155359f2942a8a3e85c4fb7e84f0e220a1bf4a",
+        "158fa91897d5ca0ca4440ada9b07bd577fa8b314",
+        "428f48157b412b3abc2409c88ce0ddf9fb112a72",
+        "a4043ef01329001788b3ae5326a84495346861fa"
+      ],
+      "direct_v8_assertions": 12,
+      "prior_head": "428f48157b412b3abc2409c88ce0ddf9fb112a72",
+      "prior_source_run": 48598487766,
+      "prior_source_job": 149337726765,
+      "prior_native_store_assertions": 251,
+      "prior_build_error": "CS0136 local payload shadowing in restart probe, fixed by distinct inactivePayload variable",
+      "ci": {
+        "total": 5,
+        "success": 0,
+        "failed": 0,
+        "pending": 5
+      },
+      "runs": [
+        {
+          "id": 48599580371,
+          "name": "Windows first — exact candidate installer",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48599581843,
+          "name": "GRANADA Chapter Pomodoro and Alarms regression",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48599580270,
+          "name": "UI smoke",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48599580218,
+          "name": "Source validation",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48599580256,
+          "name": "Android UI smoke",
+          "status": "queued",
+          "conclusion": null
+        }
+      ],
+      "native_probe_markers": [
+        "native-inactive-account-vaults-archived",
+        "native-inactive-account-vaults-survive-clean",
+        "native-inactive-account-vaults-survive-full-profile-restart"
+      ],
+      "limitations": "Legacy unbound/malformed/over-budget vaults remain in original browser profile; warning and manual same-account recovery required. Real CCleaner and provider still pending."
+    },
     "new_release_published": false,
     "owner_acceptance": false,
+    "private_data_used": false,
     "remaining": [
-      "Exact combined #266 source, account, browser, settings and installed temporal/upgrade gates; do not transfer prior evidence. #258 real CCleaner, inactive vaults and remaining device preference/crash bounds; #108 live provider acceptance and exact main distribution gates. Android remains suspended."
+      "Verify exact #266 color browser/installed and other CI; #268 native compile, source and installed cleanup/restart. Reconcile only shared installer allowlist, NativeVisualProbe and native smoke script (different sections), then exact combined SHA. #258 real CCleaner, legacy unbound vault recovery and remaining device preferences; #108 live provider/account acceptance remain open. Android suspended."
     ],
     "previous_granada": {
       "date": "2026-12-10",
@@ -252,356 +284,545 @@
       "candidate_version": "3.0.238",
       "baseline": "v3.0.237",
       "pr": 266,
-      "head": "143f57d65a1658553aad38d73c3f2228eb274816",
-      "source_commits": [
-        "3a59847dcd91c02409eaeb03e2d500450759e981",
-        "5f32ec1ecb1573e08a29ba642375f74876c6115b",
-        "6b985175f4871a099442dea6b83017783560272a",
-        "5eac8e8e7580c295f9af146bbc4ee46da2e18def",
-        "143f57d65a1658553aad38d73c3f2228eb274816"
+      "head": "311d882cb736dcae887fc547d6188c03097ce67a",
+      "commits": [
+        "7981973c001154f250f5c154a8d3908fd06c0c31",
+        "59c45600639175ad955f92cc4902972ceeb5b287",
+        "311d882cb736dcae887fc547d6188c03097ce67a"
       ],
-      "direct_v8_assertions": {
-        "palette": 14,
-        "preview": 14,
-        "language": 3,
-        "journal": 14,
-        "total": 45
+      "root_causes": [
+        "Bound first dirty deadline, scope timer to board/account, retry busy; unchanged shared images do not create dirty generations.",
+        "Retire legacy v3042 picker hydration; canonical preview owns explicit edit.",
+        "Flush pending Journal before account/cloud replacement; direct Journal writes enqueue sync.",
+        "Use CAS even for explicit upload after history capture; concurrent winner preserved."
+      ],
+      "negative_direct_v8": {
+        "scheduler_old": "repeated saves cannot slide initial deadline",
+        "scheduler_new": 5,
+        "palette_old": "legacy hydration erased explicit input",
+        "palette_new": 2,
+        "forced_upload_old": "POST overwrites concurrent winner",
+        "forced_upload_new": "PATCH CAS preserves winner and dirty flag; positive control succeeds"
       },
-      "inline_scripts_parsed": 180,
-      "prior_failed_head": "ecf16d266c2b83a5ae33896df7b0ca5fec034457",
-      "prior_exact_ci": {
-        "total": 17,
-        "success": 13,
-        "failed": 4,
-        "native": {
-          "run": 48578870431,
-          "job": 149272165093,
-          "frames": 715,
-          "bad_frames": 664,
-          "first_bad": "heading:rgb(238,246,255); original probe expected gold although legacy CSS uses preset-text; not passing visual proof",
-          "build": "success",
-          "upgrade": "success"
-        },
-        "browser": {
-          "run": 48578870558,
-          "job": 149266756499,
-          "failure": "duplicate language controls"
-        },
-        "account": {
-          "run": 48578870413,
-          "job": 149266756894,
-          "failure": "Ubuntu latest 26.04 fonts missing; pin 24.04, same browser matrix"
-        },
-        "focus": {
-          "run": 48578870402,
-          "job": 149266755892,
-          "failure": "three Android-only assertions executed in Windows candidate; apply existing Windows-only scope, Android checks not accepted"
-        }
+      "previous_palette": {
+        "head": "143f57d65a1658553aad38d73c3f2228eb274816",
+        "ci": "15/17 success; UI and Settings browser failed",
+        "ui_job": 149296164464,
+        "settings_job": 149310430778,
+        "installed_run": 48586993608,
+        "artifact": 16424984155,
+        "zip_sha256": "5d9d20097f4aa9c32e06c972eca1ad543918975ebd304cbac6935b91cda675a8",
+        "native_checks": 47,
+        "pngs_verified": 7,
+        "frames": 714,
+        "bad_frames": 0,
+        "elapsed_ms": 12824,
+        "heading_frames": 668,
+        "cold_samples": 229,
+        "white": 0,
+        "black": 0
       },
-      "reproductions": {
-        "legacy_palette_writer": "old passive renderer wrote shared CSS; fixed source leaves only structural properties",
-        "language": "2 cards and 1 same-language full render -> 1 card and 0 full renders",
-        "journal": "old detached editor flush clears timer and loses draft; repaired 14 checks incl quota retry, corrupt-store, replacement and foreign-editor fence"
+      "native_recovery": {
+        "pr": 267,
+        "head": "107739d10b31f79e5fb2d0275e7b6c28112b20ee",
+        "merged_sha": "6ce974c912d062fec59fe949fc6cf82a2048343e",
+        "workflows": "4/4 PASS",
+        "store_assertions": 238,
+        "source_run": 48590134998,
+        "source_job": 149307442712,
+        "installed_run": 48590135859,
+        "native_artifact": 16426827639,
+        "native_zip_sha256": "b7f18af4f7b24bef6047373444b2ac4268ffd05a0922ea6935f792d0f44054a5",
+        "upgrade_artifact": 16426872276,
+        "upgrade_zip_sha256": "4b48a93e490b1048b3f9185c824731cf5c7326e4f25229bad259c0ce8de455d4",
+        "native_checks": 46,
+        "upgrade_checks": 7,
+        "pngs_verified": 7,
+        "cold_samples": 231,
+        "upgrade_samples": 236,
+        "white": 0,
+        "black": 0,
+        "profile_files_verified": 3,
+        "setup_sha256": "2ad34664ee948688fbaf9ad88a1e1bf11f573bc46493cd41245e57863355d7df",
+        "portable_sha256": "409217af7c02a46a7b04bb7221b2a6f6f3ac12f6cfe3981ea76a613bcd74ad66"
       },
       "ci": {
-        "total": 16,
-        "success": 0,
+        "total": 17,
+        "success": 2,
         "failed": 0,
-        "pending": 16
+        "pending": 15
       },
       "runs": [
         {
-          "id": 48586993304,
-          "name": "Android UI smoke",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993260,
-          "name": "GRANADA Data Health and recovery safety",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993311,
-          "name": "GRANADA Chapter Pomodoro and Alarms regression",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993251,
-          "name": "GRANADA Quick Mission and original Pomodoro audio",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993321,
-          "name": "GRANADA Android daily mission XP and persistence",
-          "status": "pending",
-          "conclusion": null
-        },
-        {
-          "id": 48586993443,
-          "name": "GRANADA P0 transactional backup restore",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993282,
-          "name": "GRANADA Settings live color persistence",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993505,
-          "name": "GRANADA - Story Focus touch provenance",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993261,
-          "name": "GRANADA Android Calendar mission write",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993608,
-          "name": "Windows first — exact candidate installer",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993222,
-          "name": "GRANADA Android Google Calendar read integration",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993584,
-          "name": "Source validation",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993469,
-          "name": "GRANADA safe offline legacy backup converter",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993503,
-          "name": "UI smoke",
-          "status": "queued",
-          "conclusion": null
-        },
-        {
-          "id": 48586993496,
+          "id": 48594089005,
           "name": "GRANADA classical Focus excerpts",
           "status": "queued",
           "conclusion": null
         },
         {
-          "id": 48586993350,
-          "name": "GRANADA GRANDE Project Story cloud roundtrip",
+          "id": 48594088987,
+          "name": "GRANADA Android Google Calendar read integration",
           "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594089135,
+          "name": "GRANADA Settings live color persistence",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594088904,
+          "name": "Android UI smoke",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594088898,
+          "name": "GRANADA Quick Mission and original Pomodoro audio",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594089141,
+          "name": "Windows first — exact candidate installer",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594088941,
+          "name": "GRANADA P0 transactional backup restore",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594088989,
+          "name": "GRANADA Android daily mission XP and persistence",
+          "status": "pending",
+          "conclusion": null
+        },
+        {
+          "id": 48594089118,
+          "name": "GRANADA - account boundary contract",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594088948,
+          "name": "GRANADA - Story Focus touch provenance",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594089024,
+          "name": "Source validation",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594089061,
+          "name": "GRANADA safe offline legacy backup converter",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 48594089009,
+          "name": "GRANADA Data Health and recovery safety",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48594089015,
+          "name": "GRANADA Android Calendar mission write",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48594088984,
+          "name": "GRANADA Chapter Pomodoro and Alarms regression",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48594088906,
+          "name": "GRANADA GRANDE Project Story cloud roundtrip",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48594088974,
+          "name": "UI smoke",
+          "status": "in_progress",
           "conclusion": null
         }
       ],
+      "private_data_used": false,
       "new_release_published": false,
       "owner_acceptance": false,
-      "private_data_used": false,
       "remaining": [
-        "Verify exact #266 source, browser and installed temporal evidence; review draft conflict behavior and account crash matrix, integrate only when applicable gates pass. #258/#108 applicable recovery/provider acceptance and exact-main release gates remain.",
-        "A pending Journal draft retained on incompatible board/storage conflict is not automatically merged; verify real account transitions and user recovery behavior before release."
+        "Exact combined #266 source, account, browser, settings and installed temporal/upgrade gates; do not transfer prior evidence. #258 real CCleaner, inactive vaults and remaining device preference/crash bounds; #108 live provider acceptance and exact main distribution gates. Android remains suspended."
       ],
-      "independent_native_recovery": {
+      "previous_granada": {
         "date": "2026-12-10",
-        "pr": 267,
-        "head": "107739d10b31f79e5fb2d0275e7b6c28112b20ee",
-        "base": "ef08a8dd07386ec462c9828b5b4420e6e4a84f9b",
-        "commits": [
-          "a70a0fcc50a12f2ffdf45e28ee6bf109a1c042e3",
-          "083d78bdc422643eec7a627bf7c80c919afb82dd",
-          "107739d10b31f79e5fb2d0275e7b6c28112b20ee"
+        "progress_before": 53,
+        "progress_after": 53,
+        "verified": 8,
+        "total": 15,
+        "candidate_version": "3.0.238",
+        "baseline": "v3.0.237",
+        "pr": 266,
+        "head": "143f57d65a1658553aad38d73c3f2228eb274816",
+        "source_commits": [
+          "3a59847dcd91c02409eaeb03e2d500450759e981",
+          "5f32ec1ecb1573e08a29ba642375f74876c6115b",
+          "6b985175f4871a099442dea6b83017783560272a",
+          "5eac8e8e7580c295f9af146bbc4ee46da2e18def",
+          "143f57d65a1658553aad38d73c3f2228eb274816"
         ],
-        "files": 8,
-        "additions": 139,
-        "deletions": 33,
-        "issues": [
-          258,
-          265
-        ],
-        "deliverables": [
-          "Explicit repair of malformed device-language record with exact original archive and independent previous generation; legacy missing-active fence",
-          "Initial verified redundant language seed and unchanged-choice healing of missing previous",
-          "Canonical ancestor reparse guard for board, language, schedule and audio; staged path recheck and created-only cleanup",
-          "Negative C# fixtures for damaged and missing language, preserved bytes, real Windows junction or symlink, outside-store exports"
-        ],
+        "direct_v8_assertions": {
+          "palette": 14,
+          "preview": 14,
+          "language": 3,
+          "journal": 14,
+          "total": 45
+        },
+        "inline_scripts_parsed": 180,
+        "prior_failed_head": "ecf16d266c2b83a5ae33896df7b0ca5fec034457",
+        "prior_exact_ci": {
+          "total": 17,
+          "success": 13,
+          "failed": 4,
+          "native": {
+            "run": 48578870431,
+            "job": 149272165093,
+            "frames": 715,
+            "bad_frames": 664,
+            "first_bad": "heading:rgb(238,246,255); original probe expected gold although legacy CSS uses preset-text; not passing visual proof",
+            "build": "success",
+            "upgrade": "success"
+          },
+          "browser": {
+            "run": 48578870558,
+            "job": 149266756499,
+            "failure": "duplicate language controls"
+          },
+          "account": {
+            "run": 48578870413,
+            "job": 149266756894,
+            "failure": "Ubuntu latest 26.04 fonts missing; pin 24.04, same browser matrix"
+          },
+          "focus": {
+            "run": 48578870402,
+            "job": 149266755892,
+            "failure": "three Android-only assertions executed in Windows candidate; apply existing Windows-only scope, Android checks not accepted"
+          }
+        },
+        "reproductions": {
+          "legacy_palette_writer": "old passive renderer wrote shared CSS; fixed source leaves only structural properties",
+          "language": "2 cards and 1 same-language full render -> 1 card and 0 full renders",
+          "journal": "old detached editor flush clears timer and loses draft; repaired 14 checks incl quota retry, corrupt-store, replacement and foreign-editor fence"
+        },
         "ci": {
-          "total": 4,
+          "total": 16,
           "success": 0,
           "failed": 0,
-          "pending": 4,
-          "skipped": 0
+          "pending": 16
         },
         "runs": [
           {
-            "id": 48590135859,
-            "name": "Windows first — exact candidate installer",
-            "status": "in_progress",
+            "id": 48586993304,
+            "name": "Android UI smoke",
+            "status": "queued",
             "conclusion": null
           },
           {
-            "id": 48590134998,
+            "id": 48586993260,
+            "name": "GRANADA Data Health and recovery safety",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993311,
+            "name": "GRANADA Chapter Pomodoro and Alarms regression",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993251,
+            "name": "GRANADA Quick Mission and original Pomodoro audio",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993321,
+            "name": "GRANADA Android daily mission XP and persistence",
+            "status": "pending",
+            "conclusion": null
+          },
+          {
+            "id": 48586993443,
+            "name": "GRANADA P0 transactional backup restore",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993282,
+            "name": "GRANADA Settings live color persistence",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993505,
+            "name": "GRANADA - Story Focus touch provenance",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993261,
+            "name": "GRANADA Android Calendar mission write",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993608,
+            "name": "Windows first — exact candidate installer",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993222,
+            "name": "GRANADA Android Google Calendar read integration",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993584,
             "name": "Source validation",
             "status": "queued",
             "conclusion": null
           },
           {
-            "id": 48590134931,
+            "id": 48586993469,
+            "name": "GRANADA safe offline legacy backup converter",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993503,
             "name": "UI smoke",
             "status": "queued",
             "conclusion": null
           },
           {
-            "id": 48590134919,
-            "name": "Android UI smoke",
-            "status": "in_progress",
+            "id": 48586993496,
+            "name": "GRANADA classical Focus excerpts",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 48586993350,
+            "name": "GRANADA GRANDE Project Story cloud roundtrip",
+            "status": "queued",
             "conclusion": null
           }
         ],
-        "palette_observation": {
-          "pr": 266,
-          "head": "143f57d65a1658553aad38d73c3f2228eb274816",
+        "new_release_published": false,
+        "owner_acceptance": false,
+        "private_data_used": false,
+        "remaining": [
+          "Verify exact #266 source, browser and installed temporal evidence; review draft conflict behavior and account crash matrix, integrate only when applicable gates pass. #258/#108 applicable recovery/provider acceptance and exact-main release gates remain.",
+          "A pending Journal draft retained on incompatible board/storage conflict is not automatically merged; verify real account transitions and user recovery behavior before release."
+        ],
+        "independent_native_recovery": {
+          "date": "2026-12-10",
+          "pr": 267,
+          "head": "107739d10b31f79e5fb2d0275e7b6c28112b20ee",
+          "base": "ef08a8dd07386ec462c9828b5b4420e6e4a84f9b",
+          "commits": [
+            "a70a0fcc50a12f2ffdf45e28ee6bf109a1c042e3",
+            "083d78bdc422643eec7a627bf7c80c919afb82dd",
+            "107739d10b31f79e5fb2d0275e7b6c28112b20ee"
+          ],
+          "files": 8,
+          "additions": 139,
+          "deletions": 33,
+          "issues": [
+            258,
+            265
+          ],
+          "deliverables": [
+            "Explicit repair of malformed device-language record with exact original archive and independent previous generation; legacy missing-active fence",
+            "Initial verified redundant language seed and unchanged-choice healing of missing previous",
+            "Canonical ancestor reparse guard for board, language, schedule and audio; staged path recheck and created-only cleanup",
+            "Negative C# fixtures for damaged and missing language, preserved bytes, real Windows junction or symlink, outside-store exports"
+          ],
           "ci": {
-            "total": 17,
-            "success": 11,
+            "total": 4,
+            "success": 0,
             "failed": 0,
-            "pending": 6,
+            "pending": 4,
             "skipped": 0
           },
           "runs": [
             {
-              "id": 48586993260,
-              "name": "GRANADA Data Health and recovery safety",
+              "id": 48590135859,
+              "name": "Windows first — exact candidate installer",
+              "status": "in_progress",
+              "conclusion": null
+            },
+            {
+              "id": 48590134998,
+              "name": "Source validation",
               "status": "queued",
               "conclusion": null
             },
             {
-              "id": 48586993311,
-              "name": "GRANADA Chapter Pomodoro and Alarms regression",
+              "id": 48590134931,
+              "name": "UI smoke",
               "status": "queued",
               "conclusion": null
             },
             {
-              "id": 48586993282,
-              "name": "GRANADA Settings live color persistence",
-              "status": "queued",
-              "conclusion": null
-            },
-            {
-              "id": 48586993222,
-              "name": "GRANADA Android Google Calendar read integration",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993215,
-              "name": "GRANADA - account boundary contract",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993469,
-              "name": "GRANADA safe offline legacy backup converter",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993261,
-              "name": "GRANADA Android Calendar mission write",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993321,
-              "name": "GRANADA Android daily mission XP and persistence",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993304,
+              "id": 48590134919,
               "name": "Android UI smoke",
               "status": "in_progress",
               "conclusion": null
-            },
-            {
-              "id": 48586993443,
-              "name": "GRANADA P0 transactional backup restore",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993496,
-              "name": "GRANADA classical Focus excerpts",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993251,
-              "name": "GRANADA Quick Mission and original Pomodoro audio",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993584,
-              "name": "Source validation",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993505,
-              "name": "GRANADA - Story Focus touch provenance",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993350,
-              "name": "GRANADA GRANDE Project Story cloud roundtrip",
-              "status": "completed",
-              "conclusion": "success"
-            },
-            {
-              "id": 48586993608,
-              "name": "Windows first — exact candidate installer",
-              "status": "queued",
-              "conclusion": null
-            },
-            {
-              "id": 48586993503,
-              "name": "UI smoke",
-              "status": "in_progress",
-              "conclusion": null
             }
-          ]
-        },
-        "new_release_published": false,
-        "physical_owner_acceptance": false,
-        "private_data_used": false,
-        "remaining": "Run exact source C# and installed candidate gates; reconcile only shared installer branch allowlist with #266, then exact combined SHA. #258 real CCleaner, inactive vaults, remaining device preferences/crash bounds and #108 live provider acceptance remain open. Android suspended."
+          ],
+          "palette_observation": {
+            "pr": 266,
+            "head": "143f57d65a1658553aad38d73c3f2228eb274816",
+            "ci": {
+              "total": 17,
+              "success": 11,
+              "failed": 0,
+              "pending": 6,
+              "skipped": 0
+            },
+            "runs": [
+              {
+                "id": 48586993260,
+                "name": "GRANADA Data Health and recovery safety",
+                "status": "queued",
+                "conclusion": null
+              },
+              {
+                "id": 48586993311,
+                "name": "GRANADA Chapter Pomodoro and Alarms regression",
+                "status": "queued",
+                "conclusion": null
+              },
+              {
+                "id": 48586993282,
+                "name": "GRANADA Settings live color persistence",
+                "status": "queued",
+                "conclusion": null
+              },
+              {
+                "id": 48586993222,
+                "name": "GRANADA Android Google Calendar read integration",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993215,
+                "name": "GRANADA - account boundary contract",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993469,
+                "name": "GRANADA safe offline legacy backup converter",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993261,
+                "name": "GRANADA Android Calendar mission write",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993321,
+                "name": "GRANADA Android daily mission XP and persistence",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993304,
+                "name": "Android UI smoke",
+                "status": "in_progress",
+                "conclusion": null
+              },
+              {
+                "id": 48586993443,
+                "name": "GRANADA P0 transactional backup restore",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993496,
+                "name": "GRANADA classical Focus excerpts",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993251,
+                "name": "GRANADA Quick Mission and original Pomodoro audio",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993584,
+                "name": "Source validation",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993505,
+                "name": "GRANADA - Story Focus touch provenance",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993350,
+                "name": "GRANADA GRANDE Project Story cloud roundtrip",
+                "status": "completed",
+                "conclusion": "success"
+              },
+              {
+                "id": 48586993608,
+                "name": "Windows first — exact candidate installer",
+                "status": "queued",
+                "conclusion": null
+              },
+              {
+                "id": 48586993503,
+                "name": "UI smoke",
+                "status": "in_progress",
+                "conclusion": null
+              }
+            ]
+          },
+          "new_release_published": false,
+          "physical_owner_acceptance": false,
+          "private_data_used": false,
+          "remaining": "Run exact source C# and installed candidate gates; reconcile only shared installer branch allowlist with #266, then exact combined SHA. #258 real CCleaner, inactive vaults, remaining device preferences/crash bounds and #108 live provider acceptance remain open. Android suspended."
+        }
       }
     }
   },
-  "note": "53% = 8/15; #267 merged, #266 combined gates and real recovery/provider acceptance remain. No new milestone or publication.",
+  "note": "53% = 8/15; earlier #266 native pass cannot certify later SHAs, #268 C# prior test pass cannot certify later host. No release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "native_recovery_merged_combined_palette_cloud_ci_pending",
+    "status": "palette_preview_and_inactive_vault_exact_ci_pending",
     "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/266"
+      "https://github.com/michels-lab/michel-s-life/pull/266",
+      "https://github.com/michels-lab/michel-s-life/pull/268"
     ],
     "runtime_issue": "https://github.com/michels-lab/michel-s-life/issues/265",
     "runtime_issue_state": "open",
@@ -701,7 +922,7 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Exact combined #266 source, account, browser, settings and installed temporal/upgrade gates; do not transfer prior evidence. #258 real CCleaner, inactive vaults and remaining device preference/crash bounds; #108 live provider acceptance and exact main distribution gates. Android remains suspended.",
+  "next_audit": "Verify exact #266 color browser/installed and other CI; #268 native compile, source and installed cleanup/restart. Reconcile only shared installer allowlist, NativeVisualProbe and native smoke script (different sections), then exact combined SHA. #258 real CCleaner, legacy unbound vault recovery and remaining device preferences; #108 live provider/account acceptance remain open. Android suspended.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "head": "86901427eb25e6d0ca03842f4a8661f9947ac823",
