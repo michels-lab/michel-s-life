@@ -18299,7 +18299,8 @@ body.ml-theme-ui .v3042-help{
 
   function getColor(kind){
     const s=settings(), t=readTheme(), owner=window.ColorThemeV30184;
-    if(owner?.current&&kind!=='atm')return owner.current()[kind];
+    const canonical=owner?.current?.()[kind==='atm'?'atmosphere':kind];
+    if(/^#[0-9a-f]{6}$/i.test(canonical||''))return canonical;
     if(kind==='atm'){
       const input=document.getElementById('v133Atmosphere');
       return valid((input&&input.value)||s.glassAtmosphere||s.v3042GlassAtmosphere||t.glassAtmosphere||localStorage.getItem(ATM_KEY)||DEF_ATM, DEF_ATM);
@@ -18316,11 +18317,11 @@ body.ml-theme-ui .v3042-help{
     const atm=getColor('atm'), text=getColor('text'), muted=getColor('muted'), owner=window.ColorThemeV30184;
     const r=rgb(atm,DEF_ATM);
     [document.documentElement,document.body].filter(Boolean).forEach(el=>{
-      el.style.setProperty('--glass-atmosphere',atm);
-      el.style.setProperty('--glass-atmosphere-rgb',r);
-      el.style.setProperty('--ui-atmosphere',atm);
-      el.style.setProperty('--ui-atmosphere-rgb',r);
       if(!owner?.apply){
+        el.style.setProperty('--glass-atmosphere',atm);
+        el.style.setProperty('--glass-atmosphere-rgb',r);
+        el.style.setProperty('--ui-atmosphere',atm);
+        el.style.setProperty('--ui-atmosphere-rgb',r);
         el.style.setProperty('--ui-text',text);
         el.style.setProperty('--ui-muted',muted);
         el.style.setProperty('--text',text);
@@ -29397,12 +29398,27 @@ let bgSig='';function applyBackground(force){const id=theme(),st=phase(),src=ass
 /* One persistent Color Theme authority. It mirrors the historical stores so old startup code reads the same palette instead of reverting it. */
 function validHex(v,fb){v=String(v||'').trim();return /^#[0-9a-f]{6}$/i.test(v)?v:fb}
 function readJson(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}}
-function currentPalette(){const s=S(),raw=readJson(COLOR_KEY)||readJson('michelsLife.theme.v343')||readJson('michelsLifeTheme.v3000')||readJson('michelsLifePalette.v264')||s.v3000Theme||s.v133Theme||{};return {bg:validHex(raw.bg,'#070914'),panel:validHex(raw.panel||raw.shell,'#11182b'),card:validHex(raw.card,'#10172a'),control:validHex(raw.control||raw.bg,'#070914'),accent:validHex(raw.accent,'#75e4ff'),accent2:validHex(raw.accent2,'#a779ff'),gold:validHex(raw.gold,'#ffd166'),text:validHex(raw.text,validHex(s.textColor||localStorage.getItem('michelsLife.textColor.v3042'),'#eef4ff')),muted:validHex(raw.muted||raw.mutedText,validHex(s.mutedTextColor||localStorage.getItem('michelsLife.mutedTextColor.v3042'),'#9aa8c6'))}}
+function currentPalette(){const s=S(),raw=readJson(COLOR_KEY)||readJson('michelsLife.theme.v343')||readJson('michelsLifeTheme.v3000')||readJson('michelsLifePalette.v264')||s.v3000Theme||s.v133Theme||{};return {bg:validHex(raw.bg,'#070914'),panel:validHex(raw.panel||raw.shell,'#11182b'),card:validHex(raw.card,'#10172a'),control:validHex(raw.control||raw.bg,'#070914'),accent:validHex(raw.accent,'#75e4ff'),accent2:validHex(raw.accent2,'#a779ff'),gold:validHex(raw.gold,'#ffd166'),text:validHex(raw.text,validHex(s.textColor||localStorage.getItem('michelsLife.textColor.v3042'),'#eef4ff')),muted:validHex(raw.muted||raw.mutedText,validHex(s.mutedTextColor||localStorage.getItem('michelsLife.mutedTextColor.v3042'),'#9aa8c6')),atmosphere:validHex(raw.atmosphere,validHex(localStorage.getItem('michelsLife.glassAtmosphere.v3042')||s.glassAtmosphere||raw.glassAtmosphere,'#ff4f86'))}}
 function rgb(hex){const n=parseInt(hex.slice(1),16);return `${(n>>16)&255},${(n>>8)&255},${n&255}`}
-function applyPalette(p=currentPalette()){const vars={'--bg':p.bg,'--panel':p.panel,'--card':p.card,'--accent':p.accent,'--accent2':p.accent2,'--gold':p.gold,'--text':p.text,'--muted':p.muted,'--preset-text':p.text,'--preset-muted':p.muted,'--soft':p.muted,'--ui-text':p.text,'--ui-muted':p.muted,'--ui-bg':p.bg,'--ui-panel':p.panel,'--ui-card':p.card,'--ui-control':p.control,'--ui-accent':p.accent,'--ui-accent2':p.accent2,'--ui-gold':p.gold,'--theme-bg':p.bg,'--theme-panel':p.panel,'--theme-card':p.card,'--theme-control':p.control,'--theme-accent':p.accent,'--theme-accent2':p.accent2,'--theme-gold':p.gold,'--ml-bg':p.bg,'--ml-panel':p.panel,'--ml-card':p.card,'--ml-control':p.control,'--ml-accent':p.accent,'--ml-accent-2':p.accent2,'--ml-gold':p.gold,'--ui-bg-rgb':rgb(p.bg),'--ui-panel-rgb':rgb(p.panel),'--ui-card-rgb':rgb(p.card),'--ui-control-rgb':rgb(p.control),'--ui-accent-rgb':rgb(p.accent),'--ui-accent2-rgb':rgb(p.accent2),'--ui-gold-rgb':rgb(p.gold)};[document.documentElement,document.body].filter(Boolean).forEach(el=>Object.entries(vars).forEach(([k,v])=>{if(el.style.getPropertyValue(k).trim()!==v||el.style.getPropertyPriority(k)!=='important')el.style.setProperty(k,v,'important')}));return p}
-function persistPalette(p,preset){p={...currentPalette(),...p};const s=S();s.v133Theme={...s.v133Theme,bg:p.bg,panel:p.panel,card:p.card,accent:p.accent,accent2:p.accent2,gold:p.gold,text:p.text,muted:p.muted};s.v264Palette={...s.v264Palette,...p};s.v3000Theme={...s.v3000Theme,...p,shell:p.panel,mutedText:p.muted};s.v2910Theme={...s.v2910Theme,...p,shell:p.panel,mutedText:p.muted};s.textColor=s.v3042TextColor=p.text;s.mutedTextColor=s.v3042MutedTextColor=p.muted;if(preset!==undefined){if(preset)s.themePreset=preset;else delete s.themePreset;}for(const k of [COLOR_KEY,'michelsLife.theme.v343','michelsLifeTheme.v3000','michelsLifePalette.v264'])try{localStorage.setItem(k,JSON.stringify({...readJson(k),...p,mutedText:p.muted}))}catch(_){}if(preset!==undefined){for(const k of ['michelsLife.themePreset.v343','michelsLife.themePreset.v342','michelsLifeThemePreset.v341'])try{preset?localStorage.setItem(k,preset):localStorage.removeItem(k)}catch(_){}}try{localStorage.setItem('michelsLife.textColor.v3042',p.text);localStorage.setItem('michelsLife.mutedTextColor.v3042',p.muted)}catch(_){}saveSafe();applyPalette(p);return p}
+function applyPalette(p=currentPalette()){const vars={'--bg':p.bg,'--panel':p.panel,'--card':p.card,'--accent':p.accent,'--accent2':p.accent2,'--gold':p.gold,'--text':p.text,'--muted':p.muted,'--preset-text':p.text,'--preset-muted':p.muted,'--soft':p.muted,'--ui-text':p.text,'--ui-muted':p.muted,'--ui-bg':p.bg,'--ui-panel':p.panel,'--ui-card':p.card,'--ui-control':p.control,'--ui-accent':p.accent,'--ui-accent2':p.accent2,'--ui-gold':p.gold,'--theme-bg':p.bg,'--theme-panel':p.panel,'--theme-card':p.card,'--theme-control':p.control,'--theme-accent':p.accent,'--theme-accent2':p.accent2,'--theme-gold':p.gold,'--ml-bg':p.bg,'--ml-panel':p.panel,'--ml-card':p.card,'--ml-control':p.control,'--ml-accent':p.accent,'--ml-accent-2':p.accent2,'--ml-gold':p.gold,'--ui-bg-rgb':rgb(p.bg),'--ui-panel-rgb':rgb(p.panel),'--ui-card-rgb':rgb(p.card),'--ui-control-rgb':rgb(p.control),'--ui-accent-rgb':rgb(p.accent),'--ui-accent2-rgb':rgb(p.accent2),'--ui-gold-rgb':rgb(p.gold),'--glass-atmosphere':p.atmosphere,'--ui-atmosphere':p.atmosphere,'--glass-atmosphere-rgb':rgb(p.atmosphere),'--ui-atmosphere-rgb':rgb(p.atmosphere)};[document.documentElement,document.body].filter(Boolean).forEach(el=>Object.entries(vars).forEach(([k,v])=>{if(el.style.getPropertyValue(k).trim()!==v||el.style.getPropertyPriority(k)!=='important')el.style.setProperty(k,v,'important')}));return p}
+function mirrorPaletteRecord(old,p,preset){
+ const record={...(old||{}),...p,shell:p.panel,mutedText:p.muted,glassAtmosphere:p.atmosphere};
+ if(preset!==undefined){if(preset){record.key=preset;record.name=preset;}else{delete record.key;delete record.name;}}
+ return record;
+}
+function persistPalette(p,preset){
+ p={...currentPalette(),...p};const s=S();
+ for(const k of ['v133Theme','v264Palette','v3000Theme','v2910Theme'])s[k]=mirrorPaletteRecord(s[k],p,preset);
+ s.textColor=s.v3042TextColor=p.text;s.mutedTextColor=s.v3042MutedTextColor=p.muted;
+ s.glassAtmosphere=s.v3042GlassAtmosphere=p.atmosphere;
+ if(preset!==undefined){if(preset)s.themePreset=preset;else delete s.themePreset;}
+ for(const k of [COLOR_KEY,'michelsLife.theme.v343','michelsLifeTheme.v3000','michelsLifePalette.v264'])try{localStorage.setItem(k,JSON.stringify(mirrorPaletteRecord(readJson(k),p,preset)))}catch(_){}
+ if(preset!==undefined){for(const k of ['michelsLife.themePreset.v343','michelsLife.themePreset.v342','michelsLifeThemePreset.v341'])try{preset?localStorage.setItem(k,preset):localStorage.removeItem(k)}catch(_){}}
+ try{localStorage.setItem('michelsLife.textColor.v3042',p.text);localStorage.setItem('michelsLife.mutedTextColor.v3042',p.muted);localStorage.setItem('michelsLife.glassAtmosphere.v3042',p.atmosphere)}catch(_){}
+ saveSafe();applyPalette(p);return p;
+}
 function paletteFromInputs(){const p=currentPalette(),map={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold',v30168MainText:'text',v30168SecondaryText:'muted'};for(const [id,k] of Object.entries(map)){const el=document.getElementById(id);if(el?.value)p[k]=validHex(el.value,p[k])}p.control=p.bg;return p}
-function persistPaletteField(el){const key={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold',v30168MainText:'text',v30168SecondaryText:'muted'}[el?.id];if(!key)return false;const color=validHex(el.value,null);if(!color)return false;const p={[key]:color};if(key==='bg')p.control=color;const current=currentPalette();if(Object.entries(p).every(([k,v])=>current[k]===v))return true;persistPalette(p,'');return true}
+function persistPaletteField(el){const key={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold',v30168MainText:'text',v133TextColor:'text',v30168SecondaryText:'muted',v133MutedTextColor:'muted',v133Atmosphere:'atmosphere'}[el?.id];if(!key)return false;const color=validHex(el.value,null);if(!color)return false;const p={[key]:color};if(key==='bg')p.control=color;const current=currentPalette();if(Object.entries(p).every(([k,v])=>current[k]===v))return true;persistPalette(p,key==='atmosphere'?undefined:'');return true}
 
 
 function activeChapter(){try{return window.FocusStoryV30162?.activeChapter?.()||null}catch(_){return null}}

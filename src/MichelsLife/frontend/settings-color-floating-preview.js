@@ -26,11 +26,11 @@
     const cached=read(STORAGE), current=paletteOwner()?.current?.();
     const colors={...cached};
     if(current)for(const key of Object.keys(VARS)){
-      if(key!=='atmosphere'&&valid(current[key]))colors[key]=current[key];
+      if(valid(current[key]))colors[key]=current[key];
     }
     try{
       const atmosphere=localStorage.getItem('michelsLife.glassAtmosphere.v3042');
-      if(valid(atmosphere))colors.atmosphere=atmosphere;
+      if(!valid(current?.atmosphere)&&valid(atmosphere))colors.atmosphere=atmosphere;
     }catch(_){}
     return colors;
   }
@@ -105,8 +105,8 @@
     const saved={...read(STORAGE),[key]:color};
     try{localStorage.setItem(STORAGE,JSON.stringify(saved))}catch(_){}
     const owner=paletteOwner();
-    if(key!=='atmosphere'&&owner?.persist){
-      if(owner.current()?.[key]!==color)owner.persist({[key]:color,...(key==='bg'?{control:color}:{})},'');
+    if(owner?.persist){
+      if(owner.current()?.[key]!==color)owner.persist({[key]:color,...(key==='bg'?{control:color}:{})},key==='atmosphere'?undefined:'');
       else owner.apply?.();
       if(key==='text'||key==='muted'){syncRelatedInputs(key,color);notifyDayText();}
       return;
@@ -151,7 +151,7 @@
     let textChanged=false;
     for(const [key,color]of Object.entries(c)){
       if(!VARS[key]||!valid(color))continue;
-      if(owner?.apply&&key!=='atmosphere')continue;
+      if(owner?.apply&&valid(owner.current?.()?.[key]))continue;
       if(setVars(key,color)&&(key==='text'||key==='muted'))textChanged=true;
     }
     const root=document.querySelector('#tab-settings');
