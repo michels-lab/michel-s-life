@@ -26,12 +26,12 @@
     "workflow": 71
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "94f3d9121ec29046dbdd242a564194c8f0880206478edf445e623d03e65b701a",
-  "evidence_fingerprint": "f6dd38078b47d416b69fa54605836d0d96487fe9a37e6ffe904fd261639f4999",
+  "finding_total": 8,
+  "inventory_fingerprint": "acd9b4b795fb4fa3d569ef34b4e89f915c795be7fa7fd3a3c45f3309b55ce024",
+  "evidence_fingerprint": "70530471663232bd83a901a6a2afee5dbc928d5b1fcf192b923f6f770031b80d",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "b2ea513bf48bcfe4e5ff534f6e661b2b11983072"
+      "blob": "90dc357ebf36452ce1bae1e394bcd9c4ac966313"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -2516,7 +2516,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8f3c89bb46aac722b58d4d6ad10051f92de49649"
+      "blob": "c0d23be8a3bdeaeb1afe52e2a77e01a95ce0443d"
     },
     {
       "path": "src/MichelsLife/DeviceLanguagePreferenceStore.cs",
@@ -2558,7 +2558,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f7d751c81d3571b31fc41969c0ed9abebcdf5523"
+      "blob": "42ca79b6225bb1a46fe722819dce45909b54aec6"
     },
     {
       "path": "src/MichelsLife/NativeDeviceLanguagePreference.cs",
@@ -2600,7 +2600,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7279b88249e61eab066437106f2c2a6a309b5dbf"
+      "blob": "b039ab50d632126742efa00ce92955ef3a58d1b8"
     },
     {
       "path": "src/MichelsLife/Program.cs.gz.b64",
@@ -2838,7 +2838,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "194084400cbd068212f5b39ede5403ffd9d3c5b6"
+      "blob": "40a00360ee212d3a35930ddeebba7cf5f66f43f9"
     },
     {
       "path": "src/MichelsLife/frontend/settings-color-floating-preview.js",
@@ -3587,7 +3587,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "996f9d619ba4504c3356d98e952ff91c9e641e89"
+      "blob": "fd532e13a5cc6dd82092cf0e816c43f4fc1a8395"
     },
     {
       "path": "tools/test_prepare_windows_upgrade_input.py",
@@ -4175,7 +4175,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3cfe5388f2f5c0cef2f9d01c062a72a533ca4b45"
+      "blob": "484c2afd5b4deb89296ed363f86561e4bb9847c3"
     },
     {
       "path": "tools/windows-recovery-tests/WindowsRecovery.Tests.csproj",
@@ -4217,7 +4217,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3a49001aac633c78adaf56994a20cf67d18db601"
+      "blob": "2de291960a5f9a09b698e6a54d1b9345368e465d"
     },
     {
       "path": "tools/windows_probe_process_tree.ps1",
@@ -4242,6 +4242,15 @@
     }
   ],
   "findings": [
+    {
+      "id": "9e35d6fd6417e4b5",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "8 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, src/MichelsLife/DeviceAudioRecoveryStore.cs, src/MichelsLife/NativeDeviceAudioBridge.cs, src/MichelsLife/NativeVisualProbe.cs, src/MichelsLife/frontend/personal-alarms.js, tools/test_personal_alarm_contract.mjs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
     {
       "id": "10bad9a5e385a0d5",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
