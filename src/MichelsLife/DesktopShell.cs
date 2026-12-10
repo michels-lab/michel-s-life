@@ -545,19 +545,28 @@ internal static class DesktopShell
 
     // Updates must pass the same durable checkpoint boundary as explicit
     // Exit, but unlike ordinary Exit there is no override for an unsafe save.
-    internal static async Task WithVerifiedUpdateCheckpointAsync(Func<Task> launch,bool exit)
+    internal static async Task WithVerifiedUpdateCheckpointAsync(Func<Task> launch,bool exit,Action? authorizeExit=null)
     {
         if(_exitRequested||_exitInProgress||_recovery is null)
             throw new InvalidOperationException("The application is not ready for a verified update.");
+        if(exit&&authorizeExit is null)throw new InvalidOperationException("Portable exit requires explicit update authorization.");
         _exitInProgress=true;
         bool closing=false;
+        var form=_form;
+        bool enabled=form?.Enabled??false;
         try
         {
+            if(form is not null)form.Enabled=false;
             if(!await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)))
                 throw new InvalidOperationException("A current local recovery checkpoint could not be verified; update cancelled.");
             await launch();
             if(exit)
             {
+                // The helper cannot replace anything merely because the parent
+                // later closes: a second verified save must authorize this exit.
+                if(!await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)))
+                    throw new InvalidOperationException("Final recovery checkpoint failed; update cancelled.");
+                authorizeExit!();
                 _exitRequested=true;closing=true;
                 Dispose();
                 if(_form is {IsDisposed:false})_form.Close();
@@ -566,7 +575,7 @@ internal static class DesktopShell
         }
         finally
         {
-            if(!closing)_recovery?.ResumeAfterExitCanceled();
+            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();}
             _exitInProgress=false;
         }
     }

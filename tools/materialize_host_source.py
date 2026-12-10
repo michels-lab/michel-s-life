@@ -167,7 +167,9 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                     // Deliver the bridge result before the actual application
                     // exit. A failed checkpoint never starts the helper.
                     await Task.Delay(900);
-                    await DesktopShell.WithVerifiedUpdateCheckpointAsync(()=>WindowsUpdateTransaction.StartHelperAsync(job,plan),exit:true);
+                    int helperPid=0;
+                    await DesktopShell.WithVerifiedUpdateCheckpointAsync(async()=>{helperPid=await WindowsUpdateTransaction.StartHelperAsync(job,plan);},
+                        exit:true,authorizeExit:()=>WindowsUpdateTransaction.AuthorizeHelper(job,helperPid));
                 }
                 catch(Exception ex)
                 {
@@ -297,7 +299,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
 
 '''+text[hi:]
         replace_once('        if (!NativeVisualProbe.Configure(args)) return;',
-                     '        if (args.Length>0 && args[0]==WindowsUpdateTransaction.HelperArg) {\n            Environment.ExitCode=WindowsUpdateTransaction.RunHelper(args)?0:1;\n            return;\n        }\n        if (!NativeVisualProbe.Configure(args)) return;')
+                     '        if (args.Length>0 && args[0]==WindowsUpdateTransaction.HelperArg) {\n            bool completed=WindowsUpdateTransaction.RunHelper(args,out bool reportFailure);\n            Environment.ExitCode=completed?0:1;\n            if(!completed && reportFailure) MessageBox.Show("No se pudo completar la actualización. Se conservaron las copias disponibles. / Update could not complete; available copies were retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);\n            return;\n        }\n        if (!NativeVisualProbe.Configure(args)) return;')
     if name=='Program.cs':
         # The legacy native Ctrl+I path cleared ALL WebView storage, including
         # device credentials. Route it through the same reviewed import as Settings.

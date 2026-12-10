@@ -134,3 +134,96 @@ Require(NativeAboutEvidence.DistinctViewports(1028,749,964,680),"distinct native
 bool viewportRejected=false;
 try{NativeAboutEvidence.ChooseWindow(1024,768,1020,760,0,0,true);}catch(InvalidOperationException){viewportRejected=true;}
 Require(viewportRejected,"display cannot fit two legal windows fails closed");
+
+
+// Actual implementation, temporary files and synthetic HTTP responses only.
+static string UpdateDigest(byte[] bytes)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+async Task RejectUpdate(Func<Task> action,string name)
+{
+    bool rejected=false;
+    try{await action();}catch(Exception ex)when(ex is IOException or InvalidDataException or InvalidOperationException or HttpRequestException or OperationCanceledException){rejected=true;}
+    Require(rejected,name);
+}
+using(var catalogUnknown=System.Text.Json.JsonDocument.Parse("""[{"tag_name":"v99.0.0","prerelease":false,"assets":[]}]"""))
+    Require(WindowsReleaseCatalog.Select(catalogUnknown.RootElement.EnumerateArray(),"michels-lab/michel-s-life-releases",false) is null,"missing stable flags rejected");
+using(var lease=WindowsUpdateTransaction.Acquire())
+    await RejectUpdate(()=>Task.Run(()=>{using var other=WindowsUpdateTransaction.Acquire();}),"concurrent update rejected");
+using(var nextLease=WindowsUpdateTransaction.Acquire())Require(true,"update lease released");
+string atomicRoot=Path.Combine(Path.GetTempPath(),"mlv-atomic-test-"+Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(atomicRoot);
+try
+{
+    byte[] original=System.Text.Encoding.UTF8.GetBytes("original synthetic executable");
+    byte[] replacement=System.Text.Encoding.UTF8.GetBytes("new synthetic executable");
+    string oldHash=UpdateDigest(original),newHash=UpdateDigest(replacement);
+    string target=Path.Combine(atomicRoot,"app.exe"),source=Path.Combine(atomicRoot,"payload.exe");
+    File.WriteAllBytes(target,original);
+    await WindowsUpdateTransaction.StageAsync(new MemoryStream(replacement),source,newHash,128,expectedLength:replacement.Length);
+    Require(File.ReadAllBytes(source).SequenceEqual(replacement),"verified stage readback");
+    await RejectUpdate(()=>WindowsUpdateTransaction.StageAsync(new MemoryStream(original),source,oldHash,128),"existing stage never overwritten");
+    Require(File.ReadAllBytes(source).SequenceEqual(replacement),"existing stage unchanged");
+    string bad=Path.Combine(atomicRoot,"bad.exe");
+    await RejectUpdate(()=>WindowsUpdateTransaction.StageAsync(new MemoryStream(replacement),bad,oldHash,128),"wrong digest rejected");
+    Require(!File.Exists(bad),"wrong digest leaves no stage");
+    await RejectUpdate(()=>WindowsUpdateTransaction.StageAsync(new MemoryStream(replacement),bad,newHash,2),"size bound enforced");
+    Require(!File.Exists(bad),"oversized stage removed");
+    await RejectUpdate(()=>WindowsUpdateTransaction.StageAsync(new MemoryStream(replacement),bad,newHash,128,expectedLength:replacement.Length+1),"truncated transfer rejected");
+    Require(!File.Exists(bad),"truncated stage removed");
+    await RejectUpdate(()=>WindowsUpdateTransaction.ReplacePortableAsync(source,target,Guid.NewGuid().ToString("N"),newHash,oldHash),"changed old executable rejected");
+    Require(File.ReadAllBytes(target).SequenceEqual(original),"stale target retained");
+    string id=Guid.NewGuid().ToString("N");
+    string occupied=Path.Combine(atomicRoot,".mlv-update-"+id+".previous.exe");
+    File.WriteAllText(occupied,"existing copy");
+    await RejectUpdate(()=>WindowsUpdateTransaction.ReplacePortableAsync(source,target,id,oldHash,newHash),"occupied rollback name rejected");
+    Require(File.ReadAllText(occupied)=="existing copy"&&File.ReadAllBytes(target).SequenceEqual(original),"previous and target untouched");
+    id=Guid.NewGuid().ToString("N");
+    string previous=await WindowsUpdateTransaction.ReplacePortableAsync(source,target,id,oldHash,newHash);
+    Require(File.ReadAllBytes(previous).SequenceEqual(original)&&File.ReadAllBytes(target).SequenceEqual(replacement),"atomic replace retains exact previous bytes");
+    await WindowsUpdateTransaction.RollbackPortableAsync(previous,target,id,oldHash,newHash);
+    Require(File.ReadAllBytes(target).SequenceEqual(original)&&File.ReadAllBytes(previous).SequenceEqual(original),"rollback restores prior bytes without consuming backup");
+    Require(File.ReadAllBytes(Path.Combine(atomicRoot,".mlv-update-"+id+".failed.exe")).SequenceEqual(replacement),"rollback preserves failed candidate");
+    await RejectUpdate(()=>WindowsUpdateTransaction.RollbackPortableAsync(previous,target,Guid.NewGuid().ToString("N"),oldHash,newHash),"stale rollback rejected");
+    var candidate=new WindowsReleaseCatalog.Candidate(new Version(99,0,0),
+        "https://github.com/michels-lab/michel-s-life-releases/releases/download/v99.0.0/MichelsLife-Portable-v99.0.0.exe",
+        "https://github.com/michels-lab/michel-s-life-releases/releases/download/v99.0.0/MichelsLife-Portable-v99.0.0.exe.sha256","","");
+    int calls=0;
+    using(var http=new HttpClient(new UpdateFixtureHandler(req=>{
+        calls++;
+        if(calls==1)return UpdateFixtureHandler.Redirect(req,"https://release-assets.githubusercontent.com/signed-checksum");
+        return UpdateFixtureHandler.Ok(req,System.Text.Encoding.UTF8.GetBytes(newHash));
+    })))
+        Require(await WindowsReleaseCatalog.ReadChecksumAsync(candidate,http)==newHash&&calls==2,"approved GitHub asset redirect followed");
+    calls=0;
+    using(var http=new HttpClient(new UpdateFixtureHandler(req=>{
+        calls++;return UpdateFixtureHandler.Redirect(req,"https://example.invalid/asset");
+    })))
+        await RejectUpdate(()=>WindowsReleaseCatalog.ReadChecksumAsync(candidate,http),"foreign checksum redirect rejected");
+    Require(calls==1,"foreign redirect never requested");
+    using(var http=new HttpClient(new UpdateFixtureHandler(req=>UpdateFixtureHandler.Ok(req,replacement))))
+    {
+        string downloaded=Path.Combine(atomicRoot,"downloaded.exe");
+        await WindowsReleaseCatalog.DownloadVerifiedAsync(candidate,downloaded,newHash,http);
+        Require(File.ReadAllBytes(downloaded).SequenceEqual(replacement),"HTTP payload digest and readback verified");
+    }
+    using(var http=new HttpClient(new UpdateFixtureHandler(req=>UpdateFixtureHandler.Ok(req,new byte[2048]))))
+        await RejectUpdate(()=>WindowsReleaseCatalog.ReadChecksumAsync(candidate,http),"oversized checksum rejected");
+    using(var http=new HttpClient(new UpdateFixtureHandler(req=>UpdateFixtureHandler.Ok(req,original))))
+    {
+        await RejectUpdate(()=>WindowsReleaseCatalog.DownloadVerifiedAsync(candidate,bad,newHash,http),"HTTP payload mismatch rejected");
+        Require(!File.Exists(bad),"mismatched download leaves no executable");
+    }
+}
+finally{Directory.Delete(atomicRoot,true);}
+Console.WriteLine("PASS: verified Windows update transaction fixtures");
+
+sealed class UpdateFixtureHandler(Func<HttpRequestMessage,HttpResponseMessage> reply):HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken cancellationToken)=>Task.FromResult(reply(request));
+    internal static HttpResponseMessage Redirect(HttpRequestMessage request,string target)
+    {
+        var response=new HttpResponseMessage(System.Net.HttpStatusCode.Redirect){RequestMessage=request};
+        response.Headers.Location=new Uri(target);return response;
+    }
+    internal static HttpResponseMessage Ok(HttpRequestMessage request,byte[] content)=>
+        new(System.Net.HttpStatusCode.OK){RequestMessage=request,Content=new ByteArrayContent(content)};
+}

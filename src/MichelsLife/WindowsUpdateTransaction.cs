@@ -79,6 +79,7 @@ internal static class WindowsUpdateTransaction
             }
             token.ThrowIfCancellationRequested();
             if(HashFile(destination)!=expectedHash)throw new InvalidDataException("Staged update readback failed.");
+            token.ThrowIfCancellationRequested();
         }
         catch
         {
@@ -110,7 +111,7 @@ internal static class WindowsUpdateTransaction
         await JsonSerializer.SerializeAsync(file,plan);await file.FlushAsync();file.Flush(true);
         return plan;
     }
-    internal static async Task StartHelperAsync(string job,Plan plan)
+    internal static async Task<int> StartHelperAsync(string job,Plan plan)
     {
         string id=Path.GetFileName(job).Replace("transaction-","",StringComparison.Ordinal);
         if(!Same(job,Job(Root,id))||plan.ParentPid!=Environment.ProcessId||
@@ -126,12 +127,23 @@ internal static class WindowsUpdateTransaction
             if(File.Exists(ready))
             {
                 VerifiedBackupFile.RejectRedirect(ready);
-                if(File.ReadAllText(ready)==process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)&&!process.HasExited)return;
+                if(File.ReadAllText(ready)==process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)&&!process.HasExited)return process.Id;
                 throw new InvalidDataException("Portable helper readiness identity mismatch.");
             }
             await Task.Delay(100);
         }
         throw new InvalidOperationException("Portable updater did not confirm readiness; the current app remains open.");
+    }
+    internal static void AuthorizeHelper(string job,int pid)
+    {
+        string id=Path.GetFileName(job).Replace("transaction-","",StringComparison.Ordinal);
+        if(!Same(job,Job(Root,id))||pid<=0)throw new InvalidDataException("Invalid update authorization.");
+        using var process=Process.GetProcessById(pid);
+        string identity=pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        string ready=Path.Combine(job,"ready");VerifiedBackupFile.RejectRedirect(ready);
+        if(process.HasExited||!Same(process.MainModule?.FileName??"",Path.Combine(job,"helper.exe"))||
+            File.ReadAllText(ready)!=identity)throw new InvalidDataException("Updater readiness expired.");
+        Receipt(Path.Combine(job,"commit"),identity);
     }
     private static void Receipt(string path,string value)
     {
@@ -176,9 +188,10 @@ internal static class WindowsUpdateTransaction
         File.Replace(rollback,target,failed,ignoreMetadataErrors:false);
         if(HashFile(target)!=oldHash||HashFile(failed)!=newHash)throw new IOException("Rollback readback failed.");
     }
-    internal static bool RunHelper(string[] args)
+    internal static bool RunHelper(string[] args,out bool reportFailure)
     {
-        string? job=null;Plan? plan=null;bool parentExited=false;
+        reportFailure=false;
+        string? job=null;Plan? plan=null;bool authorizedExit=false;
         try
         {
             if(args.Length!=2||args[0]!=HelperArg||!Id(args[1]))return false;
@@ -200,7 +213,11 @@ internal static class WindowsUpdateTransaction
                 throw new InvalidDataException("Portable parent identity changed.");
             Receipt(Path.Combine(job,"ready"),Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if(!parent.WaitForExit(90000))throw new TimeoutException("Application did not exit; no replacement performed.");
-            parentExited=true;
+            string authorization=Path.Combine(job,"commit");
+            VerifiedBackupFile.RejectRedirect(authorization);
+            if(!File.Exists(authorization)||File.ReadAllText(authorization)!=Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))
+                throw new InvalidOperationException("Update was not committed by the original application.");
+            authorizedExit=true;reportFailure=true;
             // Never replace while a second application instance is active.
             string mutexName=@"Local\MichelsLab.MichelsLife."+System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value+".Instance";
             string previous;
@@ -242,7 +259,7 @@ internal static class WindowsUpdateTransaction
         {
             if(job is not null)try{Receipt(Path.Combine(job,"result"),"update-not-completed");}catch{}
             // Only relaunch the proven original after this exact parent exited.
-            if(parentExited&&plan is not null)try
+            if(authorizedExit&&plan is not null)try
             {
                 if(HashFile(plan.Target)==plan.OldHash)
                     Process.Start(new ProcessStartInfo{FileName=plan.Target,WorkingDirectory=Path.GetDirectoryName(plan.Target)!,UseShellExecute=false})?.Dispose();
