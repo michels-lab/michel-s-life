@@ -106,8 +106,11 @@
     if(key==='atmosphere') {
       try{localStorage.setItem('michelsLife.glassAtmosphere.v3042',color)}catch(_){}
     }else{
+      // A legacy installation may not have the canonical key yet. Seed its
+      // complete current palette before applying the single explicit edit.
+      const canonical=paletteOwner()?.current?.()||{};
       for(const storageKey of PALETTES){
-        try{localStorage.setItem(storageKey,JSON.stringify({...read(storageKey),[key]:color}))}catch(_){}
+        try{localStorage.setItem(storageKey,JSON.stringify({...read(storageKey),...canonical,[key]:color}))}catch(_){}
       }
       if(key==='text')try{localStorage.setItem('michelsLife.textColor.v3042',color)}catch(_){}
       if(key==='muted')try{localStorage.setItem('michelsLife.mutedTextColor.v3042',color)}catch(_){}
