@@ -1422,18 +1422,44 @@ internal static class NativeVisualProbe
                     mini.ProbeClock.Length<5)throw new InvalidOperationException("Floating native focus did not appear");
                 if(!mini.ProbeTextFits)throw new InvalidOperationException("Native mini clock or button text clipped");
                 await Require(core,"!!window.MichelsLifeFocusAudio && window.MichelsLifeFocusAudio.canNavigateAmbient()","Ambient catalog missing");
+                bool es=await Eval(core,"window.MichelsLifeI18n?.language==='es'");
+                if(mini.ProbePrevious.Text!="‹"||mini.ProbeNext.Text!="›"||
+                    mini.ProbePrevious.AccessibleName!=(es?"Pista anterior":"Previous track")||
+                    mini.ProbeNext.AccessibleName!=(es?"Pista siguiente":"Next track")||
+                    !Screen.FromRectangle(mini.ProbeWindow.Bounds).WorkingArea.Contains(mini.ProbeWindow.Bounds))
+                    throw new InvalidOperationException("Mini transport labels or actual work area invalid");
                 var beforeTrack=await core.ExecuteScriptAsync("window.MichelsLifeFocusAudio.sceneId()");
+                // With polling disabled, retain a genuinely stale rendered
+                // snapshot while the authoritative owner selects another track.
+                if(!await Eval(core,"window.MichelsLifeFocusAudio.moveAmbient(1)===true"))
+                    throw new InvalidOperationException("Synthetic owner could not change ambient selection");
+                var changedTrack=await core.ExecuteScriptAsync("window.MichelsLifeFocusAudio.sceneId()");
+                if(changedTrack==beforeTrack)throw new InvalidOperationException("Synthetic music owner did not change selection");
+                mini.ProbeNext.PerformClick();
+                await WaitMini(()=>mini.ProbeIdle,"Stale native click did not settle");
+                await Require(core,$"window.MichelsLifeFocusAudio.sceneId()==={changedTrack}","Stale native next mutated new music selection");
+                mini.ProbePrevious.PerformClick();
+                await Require(core,$"window.MichelsLifeFocusAudio.sceneId()==={beforeTrack}","Native previous music did not restore prior canonical selection");
+                await WaitMini(()=>mini.ProbeIdle,"Native previous command did not settle");
+                checks.Add("native-mini-distinct-transport-and-stale-command-rejected");
                 mini.ProbeNext.PerformClick();
                 await Require(core,$"JSON.stringify(window.MichelsLifeFocusAudio.sceneId())!==JSON.stringify({beforeTrack})","Native next music did not change canonical selection");
-                await WaitMini(()=>mini.ProbeMusicToggle.Enabled,"Native music control unavailable");
+                await WaitMini(()=>mini.ProbeIdle&&mini.ProbeMusicToggle.Enabled,"Native next music did not reconcile");
+                // Track selection may start music by design. Reconcile a
+                // deterministic stopped state through the canonical owner.
+                await core.ExecuteScriptAsync("window.MichelsLifeFocusAudio.stopAmbient()");
+                await WaitMini(()=>mini.ProbeIdle&&mini.ProbeMusicToggle.Enabled&&
+                    (mini.ProbeMusicToggle.Text=="Play music"||mini.ProbeMusicToggle.Text=="Reproducir música"),
+                    "Native music control not reconciled to stopped owner");
                 mini.ProbeMusicToggle.PerformClick();
                 await Require(core,"!!window.MichelsLifeFocusAudio.ambientPlayback() && !window.MichelsLifeFocusAudio.ambientPlayback().paused","Native music play did not reach canonical owner");
-                await WaitMini(()=>mini.ProbeMusicToggle.Text.Contains("Pausar")||mini.ProbeMusicToggle.Text.Contains("Pause"),"Native music control not reconciled");
+                await WaitMini(()=>mini.ProbeIdle&&mini.ProbeMusicToggle.Enabled&&
+                    (mini.ProbeMusicToggle.Text.Contains("Pausar")||mini.ProbeMusicToggle.Text.Contains("Pause")),"Native music control not reconciled");
                 mini.ProbeMusicToggle.PerformClick();
                 // Synthesized sound stops on toggle; recorded track pauses.
                 await Require(core,"!window.MichelsLifeFocusAudio.ambientPlayback() || window.MichelsLifeFocusAudio.ambientPlayback().paused","Native music pause failed");
                 await Require(core,"window.FocusStoryV30162.focusState().status==='running'","Music changed timer state");
-                await WaitMini(()=>mini.ProbeMusicToggle.Enabled,"Native music button unavailable after pause");
+                await WaitMini(()=>mini.ProbeIdle&&mini.ProbeMusicToggle.Enabled,"Native music button unavailable after pause");
                 await Task.Delay(350);
                 // Screen capture of the actual standalone topmost native window,
                 // not a mock-up or WebView screenshot. Synthetic hosted CI only.
