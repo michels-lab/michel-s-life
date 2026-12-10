@@ -535,7 +535,42 @@ try{
  await Reject(()=>preference.SaveAsync("en","fr",false),"invalid preference value rejected");
  string preferencePath=Path.Combine(languageRoot,"language.json");
  File.WriteAllText(preferencePath,"{broken");
- await Reject(()=>preference.SaveAsync("en","es",false),"corrupt native preference retained instead of overwritten");
- Check(File.ReadAllText(preferencePath)=="{broken","corrupt preference bytes remain for review");
+ string previousPreference=Path.Combine(languageRoot,"language.previous.json");
+ byte[] previousBytes=File.ReadAllBytes(previousPreference);
+ await Reject(()=>preference.SaveAsync("en","es",true),"legacy startup cannot overwrite corrupt native preference");
+ Check(File.ReadAllText(preferencePath)=="{broken","corrupt preference bytes remain before explicit choice");
+ Check(await preference.SaveAsync("en","es",false)==new DeviceLanguagePreferenceStore.Preference("en","es"),
+       "explicit language choice recovers malformed active record");
+ Check(File.ReadAllText(Directory.EnumerateFiles(languageRoot,"language.corrupt-*.json").Single())=="{broken"&&
+       File.ReadAllBytes(previousPreference).SequenceEqual(previousBytes),"repair preserves malformed bytes and previous generation");
+ Check(new DeviceLanguagePreferenceStore(languageRoot).Read()==new DeviceLanguagePreferenceStore.Preference("en","es"),"repaired language survives reopen");
+ File.Delete(preferencePath); // isolated fixture
+ Check(await preference.ObserveInstallerAsync("en") is null,"missing active never resurrects older installer epoch");
+ await Reject(()=>preference.SaveAsync("en","en",true),"legacy startup cannot replace missing active with unresolved previous");
+ Check(!File.Exists(preferencePath)&&File.ReadAllBytes(previousPreference).SequenceEqual(previousBytes),"missing active leaves previous intact");
+ Check(await preference.SaveAsync("en","es",false)==new DeviceLanguagePreferenceStore.Preference("en","es")&&
+       File.ReadAllBytes(previousPreference).SequenceEqual(previousBytes),"explicit choice reestablishes missing active");
+ // Alias points at a distinct directory, not at an ancestor of itself.
+ string aliasTarget=Path.GetDirectoryName(audioRoot)!;
+ string externalAlias=Path.Combine(Path.GetTempPath(),"mlv-recovery-alias-"+Guid.NewGuid().ToString("N"));
+ if(OperatingSystem.IsWindows())
+ {
+  var start=new System.Diagnostics.ProcessStartInfo("cmd.exe",$"/d /c mklink /J \"{externalAlias}\" \"{aliasTarget}\""){UseShellExecute=false,CreateNoWindow=true};
+  using var process=System.Diagnostics.Process.Start(start)??throw new Exception("Cannot create junction fixture");
+  await process.WaitForExitAsync();
+  Check(process.ExitCode==0&&File.GetAttributes(externalAlias).HasFlag(FileAttributes.ReparsePoint),"real directory junction fixture");
+ }
+ else Directory.CreateSymbolicLink(externalAlias,aliasTarget);
+ try
+ {
+  string redirectedAudio=Path.Combine(externalAlias,Path.GetFileName(audioRoot),"redirected.wav");
+  await Reject(()=>audio.ExportFocusCopyAsync(track,originalTrack.Sha256,redirectedAudio),"Focus export rejects ancestor redirect into recovery store");
+  await Reject(()=>audio.ExportAlarmCopyAsync(oldCopy.Generation,oldCopy.Meta.Sha256,redirectedAudio),"alarm sound export rejects ancestor redirect");
+  Check(!File.Exists(Path.Combine(audioRoot,"redirected.wav")),"redirected export created no file");
+  await Reject(()=>Task.Run(()=>new DeviceAudioRecoveryStore(Path.Combine(externalAlias,Path.GetFileName(audioRoot))).InspectFocus()),"audio store rejects redirected ancestor");
+  await Reject(()=>Task.Run(()=>new DeviceLanguagePreferenceStore(Path.Combine(externalAlias,"device-language")).Read()),"language store rejects redirected ancestor");
+  await Reject(()=>Task.Run(()=>new DeviceAlarmRecoveryStore(Path.Combine(externalAlias,"redirected-alarms")).Exists()),"alarm store rejects redirected ancestor even for missing leaf");
+ }
+ finally{Directory.Delete(externalAlias);}
  Console.WriteLine($"Recovery store: {count} assertions passed");
 }finally{Directory.Delete(root,true);}

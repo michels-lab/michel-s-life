@@ -19,11 +19,7 @@ internal sealed class DeviceAudioRecoveryStore
     private static bool Generation(string value)=>Regex.IsMatch(value,@"\A[a-f0-9]{32}\z");
     private static readonly JsonSerializerOptions Wire=new(){PropertyNamingPolicy=JsonNamingPolicy.CamelCase};
     internal DeviceAudioRecoveryStore(string root)=>_root=Path.GetFullPath(root);
-    private static void RejectLink(string path)
-    {
-        if((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Audio recovery path redirected");
-    }
+    private static void RejectLink(string path)=>VerifiedBackupFile.RejectRedirect(path);
     private string Child(string name){RejectLink(_root);string path=Path.Combine(_root,name);RejectLink(path);return path;}
     private static bool Focus(string id)=>Regex.IsMatch(id,@"\Amy_[a-f0-9]{32}\z");
     internal static void Validate(string id,string name,long size,string type)
@@ -176,7 +172,7 @@ internal sealed class DeviceAudioRecoveryStore
             throw new InvalidDataException("Audio export must create a new file outside the recovery store");
         string parent=Path.GetDirectoryName(path)??throw new InvalidDataException("Invalid export path");
         if(!Directory.Exists(parent))throw new InvalidDataException("Export folder unavailable");
-        RejectLink(parent);
+        RejectLink(path);
         string partial=Path.Combine(parent,".mlv-audio-export-"+Guid.NewGuid().ToString("N")+".part");
         bool created=false;
         try
@@ -191,9 +187,11 @@ internal sealed class DeviceAudioRecoveryStore
             await using(var verify=File.OpenRead(partial))
                 if(verify.Length!=reader.Info.Size||Digest(await SHA256.HashDataAsync(verify))!=reader.Info.Sha256)
                     throw new IOException("Audio export verification failed");
+            RejectLink(partial);
+            RejectLink(path);
             File.Move(partial,path,overwrite:false);
         }
-        finally{if(created)try{File.Delete(partial);}catch{}}
+        finally{if(created)try{RejectLink(partial);File.Delete(partial);}catch{}}
     }
     private async Task<string?> FindVerifiedAlarmAsync(Item item)
     {

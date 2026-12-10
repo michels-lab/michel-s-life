@@ -11,11 +11,7 @@ internal sealed class DeviceLanguagePreferenceStore
     internal record Preference(string InstallBase,string? Choice);
     internal DeviceLanguagePreferenceStore(string root)=>_root=Path.GetFullPath(root);
     internal static bool Valid(string? value)=>value is "en" or "es";
-    private static void RejectLink(string path)
-    {
-        if((File.Exists(path)||Directory.Exists(path))&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
-            throw new InvalidDataException("Language preference path redirected");
-    }
+    private static void RejectLink(string path)=>VerifiedBackupFile.RejectRedirect(path);
     private string PathFor(string name){RejectLink(_root);string path=Path.Combine(_root,name);RejectLink(path);return path;}
     private static string Pack(Preference value)
     {
@@ -60,12 +56,44 @@ internal sealed class DeviceLanguagePreferenceStore
         // base. Do not resurrect the old override if the base changes back.
         return await WriteAsync(new Preference(installBase,null),prior);
     }
+    private async Task<Preference> RepairExplicitAsync(Preference next)
+    {
+        string active=PathFor("language.json");
+        if(!File.Exists(active)||new FileInfo(active).Length>64*1024)
+            throw new InvalidDataException("Language preference repair unavailable");
+        byte[] before=await File.ReadAllBytesAsync(active);
+        string archive=PathFor("language.corrupt-"+Guid.NewGuid().ToString("N")+".json");
+        string stage=PathFor(".language-repair-"+Guid.NewGuid().ToString("N")+".part");
+        await VerifiedBackupFile.WriteAsync(stage,Pack(next),overwrite:false);
+        byte[] current=await File.ReadAllBytesAsync(active);
+        if(!before.AsSpan().SequenceEqual(current))
+            throw new IOException("Language preference changed before repair");
+        VerifiedBackupFile.RejectRedirect(stage);
+        VerifiedBackupFile.RejectRedirect(active);
+        VerifiedBackupFile.RejectRedirect(archive);
+        // Atomic publication archives the original malformed bytes, not a
+        // reserialization. The independent previous generation stays intact.
+        File.Replace(stage,active,archive,ignoreMetadataErrors:false);
+        byte[] preserved=await File.ReadAllBytesAsync(archive);
+        if(!before.AsSpan().SequenceEqual(preserved)||Read()!=next)
+            throw new IOException("Language preference repair readback failed");
+        return next;
+    }
     internal async Task<Preference> SaveAsync(string installBase,string choice,bool legacy)
     {
         if(!Valid(installBase)||!Valid(choice))throw new InvalidDataException("Invalid language choice");
-        var prior=Read();
+        Preference? prior;
+        try{prior=Read();}
+        catch(Exception ex) when(!legacy&&(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException))
+        {
+            // Only an explicit new choice may repair malformed active state.
+            // Never guess from an older installer epoch or discard its bytes.
+            return await RepairExplicitAsync(new Preference(installBase,choice));
+        }
         if(prior is not null&&prior.InstallBase!=installBase)throw new InvalidDataException("Installer language changed");
         if(legacy&&prior?.Choice is not null)return prior;
+        if(legacy&&prior is null&&File.Exists(PathFor("language.previous.json")))
+            throw new InvalidDataException("Missing active language; explicit choice required");
         return await WriteAsync(new Preference(installBase,choice),prior);
     }
 }
