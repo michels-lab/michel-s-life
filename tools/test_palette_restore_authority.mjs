@@ -13,7 +13,7 @@ function exercise(source,assert){
  const data=new Map([[key,JSON.stringify({gold:'#ffd166',accent:'#75e4ff'})],[legacy,JSON.stringify({gold:'#ab76ff'})]]);
  const storage={getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,String(v))};
  const win={addEventListener(){},MutationObserver:class{constructor(fn){observers.push(fn)}observe(){}},
- ColorThemeV30184:{current:()=>JSON.parse(storage.getItem(key)),apply(){for(const el of [doc.documentElement,doc.body])for(const k of ['gold','accent'])for(const alias of ['--'+k,'--ui-'+k]){const v=this.current()[k];if(el.style.getPropertyValue(alias)!==v||el.style.getPropertyPriority(alias)!=='important')el.style.setProperty(alias,v,'important')}}}};
+ ColorThemeV30184:{current:()=>JSON.parse(storage.getItem(key)||storage.getItem('michelsLife.theme.v343')),apply(){for(const el of [doc.documentElement,doc.body])for(const k of ['gold','accent'])for(const alias of ['--'+k,'--ui-'+k]){const v=this.current()[k];if(el.style.getPropertyValue(alias)!==v||el.style.getPropertyPriority(alias)!=='important')el.style.setProperty(alias,v,'important')}}}};
  new Function('window','document','localStorage','setTimeout','clearTimeout',source)(win,doc,storage,(fn)=>{timers.set(++id,fn);return id},n=>timers.delete(n));
  assert(doc.body.style.getPropertyValue('--ui-gold')==='#ffd166','stale preview overwrote canonical gold on startup');
  assert(input.value==='#ffd166','stale preview overwrote reconstructed color input');
@@ -32,6 +32,10 @@ function exercise(source,assert){
  assert(!win.MLColorFloatingPreview.applyColor('gold','invalid'),'invalid color accepted');
  win.MLColorFloatingPreview.restore();
  assert(doc.body.style.getPropertyValue('--ui-gold')==='#8466cc','restore reverted explicit edit');
+ data.delete(key);storage.setItem('michelsLife.theme.v343',JSON.stringify({gold:'#cfa041',accent:'#123456'}));
+ assert(win.MLColorFloatingPreview.applyColor('gold','#c29f30'),'legacy profile edit rejected');
+ assert(JSON.parse(storage.getItem(key)).accent==='#123456','legacy profile edit lost untouched accent');
+ assert(doc.body.style.getPropertyValue('--ui-gold')==='#c29f30','legacy profile canonical edit was not applied');
 }
 exercise(fs.readFileSync(new URL('../src/MichelsLife/frontend/settings-color-floating-preview.js',import.meta.url),'utf8'),assert);
 console.log('PASS: preview authority, explicit edits, stale cache, bounded restore');
