@@ -9,7 +9,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private readonly WebView2 _web;
     private readonly WindowsRecoveryStore _store;
     private readonly DeviceAlarmRecoveryStore? _alarms;
-    private bool _alarmBootChecked;
+    private bool _alarmBootChecked,_vaultBootChecked;
+    private string? _vaultWarningCode;
+    internal string LastVaultCaptureOutcome {get;private set;}="not-run";
     private string? _alarmWarningCode;
     private readonly Action<string> _warning;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
@@ -145,6 +147,39 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             backupJson:JSON.stringify({app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local})};
         }catch(_){return null}})()
         """;
+    // Project identity-bound v2 vaults; never activate them or copy metadata.
+    internal const string VaultReadScript="""
+        (()=>{try{
+          if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return null;
+          const policy=window.MLVCloudSharedStorageV30216,auth=window.SupabaseSyncV30216;
+          if(typeof policy?.allowed!=='function'||typeof auth?.session!=='function')return null;
+          const owner=localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'';
+          const session=auth.session(),account=String(session?.user?.id||'');
+          if(owner!==account||(session&&!account))return null;
+          const prefix='michelsLife.supabase.localAccount.v30218.',guest='michelsLife.supabase.localGuest.v30218',boardKey='vida_rpg_personal_progress_v2';
+          const entries=[];let rejected=0,seen=0,budget=0;
+          for(let i=0;i<localStorage.length;i++){
+            const key=localStorage.key(i);
+            if(typeof key!=='string'||(key!==guest&&!key.startsWith(prefix)))continue;
+            if(++seen>64){rejected++;break;}
+            try{
+              const expected=key===guest?'':key.slice(prefix.length);
+              if(key!==guest&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(expected))throw Error('identity');
+              const raw=localStorage.getItem(key);
+              if(typeof raw!=='string'||raw.length>8*1024*1024)throw Error('size');
+              const v=JSON.parse(raw),snap=v?.snapshot,board=snap?.state,local=snap?.localStorage;
+              if(v?.version!==2||v.ownerId!==expected||snap?.cloudPayloadVersion!==2||
+                !board||typeof board!=='object'||Array.isArray(board)||!Array.isArray(board.missions)||
+                !local||typeof local!=='object'||Array.isArray(local)||local[boardKey]!==JSON.stringify(board)||
+                Object.entries(local).some(([k,value])=>typeof value!=='string'||!policy.allowed(k)))throw Error('vault');
+              const backupJson=JSON.stringify({app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local});
+              if(budget+backupJson.length>8*1024*1024)throw Error('budget');
+              budget+=backupJson.length;entries.push({vaultKey:key,ownerId:expected,backupJson});
+            }catch(_){rejected++;}
+          }
+          return {entries,rejected};
+        }catch(_){return null}})()
+        """;
     internal const string AlarmReadScript="""
         (()=>{if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return null;
           const api=window.MichelsLifeAlarms;if(typeof api?.recoverySnapshot!=='function'||api.recoveryReady?.()!==true)return null;
@@ -219,7 +254,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _hintPending=false;_hintTimer.Stop();
         _documentEpoch++;
         _bootChecked=false;
-        _alarmBootChecked=false;
+        _alarmBootChecked=false;_vaultBootChecked=false;LastVaultCaptureOutcome="not-run";
         _scope=null;
         _timer.Interval=2000;
     }
@@ -242,12 +277,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _timer.Stop();_hintTimer.Stop();_hintPending=false;
         await CaptureAsync();
         while(_busy&&!_disposed)await Task.Delay(50);
+        _vaultBootChecked=false; // reverify on explicit close
         if(!_disposed)await CaptureAsync();
     }
     internal async Task<bool> FlushForExitAsync()
     {
         await FlushAsync();
-        return !_disposed&&RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome);
+        return !_disposed&&RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome)&&LastVaultCaptureOutcome=="verified";
     }
     internal void ResumeAfterExitCanceled()
     {
@@ -255,6 +291,25 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _timer.Start();
         _hintPending=true;
         if(!_hintTimer.Enabled)_hintTimer.Start();
+    }
+    private async Task CaptureVaultsAsync(long epoch)
+    {
+        if(_vaultBootChecked)return;
+        string outcome="failed";
+        try
+        {
+            string raw=await _web.CoreWebView2.ExecuteScriptAsync(VaultReadScript);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
+            bool verified=await _store.ArchiveInactiveVaultsAsync(raw);
+            outcome=verified?"verified":"review-needed";
+        }
+        catch{ /* Fixed diagnostic only, no vault identity or content. */ }
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
+        LastVaultCaptureOutcome=outcome;
+        _vaultBootChecked=outcome=="verified";
+        string? warning=outcome=="verified"?null:"vault-"+outcome;
+        if(warning is not null&&warning!=_vaultWarningCode)_warning(warning);
+        _vaultWarningCode=warning;
     }
     private async Task CaptureCoreAsync()
     {
@@ -293,6 +348,18 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(r.ValueKind!=JsonValueKind.Object){LastCaptureOutcome="no-eligible-snapshot";return;}
             string scope=r.GetProperty("scope").GetString()??"";
             _=WindowsRecoveryStore.Scope(scope);_scope=scope;
+            if(!_vaultBootChecked)
+            {
+                await CaptureVaultsAsync(epoch);
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
+                string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+                if(liveRaw.Length>WindowsRecoveryStore.MaxBytes*2){LastCaptureOutcome="navigation-or-size";return;}
+                using var afterVaults=JsonDocument.Parse(liveRaw);
+                var live=afterVaults.RootElement;
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||live.ValueKind!=JsonValueKind.Object||
+                   live.GetProperty("scope").GetString()!=scope||live.GetProperty("backupJson").GetString()!=r.GetProperty("backupJson").GetString())
+                {LastCaptureOutcome="changed-before-write";return;}
+            }
             if(!_bootChecked)
             {
                 if(r.GetProperty("missing").GetBoolean()&&_store.Any())
@@ -461,7 +528,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 using var preview=JsonDocument.Parse(external);
                 int count=preview.RootElement.GetArrayLength();
                 if(epoch!=_documentEpoch||_navigationId.HasValue||!Local()||
-                    MessageBox.Show(owner,$"{count} alarmas en el archivo verificado. Se conservarán las actuales; solo se agregarán las faltantes y estarán desactivadas. / {count} alarms in the verified file. Existing alarms stay unchanged; only missing alarms are added disabled.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+                    MessageBox.Show(owner,$"{count} alarmas en el archivo verificado. Se conservarán las actuales; solo se agregarán las faltantes y estarán desactivadas. / {count} alarms in the verified file. Existing alarms stay unchanged; only missing alarms are added disabled.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
                 if(!await MergeAlarmSnapshotAsync(external,epoch))throw new InvalidOperationException("Alarm import not confirmed");
             }
             else if(action==DialogResult.OK&&list.SelectedIndex>=0)

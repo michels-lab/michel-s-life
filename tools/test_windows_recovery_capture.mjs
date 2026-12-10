@@ -168,3 +168,44 @@ test('earned coin history and equipped inventory alone are meaningful, defaults 
  for(const equipped of [{},{head:null,petHat:'',petFace:'   '},{head:false}])
   assert.equal(fixture({board:{missions:[],xp:0,totalCoinsEarned:0,equipped}}).read().meaningful,false);
 });
+
+const vaultPrefix='michelsLife.supabase.localAccount.v30218.',guestVault='michelsLife.supabase.localGuest.v30218';
+function vault(owner,id='old-account'){
+ const board={missions:[{id}],xp:42},local={[boardKey]:JSON.stringify(board),'michelsLife.journal.v30184':'{"note":{"body":"synthetic"}}'};
+ return JSON.stringify({version:2,ownerId:owner,snapshot:{cloudPayloadVersion:2,state:board,localStorage:local},meta:{private:'NEVER_COPY_META'}});
+}
+function vaultFixture(records,auth=null,owner=''){
+ const f=fixture({owner,session:auth});
+ for(const [k,v]of records)f.data.set(k,v);
+ Object.defineProperty(f.ctx.localStorage,'length',{get:()=>f.data.size});
+ f.ctx.localStorage.key=i=>[...f.data.keys()][i];
+ f.ctx.MLVCloudSharedStorageV30216.allowed=k=>[boardKey,'michelsLife.journal.v30184'].includes(k);
+ return {f,read:()=>vm.runInContext(script('VaultReadScript'),f.ctx)};
+}
+test('inactive A, B and guest v2 vaults project separate portable boards without metadata or live state',()=>{
+ const x=vaultFixture([[vaultPrefix+a,vault(a,'A-only')],[vaultPrefix+b,vault(b,'B-only')],[guestVault,vault('','guest-only')]]);
+ const before=[...x.f.data],result=x.read();
+ assert.equal(result.rejected,0);assert.equal(result.entries.length,3);
+ assert.deepEqual(Array.from(result.entries,e=>e.ownerId),[a,b,'']);
+ assert.deepEqual(Array.from(result.entries,e=>JSON.parse(e.backupJson).state.missions[0].id),['A-only','B-only','guest-only']);
+ assert.doesNotMatch(JSON.stringify(result),/NEVER_COPY_META|SECRET_SENTINEL|private.session/);
+ assert.deepEqual([...x.f.data],before,'read-only projection must not remove or rewrite vaults');
+});
+test('wrong scope, legacy, malformed, conflicting board and nonshareable fields are excluded without blocking valid neighbor',()=>{
+ const mismatched=vault(b),legacy=JSON.stringify({snapshot:{state:{missions:[]}}});
+ const corrupt=JSON.parse(vault(a));corrupt.snapshot.localStorage[boardKey]='{"missions":[]}';
+ const foreign=JSON.parse(vault(a));foreign.snapshot.localStorage['private.session']='secret';
+ for(const invalid of [mismatched,legacy,'{broken',JSON.stringify(corrupt),JSON.stringify(foreign)]){
+  const x=vaultFixture([[vaultPrefix+a,invalid],[vaultPrefix+b,vault(b)]]);
+  const result=x.read();assert.equal(result.rejected,1);assert.equal(result.entries.length,1);assert.equal(result.entries[0].ownerId,b);
+  assert.equal(x.f.data.get(vaultPrefix+a),invalid);
+ }
+});
+test('vault projection cannot run from foreign documents or mismatched current session',()=>{
+ const x=vaultFixture([[vaultPrefix+a,vault(a)]],{user:{id:b}},a);assert.equal(x.read(),null);
+ const y=vaultFixture([[vaultPrefix+a,vault(a)]]);y.f.ctx.location.origin='https://example.invalid';assert.equal(y.read(),null);
+});
+test('oversized or noncanonical vault identity is rejected without reading arbitrary keys',()=>{
+ const x=vaultFixture([[vaultPrefix+'../outside',vault(a)],[vaultPrefix+a,'x'.repeat(8*1024*1024+1)],[vaultPrefix+b,vault(b)]]);
+ const result=x.read();assert.equal(result.rejected,2);assert.equal(result.entries.length,1);assert.equal(result.entries[0].ownerId,b);
+});

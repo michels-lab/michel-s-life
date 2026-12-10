@@ -89,6 +89,28 @@ try{
        (await outgoing.ReadAsync(archiveOnly,true)).Json==Snapshot(21)&&
        (await outgoing.ReadCopyAsync(archiveOnly,archiveOnlyCopy)).Json==Snapshot(21),"archive-only explicit resume seeds verified pair and retains original");
  await Reject(async()=>{_=await outgoing.ReadCopyAsync(b,outgoingA);},"outgoing account archive cannot be opened in another scope");
+ var vaultStore=new WindowsRecoveryStore(Path.Combine(root,"inactive-vaults"));
+ string VaultWire(params object[] entries)=>JsonSerializer.Serialize(new {entries,rejected=0});
+ object VaultEntry(string key,string id,string payload)=>new {vaultKey=key,ownerId=id,backupJson=payload};
+ const string vaultPrefix="michelsLife.supabase.localAccount.v30218.";
+ string wire=VaultWire(VaultEntry(vaultPrefix+a,a,Snapshot(61)),VaultEntry(vaultPrefix+b,b,Snapshot(62)),VaultEntry("michelsLife.supabase.localGuest.v30218","",Snapshot(63)));
+ Check(await vaultStore.ArchiveInactiveVaultsAsync(wire),"inactive vault projection archives three identity-scoped copies");
+ Check(await vaultStore.ArchiveInactiveVaultsAsync(wire)&&(await vaultStore.ListVerifiedCopiesAsync(a)).Count==1,"inactive vault migration is idempotent");
+ var vaultA=(await vaultStore.ListVerifiedCopiesAsync(a)).Single();
+ Check((await vaultStore.ReadCopyAsync(a,vaultA)).Json==Snapshot(61)&&!vaultStore.Exists(a),"vault copy is independent of active generation");
+ await Reject(async()=>{_=await vaultStore.ReadCopyAsync(b,vaultA);},"inactive vault cannot open under another owner");
+ string badVaultId="cccccccc-cccc-cccc-cccc-cccccccccccc";
+ Check(!await vaultStore.ArchiveInactiveVaultsAsync(VaultWire(VaultEntry(vaultPrefix+badVaultId,a,Snapshot(99)),VaultEntry(vaultPrefix+b,b,Snapshot(64))))&&vaultStore.ListCopies(b).Count==2&&vaultStore.ListCopies(badVaultId).Count==0,"mismatched vault rejected; valid neighbor preserved");
+ Check(!await vaultStore.ArchiveInactiveVaultsAsync(VaultWire(VaultEntry(vaultPrefix+badVaultId,badVaultId,Snapshot(-1))))&&vaultStore.ListCopies(badVaultId).Count==0,"invalid vault payload never archived");
+ Check(!await vaultStore.SaveAsync(a,Snapshot(0))&&vaultStore.ReviewPending(a),"inactive vault cannot authorize blank active replacement");
+ string interruptedOutgoingOwner="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+ string oldStage=Path.Combine(outgoing.Folder(interruptedOutgoingOwner),".outgoing-20261210000000-"+Guid.NewGuid().ToString("N"));
+ Directory.CreateDirectory(oldStage);
+ string oldStageFile=Path.Combine(oldStage,"latest.checkpoint");
+ File.WriteAllText(oldStageFile,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(interruptedOutgoingOwner),Snapshot(65)));
+ var recoveredStage=(await outgoing.ListVerifiedCopiesAsync(interruptedOutgoingOwner)).Single();
+ Check((await outgoing.ReadCopyAsync(interruptedOutgoingOwner,recoveredStage)).Json==Snapshot(65),"verified legacy outgoing directory discovered after interrupted publication");
+ Check(!await outgoing.SaveAsync(interruptedOutgoingOwner,Snapshot(0))&&outgoing.ReviewPending(interruptedOutgoingOwner)&&File.Exists(oldStageFile),"interrupted outgoing copy protects sole lineage");
  string preferencesOwner="55555555-5555-5555-5555-555555555555";
  string Prefs(string color,string lineage="2026-01-01T00:00:00Z",int records=0,string project="preserve")
  {
@@ -212,7 +234,11 @@ try{
  string cLatest=Path.Combine(store.Folder(c),"latest.checkpoint"),cPrevious=Path.Combine(store.Folder(c),"previous.checkpoint");
  File.Delete(cLatest);
  string survivor=File.ReadAllText(cPrevious);
- Check(await store.SaveAsync(c,Snapshot(12))&&File.ReadAllText(cPrevious)==survivor,"valid sole previous generation survives new latest");
+ Check(await store.SaveAsync(c,Snapshot(10))&&File.ReadAllText(cPrevious)==survivor,"identical sole previous safely heals latest");
+ File.Delete(cLatest);
+ Check(!await store.SaveAsync(c,Snapshot(12))&&store.ReviewPending(c)&&!File.Exists(cLatest)&&File.ReadAllText(cPrevious)==survivor,"divergent board cannot establish a new lineage over sole survivor");
+ Check(!await store.SaveAsync(c,Snapshot(13))&&File.ReadAllText(cPrevious)==survivor,"second ordinary save cannot rotate away sole survivor");
+ await store.PreserveAndResumeAsync(c,Snapshot(12));
  File.Delete(cLatest);File.WriteAllText(cPrevious,"corrupt sole survivor");
  await Reject(()=>store.SaveAsync(c,Snapshot(13)),"corrupt sole previous blocks automatic replacement");
  Check(!File.Exists(cLatest)&&File.ReadAllText(cPrevious)=="corrupt sole survivor","no new latest or overwrite on corrupt survivor");
@@ -277,6 +303,14 @@ try{
  Check(await device.ReadAsync(true)==Alarm("one")&&File.GetLastWriteTimeUtc(alarmLatest)==firstAlarmSaved,"unchanged alarms heal second copy without rotating latest");
  await device.CaptureAsync(Alarm("two"),false);
  Check(await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"device alarm generations verified");
+ string soleAlarmRoot=Path.Combine(root,"sole-device-alarm"),soleAlarmLatest=Path.Combine(soleAlarmRoot,"latest.json"),soleAlarmPrevious=Path.Combine(soleAlarmRoot,"previous.json");
+ var soleAlarm=new DeviceAlarmRecoveryStore(soleAlarmRoot);
+ await soleAlarm.CaptureAsync(Alarm("old"),false);File.Delete(soleAlarmLatest);
+ await soleAlarm.CaptureAsync(Alarm("old"),false);
+ Check(await soleAlarm.ReadAsync()==Alarm("old")&&!soleAlarm.ReviewPending,"identical sole alarm generation heals latest");
+ File.Delete(soleAlarmLatest);string soleAlarmBytes=File.ReadAllText(soleAlarmPrevious);
+ await soleAlarm.CaptureAsync(Alarm("different"),false);await soleAlarm.CaptureAsync(Alarm("another"),false);
+ Check(soleAlarm.ReviewPending&&!File.Exists(soleAlarmLatest)&&File.ReadAllText(soleAlarmPrevious)==soleAlarmBytes,"divergent alarm schedule cannot rotate sole survivor");
  string alarmStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(alarmRoot,"latest.json"),DeviceAlarmRecoveryStore.Pack(Alarm("three")));
  var interruptedAlarm=device.ListCopies().Single(x=>x.Generation==Path.GetFileName(alarmStage));
  Check(await device.ReadCopyAsync(interruptedAlarm)==Alarm("three")&&await device.ReadAsync()==Alarm("two"),"interrupted alarm copy independently recoverable without activation");

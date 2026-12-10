@@ -13923,6 +13923,7 @@ body.v255-render-lock #tab-missions{
     };
   }
   function applyTheme(pal){
+    if(window.ColorThemeV30184?.apply){window.ColorThemeV30184.apply();return;}
     if(!pal) return;
     const map={
       bg:'--bg', panel:'--panel', card:'--card',
@@ -13936,6 +13937,7 @@ body.v255-render-lock #tab-missions{
     settings().v264Palette={...pal};
   }
   function saveThemeFromInputs(){
+    if(window.ColorThemeV30184?.current)return; // canonical input handlers persist explicit edits
     const ids={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold'};
     const old=themeFromState()||{};
     const pal={...old};
@@ -15403,6 +15405,12 @@ body.ml-theme-ui .v309-search-muted{
   }
 
   function applyVisual(t,saveIt){
+    const owner=window.ColorThemeV30184;
+    if(owner?.current&&owner?.apply){
+      // This legacy renderer also owns search/sky plumbing; retain it, but
+      // never repaint an older palette after the canonical owner is installed.
+      owner.apply();syncInputs(theme(owner.current()));ensureSky();return;
+    }
     // The legacy v3090 controller is kept for Desktop compatibility. On
     // Android, v3130 owns the palette. Never reapply v3090's historical pink
     // defaults on a generic render or onboarding Continue event: the legacy
@@ -15440,6 +15448,7 @@ body.ml-theme-ui .v309-search-muted{
 
   document.addEventListener('input',ev=>{
     if(COLOR_INPUTS.includes(ev.target?.id)){
+      if(window.ColorThemeV30184?.current)return;
       applyVisual(themeFromInputs(),false);
       return;
     }
@@ -15451,6 +15460,7 @@ body.ml-theme-ui .v309-search-muted{
 
   document.addEventListener('change',ev=>{
     if(COLOR_INPUTS.includes(ev.target?.id)){
+      if(window.ColorThemeV30184?.current)return;
       applyVisual(themeFromInputs(),true);
       return;
     }
@@ -16082,13 +16092,15 @@ body.ml-theme-ui [data-tab-panel="contracts"] .v216-contract-card{
   }
 
   function apply(t,key,saveIt){
-    t=theme(t||currentTheme());
+    const owner=window.ColorThemeV30184;
+    const passive=!!(owner?.current&&owner?.apply);
+    t=theme(passive?owner.current():(t||currentTheme()));
     document.body?.classList.add('ml-theme-ui');
-    setVars(t);
+    if(passive)owner.apply();else setVars(t);
     ensurePresetButtons();
     syncInputs(t);
     syncActive(t);
-    if(saveIt) persist(t,key);
+    if(saveIt&&!passive) persist(t,key);
     if(typeof window.ensureSky==='function'){
       try{window.ensureSky();}catch(e){}
     }
@@ -18286,7 +18298,9 @@ body.ml-theme-ui .v3042-help{
   function readTheme(){ try{return JSON.parse(localStorage.getItem(THEME_KEY)||'null')||{};}catch(e){return {};} }
 
   function getColor(kind){
-    const s=settings(), t=readTheme();
+    const s=settings(), t=readTheme(), owner=window.ColorThemeV30184;
+    const canonical=owner?.current?.()[kind==='atm'?'atmosphere':kind];
+    if(/^#[0-9a-f]{6}$/i.test(canonical||''))return canonical;
     if(kind==='atm'){
       const input=document.getElementById('v133Atmosphere');
       return valid((input&&input.value)||s.glassAtmosphere||s.v3042GlassAtmosphere||t.glassAtmosphere||localStorage.getItem(ATM_KEY)||DEF_ATM, DEF_ATM);
@@ -18300,18 +18314,20 @@ body.ml-theme-ui .v3042-help{
   }
 
   function setVars(){
-    const atm=getColor('atm'), text=getColor('text'), muted=getColor('muted');
+    const atm=getColor('atm'), text=getColor('text'), muted=getColor('muted'), owner=window.ColorThemeV30184;
     const r=rgb(atm,DEF_ATM);
     [document.documentElement,document.body].filter(Boolean).forEach(el=>{
-      el.style.setProperty('--glass-atmosphere',atm);
-      el.style.setProperty('--glass-atmosphere-rgb',r);
-      el.style.setProperty('--ui-atmosphere',atm);
-      el.style.setProperty('--ui-atmosphere-rgb',r);
-      el.style.setProperty('--ui-text',text);
-      el.style.setProperty('--ui-muted',muted);
-      el.style.setProperty('--text',text);
-      el.style.setProperty('--muted',muted);
-      el.style.setProperty('--soft',muted);
+      if(!owner?.apply){
+        el.style.setProperty('--glass-atmosphere',atm);
+        el.style.setProperty('--glass-atmosphere-rgb',r);
+        el.style.setProperty('--ui-atmosphere',atm);
+        el.style.setProperty('--ui-atmosphere-rgb',r);
+        el.style.setProperty('--ui-text',text);
+        el.style.setProperty('--ui-muted',muted);
+        el.style.setProperty('--text',text);
+        el.style.setProperty('--muted',muted);
+        el.style.setProperty('--soft',muted);
+      }
       el.style.setProperty('--v3027-panel-bg','var(--v3042-glass-panel-bg)');
       el.style.setProperty('--v3029-panel-bg','var(--v3042-glass-panel-bg)');
       el.style.setProperty('--v3030-panel-bg','var(--v3042-glass-panel-bg)');
@@ -18319,6 +18335,9 @@ body.ml-theme-ui .v3042-help{
       el.style.setProperty('--v3032-panel-bg','var(--v3042-glass-panel-bg)');
     });
 
+    // After startup, passive rendering is read-only. Explicit edits are
+    // routed to the palette/preview owner, including the old input aliases.
+    if(owner?.apply)return;
     const s=settings();
     s.glassAtmosphere=atm;
     s.v3042GlassAtmosphere=atm;
@@ -18360,6 +18379,10 @@ body.ml-theme-ui .v3042-help{
     addRow(base,'v133TextColor','Main text',getColor('text'),'Controls main text color.');
     addRow(base,'v133MutedTextColor','Secondary text',getColor('muted'),'Controls helper/small text color.');
 
+    // The canonical owner and preview hydrate existing controls. This
+    // compatibility renderer may create missing rows but must never replace
+    // an uncommitted input value (including a nonfocused color event).
+    if(window.ColorThemeV30184?.current)return;
     ['v133Atmosphere','v133TextColor','v133MutedTextColor'].forEach(id=>{
       const el=document.getElementById(id);
       if(!el || document.activeElement===el) return;
@@ -18376,6 +18399,7 @@ body.ml-theme-ui .v3042-help{
   }
 
   document.addEventListener('input',ev=>{
+    if(window.ColorThemeV30184?.current)return;
     if(ev.target && ['v133Atmosphere','v133TextColor','v133MutedTextColor'].includes(ev.target.id)) apply();
   },true);
   document.addEventListener('change',ev=>{
@@ -18618,6 +18642,7 @@ body.ml-theme-ui .card:has(#v133Bg) .v133-switch button[data-action="v133-preset
     });
   }
   function saveTheme(key){
+    if(window.ColorThemeV30184?.current)return;
     const t=themeWithPreservedExtras(key);
     applyVars(t,key);
     updateInputs(t);
@@ -19663,6 +19688,7 @@ body.ml-theme-ui .v3048-help{
     return String(t.key||t.name||localStorage.getItem(PRESET_KEY)||'').toLowerCase();
   }
   function applySmartPreset(key){
+    if(window.ColorThemeV30184?.current)return;
     key=String(key||'').toLowerCase();
     const t=SMART[key];
     if(!t) return;
@@ -19678,6 +19704,9 @@ body.ml-theme-ui .v3048-help{
     });
   }
   function applyCurrent(){
+    // A render, language switch or navigation is not a preset selection.
+    // The canonical owner already applied the saved palette, including custom edits.
+    if(window.ColorThemeV30184?.current){markActive();return;}
     const key=currentPreset();
     if(SMART[key]){
       const old=readTheme();
@@ -28241,7 +28270,6 @@ if(window.ModernNavV30168)return;
 const VERSION='3.0.168',SPECIAL=new Set(['story','settings']);
 const PRESETS=['cyan','gold','violet','green','forge','pink','rose','steel','black','desert','ocean','terminal','ultraviolet','frost'];
 const LABELS={desert:'Desert Clay',ocean:'Ocean Coral',terminal:'Retro Terminal',ultraviolet:'Ultraviolet Acid',frost:'Frosted Mono'};
-let lastRoute='',lastAt=0;
 function saveNow(){try{if(typeof save==='function')save()}catch(_){} }
 function mark(id){const wrap=document.getElementById('tabs');if(!wrap)return;wrap.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',String(b.dataset.tab||'')===id));const more=wrap.querySelector('#v131More,.v131-more');if(more)more.value=''}
 function ensurePresetButtons(){
@@ -28270,7 +28298,7 @@ function repairSettings(){
 }
 function fallbackStory(){const main=document.getElementById('main');if(!main)return;let html='';try{html=window.FocusStoryV30162?.renderStory?.()||''}catch(_){}if(html)main.innerHTML='<section class="tab active" id="tab-story">'+html+'</section>'}
 function route(id){
- id=String(id||'');if(!SPECIAL.has(id))return false;lastRoute=id;lastAt=Date.now();try{window.v3094ExitDayPage?.()}catch(_){};try{state.activeTab=id}catch(_){};saveNow();
+ id=String(id||'');if(!SPECIAL.has(id))return false;try{window.v3094ExitDayPage?.()}catch(_){};try{state.activeTab=id}catch(_){};saveNow();
  /* Crucial v168 rule: run the normal renderer once. Never replace Settings afterwards. */
  try{window.renderAll?.()}catch(e){console.warn('v30168 renderAll',e)}
  mark(id);
@@ -28278,17 +28306,19 @@ function route(id){
    repairSettings();mark('settings');
    [0,60,140,320,650].forEach(ms=>setTimeout(()=>{if(String(state?.activeTab||'')==='settings'){repairSettings();mark('settings')}},ms));
  }else{
-   setTimeout(()=>{if(String(state?.activeTab||'')==='story'&&!document.querySelector('#tab-story'))fallbackStory();mark('story')},40);
-   setTimeout(()=>{if(String(state?.activeTab||'')==='story'&&!document.querySelector('#tab-story'))fallbackStory();mark('story')},180);
+   const repairStory=()=>{if(String(state?.activeTab||'')!=='story')return;if(!document.querySelector('#tab-story'))fallbackStory();mark('story')};
+   [40,180].forEach(ms=>setTimeout(repairStory,ms));
  }
  return true;
 }
-function intended(ev){const t=ev.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"],.v30165-rpg-chapter-hero [data-tab="story"]');if(t)return String(t.dataset.tab||'story');const x=Number(ev.clientX),y=Number(ev.clientY);if(!Number.isFinite(x)||!Number.isFinite(y))return '';for(const id of ['story','settings']){const b=document.querySelector('#tabs [data-tab="'+id+'"]');if(!b)continue;const r=b.getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return id}return ''}
-function swallow(e){try{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}catch(_){}}
-window.addEventListener('pointerdown',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);route(id)},true);
-window.addEventListener('mousedown',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);if(Date.now()-lastAt>250||lastRoute!==id)route(id)},true);
-window.addEventListener('click',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);if(Date.now()-lastAt>420||lastRoute!==id)route(id)},true);
-window.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"]');if(!b)return;swallow(e);route(String(b.dataset.tab||''))},true);
+// Route only actual user activation of a legacy control. Coordinate guessing
+// against a hidden/overlapping old tab bar hijacks unrelated Settings clicks.
+// Native buttons already synthesize click for Enter/Space.
+function intended(ev){
+ const t=ev.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"],.v30165-rpg-chapter-hero [data-tab="story"]');
+ return t?String(t.dataset.tab||'story'):'';
+}
+window.addEventListener('click',e=>{const id=intended(e);if(!SPECIAL.has(id))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();route(id)},true);
 
 /* Obsolete Chapter dragon renderer retired in v3.0.184. */
 function refreshAdventure(){return false}
@@ -28580,10 +28610,9 @@ function desktopHeader(){
    // A real header outside the scrollable app; never clone the About pane.
    document.body.appendChild(header);
    header.querySelector('button').addEventListener('click',()=>{
-     window.__mlvSettingsSectionLock='about';
-     try{localStorage.setItem('michelsLife.settingsSection.v30171','about')}catch(_){}
+     activateSetting('about');
      route('settings');
-     if(String(state?.activeTab||'')==='settings'){buildSettings();activateSetting('about')}
+     if(String(state?.activeTab||'')==='settings')buildSettings()
      // The shared Dashboard masthead precedes Settings in the real document.
      // Route activation alone does not bring the requested product into view.
      // One bounded navigation request, cancelled by a different route or user scroll.
@@ -28640,6 +28669,10 @@ function route(id){
  id=String(id||'');
  if(!id)return;
  if(id==='today')id='dashboard';
+ if(id!=='journal'&&String(state?.activeTab||'')==='journal'){
+   window.JournalV30189?.flush?.();
+   if(window.JournalV30189?.hasPending?.())return false;
+ }
  if((id==='settings'||id==='story')&&typeof window.ModernNavV30168?.route==='function'){
    try{
      const out=window.ModernNavV30168.route(id);
@@ -28926,38 +28959,36 @@ function buildSettings(){
      signatures.set(key,el);
    });
  });
- const requested=SETTINGS.some(x=>x[0]===window.__mlvSettingsSectionLock)?window.__mlvSettingsSectionLock:savedSetting();
- activateSetting(requested,root);
+ paintSetting(currentSetting(),root);
  return true;
+}
+// One authority: user/API activation changes intent; DOM repair only paints
+// the current intent. Old scheduled callbacks can no longer reopen a pane.
+function currentSetting(){const key=window.__mlvSettingsSectionLock;return SETTINGS.some(x=>x[0]===key)?key:savedSetting()}
+function paintSetting(key,root){
+ root=root||document.getElementById('tab-settings');if(!root)return;
+ const previous=root.querySelector('[data-v30171-pane].active')?.dataset.v30171Pane;
+ root.querySelectorAll('[data-v30171-setting]').forEach(b=>b.classList.toggle('active',b.dataset.v30171Setting===key));
+ root.querySelectorAll('[data-v30171-pane]').forEach(p=>p.classList.toggle('active',p.dataset.v30171Pane===key));
+ if(previous!==key)document.dispatchEvent(new CustomEvent('mlv:settings-pane-changed',{detail:{key}}));
+ if(key==='sync')queueMicrotask(()=>{if(String(state?.activeTab||'')==='settings'&&currentSetting()==='sync')window.SupabaseSyncV30216?.mount?.()});
 }
 function activateSetting(key,root){
  key=SETTINGS.some(x=>x[0]===key)?key:'general';
  window.__mlvSettingsSectionLock=key;
- root=root||document.getElementById('tab-settings');if(!root)return;
- root.querySelectorAll('[data-v30171-setting]').forEach(b=>b.classList.toggle('active',b.dataset.v30171Setting===key));
- root.querySelectorAll('[data-v30171-pane]').forEach(p=>p.classList.toggle('active',p.dataset.v30171Pane===key));
- try{localStorage.setItem('michelsLife.settingsSection.v30171',key)}catch(_){}
-  if(key==='sync')queueMicrotask(()=>window.SupabaseSyncV30216?.mount?.());
+ try{if(savedSetting()!==key)localStorage.setItem('michelsLife.settingsSection.v30171',key)}catch(_){}
+ paintSetting(key,root);
 }
 function enhance(){renderNav();if(String(state?.activeTab||'')==='settings')buildSettings()}
 const oldTabs=window.renderTabs;window.renderTabs=function(){renderNav();};try{renderTabs=window.renderTabs}catch(_){}
 const oldAll=window.renderAll;if(typeof oldAll==='function'&&!oldAll.__v30171){const w=function(){const out=oldAll.apply(this,arguments);if(String(state?.activeTab||'')==='settings')forceSettingsMain();renderNav();setTimeout(enhance,0);setTimeout(enhance,180);setTimeout(enhance,720);return out};w.__v30171=true;window.renderAll=w;try{renderAll=w}catch(_){} }
-document.addEventListener('pointerdown',function(e){
- const set=e.target?.closest?.('.v30171-settings-nav [data-v30171-setting]');if(!set)return;
- const key=set.dataset.v30171Setting;
- if(!SETTINGS.some(x=>x[0]===key))return;
- window.__mlvSettingsSectionLock=key;
- try{localStorage.setItem('michelsLife.settingsSection.v30171',key)}catch(_){}
-},true);
 document.addEventListener('click',function(e){
  const nav=e.target?.closest?.('#v30171PrimaryNav [data-tab]');if(nav){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();route(nav.dataset.tab);return}
  const today=e.target?.closest?.('[data-v30171-day="today"]');if(today){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();route('dashboard');return}
  const set=e.target?.closest?.('.v30171-settings-nav [data-v30171-setting]');if(set){
    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-   const key=set.dataset.v30171Setting;window.__mlvSettingsSectionLock=key;
-   try{localStorage.setItem('michelsLife.settingsSection.v30171',key)}catch(_){}
-   buildSettings();activateSetting(key);
-   [0,90,260,760].forEach(ms=>setTimeout(()=>{if(String(state?.activeTab||'')!=='settings')return;buildSettings();activateSetting(key)},ms));
+   activateSetting(set.dataset.v30171Setting);
+   buildSettings();
    return;
  }
  const focusPreset=e.target?.closest?.('[data-mlv-focus-preset]');if(focusPreset){
@@ -28984,7 +29015,7 @@ let mq=0;const mo=new MutationObserver(()=>{clearTimeout(mq);mq=setTimeout(()=>{
 applyTypography(typographyCurrent(),false);
 window.MLVTypographyV303={version:'3.0.209',presets:MLV303_TYPOGRAPHY,current:typographyCurrent,apply:applyTypography};
 setTimeout(enhance,0);setTimeout(enhance,350);setTimeout(enhance,950);
-window.LeftNavV30171={version:VERSION,renderNav,buildSettings,activateSetting,route};
+window.LeftNavV30171={version:VERSION,renderNav,buildSettings,activateSetting,currentSetting,route};
 window.__MICHELS_LIFE_BUILD__=VERSION;
 console.info("Michel's Life build "+VERSION+' — permanent left navigation + Settings category sidebar loaded');
 })();
@@ -29370,12 +29401,28 @@ let bgSig='';function applyBackground(force){const id=theme(),st=phase(),src=ass
 /* One persistent Color Theme authority. It mirrors the historical stores so old startup code reads the same palette instead of reverting it. */
 function validHex(v,fb){v=String(v||'').trim();return /^#[0-9a-f]{6}$/i.test(v)?v:fb}
 function readJson(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(_){return null}}
-function currentPalette(){const s=S(),raw=readJson(COLOR_KEY)||readJson('michelsLife.theme.v343')||readJson('michelsLifeTheme.v3000')||readJson('michelsLifePalette.v264')||s.v3000Theme||s.v133Theme||{};return {bg:validHex(raw.bg,'#070914'),panel:validHex(raw.panel||raw.shell,'#11182b'),card:validHex(raw.card,'#10172a'),control:validHex(raw.control||raw.bg,'#070914'),accent:validHex(raw.accent,'#75e4ff'),accent2:validHex(raw.accent2,'#a779ff'),gold:validHex(raw.gold,'#ffd166'),text:validHex(raw.text,'#eef4ff'),muted:validHex(raw.muted,'#9aa8c6')}}
+function currentPalette(){const s=S(),raw=readJson(COLOR_KEY)||readJson('michelsLife.theme.v343')||readJson('michelsLifeTheme.v3000')||readJson('michelsLifePalette.v264')||s.v3000Theme||s.v133Theme||{};return {bg:validHex(raw.bg,'#070914'),panel:validHex(raw.panel||raw.shell,'#11182b'),card:validHex(raw.card,'#10172a'),control:validHex(raw.control||raw.bg,'#070914'),accent:validHex(raw.accent,'#75e4ff'),accent2:validHex(raw.accent2,'#a779ff'),gold:validHex(raw.gold,'#ffd166'),text:validHex(raw.text,validHex(s.textColor||localStorage.getItem('michelsLife.textColor.v3042'),'#eef4ff')),muted:validHex(raw.muted||raw.mutedText,validHex(s.mutedTextColor||localStorage.getItem('michelsLife.mutedTextColor.v3042'),'#9aa8c6')),atmosphere:validHex(raw.atmosphere,validHex(localStorage.getItem('michelsLife.glassAtmosphere.v3042')||s.glassAtmosphere||raw.glassAtmosphere,'#ff4f86'))}}
 function rgb(hex){const n=parseInt(hex.slice(1),16);return `${(n>>16)&255},${(n>>8)&255},${n&255}`}
-function applyPalette(p=currentPalette()){const vars={'--bg':p.bg,'--panel':p.panel,'--card':p.card,'--accent':p.accent,'--accent2':p.accent2,'--gold':p.gold,'--text':p.text,'--muted':p.muted,'--ui-bg':p.bg,'--ui-panel':p.panel,'--ui-card':p.card,'--ui-control':p.control,'--ui-accent':p.accent,'--ui-accent2':p.accent2,'--ui-gold':p.gold,'--theme-bg':p.bg,'--theme-panel':p.panel,'--theme-card':p.card,'--theme-accent':p.accent,'--theme-accent2':p.accent2,'--theme-gold':p.gold,'--ml-bg':p.bg,'--ml-panel':p.panel,'--ml-card':p.card,'--ml-accent':p.accent,'--ml-accent-2':p.accent2,'--ml-gold':p.gold,'--ui-bg-rgb':rgb(p.bg),'--ui-panel-rgb':rgb(p.panel),'--ui-card-rgb':rgb(p.card),'--ui-control-rgb':rgb(p.control),'--ui-accent-rgb':rgb(p.accent),'--ui-accent2-rgb':rgb(p.accent2),'--ui-gold-rgb':rgb(p.gold)};[document.documentElement,document.body].filter(Boolean).forEach(el=>Object.entries(vars).forEach(([k,v])=>el.style.setProperty(k,v,'important')));return p}
-function persistPalette(p,preset){p={...currentPalette(),...p};const s=S();s.v133Theme={bg:p.bg,panel:p.panel,card:p.card,accent:p.accent,accent2:p.accent2,gold:p.gold,text:p.text,muted:p.muted};s.v264Palette={...p};s.v3000Theme={...p,shell:p.panel};s.v2910Theme={...p,shell:p.panel};if(preset!==undefined){if(preset)s.themePreset=preset;else delete s.themePreset;}for(const k of [COLOR_KEY,'michelsLife.theme.v343','michelsLifeTheme.v3000','michelsLifePalette.v264'])try{localStorage.setItem(k,JSON.stringify(p))}catch(_){}if(preset!==undefined){for(const k of ['michelsLife.themePreset.v343','michelsLife.themePreset.v342','michelsLifeThemePreset.v341'])try{preset?localStorage.setItem(k,preset):localStorage.removeItem(k)}catch(_){}}saveSafe();applyPalette(p);return p}
+function applyPalette(p=currentPalette()){const vars={'--bg':p.bg,'--panel':p.panel,'--card':p.card,'--accent':p.accent,'--accent2':p.accent2,'--gold':p.gold,'--text':p.text,'--muted':p.muted,'--preset-text':p.text,'--preset-muted':p.muted,'--soft':p.muted,'--ui-text':p.text,'--ui-muted':p.muted,'--ui-bg':p.bg,'--ui-panel':p.panel,'--ui-card':p.card,'--ui-control':p.control,'--ui-accent':p.accent,'--ui-accent2':p.accent2,'--ui-gold':p.gold,'--theme-bg':p.bg,'--theme-panel':p.panel,'--theme-card':p.card,'--theme-control':p.control,'--theme-accent':p.accent,'--theme-accent2':p.accent2,'--theme-gold':p.gold,'--ml-bg':p.bg,'--ml-panel':p.panel,'--ml-card':p.card,'--ml-control':p.control,'--ml-accent':p.accent,'--ml-accent-2':p.accent2,'--ml-gold':p.gold,'--ui-bg-rgb':rgb(p.bg),'--ui-panel-rgb':rgb(p.panel),'--ui-card-rgb':rgb(p.card),'--ui-control-rgb':rgb(p.control),'--ui-accent-rgb':rgb(p.accent),'--ui-accent2-rgb':rgb(p.accent2),'--ui-gold-rgb':rgb(p.gold),'--glass-atmosphere':p.atmosphere,'--ui-atmosphere':p.atmosphere,'--glass-atmosphere-rgb':rgb(p.atmosphere),'--ui-atmosphere-rgb':rgb(p.atmosphere)};[document.documentElement,document.body].filter(Boolean).forEach(el=>Object.entries(vars).forEach(([k,v])=>{if(el.style.getPropertyValue(k).trim()!==v||el.style.getPropertyPriority(k)!=='important')el.style.setProperty(k,v,'important')}));return p}
+function mirrorPaletteRecord(old,p,preset){
+ const record={...(old||{}),...p,shell:p.panel,mutedText:p.muted,glassAtmosphere:p.atmosphere};
+ if(preset!==undefined){if(preset){record.key=preset;record.name=preset;}else{delete record.key;delete record.name;}}
+ return record;
+}
+function persistPalette(p,preset){
+ p={...currentPalette(),...p};const s=S();
+ for(const k of ['v133Theme','v264Palette','v3000Theme','v2910Theme'])s[k]=mirrorPaletteRecord(s[k],p,preset);
+ s.textColor=s.v3042TextColor=p.text;s.mutedTextColor=s.v3042MutedTextColor=p.muted;
+ s.glassAtmosphere=s.v3042GlassAtmosphere=p.atmosphere;
+ if(preset!==undefined){if(preset)s.themePreset=preset;else delete s.themePreset;}
+ for(const k of [COLOR_KEY,'michelsLife.theme.v343','michelsLifeTheme.v3000','michelsLifePalette.v264'])try{localStorage.setItem(k,JSON.stringify(mirrorPaletteRecord(readJson(k),p,preset)))}catch(_){}
+ if(preset!==undefined){for(const k of ['michelsLife.themePreset.v343','michelsLife.themePreset.v342','michelsLifeThemePreset.v341'])try{preset?localStorage.setItem(k,preset):localStorage.removeItem(k)}catch(_){}}
+ try{localStorage.setItem('michelsLife.textColor.v3042',p.text);localStorage.setItem('michelsLife.mutedTextColor.v3042',p.muted);localStorage.setItem('michelsLife.glassAtmosphere.v3042',p.atmosphere)}catch(_){}
+ saveSafe();applyPalette(p);return p;
+}
 function paletteFromInputs(){const p=currentPalette(),map={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold',v30168MainText:'text',v30168SecondaryText:'muted'};for(const [id,k] of Object.entries(map)){const el=document.getElementById(id);if(el?.value)p[k]=validHex(el.value,p[k])}p.control=p.bg;return p}
-function captureComputedPalette(preset){const cs=getComputedStyle(document.documentElement),old=currentPalette(),get=(n,fb)=>validHex(cs.getPropertyValue(n).trim(),fb);persistPalette({bg:get('--ui-bg',old.bg),panel:get('--ui-panel',old.panel),card:get('--ui-card',old.card),control:get('--ui-control',old.control),accent:get('--ui-accent',old.accent),accent2:get('--ui-accent2',old.accent2),gold:get('--ui-gold',old.gold),text:get('--text',old.text),muted:get('--muted',old.muted)},preset)}
+function persistPaletteField(el){const key={v133Bg:'bg',v133Panel:'panel',v133Card:'card',v133Accent:'accent',v133Accent2:'accent2',v133Gold:'gold',v30168MainText:'text',v133TextColor:'text',v30168SecondaryText:'muted',v133MutedTextColor:'muted',v133Atmosphere:'atmosphere'}[el?.id];if(!key)return false;const color=validHex(el.value,null);if(!color)return false;const p={[key]:color};if(key==='bg')p.control=color;const current=currentPalette();if(Object.entries(p).every(([k,v])=>current[k]===v))return true;persistPalette(p,key==='atmosphere'?undefined:'');return true}
+
 
 function activeChapter(){try{return window.FocusStoryV30162?.activeChapter?.()||null}catch(_){return null}}
 function chapter(){const ch=activeChapter();return ch&&CHAPTERS[ch.scenePack]?ch.scenePack:'dark_kingdom'}
@@ -29492,14 +29539,59 @@ function journalData(){let o={};try{o=JSON.parse(localStorage.getItem(JOURNAL_KE
 function journalDate(){let k='';try{k=localStorage.getItem(JOURNAL_DATE_KEY)||''}catch(_){}return /^\d{4}-\d{2}-\d{2}$/.test(k)?k:todayKey()}
 function setJournalDate(k){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(k||'')))k=todayKey();try{localStorage.setItem(JOURNAL_DATE_KEY,k)}catch(_){}return k}
 function journalEntry(k){return journalData()[k]||{title:'',body:''}}
-function saveJournal(k,title,body){title=String(title||'');body=String(body||'');const data=journalData();if(!title.trim()&&!body.trim())delete data[k];else data[k]={title,body,updatedAt:new Date().toISOString()};try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data));window.__MLVRequestNativeCheckpoint?.()}catch(_){}return data[k]||null}
+function writeJournal(k,title,body){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(String(k)))return {ok:false,entry:null};
+ title=String(title||'');body=String(body||'');
+ let data;
+ try{const raw=localStorage.getItem(JOURNAL_KEY);data=raw===null?{}:JSON.parse(raw);if(!data||typeof data!=='object'||Array.isArray(data))return {ok:false,entry:null};}catch(_){return {ok:false,entry:null};}
+ const old=Object.hasOwn(data,k)?data[k]:null,empty=!title.trim()&&!body.trim();
+ if((empty&&!old)||(!empty&&old?.title===title&&old?.body===body))return {ok:true,entry:old};
+ if(empty)delete data[k];else data[k]={title,body,updatedAt:new Date().toISOString()};
+ try{localStorage.setItem(JOURNAL_KEY,JSON.stringify(data))}catch(_){return {ok:false,entry:null};}
+ try{window.__MLVRequestNativeCheckpoint?.()}catch(_){}
+ // Journal writes bypass the board's save() wrapper, but are shared state.
+ window.SupabaseSyncV30216?.markSharedDirty?.();
+ return {ok:true,entry:data[k]||null};
+}
+function saveJournal(k,title,body){return writeJournal(k,title,body).entry}
 function prettyDate(k){const d=new Date(k+'T12:00:00');return d.toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'})}
 function journalHistoryHTML(k){const data=journalData(),rows=Object.entries(data).filter(([,e])=>String(e?.title||'').trim()||String(e?.body||'').trim()).sort((a,b)=>b[0].localeCompare(a[0]));if(!rows.length)return '<div class="mlv184-journal-empty">No entries yet. Your first written day will appear here.</div>';return rows.slice(0,120).map(([date,e])=>{const label=e.title?.trim()||String(e.body||'').trim().split(/\n/)[0].slice(0,52)||'Journal entry';return `<button type="button" class="mlv184-journal-entry ${date===k?'active':''}" data-mlv184-journal-open="${date}"><b>${esc(prettyDate(date))}</b><span>${esc(label)}</span></button>`}).join('')}
 function renderJournal(){const k=journalDate(),e=journalEntry(k),words=String(e.body||'').trim()?String(e.body).trim().split(/\s+/).length:0;return `<div class="mlv184-journal-layout"><section class="mlv184-journal-sheet"><div class="mlv184-journal-toolbar"><div class="mlv184-journal-group"><button type="button" class="btn ghost" data-mlv184-journal-nav="prev">←</button><button type="button" class="btn" data-mlv184-journal-nav="today">Today</button><button type="button" class="btn ghost" data-mlv184-journal-nav="next">→</button></div><span class="pill gold">Journal</span></div><div class="mlv184-journal-datehead"><small>Personal Journal</small><h2>${esc(prettyDate(k))}</h2><p>Write what deserves to remain from this day.</p></div><div class="mlv184-journal-editor"><input id="mlv184JournalTitle" value="${esc(e.title||'')}" placeholder="Give this day a title…" autocomplete="off"><textarea id="mlv184JournalBody" placeholder="Write freely…">${esc(e.body||'')}</textarea></div><div class="mlv184-journal-status"><span id="mlv184JournalSaveState">${e.body||e.title?'Saved':'Nothing saved yet'}</span><span id="mlv184JournalWords">${words} word${words===1?'':'s'}</span></div></section><aside class="mlv184-journal-history"><h3>Past entries</h3><p>Only days with actual writing are kept.</p><div class="mlv184-journal-history-list">${journalHistoryHTML(k)}</div></aside></div>`}
-function mountJournal(force=false){if(activeTabId()!=='journal')return false;const main=document.getElementById('main');if(!main)return false;const existing=main.querySelector('#tab-journal');if(existing&&!force){existing.classList.add('active');return true}main.innerHTML='<section class="tab active" id="tab-journal">'+renderJournal()+'</section>';return true}
-let journalTimer=0;function flushJournalNow(){clearTimeout(journalTimer);const title=document.getElementById('mlv184JournalTitle'),body=document.getElementById('mlv184JournalBody');if(!title&&!body)return null;return saveJournal(journalDate(),title?.value||'',body?.value||'')}
-function openJournal(k){const raw=String(k||journalDate()),next=/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:journalDate(),changed=next!==journalDate();if(activeTabId()==='journal'&&changed)flushJournalNow();setJournalDate(next);try{state.activeTab='journal'}catch(_){}saveSafe();mountJournal(changed||!document.getElementById('tab-journal'));try{window.LeftNavV30171?.renderNav?.()}catch(_){}enhanceSidebar();applyPalette();applyBackground(false);applyChapter(false);applyTransparency(transparency());return true}
-function scheduleJournalSave(){clearTimeout(journalTimer);const k=journalDate(),title=document.getElementById('mlv184JournalTitle')?.value||'',body=document.getElementById('mlv184JournalBody')?.value||'',stateEl=document.getElementById('mlv184JournalSaveState');if(stateEl)stateEl.textContent='Saving…';const words=body.trim()?body.trim().split(/\s+/).length:0;const w=document.getElementById('mlv184JournalWords');if(w)w.textContent=`${words} word${words===1?'':'s'}`;journalTimer=setTimeout(()=>{const saved=saveJournal(k,title,body);const x=document.getElementById('mlv184JournalSaveState');if(x)x.textContent=saved?'Saved':'Nothing saved';const hist=document.querySelector('.mlv184-journal-history-list');if(hist)hist.innerHTML=journalHistoryHTML(k)},360)}
+function mountJournal(force=false){if(activeTabId()!=='journal')return false;const main=document.getElementById('main');if(!main)return false;const existing=main.querySelector('#tab-journal');if(existing&&!force){existing.classList.add('active');return true}flushJournalNow();if(hasPendingJournal())return false;main.innerHTML='<section class="tab active" id="tab-journal">'+renderJournal()+'</section>';return true}
+let journalTimer=0,journalDraft=null;
+function journalBoardIdentity(){try{return state}catch(_){return null}}
+function journalStorageIdentity(){try{return {ok:true,raw:localStorage.getItem(JOURNAL_KEY)}}catch(_){return {ok:false,raw:null}}}
+function hasPendingJournal(){return journalDraft!==null}
+function flushJournalNow(){
+ clearTimeout(journalTimer);journalTimer=0;
+ const draft=journalDraft;if(!draft)return null;
+ // A delayed callback must never write into a newly restored board or
+ // another account. Keep the draft in memory on conflict, never overwrite.
+ const current=journalStorageIdentity();
+ const sameBoard=draft.board===journalBoardIdentity()&&draft.base.ok&&current.ok&&draft.base.raw===current.raw;
+ const result=sameBoard?writeJournal(draft.date,draft.title,draft.body):{ok:false,entry:null};
+ if(result.ok&&journalDraft===draft)journalDraft=null;
+ if(activeTabId()==='journal'&&journalDate()===draft.date){
+  const x=document.getElementById('mlv184JournalSaveState');
+  if(x)x.textContent=result.ok?(result.entry?'Saved':'Nothing saved'):'Could not save. Edit or try again before leaving.';
+  if(result.ok){const hist=document.querySelector('.mlv184-journal-history-list');if(hist)hist.innerHTML=journalHistoryHTML(draft.date)}
+ }
+ return result.entry;
+}
+function openJournal(k){const raw=String(k||journalDate()),next=/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw:journalDate(),changed=next!==journalDate();if(changed||!document.getElementById('tab-journal')){flushJournalNow();if(hasPendingJournal())return false;}setJournalDate(next);try{state.activeTab='journal'}catch(_){}saveSafe();mountJournal(changed||!document.getElementById('tab-journal'));try{window.LeftNavV30171?.renderNav?.()}catch(_){}enhanceSidebar();applyPalette();applyBackground(false);applyChapter(false);applyTransparency(transparency());return true}
+function scheduleJournalSave(){
+ const date=journalDate(),title=document.getElementById('mlv184JournalTitle')?.value||'',body=document.getElementById('mlv184JournalBody')?.value||'';
+ if(journalDraft&&journalDraft.board!==journalBoardIdentity()){
+  const status=document.getElementById('mlv184JournalSaveState');if(status)status.textContent='Could not save. Edit or try again before leaving.';
+  return false; // retain the original pending content; never replace it with another board's editor
+ }
+ if(journalDraft&&journalDraft.date!==date){flushJournalNow();if(hasPendingJournal())return false;}
+ clearTimeout(journalTimer);
+ journalDraft={date,title,body,board:journalDraft?.board??journalBoardIdentity(),base:journalDraft?.base??journalStorageIdentity()};
+ const stateEl=document.getElementById('mlv184JournalSaveState');if(stateEl)stateEl.textContent='Saving…';
+ const words=body.trim()?body.trim().split(/\s+/).length:0;const count=document.getElementById('mlv184JournalWords');if(count)count.textContent=`${words} word${words===1?'':'s'}`;
+ journalTimer=setTimeout(flushJournalNow,360);return true;
+}
 function journalDates(){return new Set(Object.entries(journalData()).filter(([,e])=>String(e?.title||'').trim()||String(e?.body||'').trim()).map(([k])=>k))}
 function decorateCalendar(){if(activeTabId()!=='calendar')return;const dates=journalDates();document.querySelectorAll('.v30134-day[data-date],.v30135-day[data-date]').forEach(day=>{const k=day.dataset.date,existing=day.querySelector('.mlv184-journal-badge');if(dates.has(k)){if(existing){existing.dataset.mlv184JournalOpen=k;existing.title='Open Journal entry';if(existing.textContent!=='✎ Journal')existing.textContent='✎ Journal'}else{const b=document.createElement('button');b.type='button';b.className='mlv184-journal-badge';b.dataset.mlv184JournalOpen=k;b.title='Open Journal entry';b.textContent='✎ Journal';day.appendChild(b)}}else existing?.remove()})}
 
@@ -29515,17 +29607,17 @@ window.addEventListener('click',e=>{const b=e.target?.closest?.('[data-action="v
 document.addEventListener('click',e=>{
  const jt=e.target.closest?.('[data-mlv184-nav="journal"]');if(jt){e.preventDefault();e.stopPropagation();openJournal(journalDate());return}
  const jo=e.target.closest?.('[data-mlv184-journal-open]');if(jo){e.preventDefault();e.stopPropagation();openJournal(jo.dataset.mlv184JournalOpen);return}
- const jn=e.target.closest?.('[data-mlv184-journal-nav]');if(jn){e.preventDefault();e.stopPropagation();flushJournalNow();const a=jn.dataset.mlv184JournalNav,k=journalDate();setJournalDate(a==='today'?todayKey():addDate(k,a==='prev'?-1:1));mountJournal(true);return}
+ const jn=e.target.closest?.('[data-mlv184-journal-nav]');if(jn){e.preventDefault();e.stopPropagation();flushJournalNow();if(hasPendingJournal())return;const a=jn.dataset.mlv184JournalNav,k=journalDate();setJournalDate(a==='today'?todayKey():addDate(k,a==='prev'?-1:1));mountJournal(true);return}
  const th=e.target.closest?.('[data-mlv184-theme]');if(th){e.preventDefault();e.stopPropagation();setTheme(th.dataset.mlv184Theme);return}
  const ch=e.target.closest?.('[data-mlv184-chapter]');if(ch){e.preventDefault();e.stopPropagation();setChapter(ch.dataset.mlv184Chapter);return}
- const preset=e.target.closest?.('[data-action="v133-preset"]');if(preset){const key=String(preset.dataset.key||'').toLowerCase();setTimeout(()=>captureComputedPalette(key),120);setTimeout(()=>applyPalette(),280);return}
+ const saveColors=e.target.closest?.('[data-action="v133-save-theme"]');if(saveColors){persistPalette(paletteFromInputs(),'');return}
  if(e.target.closest?.('[data-tab],[data-v30171-setting],[data-v3093-open],[data-v30171-day]'))setTimeout(()=>{applyPalette();applyBackground(false);renderSettingsOwned();applyChapter(false);applyTransparency(transparency());decorateCalendar();enhanceSidebar()},80)
 },true);
 
 document.addEventListener('pointerover',e=>{const b=e.target.closest?.('.mlv184-theme-card,.mlv184-chapter-card');if(b)b.querySelector('.mlv184-preview-art')?.classList.add('mlv184-preview-hover')},true);
 document.addEventListener('pointerout',e=>{const b=e.target.closest?.('.mlv184-theme-card,.mlv184-chapter-card');if(b&&!b.contains(e.relatedTarget))b.querySelector('.mlv184-preview-art')?.classList.remove('mlv184-preview-hover')},true);
-document.addEventListener('input',e=>{if(e.target?.id==='mlv184JournalTitle'||e.target?.id==='mlv184JournalBody'){scheduleJournalSave();return}const k=e.target?.dataset?.mlv184Tr;if(k){const v=transparency();v.enabled=true;v[k]=Number(e.target.value);const t=document.getElementById('v3060TransparencyEnabled');if(t)t.checked=true;setTransparency(v);return}if(/^v133(Bg|Panel|Card|Accent|Accent2|Gold)$/.test(e.target?.id||'')||['v30168MainText','v30168SecondaryText'].includes(e.target?.id)){persistPalette(paletteFromInputs(),'');return}},true);
-document.addEventListener('change',e=>{if(e.target?.id==='v3060TransparencyEnabled'){const v=transparency();v.enabled=!!e.target.checked;setTransparency(v);return}if(e.target?.id==='setStage'){bgSig='';chapterSig='';applyBackground(true);applyChapter(true)}if(/^v133(Bg|Panel|Card|Accent|Accent2|Gold)$/.test(e.target?.id||'')||['v30168MainText','v30168SecondaryText'].includes(e.target?.id)){persistPalette(paletteFromInputs(),'')}},true);
+document.addEventListener('input',e=>{if(e.target?.id==='mlv184JournalTitle'||e.target?.id==='mlv184JournalBody'){scheduleJournalSave();return}const k=e.target?.dataset?.mlv184Tr;if(k){const v=transparency();v.enabled=true;v[k]=Number(e.target.value);const t=document.getElementById('v3060TransparencyEnabled');if(t)t.checked=true;setTransparency(v);return}if(!window.MLColorFloatingPreview&&persistPaletteField(e.target))return},true);
+document.addEventListener('change',e=>{if(e.target?.id==='v3060TransparencyEnabled'){const v=transparency();v.enabled=!!e.target.checked;setTransparency(v);return}if(e.target?.id==='setStage'){bgSig='';chapterSig='';applyBackground(true);applyChapter(true)}if(!window.MLColorFloatingPreview)persistPaletteField(e.target)},true);
 
 let mq=0;const mo=new MutationObserver(records=>{if(activeTabId()==='journal')return;let relevant=false;for(const r of records){if(r.target?.closest?.('#main')||r.target?.id==='main'){relevant=true;break}}if(!relevant)return;clearTimeout(mq);mq=setTimeout(()=>{applyPalette();applyBackground(false);enhanceSidebar();renderSettingsOwned();applyChapter(false);applyTransparency(transparency());decorateCalendar()},90)});try{mo.observe(document.body,{childList:true,subtree:true})}catch(_){}
 
@@ -29533,7 +29625,7 @@ applyPalette();applyBackground(true);enhanceSidebar();renderSettingsOwned();appl
 window.VisualSystemV30189={version:BUILD,THEMES,CHAPTERS,themeAsset,chapterAsset,themePreviewAsset,chapterPreviewAsset,theme,setTheme,applyBackground,chapter,setChapter,applyChapter,transparency,setTransparency,applyTransparency,renderSettingsOwned};window.VisualSystemV30188=window.VisualSystemV30189;window.VisualSystemV30187=window.VisualSystemV30189;window.VisualSystemV30184=window.VisualSystemV30189;window.VisualSystemV30185=window.VisualSystemV30189;
 window.ChapterScenesV30170={version:BUILD,PACKS:CHAPTERS,TIMES:STAGES,currentPack:chapter,preview:id=>assetUrl(chapterPreviewAsset(id)),sceneFor:st=>[assetUrl(chapterAsset(chapter(),st)),CHAPTERS[chapter()].pos],select:setChapter,applyHeroScene:applyChapter};
 window.CinematicChapterV30169={version:BUILD,phase,refresh:()=>applyChapter(true)};
-window.JournalV30189={version:BUILD,render:renderJournal,open:openJournal,data:journalData,entry:journalEntry,save:saveJournal,flush:flushJournalNow,dates:journalDates};window.JournalV30188=window.JournalV30189;window.JournalV30187=window.JournalV30189;window.JournalV30184=window.JournalV30189;window.JournalV30185=window.JournalV30189;
+window.JournalV30189={version:BUILD,render:renderJournal,open:openJournal,data:journalData,entry:journalEntry,save:saveJournal,flush:flushJournalNow,hasPending:hasPendingJournal,dates:journalDates};window.JournalV30188=window.JournalV30189;window.JournalV30187=window.JournalV30189;window.JournalV30184=window.JournalV30189;window.JournalV30185=window.JournalV30189;
 window.ColorThemeV30184={version:BUILD,current:currentPalette,apply:applyPalette,persist:persistPalette};
 window.ChapterMotionTestV30189={sample:function(){const L=heroLayers();if(!L)return null;const a=getComputedStyle(L.art),fog=L.atm?.querySelector('#mlv184FogA');return {scene:L.art.dataset.mlv189Scene||'',naturalWidth:L.art.naturalWidth||0,artTransform:a.transform,artOpacity:a.opacity,artDisplay:a.display,fogTransform:fog?getComputedStyle(fog).transform:'none',heroRect:L.hero.getBoundingClientRect().toJSON?.()||{width:L.hero.clientWidth,height:L.hero.clientHeight}}}};window.ChapterMotionTestV30188=window.ChapterMotionTestV30189;
 window.__MICHELS_LIFE_BUILD__=BUILD;
@@ -29774,13 +29866,21 @@ function captureCloudBackup(){
   return JSON.stringify({app:"Michel's Life",type:'cloud-sync',cloudPayloadVersion:2,
     version:BUILD,state:JSON.parse(JSON.stringify(state)),localStorage:mlvSharedStorageSnapshot()});
 }
+function driveJournalPending(){return window.JournalV30189?.hasPending?.()===true}
+function flushDriveJournal(){
+ window.JournalV30189?.flush?.();
+ if(driveJournalPending())throw new Error('Pending Journal edit could not be saved; Drive request cancelled.');
+}
 async function applyCloudRestore(res){
  if(!res?.backupJson)throw new Error('Google Drive returned no Michel’s Life cloud data.');
  const backup=JSON.parse(res.backupJson),ls=backup.localStorage&&typeof backup.localStorage==='object'?backup.localStorage:null,
    incoming=backup.state&&typeof backup.state==='object'?backup.state:null;
  if(!ls&&!incoming)throw new Error('Cloud save is not restorable.');
+ // The request boundary rejects newly created drafts. Never replace the
+ // Journal editor/board while a draft is waiting for its own durable write.
+ if(driveJournalPending())throw new Error('Pending Journal edit; Drive restore cancelled.');
  runtime.restoring=true;clearTimeout(cloudSaveTimer);
- const previous=mlvSharedStorageSnapshot();
+ const previous=mlvSharedStorageSnapshot(),previousState=JSON.parse(JSON.stringify(state));
  // The Drive response is asynchronous. Never roll back an A restore over B's
  // board if the authenticated account changes while native ACK is pending.
  const identity=()=>({
@@ -29798,31 +29898,68 @@ async function applyCloudRestore(res){
    localStorage.setItem('michelsLife.restoreReview.v1',JSON.stringify({version:1,
      ownerId:originalIdentity.owner,
      source:'google-drive-download',createdAt:new Date().toISOString()}));
-   mlvRestoreSharedStorageKeys(ls||{},{incomingState:incoming,
+   // Adopt the restored live board in the same turn as the storage write.
+   // Otherwise a renderer's delayed save may write the previous board back.
+   const rawBoard=incoming??(typeof ls?.vida_rpg_personal_progress_v2==='string'?JSON.parse(ls.vida_rpg_personal_progress_v2):null);
+   if(rawBoard!==null&&(!rawBoard||!Array.isArray(rawBoard.missions)))throw new Error('Drive backup board is invalid.');
+   const nextState=rawBoard===null?null:migrate(JSON.parse(JSON.stringify(rawBoard)));
+   mlvRestoreSharedStorageKeys(ls||{},{incomingState:nextState,
      replace:!!ls&&backup.cloudPayloadVersion===2});
-   const applied=JSON.stringify(mlvSharedStorageSnapshot());
+   if(nextState!==null)state=nextState;
+   const appliedBoard=state,applied=JSON.stringify([mlvSharedStorageSnapshot(),state]);
    try{
      await bridge('cloudAccept',{hash:res.remoteHash||res.localHash||'',remoteModifiedAt:res.remoteModifiedAt||null});
    }catch(error){
      if(!sameIdentity())
        throw new Error('Account changed during Drive restore acknowledgement. New account data was preserved.');
-     if(JSON.stringify(mlvSharedStorageSnapshot())!==applied)
+     if(driveJournalPending()||state!==appliedBoard||JSON.stringify([mlvSharedStorageSnapshot(),state])!==applied)
        throw new Error('Local progress changed during Drive restore acknowledgement. No unsafe rollback was performed.');
      // ACK failure with unchanged account/board: restore exactly the local
      // allowlisted data that existed before the Drive download.
      mlvRestoreSharedStorageKeys(previous,{replace:true,allowEmptyRollback:true});
+     state=previousState;
      throw error;
    }
    if(!sameIdentity())
      throw new Error('Account changed during Drive restore acknowledgement. Stale response ignored.');
-   if(JSON.stringify(mlvSharedStorageSnapshot())!==applied)
+   if(driveJournalPending()||state!==appliedBoard||JSON.stringify([mlvSharedStorageSnapshot(),state])!==applied)
      throw new Error('Local progress changed during Drive restore acknowledgement. Stale reload cancelled.');
    // Keep review active; a Drive ACK is not owner consent to upload to Supabase.
    sessionStorage.setItem('mlv191CloudRestored','1');location.reload();
  }finally{runtime.restoring=false}
 }
+// Both Drive entrypoints capture the exact identity and board before the
+// native network request. A late response cannot replace a newer edit or account.
+function captureDriveRestoreBoundary(){
+ const identity=()=>JSON.stringify([localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'',
+   String(window.SupabaseSyncV30216?.session?.()?.user?.id||'')]);
+ const snapshot=()=>JSON.stringify([mlvSharedStorageSnapshot(),state]);
+ const owner=identity(),board=state,before=snapshot();
+ return ()=>{
+   if(identity()!==owner)throw new Error('Account changed while fetching Drive backup. No local data was changed.');
+   if(driveJournalPending()||state!==board||snapshot()!==before)throw new Error('Local progress changed while fetching Drive backup. Review and retry.');
+ };
+}
+function prepareDriveRestoreRequest(){
+ // A pending editor draft is not in the portable image yet. The verified
+ // safety copy must include the latest edit before any native request.
+ flushDriveJournal();
+ const backupJson=captureCloudBackup(),assertFresh=captureDriveRestoreBoundary();
+ return {backupJson,assertFresh};
+}
+async function restoreDriveHistory(fileId){
+ if(typeof fileId!=='string'||!fileId||runtime.cloudBusy||runtime.restoring)
+   throw new Error('Drive restore is busy or the selected backup is invalid.');
+ runtime.cloudBusy=true;
+ try{
+   const {backupJson,assertFresh}=prepareDriveRestoreRequest();
+   const res=await bridge('cloudRestoreBackup',{fileId,backupJson});
+   assertFresh();
+   await applyCloudRestore(res);
+ }finally{runtime.cloudBusy=false;mountGoogleSettings();}
+}
 function cloudActionLabel(a){return ({created:'Cloud save created',uploaded:'Uploaded',downloaded:'Restored from cloud',noop:'Up to date',conflict:'Conflict'})[a]||a||''}
-async function syncCloud(mode='auto',opts={}){if(localStorage.getItem('michelsLife.restoreReview.v1')&&!['upload','download'].includes(mode)){runtime.cloudError='Review the restored local backup before running Drive sync. Choose an explicit Upload or Download action.';mountGoogleSettings();return null;}if(mode==='auto'&&window.SupabaseSyncV30216?.runtime?.connected)return null;if(runtime.cloudBusy)return null;if(!runtime.connected){if(!opts.silent)toastSafe('Michel’s Life Cloud','Connect Google first.');return null}if(!runtime.cloudReady){runtime.cloudError='Reconnect Google once to grant Google Drive Cloud Sync permission.';mountGoogleSettings();if(!opts.silent)toastSafe('Michel’s Life Cloud',runtime.cloudError);return null}runtime.cloudBusy=true;runtime.cloudError='';mountGoogleSettings();try{const backupJson=captureCloudBackup();const res=await bridge('cloudSync',{backupJson,localChangedAt:runtime.lastDirtyAt,mode});runtime.cloudAction=cloudActionLabel(res?.action);runtime.cloudLastSync=new Date().toISOString();if(res?.conflict){runtime.cloudConflict=res;if(!opts.silent)toastSafe('Cloud conflict','Both this PC and Google Drive changed. Choose which copy to keep in Settings → Google.');mountGoogleSettings();return res}runtime.cloudConflict=null;if(res?.requiresRestore){await applyCloudRestore(res);return res}if(mode==='upload')localStorage.removeItem('michelsLife.restoreReview.v1');runtime.lastDirtyAt=null;if(!opts.silent)toastSafe('Michel’s Life Cloud',res?.message||runtime.cloudAction||'Synced.');return res}catch(err){runtime.cloudError=String(err?.message||err);if(!opts.silent)toastSafe('Michel’s Life Cloud',runtime.cloudError);return null}finally{runtime.cloudBusy=false;mountGoogleSettings()}}
+async function syncCloud(mode='auto',opts={}){if(localStorage.getItem('michelsLife.restoreReview.v1')&&!['upload','download'].includes(mode)){runtime.cloudError='Review the restored local backup before running Drive sync. Choose an explicit Upload or Download action.';mountGoogleSettings();return null;}if(mode==='auto'&&window.SupabaseSyncV30216?.runtime?.connected)return null;if(runtime.cloudBusy)return null;if(!runtime.connected){if(!opts.silent)toastSafe('Michel’s Life Cloud','Connect Google first.');return null}if(!runtime.cloudReady){runtime.cloudError='Reconnect Google once to grant Google Drive Cloud Sync permission.';mountGoogleSettings();if(!opts.silent)toastSafe('Michel’s Life Cloud',runtime.cloudError);return null}runtime.cloudBusy=true;runtime.cloudError='';mountGoogleSettings();try{const {backupJson,assertFresh}=prepareDriveRestoreRequest();const res=await bridge('cloudSync',{backupJson,localChangedAt:runtime.lastDirtyAt,mode});runtime.cloudAction=cloudActionLabel(res?.action);runtime.cloudLastSync=new Date().toISOString();if(res?.conflict){runtime.cloudConflict=res;if(!opts.silent)toastSafe('Cloud conflict','Both this PC and Google Drive changed. Choose which copy to keep in Settings → Google.');mountGoogleSettings();return res}runtime.cloudConflict=null;if(res?.requiresRestore){assertFresh();await applyCloudRestore(res);return res}if(mode==='upload')localStorage.removeItem('michelsLife.restoreReview.v1');runtime.lastDirtyAt=null;if(!opts.silent)toastSafe('Michel’s Life Cloud',res?.message||runtime.cloudAction||'Synced.');return res}catch(err){runtime.cloudError=String(err?.message||err);if(!opts.silent)toastSafe('Michel’s Life Cloud',runtime.cloudError);return null}finally{runtime.cloudBusy=false;mountGoogleSettings()}}
 function scheduleCloudSave(){if(window.SupabaseSyncV30216?.runtime?.connected)return;if(!runtime.cloudInitialDone||runtime.restoring||!settings().cloudAutoSync||!runtime.connected||!runtime.cloudReady)return;clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(()=>{cloudSaveTimer=null;syncCloud('auto',{silent:true})},30000)}
 function onLocalMutation(){if(window.__MICHELSLIFE_PLATFORM__==='android')calendarViewEvents();if(runtime.restoring||!runtime.cloudInitialDone)return;const at=new Date().toISOString();runtime.lastDirtyAt=at;bridge('cloudDirty',{changedAt:at}).catch(()=>{});scheduleCloudSave()}
 function installStorageWatch(){if(storageWatchInstalled)return;storageWatchInstalled=true;const proto=window.Storage&&Storage.prototype;if(!proto)return;for(const name of ['setItem','removeItem','clear']){const original=proto[name];if(typeof original!=='function'||original.__mlv191Cloud)continue;const wrapped=function(){const isLocal=this===localStorage;let changed=false,internal=false;if(isLocal){try{if(name==='setItem'){const k=String(arguments[0]),v=String(arguments[1]);internal=k.startsWith('michelsLife.internal.');changed=this.getItem(k)!==v}else if(name==='removeItem'){const k=String(arguments[0]);internal=k.startsWith('michelsLife.internal.');changed=this.getItem(k)!==null}else if(name==='clear'){changed=this.length>0}}catch(_){changed=true}}const out=original.apply(this,arguments);if(isLocal&&changed&&!internal)onLocalMutation();return out};wrapped.__mlv191Cloud=true;proto[name]=wrapped}}
@@ -29909,29 +30046,23 @@ if(a==='sync'){await syncNow();return}if(a==='open'){await bridge('openCalendar'
 document.addEventListener('change',e=>{if(e.target?.matches?.('[data-mlv190-calendar-mission-select]')){runtime.calendarSelectedMissionId=String(e.target.value||'');runtime.calendarPublishPreview=null;mountGoogleSettings();return;}const key=e.target?.dataset?.mlv190GoogleOption;if(!key)return;const s=settings();s[key]=!!e.target.checked;saveSafe();if(key==='showEvents')decorateCalendar();if(key==='autoSync')scheduleAutoSync();if(key==='cloudAutoSync'){scheduleCloudPoll();if(s[key]&&runtime.cloudReady)syncCloud('auto',{silent:true})}if(key==='pushMissions'&&s[key]&&runtime.connected)syncNow({silent:true});mountGoogleSettings()},true);
 window.addEventListener('focus',()=>{mountGoogleSettings();refreshStatus({sync:false,cloud:false});if(window.SupabaseSyncV30216?.runtime?.connected)return;if(runtime.cloudInitialDone&&runtime.connected&&runtime.cloudReady&&settings().cloudAutoSync){const t=Date.parse(runtime.cloudLastSync||'');if(!Number.isFinite(t)||Date.now()-t>2*60*1000)syncCloud('auto',{silent:true})}});
 
-let googlePanePinned=false;
-function forceGooglePaneOpen(){
-  if(String(state?.activeTab||'')!=='settings')return false;
-  try{window.LeftNavV30171?.buildSettings?.()}catch(_){}
-  const root=document.getElementById('tab-settings');if(!root)return false;
-  const btn=root.querySelector('[data-v30171-setting="google"]');
-  const pane=root.querySelector('[data-v30171-pane="google"]');
-  if(!btn||!pane)return false;
-  root.querySelectorAll('[data-v30171-setting]').forEach(x=>x.classList.toggle('active',x===btn));
-  root.querySelectorAll('[data-v30171-pane]').forEach(x=>x.classList.toggle('active',x===pane));
-  try{localStorage.setItem('michelsLife.settingsSection.v30171','google')}catch(_){}
-  mountGoogleSettings();
-  return true;
+// Calendar owns the contents, not the selected Settings pane.
+function mountSelectedGooglePane(){
+  if(String(state?.activeTab||'')!=='settings'||window.LeftNavV30171?.currentSetting?.()!=='google'||
+      !document.querySelector('[data-v30171-pane="google"].active'))return false;
+  mountGoogleSettings();return true;
 }
-document.addEventListener('click',e=>{
-  const g=e.target?.closest?.('[data-v30171-setting="google"]');
-  if(g){googlePanePinned=true;queueMicrotask(forceGooglePaneOpen);setTimeout(forceGooglePaneOpen,60);setTimeout(forceGooglePaneOpen,220);return}
-  const other=e.target?.closest?.('[data-v30171-setting]');if(other)googlePanePinned=false;
-},true);
-const googleSettingsObserver=new MutationObserver(()=>{if(String(state?.activeTab||'')!=='settings')return;const pane=document.querySelector('[data-v30171-pane="google"]');if(pane?.classList.contains('active'))requestAnimationFrame(mountGoogleSettings);else if(googlePanePinned)requestAnimationFrame(forceGooglePaneOpen)});
+function forceGooglePaneOpen(){
+  if(String(state?.activeTab||'')!=='settings'||!window.LeftNavV30171?.activateSetting)return false;
+  window.LeftNavV30171.activateSetting('google');
+  window.LeftNavV30171.buildSettings();
+  return mountSelectedGooglePane();
+}
+document.addEventListener('mlv:settings-pane-changed',e=>{if(e.detail?.key==='google')requestAnimationFrame(mountSelectedGooglePane)});
+const googleSettingsObserver=new MutationObserver(()=>{if(String(state?.activeTab||'')==='settings'&&window.LeftNavV30171?.currentSetting?.()==='google')requestAnimationFrame(mountSelectedGooglePane)});
 try{const main=document.getElementById('main');if(main)googleSettingsObserver.observe(main,{childList:true,subtree:true})}catch(_){}
 queueMicrotask(mountGoogleSettings);requestAnimationFrame(()=>mountGoogleSettings());const mlv216Idle=(fn,timeout=1400)=>{if(typeof requestIdleCallback==='function')requestIdleCallback(()=>fn(),{timeout});else setTimeout(fn,650)};mlv216Idle(()=>{mountGoogleSettings();decorateCalendar();refreshStatus({sync:true,cloud:true})},1400);
-window.GoogleCalendarV30190={version:BUILD,runtime,settings,status:()=>refreshStatus({sync:false,cloud:false}),sync:syncNow,cloudSync:syncCloud,decorateCalendar,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen,localMissions};window.GoogleCloudV30192={version:BUILD,runtime,sync:syncCloud,capture:captureCloudBackup,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen};window.GoogleCloudV30191=window.GoogleCloudV30192;
+window.GoogleCalendarV30190={version:BUILD,runtime,settings,status:()=>refreshStatus({sync:false,cloud:false}),sync:syncNow,cloudSync:syncCloud,decorateCalendar,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen,localMissions};window.GoogleCloudV30192={version:BUILD,runtime,sync:syncCloud,capture:captureCloudBackup,restoreHistory:restoreDriveHistory,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen};window.GoogleCloudV30191=window.GoogleCloudV30192;
 window.__MICHELS_LIFE_BUILD__=BUILD;
 console.info("Michel's Life build "+BUILD+' — Google Drive Cloud Sync + Calendar loaded');
 })();
@@ -30121,17 +30252,6 @@ async function refreshOverview(){
   finally{overviewBusy=false;mountReliability()}
 }
 
-async function applyHistoryRestore(res){
-  if(!res?.backupJson)throw new Error('Drive returned no restorable backup data.');
-  const backup=JSON.parse(res.backupJson),ls=backup.localStorage&&typeof backup.localStorage==='object'?backup.localStorage:null,incoming=backup.state&&typeof backup.state==='object'?backup.state:null;
-  if(!ls&&!incoming)throw new Error('Selected backup is not restorable.');
-  localStorage.clear();
-  if(ls)for(const [k,v] of Object.entries(ls))localStorage.setItem(k,String(v));
-  if(incoming)localStorage.setItem('vida_rpg_personal_progress_v2',JSON.stringify(incoming));
-  await bridge('cloudAccept',{hash:res.remoteHash||res.localHash||'',remoteModifiedAt:res.remoteModifiedAt||null});
-  sessionStorage.setItem('mlv191CloudRestored','1');
-  location.reload();
-}
 
 document.addEventListener('click',async e=>{
   const refresh=e.target.closest?.('[data-mlv197-refresh-cloud]');
@@ -30143,8 +30263,8 @@ document.addEventListener('click',async e=>{
     if(!confirm('Restore this historical cloud backup? Michel’s Life will create a local restore point first, and the current cloud save will also be preserved in history.'))return;
     try{
       restore.disabled=true;notification('Cloud restore','Preparing restore point and historical backup…',{persistent:true});
-      const res=await bridge('cloudRestoreBackup',{fileId,backupJson:capture()});
-      await applyHistoryRestore(res);
+      if(typeof api()?.restoreHistory!=='function')throw new Error('Safe Drive history restore unavailable.');
+      await api().restoreHistory(fileId);
     }catch(err){restore.disabled=false;notification('Cloud restore failed',String(err?.message||err),{kind:'error',persistent:true})}
     return;
   }
@@ -31102,7 +31222,7 @@ const ACCOUNT_VAULT='michelsLife.supabase.localAccount.v30218.';
 const GUEST_VAULT='michelsLife.supabase.localGuest.v30218';
 const RESTORE_REVIEW_KEY='michelsLife.restoreReview.v1';
 const POLL_MS=30000;
-let syncTimer=0,pollTimer=0,applying=false,mountTimer=0,lastOverviewAt=0,authModeState='password';
+let syncTimer=0,autoSyncTicket=null,pollTimer=0,applying=false,mountTimer=0,lastOverviewAt=0,authModeState='password';
 let overview={devices:[],backups:[],currentDeviceId:'',currentDeviceName:''};
 const runtime={connected:false,cloudReady:false,cloudBusy:false,cloudError:'',cloudConflict:null,firstMasterPending:false,cloudAction:'',cloudLastSync:'',account:'',revision:0,lastRemoteAt:'',provider:'Supabase'};
 function es(){return window.MichelsLifeI18n?.language==='es'}
@@ -31182,6 +31302,10 @@ async function preserveBeforeAccountChange(target,expected=authContext()){
  const assertIdentity=()=>{if(authContext()!==expected)throw new Error('Account changed during authentication; outdated response ignored.');};
  assertIdentity();
  if(boardOwner()===target)return assertIdentity;
+ // A debounced Journal edit is not yet in the shared storage snapshot.
+ // Flush under the outgoing board before either browser or native capture.
+ window.JournalV30189?.flush?.();
+ if(window.JournalV30189?.hasPending?.())throw new Error('Pending Journal edit could not be saved; account change cancelled.');
  const owner=boardOwner(),identity=String(session()?.user?.id||'');
  if(owner!==identity)throw new Error('Local account identity is inconsistent; sign in to its original account before switching.');
  // Windows must acknowledge a durable, identity-scoped native copy before
@@ -31200,7 +31324,7 @@ async function preserveBeforeAccountChange(target,expected=authContext()){
  }
  const before=JSON.stringify([sharePolicy().capture(),state]);
  const assertFresh=()=>{
-  if(authContext()!==expected||JSON.stringify([sharePolicy().capture(),state])!==before)
+  if(window.JournalV30189?.hasPending?.()||authContext()!==expected||JSON.stringify([sharePolicy().capture(),state])!==before)
    throw new Error(es()?'La cuenta o el progreso cambió mientras se guardaba. Reintenta sin perder los cambios.':'Account or progress changed during checkpoint. Retry without losing your edits.');
  };
  if(!await hook())throw new Error(es()?'No se pudo verificar la copia local. No se cambió la cuenta.':'Local recovery could not be verified. Account not changed.');
@@ -31425,6 +31549,7 @@ async function push(reason='manual',opts={}){
  if(review&&(!opts.restoreReviewed||(!consentedGuest&&review.ownerId!==String(s.user.id))))
   throw new Error('Local restore requires explicit cloud review under its original account.');
  const reviewProof=localStorage.getItem(RESTORE_REVIEW_KEY);
+ if(typeof window!=='undefined'){window.JournalV30189?.flush?.();if(window.JournalV30189?.hasPending?.())throw new Error('Pending Journal edit could not be saved; cloud upload cancelled.');}
  const raw=capture();if(!raw)throw new Error('Michel’s Life could not capture a sync snapshot.');
  const snapshot=safeJson(raw,null);if(!snapshot)throw new Error('Snapshot is not valid JSON.');
  const localRevision=Number(meta().revision||0),remote=await remoteState(s),remoteRevision=Number(remote?.revision||0),force=!!opts.force;
@@ -31435,16 +31560,17 @@ async function push(reason='manual',opts={}){
  const nextRevision=Math.max(remoteRevision,localRevision)+1,now=new Date().toISOString(),row={user_id:s.user.id,snapshot,revision:nextRevision,source_device_id:deviceId(),source_platform:platform(),app_version:BUILD,updated_at:now};
  if(!remote){
    try{await request('/rest/v1/ml_state',{method:'POST',access:s.access_token,body:row,prefer:'return=representation'})}
-   catch(err){if(err?.status===409){const latest=await remoteState(s),latestRevision=Number(latest?.revision||0);runtime.cloudConflict={message:'Another device created the Supabase master first.',remoteRevision:latestRevision,localRevision};return {conflict:true,remoteRevision:latestRevision,localRevision}}throw err}
- }else if(force){
-   await writeHistory(s,remote,'before_'+reason);
-   assertOwnedBoard(s); // History I/O might complete in another account.
-   await request('/rest/v1/ml_state?on_conflict=user_id',{method:'POST',access:s.access_token,body:row,prefer:'resolution=merge-duplicates,return=representation'})
+   catch(err){if(err?.status===409){const latest=await remoteState(s);assertOwnedBoard(s);const latestRevision=Number(latest?.revision||0);runtime.cloudConflict={message:'Another device created the Supabase master first.',remoteRevision:latestRevision,localRevision};return {conflict:true,remoteRevision:latestRevision,localRevision}}throw err}
  }else{
+   // Explicit upload consents to replacing the revision reviewed in this
+   // request, not an unseen concurrent revision. Archive it first, then
+   // use the same compare-and-swap publication as automatic sync.
+   if(force){await writeHistory(s,remote,'before_'+reason);assertOwnedBoard(s);}
    const path='/rest/v1/ml_state?user_id=eq.'+encodeURIComponent(s.user.id)+'&revision=eq.'+remoteRevision;
    const updated=await request(path,{method:'PATCH',access:s.access_token,body:{snapshot,revision:nextRevision,source_device_id:row.source_device_id,source_platform:row.source_platform,app_version:BUILD,updated_at:now},prefer:'return=representation'});
-   if(!Array.isArray(updated)||updated.length!==1){const latest=await remoteState(s),latestRevision=Number(latest?.revision||0);runtime.cloudConflict={message:'Another device updated Supabase during this upload.',remoteRevision:latestRevision,localRevision};return {conflict:true,remoteRevision:latestRevision,localRevision}}
-   try{await writeHistory(s,remote,'before_'+reason)}catch(_){}
+   assertOwnedBoard(s);
+   if(!Array.isArray(updated)||updated.length!==1){const latest=await remoteState(s);assertOwnedBoard(s);const latestRevision=Number(latest?.revision||0);runtime.cloudConflict={message:'Another device updated Supabase during this upload.',remoteRevision:latestRevision,localRevision};return {conflict:true,remoteRevision:latestRevision,localRevision}}
+   if(!force)try{await writeHistory(s,remote,'before_'+reason)}catch(_){}
  }
  assertOwnedBoard(s); // Do not save A's upload receipt in B's local metadata.
  if(review&&reviewProof===localStorage.getItem(RESTORE_REVIEW_KEY))
@@ -31453,6 +31579,7 @@ async function push(reason='manual',opts={}){
  // A successful server ACK only proves receipt of the earlier captured snapshot.
  // Preserve the unsent edit (even when the new JSON has exactly the same length).
  const pendingLocalChanges=capture()!==raw;
+ if(!pendingLocalChanges&&typeof rememberSharedImage==='function')rememberSharedImage();
  runtime.cloudConflict=null;runtime.firstMasterPending=false;
  saveMeta({revision:nextRevision,lastSync:now,lastRemoteAt:now,lastLocalHash:raw.length,dirty:pendingLocalChanges});
  runtime.cloudLastSync=now;runtime.revision=nextRevision;runtime.lastRemoteAt=now;
@@ -31460,10 +31587,7 @@ async function push(reason='manual',opts={}){
  assertOwnedBoard(s);
  // A late edit during touchDevice() may have armed a timer while cloudBusy.
  // Re-arm after the complete upload path instead of silently losing that retry.
- if(meta().dirty){
-   clearTimeout(syncTimer);
-   syncTimer=setTimeout(()=>sync('auto',{silent:true}).catch(()=>{}),2500);
- }
+ if(meta().dirty)armAutoSync();
  return row
 }
 function applySnapshot(snapshot){
@@ -31483,6 +31607,7 @@ function applySnapshot(snapshot){
 async function pull({reload=true}={}){
  const s=await ensureSession();if(!s)throw new Error(es()?'Inicia sesión en Supabase.':'Sign in to Supabase.');
  assertOwnedBoard(s);const remote=await remoteState(s);assertOwnedBoard(s);if(!remote)return null;
+ if(typeof window!=='undefined'){window.JournalV30189?.flush?.();if(window.JournalV30189?.hasPending?.())throw new Error('Pending Journal edit could not be saved; cloud download cancelled.');}
  const localRaw=capture(),localSnapshot=safeJson(localRaw,null);
  // A cloud download must never destroy a board we could not first recover.
  if(!localSnapshot||typeof localSnapshot!=='object'||!localSnapshot.state)
@@ -31491,9 +31616,10 @@ async function pull({reload=true}={}){
  assertOwnedBoard(s); // A delayed recovery-history POST may outlive the login.
  // The user may keep editing while the recovery history POST is in flight.
  // Its saved copy predates those edits, so abort rather than overwriting them.
- if(capture()!==localRaw)
+ if((typeof window!=='undefined'&&window.JournalV30189?.hasPending?.())||capture()!==localRaw)
   throw new Error('Local data changed during cloud download. No progress was overwritten; review and retry the download.');
  applySnapshot(remote.snapshot);localStorage.removeItem(RESTORE_REVIEW_KEY);
+ if(typeof rememberSharedImage==='function')rememberSharedImage();
  const now=new Date().toISOString();saveMeta({revision:Number(remote.revision||0),lastSync:now,lastRemoteAt:remote.updated_at||now,dirty:false});runtime.cloudLastSync=now;runtime.revision=Number(remote.revision||0);runtime.lastRemoteAt=remote.updated_at||now;runtime.cloudConflict=null;await touchDevice(s,'download');if(reload)location.reload();return remote
 }
 async function sync(mode='auto',opts={}){
@@ -31523,7 +31649,27 @@ async function sync(mode='auto',opts={}){
  finally{runtime.cloudBusy=false;runtime.cloudAction='';scheduleMount()}
 }
 function scheduleAutoSync(){
- if(applying||!runtime.connected)return;saveMeta({dirty:true});clearTimeout(syncTimer);syncTimer=setTimeout(()=>sync('auto',{silent:true}).catch(()=>{}),2500)
+ if(applying||!runtime.connected)return;
+ const owner=boardOwner();
+ if(!owner||String(session()?.user?.id||'')!==owner)return;
+ if(!meta().dirty)saveMeta({dirty:true});
+ armAutoSync();
+}
+function armAutoSync(){
+ const owner=boardOwner(),board=state;
+ if(!owner||String(session()?.user?.id||'')!==owner||!meta().dirty)return;
+ // First dirty save owns the deadline. Continuous renderer saves or edits
+ // cannot postpone it indefinitely. A replaced board invalidates old work.
+ if(autoSyncTicket?.owner===owner&&autoSyncTicket.board===board)return;
+ clearTimeout(syncTimer);
+ const ticket={owner,board};autoSyncTicket=ticket;
+ syncTimer=setTimeout(()=>{
+  if(autoSyncTicket!==ticket)return;
+  autoSyncTicket=null;syncTimer=0;
+  if(boardOwner()!==owner||state!==board||String(session()?.user?.id||'')!==owner||!runtime.connected||!meta().dirty)return;
+  if(runtime.cloudBusy){armAutoSync();return;} // busy is not acknowledgement
+  sync('auto',{silent:true}).catch(()=>{});
+ },2500);
 }
 async function refreshOverview(){
  const s=await ensureSession().catch(()=>null);
@@ -31659,12 +31805,27 @@ const syncPaneObserver=new MutationObserver(()=>{
  },35);
 });
 try{syncPaneObserver.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']})}catch(_){}
-const oldSave=window.save;if(typeof oldSave==='function'&&!oldSave.__mlv216Supabase){const wrapped=function(){const out=oldSave.apply(this,arguments);scheduleAutoSync();return out};wrapped.__mlv216Supabase=true;window.save=wrapped;try{save=wrapped}catch(_){}}
+// Track the last durable shared image, not the number of calls to save().
+ // Legacy shared writers may update storage before invoking save(), so
+ // compare against the prior observation, not only before/after board bytes.
+ let observedShared=null,observedBoard=null,observedOwner='';
+ function rememberSharedImage(){
+  try{observedShared=JSON.stringify(sharePolicy().capture());observedOwner=boardOwner();observedBoard=state;}catch(_){}
+ }
+ function observeSharedSave(){
+  if(applying||!runtime.connected)return;
+  const owner=boardOwner();if(!owner||String(session()?.user?.id||'')!==owner)return;
+  let raw='';try{raw=JSON.stringify(sharePolicy().capture());}catch(_){}
+  if(!raw||owner!==observedOwner||state!==observedBoard||raw!==observedShared){
+   observedOwner=owner;observedBoard=state;observedShared=raw;scheduleAutoSync();
+  }
+ }
+ const oldSave=window.save;if(typeof oldSave==='function'&&!oldSave.__mlv216Supabase){const wrapped=function(){const out=oldSave.apply(this,arguments);observeSharedSave();return out};wrapped.__mlv216Supabase=true;window.save=wrapped;try{save=wrapped}catch(_){}}
 window.addEventListener('focus',()=>{if(runtime.connected){refreshOverview();if(Date.now()-Date.parse(runtime.cloudLastSync||0)>POLL_MS)sync('auto',{silent:true}).catch(()=>{})}});
 syncRuntime();
 ensureSession().then(s=>{if(s){refreshOverview();clearInterval(pollTimer);pollTimer=setInterval(()=>{refreshOverview();sync('auto',{silent:true}).catch(()=>{})},POLL_MS)}}).catch(err=>{runtime.cloudError=String(err.message||err);scheduleMount()});
 setTimeout(mount,500);
-window.SupabaseSyncV30216={version:BUILD,provider:'Supabase',runtime,signIn,signUp,requestOtp,verifyOtp,authMode,setAuthMode,signOut,sync,push,pull,capture,refreshOverview,getOverview,session,deviceId,platform,applySnapshot,mount};
+window.SupabaseSyncV30216={version:BUILD,provider:'Supabase',runtime,signIn,signUp,requestOtp,verifyOtp,authMode,setAuthMode,signOut,sync,push,pull,capture,refreshOverview,getOverview,session,deviceId,platform,applySnapshot,mount,markSharedDirty:observeSharedSave};
 })();
 </script>
 

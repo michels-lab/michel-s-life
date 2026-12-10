@@ -169,7 +169,11 @@ internal sealed class DeviceAlarmRecoveryStore
         string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null;
         try
         {
-            if(File.Exists(previous))Unpack(await ReadPacked(previous));
+            if(File.Exists(previous))
+            {
+                string survivor=Unpack(await ReadPacked(previous));
+                if(!File.Exists(latest)&&survivor!=raw){Hold();return;}
+            }
             if(File.Exists(latest))
             {
                 old=await ReadPacked(latest);

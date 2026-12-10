@@ -32,7 +32,7 @@ internal sealed class WindowsRecoveryStore
     private static bool ArchiveIdWithPrefix(string id,string prefix)=>id.Length==prefix.Length+47&&
         id.StartsWith(prefix,StringComparison.Ordinal)&&id.Substring(prefix.Length,14).All(c=>c>='0'&&c<='9')&&
         id[prefix.Length+14]=='-'&&Guid.TryParseExact(id[(prefix.Length+15)..],"N",out _);
-    internal static bool IsOutgoingArchive(string? id)=>id is not null&&ArchiveIdWithPrefix(id,"outgoing-");
+    internal static bool IsOutgoingArchive(string? id)=>id is not null&&(ArchiveIdWithPrefix(id,"outgoing-")||ArchiveIdWithPrefix(id,".outgoing-"));
     private static bool IsArchiveId(string id)=>ArchiveIdWithPrefix(id,"preserved-")||IsOutgoingArchive(id);
     // An outgoing snapshot is a safety copy, not consent to replace the
     // established board. It can establish lineage only if no earlier
@@ -122,14 +122,46 @@ internal sealed class WindowsRecoveryStore
             catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
         }
         string suffix=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
-        string staging=Path.Combine(dir,".outgoing-"+suffix),archive=Path.Combine(dir,"outgoing-"+suffix);
-        string candidate=Path.Combine(staging,"latest.checkpoint");
+        // One unique archive, one atomic file writer. Interrupted .part
+        // files can be discovered in this folder without guessing consent.
+        string archive=Path.Combine(dir,"outgoing-"+suffix);
+        string candidate=Path.Combine(archive,"latest.checkpoint");
         await VerifiedBackupFile.WriteAsync(candidate,packed,overwrite:false);
-        if(Unpack(scope,await File.ReadAllTextAsync(candidate))!=json)
-            throw new IOException("Outgoing recovery stage verification failed.");
-        Directory.Move(staging,archive);
         if((await ReadAsync(owner,false,Path.GetFileName(archive))).Json!=json)
             throw new IOException("Outgoing recovery archive verification failed.");
+    }
+    // Revalidate the narrow WebView projection in native code. A malformed
+    // vault must not prevent independent valid copies from being preserved.
+    internal async Task<bool> ArchiveInactiveVaultsAsync(string wire)
+    {
+        if(wire.Length>MaxBytes*2)return false;
+        using var doc=JsonDocument.Parse(wire);var root=doc.RootElement;
+        if(root.ValueKind!=JsonValueKind.Object||root.EnumerateObject().Count()!=2||
+           !root.TryGetProperty("entries",out var entries)||entries.ValueKind!=JsonValueKind.Array||entries.GetArrayLength()>64||
+           !root.TryGetProperty("rejected",out var rejected)||!rejected.TryGetInt32(out int invalid)||invalid<0)return false;
+        bool complete=invalid==0;
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        const string prefix="michelsLife.supabase.localAccount.v30218.",guest="michelsLife.supabase.localGuest.v30218";
+        foreach(var entry in entries.EnumerateArray())
+        {
+            try
+            {
+                if(entry.ValueKind!=JsonValueKind.Object||entry.EnumerateObject().Count()!=3||
+                   !entry.TryGetProperty("vaultKey",out var key)||!entry.TryGetProperty("ownerId",out var identity)||!entry.TryGetProperty("backupJson",out var backup))
+                    throw new InvalidDataException("Invalid vault projection");
+                string owner=identity.GetString()??throw new InvalidDataException("Missing vault identity");
+                if(owner.Length>0&&(!Guid.TryParseExact(owner,"D",out var id)||id.ToString("D")!=owner))throw new InvalidDataException("Invalid vault identity");
+                if(key.GetString()!=(owner.Length==0?guest:prefix+owner))throw new InvalidDataException("Vault scope mismatch");
+                string scope=owner.Length==0?"guest":owner;
+                if(!seen.Add(scope))throw new InvalidDataException("Duplicate vault identity");
+                string json=backup.GetString()??throw new InvalidDataException("Missing vault payload");
+                Validate(json);
+                await PreserveOutgoingAsync(scope,json);
+            }
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or KeyNotFoundException or FormatException)
+            {complete=false;}
+        }
+        return complete;
     }
     internal bool Any()
     {
@@ -548,7 +580,10 @@ internal sealed class WindowsRecoveryStore
             if(File.Exists(previous))
             {
                 if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
-                Unpack(scope,await File.ReadAllTextAsync(previous));
+                string survivor=Unpack(scope,await File.ReadAllTextAsync(previous));
+                // A missing latest cannot authorize a divergent board that
+                // would rotate away the sole old copy on its next save.
+                if(!File.Exists(latest)&&survivor!=json){RequireReview(owner);return false;}
             }
             if(File.Exists(latest))
             {

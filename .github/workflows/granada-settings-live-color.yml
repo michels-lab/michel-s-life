@@ -89,16 +89,15 @@ jobs:
           python tools/inject_bundle_asset.py \
             --bundle artifacts/settings-color-bundle.zip \
             --source src/MichelsLife/frontend/i18n.js --arcname i18n.js
-          python android/tools/prepare_bundle.py \
-            --bundle artifacts/settings-color-bundle.zip \
-            --assets artifacts/settings-color-android
+          # Canonical desktop bundle; Android packaging parity remains in the offline unit job.
+          python -m zipfile -e artifacts/settings-color-bundle.zip artifacts/settings-color-desktop
       - name: Install Playwright Chromium
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
       - name: Serve synthetic browser fixture
         run: |
-          python -m http.server 4173 --directory artifacts/settings-color-android \
+          python -m http.server 4173 --directory artifacts/settings-color-desktop \
             >/tmp/mlv-settings-color.log 2>&1 &
       - name: Change real color input, navigate and reload at 1450px and 360px
         env:

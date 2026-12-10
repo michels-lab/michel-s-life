@@ -20,7 +20,7 @@ using var mutex=new Mutex(true,mutexName,out bool primary);
 if(!primary)return 99;
 if(args.Length==0)
 {
-    File.WriteAllText(Path.Combine(folder,"launched.txt"),Assembly.GetExecutingAssembly().GetName().Version!.ToString());
+    Publish(Path.Combine(folder,"launched.txt"),Assembly.GetExecutingAssembly().GetName().Version!.ToString());
     return 0;
 }
 if(args.Length!=3||args[0]!="--fixture-parent"||args[2] is not ("success" or "cancel" or "tamper" or "rollback"))return 96;
@@ -28,7 +28,7 @@ string source=Path.GetFullPath(args[1]);
 if(!source.StartsWith(temp+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))return 95;
 string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"MichelsLife","Updates");
 string job=WindowsUpdateTransaction.CreateJob(root);
-File.WriteAllText(Path.Combine(folder,"job.txt"),job);
+Publish(Path.Combine(folder,"job.txt"),job);
 string hash=WindowsUpdateTransaction.HashFile(source);
 string payload=Path.Combine(job,"payload.exe");
 await WindowsUpdateTransaction.CopyVerifiedAsync(source,payload,hash);
@@ -37,3 +37,11 @@ int helper=await WindowsUpdateTransaction.StartHelperAsync(job,plan);
 if(args[2]=="tamper")File.WriteAllText(payload,"synthetic changed payload");
 if(args[2]!="cancel")WindowsUpdateTransaction.AuthorizeHelper(job,helper);
 return 0;
+
+static void Publish(string path,string value)
+{
+    string pending=path+".pending";
+    using(var stream=new FileStream(pending,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+    {stream.Write(System.Text.Encoding.UTF8.GetBytes(value));stream.Flush(true);}
+    File.Move(pending,path,overwrite:false);
+}

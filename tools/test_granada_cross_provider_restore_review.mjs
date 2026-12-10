@@ -13,7 +13,7 @@ function extract(a,b){
   return html.slice(i,j);
 }
 const shared=extract('const MLV_SHARED_STORAGE_KEYS=new Set(', 'function captureCloudBackup(){');
-const drive=extract('async function applyCloudRestore(res){','function cloudActionLabel(');
+const drive=extract('function driveJournalPending(){','function cloudActionLabel(');
 const portable=extract('function applyBackupJson(raw){','function diagCard(){');
 const REVIEW='michelsLife.restoreReview.v1';
 const OWNER='michelsLife.supabase.boardOwner.v30218';
@@ -40,13 +40,14 @@ function fixture(){
   const context={
     window:{},localStorage,sessionStorage,JSON,Map,Set,Date,Object,String,
     Error,Array,clearTimeout:()=>{},cloudSaveTimer:0,
-    runtime:{restoring:false},
+    runtime:{restoring:false,cloudBusy:false},state:JSON.parse(JSON.stringify(A)),migrate:s=>s,
+    captureCloudBackup:()=>JSON.stringify({state:A}),mountGoogleSettings:()=>{},
     bridge:async()=>{events.push('ack');return {};},
     location:{reload:()=>events.push('reload')},
   };
   vm.createContext(context);
   vm.runInContext(shared+'\n'+drive+'\n'+portable+
-    '\nthis.actions={drive:applyCloudRestore,portable:applyBackupJson};',
+    '\nthis.actions={drive:applyCloudRestore,history:restoreDriveHistory,portable:applyBackupJson};',
     context,{timeout:2000});
   return {ctx:context,local:localStorage,session:sessionStorage,events,actions:context.actions};
 }
@@ -163,4 +164,81 @@ test('Drive ACK failure never reverts fresh edits made under the same account wh
   assert.equal(f.local.getItem(BOARD),JSON.stringify(revised),'Async rollback erased new work');
   assert.equal(f.local.getItem(TOKEN),'SYNTHETIC_A_TOKEN');
   assert.equal(f.ctx.runtime.restoring,false);
+});
+
+test('historical Drive restore uses the same safe transaction and adopts the live board',async()=>{
+  const f=fixture(),calls=[];
+  f.ctx.bridge=async(action)=>{calls.push(action);return action==='cloudRestoreBackup'?{backupJson:JSON.stringify({cloudPayloadVersion:2,state:B,localStorage:{[JOURNAL]:'restored',[TOKEN]:'foreign'}})}:{};};
+  await f.actions.history('synthetic-history');
+  assert.deepEqual(calls,['cloudRestoreBackup','cloudAccept']);
+  assert.equal(f.ctx.state.xp,67);
+  assert.equal(f.local.getItem(TOKEN),'SYNTHETIC_A_TOKEN');
+  assert.ok(f.local.getItem(REVIEW));
+  assert.deepEqual(f.events,['reload']);
+});
+test('historical Drive response cannot overwrite an account switched during fetch',async()=>{
+  const f=fixture(),request=deferred();
+  f.ctx.bridge=()=>request.promise;
+  const restore=f.actions.history('synthetic-history');
+  f.local.setItem(OWNER,'account-C');
+  f.local.setItem(BOARD,JSON.stringify(A));
+  request.resolve({backupJson:JSON.stringify({state:B})});
+  await assert.rejects(restore,/Account changed while fetching/);
+  assert.equal(f.local.getItem(REVIEW),null);
+  assert.equal(f.local.getItem(BOARD),JSON.stringify(A));
+  assert.deepEqual(f.events,[]);
+});
+test('historical Drive response cannot overwrite a newer in-memory edit during fetch',async()=>{
+  const f=fixture(),request=deferred();
+  f.ctx.bridge=()=>request.promise;
+  const restore=f.actions.history('synthetic-history');
+  f.ctx.state.xp=99;
+  request.resolve({backupJson:JSON.stringify({state:B})});
+  await assert.rejects(restore,/Local progress changed while fetching/);
+  assert.equal(f.ctx.state.xp,99);
+  assert.equal(f.local.getItem(REVIEW),null);
+  assert.deepEqual(f.events,[]);
+});
+test('failed historical acknowledgement rolls back the live board as well as storage',async()=>{
+  const f=fixture();
+  f.ctx.bridge=async(action)=>{if(action==='cloudRestoreBackup')return {backupJson:JSON.stringify({state:B})};throw Error('synthetic ACK failure');};
+  await assert.rejects(f.actions.history('synthetic-history'),/synthetic ACK failure/);
+  assert.equal(f.ctx.state.xp,33);
+  assert.equal(f.local.getItem(BOARD),JSON.stringify(A));
+  assert.equal(f.local.getItem(TOKEN),'SYNTHETIC_A_TOKEN');
+  assert.deepEqual(f.events,[]);
+});
+
+test('Drive history flushes the outgoing draft before creating the safety image',async()=>{
+ const f=fixture();let pending=true,wire=null;
+ f.ctx.window.JournalV30189={hasPending:()=>pending,flush:()=>{f.local.setItem(JOURNAL,'last outgoing draft');pending=false;}};
+ f.ctx.captureCloudBackup=()=>JSON.stringify({state:A,localStorage:{[JOURNAL]:f.local.getItem(JOURNAL)}});
+ f.ctx.bridge=async(action,body)=>{if(action==='cloudRestoreBackup'){wire=JSON.parse(body.backupJson);return {backupJson:JSON.stringify({state:B})};}return {};};
+ await f.actions.history('synthetic-history');
+ assert.equal(wire.localStorage[JOURNAL],'last outgoing draft');assert.equal(f.ctx.state.xp,67);
+});
+test('unwritable pending Journal prevents any Drive request or local replacement',async()=>{
+ const f=fixture();let calls=0;
+ f.ctx.window.JournalV30189={hasPending:()=>true,flush:()=>{}};
+ f.ctx.bridge=async()=>{calls++;return {};};
+ await assert.rejects(f.actions.history('synthetic-history'),/Pending Journal edit could not be saved/);
+ assert.equal(calls,0);assert.equal(f.ctx.state.xp,33);assert.equal(f.local.getItem(REVIEW),null);
+});
+test('new Journal draft during historical fetch prevents adoption before any write',async()=>{
+ const f=fixture(),request=deferred();let pending=false;
+ f.ctx.window.JournalV30189={hasPending:()=>pending,flush:()=>{}};
+ f.ctx.bridge=()=>request.promise;const restore=f.actions.history('synthetic-history');
+ pending=true;request.resolve({backupJson:JSON.stringify({state:B})});
+ await assert.rejects(restore,/Local progress changed while fetching/);
+ assert.equal(f.ctx.state.xp,33);assert.equal(f.local.getItem(REVIEW),null);assert.equal(pending,true);
+});
+test('draft entered while Drive ACK is pending prevents stale reload or rollback',async()=>{
+ for(const success of [true,false]){
+  const f=fixture(),request=deferred();let pending=false;
+  f.ctx.window.JournalV30189={hasPending:()=>pending,flush:()=>{}};
+  f.ctx.bridge=()=>request.promise;const restore=f.actions.drive({backupJson:JSON.stringify({state:B})});
+  pending=true;if(success)request.resolve({});else request.reject(Error('ACK rejected'));
+  await assert.rejects(restore,/Local progress changed during Drive restore acknowledgement/);
+  assert.equal(f.ctx.state.xp,67);assert.equal(pending,true);assert.deepEqual(f.events,[]);
+ }
 });
