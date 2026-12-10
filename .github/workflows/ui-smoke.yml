@@ -65,6 +65,7 @@ jobs:
           node tools/test_google_calendar_capture_stability.mjs
           node tools/test_palette_restore_authority.mjs
           node tools/test_palette_render_authority.mjs
+          node tools/test_journal_draft_authority.mjs
 
       - name: Test resilient bootstrap download before browser packaging
         run: python -m unittest discover -s tools -p 'test_michels_life_bootstrap.py' -v

@@ -1324,6 +1324,7 @@ const PAIRS={
   "Write freely…":"Escribe libremente…",
   "Nothing saved yet":"Nada guardado aún",
   "Saving…":"Guardando…",
+  'Could not save. Edit or try again before leaving.':'No se pudo guardar. Edita o inténtalo de nuevo antes de salir.',
   "Nothing saved":"Nada guardado",
   "word":"palabra",
   "words":"palabras",
@@ -2898,6 +2899,8 @@ function setLanguage(next,{userInitiated=false}={}){
   }catch(_){}
 
   if(!changed){updateLanguageControls();return;} // repeated choice is not a full render
+  // Flush the editor's own dated draft before source-language renderers replace DOM.
+  window.JournalV30189?.flush?.();
   if(next==='en'){
     // Restore only legacy DOM values previously changed by this translation layer.
     restoreTranslatedNode(document.body);

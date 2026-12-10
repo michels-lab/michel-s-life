@@ -14,10 +14,11 @@ function probe(html,assert){
  ap();assert(values.get('--ui-text')===pal.text&&values.get('--ui-muted')===pal.muted&&values.get('--preset-text')===pal.text&&values.get('--preset-muted')===pal.muted&&values.get('--soft')===pal.muted,'missing canonical text aliases');
  const before=writes;ap();assert(writes===before,'unchanged canonical palette still writes CSS');
  const field=html.split('\n').find(l=>l.startsWith('function persistPaletteField('));assert(!!field,'missing single-field persistence');
- let saved=null;const persist=new Function('validHex','persistPalette',field+'\nreturn persistPaletteField')((v,fb)=>/^#[0-9a-f]{6}$/i.test(v)?v:fb,(p,k)=>saved={p,k});
+ let saved=null;const persist=new Function('validHex','persistPalette','currentPalette',field+'\nreturn persistPaletteField')((v,fb)=>/^#[0-9a-f]{6}$/i.test(v)?v:fb,(p,k)=>saved={p,k},()=>({gold:'#ffd166',bg:'#070914',control:'#070914'}));
  assert(persist({id:'v133Gold',value:'#ab76ff'})&&Object.keys(saved.p).length===1&&saved.p.gold==='#ab76ff','single edit overwrote other colors');
  assert(persist({id:'v133Bg',value:'#123456'})&&saved.p.control==='#123456','background/control linkage lost');
  assert(!persist({id:'v133Gold',value:'bad'}),'invalid edit accepted');
+ saved=null;assert(persist({id:'v133Gold',value:'#ffd166'})&&saved===null,'unchanged color triggered a write');
 }
 probe(fs.readFileSync(new URL('../src/MichelsLife/frontend/index.html',import.meta.url),'utf8'),assert);
 console.log('PASS: passive preset, canonical style idempotence and field isolation');
