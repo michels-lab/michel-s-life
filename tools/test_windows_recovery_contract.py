@@ -77,8 +77,16 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('WebMessageReceived+=OnHint',bridge)
   self.assertIn('WebMessageReceived-=OnHint',bridge)
   self.assertIn('!LocalUri(e.Source)||!IsHint(e)',bridge)
-  self.assertIn('PreserveOutgoingAsync(scope,payload)',bridge)
-  self.assertIn('live.GetProperty("backupJson").GetString()==payload',bridge)
+  self.assertIn('RecoveryOutgoingCheckpoint.PreserveLatestAsync(Read,',bridge)
+  self.assertIn('candidate=>_store.PreserveOutgoingAsync(candidate.Scope,candidate.Json)',bridge)
+  outgoing=bridge.split('internal async Task<bool> PreserveCurrentAccountAsync',1)[1].split('private void OnNavigationStarting',1)[0]
+  self.assertLess(outgoing.index('_selecting=true;'),outgoing.index('await capture.WaitAsync'))
+  self.assertIn('return result.Verified;',outgoing)
+  coordinator=native.split('internal static class RecoveryOutgoingCheckpoint',1)[1]
+  self.assertIn('if(live==candidate)return new(true,"verified","none",',coordinator)
+  self.assertIn('if(live.Scope!=originalScope)',coordinator)
+  self.assertIn('Lineage(live.Json)!=originalLineage',coordinator)
+  self.assertIn('candidate=live;',coordinator)
   self.assertIn('AccountRequestNonce',bridge)
   self.assertIn('ArchiveFolders(folder).Any(HasGenerationFiles)',native)
   self.assertIn('if(!_hintTimer.Enabled)_hintTimer.Start()',bridge)

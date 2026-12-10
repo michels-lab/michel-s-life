@@ -220,33 +220,43 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         // postpone capture indefinitely. One fixed coalesced hint per interval.
         if(!_hintTimer.Enabled)_hintTimer.Start();
     }
+    internal string LastOutgoingOutcome {get;private set;}="not-run";
+    internal string LastOutgoingChangeKind {get;private set;}="none";
+    internal string? LastOutgoingVerifiedDigest {get;private set;}
     internal async Task<bool> PreserveCurrentAccountAsync(long? confirmedEpoch=null)
     {
         long epoch=confirmedEpoch??_documentEpoch;
-        if(_disposed||_selecting||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
-        if(_capture is {IsCompleted:false} capture)
-            await capture.WaitAsync(TimeSpan.FromSeconds(6));
-        if(_disposed||_busy||_selecting||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+        LastOutgoingOutcome="not-ready";LastOutgoingChangeKind="none";LastOutgoingVerifiedDigest=null;
+        bool Current()=>!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local();
+        if(!Current()||_selecting)return false;
+        // Own the selection boundary BEFORE awaiting the existing capture.
+        // Timer/hint callbacks must not start another capture in the gap.
         _selecting=true;
         try
         {
-            string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return false;
-            using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
-            if(r.ValueKind!=JsonValueKind.Object)return false;
-            string scope=r.GetProperty("scope").GetString()??"",payload=r.GetProperty("backupJson").GetString()??"";
-            _=WindowsRecoveryStore.Scope(scope);WindowsRecoveryStore.Validate(payload);
-            // A truly unfinished first-run guest need not create an archive.
-            // Meaningful or configured preference-only boards always qualify.
-            if(r.GetProperty("meaningful").GetBoolean()||r.GetProperty("preferencesReady").GetBoolean())
-                await _store.PreserveOutgoingAsync(scope,payload);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
-            string current=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            using var liveDoc=JsonDocument.Parse(current);var live=liveDoc.RootElement;
-            return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&
-                live.ValueKind==JsonValueKind.Object&&live.GetProperty("scope").GetString()==scope&&
-                live.GetProperty("backupJson").GetString()==payload;
+            if(_capture is {IsCompleted:false} capture)
+                await capture.WaitAsync(TimeSpan.FromSeconds(6));
+            if(!Current()||_busy)return false;
+            async Task<RecoveryOutgoingCheckpoint.Snapshot?> Read()
+            {
+                if(!Current())return null;
+                string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+                if(!Current()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return null;
+                using var doc=JsonDocument.Parse(raw);var snapshot=doc.RootElement;
+                if(snapshot.ValueKind!=JsonValueKind.Object)return null;
+                string scope=snapshot.GetProperty("scope").GetString()??"",payload=snapshot.GetProperty("backupJson").GetString()??"";
+                _=WindowsRecoveryStore.Scope(scope);WindowsRecoveryStore.Validate(payload);
+                return new(scope,payload,snapshot.GetProperty("meaningful").GetBoolean()||snapshot.GetProperty("preferencesReady").GetBoolean());
+            }
+            var result=await RecoveryOutgoingCheckpoint.PreserveLatestAsync(Read,
+                candidate=>_store.PreserveOutgoingAsync(candidate.Scope,candidate.Json));
+            LastOutgoingOutcome=result.Outcome;LastOutgoingChangeKind=result.ChangeKind;
+            if(!Current()){LastOutgoingOutcome="document-changed";return false;}
+            LastOutgoingVerifiedDigest=result.Digest;
+            return result.Verified;
         }
+        catch(TimeoutException){LastOutgoingOutcome="capture-timeout";return false;}
+        catch(Exception ex){LastOutgoingOutcome=FailureCode(ex);Warn("failed");return false;}
         finally{_selecting=false;}
     }
     private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)

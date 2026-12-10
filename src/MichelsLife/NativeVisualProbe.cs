@@ -966,12 +966,21 @@ internal static class NativeVisualProbe
             if(!await Eval(core,"(()=>{state.settings.hideCompleted=false;save();return true;})()"))
                 throw new InvalidOperationException("Outgoing preference fixture write failed");
             if(!await preferenceCheckpoint.PreserveCurrentAccountAsync())
-                throw new InvalidOperationException("Outgoing live checkpoint not acknowledged");
-            var outgoingCopy=(await preferenceStore.ListVerifiedCopiesAsync("guest")).Single(x=>x.Archive is not null);
-            using(var outgoingDoc=JsonDocument.Parse((await preferenceStore.ReadCopyAsync("guest",outgoingCopy)).Json))
-                if(outgoingDoc.RootElement.GetProperty("state").GetProperty("settings").GetProperty("hideCompleted").GetBoolean()||
-                   (await preferenceStore.ReadAsync("guest",false)).Json!=latest||(await preferenceStore.ReadAsync("guest",true)).Json!=previous)
-                    throw new InvalidOperationException("Outgoing checkpoint failed to preserve final edit and originals");
+                throw new InvalidOperationException("Outgoing live checkpoint not acknowledged: "+preferenceCheckpoint.LastOutgoingOutcome+" / "+preferenceCheckpoint.LastOutgoingChangeKind);
+            // Match the exact acknowledged bytes, not a later, independently
+            // changing live snapshot. All earlier generations remain intact.
+            bool foundFinal=false;
+            foreach(var outgoingCopy in (await preferenceStore.ListVerifiedCopiesAsync("guest")).Where(x=>WindowsRecoveryStore.IsOutgoingArchive(x.Archive)))
+            {
+                string payload=(await preferenceStore.ReadCopyAsync("guest",outgoingCopy)).Json;
+                if(VerifiedBackupFile.ContentDigest(payload)!=preferenceCheckpoint.LastOutgoingVerifiedDigest)continue;
+                using var outgoingDoc=JsonDocument.Parse(payload);
+                if(outgoingDoc.RootElement.GetProperty("state").GetProperty("settings").GetProperty("hideCompleted").GetBoolean())
+                    throw new InvalidOperationException("Outgoing fixture acknowledged wrong preference");
+                foundFinal=true;
+            }
+            if(!foundFinal||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||(await preferenceStore.ReadAsync("guest",true)).Json!=previous)
+                throw new InvalidOperationException("Outgoing checkpoint failed to preserve final exact edit and originals");
             if(!await Eval(core,"(()=>{state.settings.hideCompleted=true;save();return true;})()"))
                 throw new InvalidOperationException("Outgoing preference fixture restoration failed");
             WriteProbeStage("preference-lineage-review");

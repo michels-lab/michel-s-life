@@ -660,3 +660,40 @@ internal static class RecoveryExitPolicy
     internal static bool Verified(string board,string alarm)=>
         (board is "saved" or "unchanged" or "empty-board")&&(alarm is "verified" or "not-configured");
 }
+
+// An outgoing account transition needs the latest live revision, not a
+// successful write of an earlier revision. Archive each eligible revision
+// and revalidate within the original scope and known board lineage only.
+internal static class RecoveryOutgoingCheckpoint
+{
+    internal sealed record Snapshot(string Scope,string Json,bool Eligible);
+    internal sealed record Result(bool Verified,string Outcome,string ChangeKind,string? Digest=null);
+    private static string? Lineage(string json)
+    {
+        using var doc=JsonDocument.Parse(json);
+        var board=doc.RootElement.GetProperty("state");
+        return board.TryGetProperty("createdAt",out var id)&&id.ValueKind==JsonValueKind.String&&
+            !string.IsNullOrWhiteSpace(id.GetString())?id.GetString():null;
+    }
+    internal static async Task<Result> PreserveLatestAsync(Func<Task<Snapshot?>> read,Func<Snapshot,Task> preserve)
+    {
+        var candidate=await read();
+        if(candidate is null)return new(false,"snapshot-not-ready","none");
+        string originalScope=candidate.Scope;
+        string? originalLineage=Lineage(candidate.Json);
+        for(int attempt=0;attempt<4;attempt++)
+        {
+            if(candidate.Eligible)await preserve(candidate);
+            var live=await read();
+            if(live is null)return new(false,"snapshot-not-ready","none");
+            if(live.Scope!=originalScope)return new(false,"scope-changed","scope-or-document");
+            if(live==candidate)return new(true,"verified","none",VerifiedBackupFile.ContentDigest(live.Json));
+            string change=WindowsRecoveryStore.DescribeSnapshotChange(candidate.Json,live.Json);
+            if(originalLineage is null||Lineage(live.Json)!=originalLineage)
+                return new(false,"lineage-changed","lineage");
+            if(attempt==3)return new(false,"live-snapshot-changed",change);
+            candidate=live; // fresh exact revision must obtain its own durable proof
+        }
+        return new(false,"live-snapshot-changed","none");
+    }
+}

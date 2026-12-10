@@ -46,6 +46,43 @@ try{
  Check(RecoveryExitPolicy.Verified("saved","verified")&&RecoveryExitPolicy.Verified("unchanged","verified"),"normal exit requires verified board and alarms");
  foreach(var outcome in new[]{"review-pending","review-held","io-failed","not-ready","navigation-or-size","no-eligible-snapshot"})
   Check(!RecoveryExitPolicy.Verified(outcome,"verified")&&!RecoveryExitPolicy.Verified("saved",outcome),"unverified close status rejected: "+outcome);
+ // Actual production outgoing coordinator: every changed revision requires
+ // its own proof; scope/lineage changes and continuous edits fail closed.
+ string OutgoingPayload(int value,string lineage="2026-01-01T00:00:00Z")
+ {
+   var board=new {createdAt=lineage,missions=new[]{new{id="synthetic"}},xp=value};
+   return JsonSerializer.Serialize(new {app="Michel's Life",type="portable",cloudPayloadVersion=2,state=board,
+       localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)}}});
+ }
+ var out1=new RecoveryOutgoingCheckpoint.Snapshot(a,OutgoingPayload(10),true);
+ var out2=out1 with {Json=OutgoingPayload(11)};
+ var out3=out1 with {Json=OutgoingPayload(12)};
+ var out4=out1 with {Json=OutgoingPayload(13)};
+ var out5=out1 with {Json=OutgoingPayload(14)};
+ var preserved=new List<RecoveryOutgoingCheckpoint.Snapshot>();
+ async Task<RecoveryOutgoingCheckpoint.Result> RunOutgoing(params RecoveryOutgoingCheckpoint.Snapshot?[] snapshots)
+ {
+   preserved.Clear();var reads=new Queue<RecoveryOutgoingCheckpoint.Snapshot?>(snapshots);
+   return await RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult(reads.Dequeue()),
+     item=>{preserved.Add(item);return Task.CompletedTask;});
+ }
+ var outgoing=await RunOutgoing(out1,out2,out2);
+ Check(outgoing.Verified&&outgoing.Digest==VerifiedBackupFile.ContentDigest(out2.Json)&&preserved.SequenceEqual(new[]{out1,out2}),"outgoing mutation during archive preserves exact final revision");
+ outgoing=await RunOutgoing(out1,out2 with {Scope=b});
+ Check(!outgoing.Verified&&outgoing.Outcome=="scope-changed"&&preserved.SequenceEqual(new[]{out1}),"outgoing scope change cannot inherit approval");
+ outgoing=await RunOutgoing(out1,out2 with {Json=OutgoingPayload(11,"2026-02-02T00:00:00Z")});
+ Check(!outgoing.Verified&&outgoing.Outcome=="lineage-changed"&&preserved.SequenceEqual(new[]{out1}),"outgoing board replacement cannot inherit approval");
+ outgoing=await RunOutgoing(out1,out2,out3,out4,out5);
+ Check(!outgoing.Verified&&outgoing.ChangeKind=="progress"&&preserved.SequenceEqual(new[]{out1,out2,out3,out4}),"continuously changing board bounded and not acknowledged");
+ outgoing=await RunOutgoing(out1,null);
+ Check(!outgoing.Verified&&preserved.SequenceEqual(new[]{out1}),"navigation or unavailable snapshot not acknowledged");
+ var notEligible=out1 with {Eligible=false};
+ outgoing=await RunOutgoing(notEligible,notEligible);
+ Check(outgoing.Verified&&preserved.Count==0,"unfinished unchanged guest needs no outgoing archive");
+ outgoing=await RunOutgoing(notEligible,out1,out1);
+ Check(outgoing.Verified&&preserved.SequenceEqual(new[]{out1}),"newly eligible same lineage needs its own verified copy");
+ await Reject(()=>RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult<RecoveryOutgoingCheckpoint.Snapshot?>(out1),
+     _=>throw new InvalidDataException("synthetic disk failure")),"outgoing write failure cannot acknowledge transition");
  // Simulate the files left by a process that died after verified staging
  // and one incomplete/foreign write. Neither is allowed to become live.
  string stagedBoard=await VerifiedBackupFile.StageRotationAsync(rotateLatest,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)));
