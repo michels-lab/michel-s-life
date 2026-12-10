@@ -89,6 +89,20 @@ try{
        (await outgoing.ReadAsync(archiveOnly,true)).Json==Snapshot(21)&&
        (await outgoing.ReadCopyAsync(archiveOnly,archiveOnlyCopy)).Json==Snapshot(21),"archive-only explicit resume seeds verified pair and retains original");
  await Reject(async()=>{_=await outgoing.ReadCopyAsync(b,outgoingA);},"outgoing account archive cannot be opened in another scope");
+ var vaultStore=new WindowsRecoveryStore(Path.Combine(root,"inactive-vaults"));
+ string VaultWire(params object[] entries)=>JsonSerializer.Serialize(new {entries,rejected=0});
+ object VaultEntry(string key,string id,string payload)=>new {vaultKey=key,ownerId=id,backupJson=payload};
+ const string vaultPrefix="michelsLife.supabase.localAccount.v30218.";
+ string wire=VaultWire(VaultEntry(vaultPrefix+a,a,Snapshot(61)),VaultEntry(vaultPrefix+b,b,Snapshot(62)),VaultEntry("michelsLife.supabase.localGuest.v30218","",Snapshot(63)));
+ Check(await vaultStore.ArchiveInactiveVaultsAsync(wire),"inactive vault projection archives three identity-scoped copies");
+ Check(await vaultStore.ArchiveInactiveVaultsAsync(wire)&&(await vaultStore.ListVerifiedCopiesAsync(a)).Count==1,"inactive vault migration is idempotent");
+ var vaultA=(await vaultStore.ListVerifiedCopiesAsync(a)).Single();
+ Check((await vaultStore.ReadCopyAsync(a,vaultA)).Json==Snapshot(61)&&!vaultStore.Exists(a),"vault copy is independent of active generation");
+ await Reject(async()=>{_=await vaultStore.ReadCopyAsync(b,vaultA);},"inactive vault cannot open under another owner");
+ string badVaultId="cccccccc-cccc-cccc-cccc-cccccccccccc";
+ Check(!await vaultStore.ArchiveInactiveVaultsAsync(VaultWire(VaultEntry(vaultPrefix+badVaultId,a,Snapshot(99)),VaultEntry(vaultPrefix+b,b,Snapshot(64))))&&vaultStore.ListCopies(b).Count==2&&vaultStore.ListCopies(badVaultId).Count==0,"mismatched vault rejected; valid neighbor preserved");
+ Check(!await vaultStore.ArchiveInactiveVaultsAsync(VaultWire(VaultEntry(vaultPrefix+badVaultId,badVaultId,Snapshot(-1))))&&vaultStore.ListCopies(badVaultId).Count==0,"invalid vault payload never archived");
+ Check(!await vaultStore.SaveAsync(a,Snapshot(0))&&vaultStore.ReviewPending(a),"inactive vault cannot authorize blank active replacement");
  string interruptedOutgoingOwner="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
  string oldStage=Path.Combine(outgoing.Folder(interruptedOutgoingOwner),".outgoing-20261210000000-"+Guid.NewGuid().ToString("N"));
  Directory.CreateDirectory(oldStage);

@@ -63,6 +63,7 @@ internal static class DesktopShell
                 (spanish?"Hay copias locales. Revisa Recuperación antes de continuar.":"Local recovery copies found. Review Recovery before continuing."):
                 code=="alarm-review"?(spanish?"Revisa las copias de alarmas locales.":"Review local alarm copies."):
                 code=="alarm-failed"?(spanish?"No se pudo guardar la copia de alarmas.":"Could not save alarm recovery copy."):
+                code.StartsWith("vault-",StringComparison.Ordinal)?(spanish?"Hay copias antiguas de cuentas sin verificar. Se conservaron; revisa cada cuenta y exporta un respaldo.":"Some older account copies could not be verified. They were retained; review each account and export a backup."):
                 (spanish?"No se pudo guardar una copia de recuperación. Conserva un respaldo manual.":"Recovery copy could not be saved. Keep a manual backup."),ToolTipIcon.Warning);
         },new DeviceAlarmRecoveryStore(DeviceAlarmRecoveryStore.DefaultRoot));
         var recoveryItem=menu.Items.Add(spanish?"Copias de recuperación":"Recovery copies",null,async (_,_)=>{
@@ -538,8 +539,8 @@ internal static class DesktopShell
     internal static bool ConfirmUnverifiedExit(Form? owner,bool spanish)
     {
         return MessageBox.Show(owner,spanish?
-            "No se pudo confirmar una copia local actual del tablero o de las alarmas. Las copias anteriores se conservan. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
-            "A current local board or alarm backup could not be confirmed. Previous copies are retained. Exit anyway? Choose No to stay in the app and review Recovery.",
+            "No se pudo confirmar una copia local actual del tablero, de las cuentas guardadas o de las alarmas. Las copias anteriores se conservan. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
+            "A current local board, saved-account or alarm backup could not be confirmed. Previous copies are retained. Exit anyway? Choose No to stay in the app and review Recovery.",
             "Michel’s Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
     }
 

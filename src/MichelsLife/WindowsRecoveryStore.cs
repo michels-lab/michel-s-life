@@ -130,6 +130,39 @@ internal sealed class WindowsRecoveryStore
         if((await ReadAsync(owner,false,Path.GetFileName(archive))).Json!=json)
             throw new IOException("Outgoing recovery archive verification failed.");
     }
+    // Revalidate the narrow WebView projection in native code. A malformed
+    // vault must not prevent independent valid copies from being preserved.
+    internal async Task<bool> ArchiveInactiveVaultsAsync(string wire)
+    {
+        if(wire.Length>MaxBytes*2)return false;
+        using var doc=JsonDocument.Parse(wire);var root=doc.RootElement;
+        if(root.ValueKind!=JsonValueKind.Object||root.EnumerateObject().Count()!=2||
+           !root.TryGetProperty("entries",out var entries)||entries.ValueKind!=JsonValueKind.Array||entries.GetArrayLength()>64||
+           !root.TryGetProperty("rejected",out var rejected)||!rejected.TryGetInt32(out int invalid)||invalid<0)return false;
+        bool complete=invalid==0;
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        const string prefix="michelsLife.supabase.localAccount.v30218.",guest="michelsLife.supabase.localGuest.v30218";
+        foreach(var entry in entries.EnumerateArray())
+        {
+            try
+            {
+                if(entry.ValueKind!=JsonValueKind.Object||entry.EnumerateObject().Count()!=3||
+                   !entry.TryGetProperty("vaultKey",out var key)||!entry.TryGetProperty("ownerId",out var identity)||!entry.TryGetProperty("backupJson",out var backup))
+                    throw new InvalidDataException("Invalid vault projection");
+                string owner=identity.GetString()??throw new InvalidDataException("Missing vault identity");
+                if(owner.Length>0&&(!Guid.TryParseExact(owner,"D",out var id)||id.ToString("D")!=owner))throw new InvalidDataException("Invalid vault identity");
+                if(key.GetString()!=(owner.Length==0?guest:prefix+owner))throw new InvalidDataException("Vault scope mismatch");
+                string scope=owner.Length==0?"guest":owner;
+                if(!seen.Add(scope))throw new InvalidDataException("Duplicate vault identity");
+                string json=backup.GetString()??throw new InvalidDataException("Missing vault payload");
+                Validate(json);
+                await PreserveOutgoingAsync(scope,json);
+            }
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or KeyNotFoundException or FormatException)
+            {complete=false;}
+        }
+        return complete;
+    }
     internal bool Any()
     {
         RejectReparsePoint(_root);
