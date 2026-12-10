@@ -212,6 +212,13 @@ internal sealed class DeviceAudioRecoveryStore
         }
         return null;
     }
+    // Read the closed staging file through an independent descriptor,
+    // including its digest, before any generation/pointer can be published.
+    internal static async Task VerifyStagedAsync(string directory,Item expected)
+    {
+        using var read=await OpenDirectoryAsync(directory,expected.Id);
+        if(read.Info!=expected)throw new InvalidDataException("Audio staging readback mismatch");
+    }
     private async Task PromoteAlarmAsync(string generation)
     {
         if(!Generation(generation))throw new InvalidDataException("Invalid alarm generation");
@@ -220,6 +227,8 @@ internal sealed class DeviceAudioRecoveryStore
         {
             await WriteNew(partial,generation);
             File.Move(partial,Child("alarm-current.txt"),overwrite:true);
+            if(!string.Equals(DirectoryFor("selected"),Child("alarm-"+generation),StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Alarm selection readback failed");
         }
         finally{if(File.Exists(partial))File.Delete(partial);}
     }
@@ -328,7 +337,7 @@ internal sealed class DeviceAudioRecoveryStore
             string hash=Digest(await SHA256.HashDataAsync(output));output.Dispose();_output=null;
             var item=new Item(_id,_name,_size,_type,hash);
             await WriteNew(Path.Combine(_stage,"metadata.json"),JsonSerializer.Serialize(item,Wire));
-            if(ReadInfo(_stage,_id)!=item)throw new InvalidDataException("Audio metadata readback mismatch");
+            await VerifyStagedAsync(_stage,item);
             // Always validate the old generation before any replacement. A
             // corrupted selected pointer/file must remain available for review.
             if(!_preserve)

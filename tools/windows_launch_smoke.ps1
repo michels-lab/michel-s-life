@@ -157,17 +157,24 @@ try {
 using System;
 using System.Runtime.InteropServices;
 public static class MlvWindowSmoke {
-    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int cmd);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd, int cmd);
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
 }
 '@
     $originalHandle = $process.MainWindowHandle
     $originalId = $process.Id
-    [void][MlvWindowSmoke]::ShowWindow($originalHandle, 6)
-    Start-Sleep -Milliseconds 700
-    $process.Refresh()
-    if ($process.HasExited -or -not [MlvWindowSmoke]::IsIconic($originalHandle) -or -not [MlvWindowSmoke]::IsWindowVisible($originalHandle)) {
+    # Synchronous cross-thread ShowWindow can wait on a hung target HWND.
+    # Queue minimization and prove actual state inside a bounded interval.
+    if(-not [MlvWindowSmoke]::ShowWindowAsync($originalHandle, 6)){throw "Minimize request could not be queued."}
+    $minimizeDeadline = (Get-Date).AddSeconds(8)
+    do {
+        Start-Sleep -Milliseconds 100
+        $process.Refresh()
+        if($process.HasExited){throw "Process exited during minimize."}
+        $minimized = [MlvWindowSmoke]::IsIconic($originalHandle) -and [MlvWindowSmoke]::IsWindowVisible($originalHandle)
+    } until ($minimized -or (Get-Date) -ge $minimizeDeadline)
+    if (-not $minimized) {
         throw "Minimize regression: original window exited or was hidden from taskbar."
     }
     $second = Start-Process -FilePath $exe -PassThru

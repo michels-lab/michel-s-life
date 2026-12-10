@@ -39,7 +39,7 @@ async function until(predicate,name){
   throw new Error('Expected async phase absent: '+name);
 }
 function fixture(){
-  let owner=A,token='TOKEN_A';
+  let owner=A,token='TOKEN_A',pendingSession=null;
   const reads=[],posts=[],logouts=[],applied=[],saved=[],prepares=[],signedOut=[];
   const runtime={cloudBusy:false,cloudConflict:null,firstMasterPending:false,cloudError:'',connected:true,revision:0};
   const ctx={
@@ -47,8 +47,8 @@ function fixture(){
     RESTORE_REVIEW_KEY:'michelsLife.restoreReview.v1',
     localStorage:{getItem:()=>null,removeItem:()=>{}},
     boardOwner:()=>owner,
-    session:()=>({access_token:token,user:{id:owner,email:owner+'@invalid.test'}}),
-    ensureSession:async()=>({access_token:token,user:{id:owner,email:owner+'@invalid.test'}}),
+    session:()=>owner?({access_token:token,user:{id:owner,email:owner+'@invalid.test'}}):null,
+    ensureSession:async()=>pendingSession?pendingSession.promise:ctx.session(),
     request:(path,{method='GET'}={})=>{
       if(path.includes('/rest/v1/ml_state?select=')){const d=deferred();reads.push(d);return d.promise}
       if(path.startsWith('/rest/v1/ml_state')&&(method==='POST'||method==='PATCH')){const d=deferred();posts.push(d);return d.promise}
@@ -71,7 +71,8 @@ function fixture(){
     ...ctx.api,runtime,reads,posts,logouts,applied,saved,prepares,signedOut,
     switchToB:()=>{owner=B;token='TOKEN_B'},
     rotateA:()=>{token='TOKEN_A_REFRESHED'},
-    owner:()=>owner
+    deferSession:()=>{pendingSession=deferred();return pendingSession;},
+    clearAccount:()=>{owner='';token='';},owner:()=>owner
   };
 }
 const remoteA={user_id:A,revision:3,snapshot:{state:{missions:[{id:'PRIVATE-A'}],xp:77}},updated_at:'2026-10-27T00:00:00Z'};
@@ -211,3 +212,43 @@ function refreshFixture(){
   assert.equal(x.localSignOut.length,1,'Invalid current refresh invalidates only current A');
 }
 console.log('PASS: 4/4 production token refresh A/B concurrency regressions');
+
+ // A logout initiated before refresh must not acquire B's identity.
+{
+ const x=fixture(),refresh=x.deferSession(),op=x.signOut();
+ x.switchToB();refresh.reject(new Error('synthetic refresh error'));
+ await assert.rejects(op,/synthetic refresh error/);
+ assert.equal(x.logouts.length,0);assert.deepEqual(x.signedOut,[]);
+}
+{
+ const x=fixture(),refresh=x.deferSession(),op=x.signOut();
+ x.switchToB();refresh.resolve(null);
+ await mustReject(op);
+ assert.equal(x.logouts.length,0);assert.deepEqual(x.signedOut,[]);
+}
+{
+ const x=fixture(),refresh=x.deferSession(),op=x.signOut();
+ x.switchToB();refresh.resolve({access_token:'TOKEN_B',user:{id:B}});
+ const rejection=mustReject(op);
+ await new Promise(resolve=>setImmediate(resolve));
+ if(x.logouts.length)x.logouts[0].resolve({});
+ await rejection;
+ assert.equal(x.logouts.length,0);assert.deepEqual(x.signedOut,[]);
+}
+{
+ const x=fixture(),refresh=x.deferSession(),op=x.signOut();
+ x.clearAccount();refresh.resolve(null);await op;
+ assert.equal(x.logouts.length,0);assert.deepEqual(x.signedOut,[]);
+}
+{
+ const x=fixture(),refresh=x.deferSession(),op=x.signOut();
+ x.rotateA();refresh.resolve({access_token:'TOKEN_A_REFRESHED',user:{id:A}});
+ await until(()=>x.logouts.length===1,'same-account refreshed logout');
+ x.logouts[0].resolve({});await op;
+ assert.deepEqual(x.signedOut,[A]);
+}
+{
+ const x=fixture();x.clearAccount();await x.signOut();
+ assert.equal(x.logouts.length,0);assert.deepEqual(x.signedOut,[]);
+}
+console.log('PASS: 6/6 logout identity regressions across refresh and guest transitions');

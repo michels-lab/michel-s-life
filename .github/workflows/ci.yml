@@ -42,6 +42,7 @@ jobs:
       - name: Verify independent installed Windows validation gates
         run: |
           python tools/test_windows_native_job_contract.py
+          python tools/test_prepare_windows_upgrade_input.py
           python tools/test_windows_only_version.py
 
       - name: Enforce owner platform scope and exact Windows release-intent gates
@@ -87,6 +88,7 @@ jobs:
           node --test tools/test_granada_transactional_cloud_restore.mjs tools/test_granada_cross_provider_restore_review.mjs
           node tools/test_granada_restore_review_gate.mjs
           node tools/test_granada_account_boundary.mjs
+          node --test tools/test_legacy_board_isolation.mjs
           node tools/test_windows_portable_backup_entry.mjs
 
       - name: Verify explicit Android Calendar mission publish/remove cannot mutate private state
@@ -135,6 +137,9 @@ jobs:
       - name: Exercise actual startup evidence verdict on synthetic frames
         shell: pwsh
         run: pwsh -NoProfile -File tools/test_windows_startup_evidence.ps1
+      - name: Validate upgrade script parser and fail-closed transition fixtures
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/test_windows_upgrade_phases.ps1
       - name: Materialize Windows host and check alarm tray integration
         shell: pwsh
         run: |

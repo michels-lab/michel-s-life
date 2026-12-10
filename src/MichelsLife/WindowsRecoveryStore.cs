@@ -33,8 +33,20 @@ internal sealed class WindowsRecoveryStore
         return dir;
     }
     internal sealed record RecoveryCopy(string? Archive,bool Previous,DateTime Saved,string? Sha256=null,string? Interrupted=null);
-    private static bool IsArchiveId(string id)=>id.Length==57&&id.StartsWith("preserved-",StringComparison.Ordinal)&&
-        id.Substring(10,14).All(c=>c>='0'&&c<='9')&&id[24]=='-'&&Guid.TryParseExact(id[25..],"N",out _);
+    private static bool ArchiveIdWithPrefix(string id,string prefix)=>id.Length==prefix.Length+47&&
+        id.StartsWith(prefix,StringComparison.Ordinal)&&id.Substring(prefix.Length,14).All(c=>c>='0'&&c<='9')&&
+        id[prefix.Length+14]=='-'&&Guid.TryParseExact(id[(prefix.Length+15)..],"N",out _);
+    internal static bool IsOutgoingArchive(string? id)=>id is not null&&ArchiveIdWithPrefix(id,"outgoing-");
+    private static bool IsArchiveId(string id)=>ArchiveIdWithPrefix(id,"preserved-")||IsOutgoingArchive(id);
+    // An outgoing snapshot is a safety copy, not consent to replace the
+    // established board. It can establish lineage only if no earlier
+    // active, interrupted or reviewed archive generation exists.
+    private IEnumerable<RecoveryCopy> ResumeEvidence(string owner)
+    {
+        var copies=ListCopies(owner);
+        return copies.Any(x=>!IsOutgoingArchive(x.Archive))?
+            copies.Where(x=>!IsOutgoingArchive(x.Archive)):copies;
+    }
     internal IReadOnlyList<RecoveryCopy> ListCopies(string owner)
     {
         string dir=Folder(owner);
@@ -80,8 +92,46 @@ internal sealed class WindowsRecoveryStore
     }
     internal bool Exists(string owner)=>File.Exists(Path.Combine(Folder(owner),"latest.checkpoint"))||
         File.Exists(Path.Combine(Folder(owner),"previous.checkpoint"));
-    private static bool HasRecoverableFiles(string folder)=>File.Exists(Path.Combine(folder,"latest.checkpoint"))||
+    private static bool HasGenerationFiles(string folder)=>File.Exists(Path.Combine(folder,"latest.checkpoint"))||
         File.Exists(Path.Combine(folder,"previous.checkpoint"))||VerifiedBackupFile.StageNames(folder).Any();
+    private static IEnumerable<string> ArchiveFolders(string folder)
+    {
+        if(!Directory.Exists(folder))yield break;
+        foreach(string archive in Directory.EnumerateDirectories(folder).OrderByDescending(x=>x,StringComparer.Ordinal))
+            if(IsArchiveId(Path.GetFileName(archive))&&!File.GetAttributes(archive).HasFlag(FileAttributes.ReparsePoint))
+                yield return archive;
+    }
+    private static bool HasRecoverableFiles(string folder)=>HasGenerationFiles(folder)||ArchiveFolders(folder).Any(HasGenerationFiles);
+
+    // A synchronous browser account swap can happen between periodic native
+    // captures. Preserve the outgoing, identity-verified live board without
+    // rotating existing active generations, even during a recovery hold.
+    // No account vaults, auth tokens or provider metadata enter this store.
+    internal async Task PreserveOutgoingAsync(string owner,string json)
+    {
+        Validate(json);string scope=Scope(owner),dir=Folder(owner);
+        string packed=Pack(scope,json);
+        if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
+        // Reuse an independently verified identical generation. Corrupt bytes
+        // are retained; a read failure is not proof the outgoing state exists.
+        foreach(var copy in ListCopies(owner))
+        {
+            try
+            {
+                if((await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json==json)return;
+            }
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
+        }
+        string suffix=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
+        string staging=Path.Combine(dir,".outgoing-"+suffix),archive=Path.Combine(dir,"outgoing-"+suffix);
+        string candidate=Path.Combine(staging,"latest.checkpoint");
+        await VerifiedBackupFile.WriteAsync(candidate,packed,overwrite:false);
+        if(Unpack(scope,await File.ReadAllTextAsync(candidate))!=json)
+            throw new IOException("Outgoing recovery stage verification failed.");
+        Directory.Move(staging,archive);
+        if((await ReadAsync(owner,false,Path.GetFileName(archive))).Json!=json)
+            throw new IOException("Outgoing recovery archive verification failed.");
+    }
     internal bool Any()
     {
         RejectReparsePoint(_root);
@@ -178,16 +228,32 @@ internal sealed class WindowsRecoveryStore
                 catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
             }
         }
-        if(preserved==0)throw new InvalidDataException("No existing recovery generations to preserve.");
-        // Publish the archive only after all existing bytes have been checked.
-        // Keep the review marker through both verified writes. If interrupted,
-        // a subsequent review can still choose the untouched archived copies.
-        Directory.Move(staging,archive);
+        if(preserved==0)
+        {
+            // An outgoing account may have an immutable archive but no active
+            // generation yet. Do not invent an empty archive or discard it.
+            archive=ArchiveFolders(dir).FirstOrDefault(HasGenerationFiles)??
+                throw new InvalidDataException("No existing recovery generations to preserve.");
+            var copies=await ListVerifiedCopiesAsync(owner);
+            var priorCopy=copies.FirstOrDefault(x=>x.Archive is not null);
+            if(priorCopy is not null)validPrior=Pack(scope,(await ReadCopyAsync(owner,priorCopy)).Json);
+            Directory.Delete(staging); // newly created, empty staging only
+        }
+        else
+        {
+            // Publish only after checking all existing bytes.
+            Directory.Move(staging,archive);
+        }
+        // Keep review through both verified writes. Existing archives remain
+        // immutable and available even if activation is interrupted.
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
         await VerifiedBackupFile.WriteAsync(previous,validPrior??packed);
         await VerifiedBackupFile.WriteAsync(latest,packed);
-        Unpack(scope,await File.ReadAllTextAsync(previous));
-        Unpack(scope,await File.ReadAllTextAsync(latest));
+        if(Unpack(scope,await File.ReadAllTextAsync(previous))!=Unpack(scope,validPrior??packed)||
+           Unpack(scope,await File.ReadAllTextAsync(latest))!=replacement)
+            throw new IOException("Confirmed recovery generation readback failed.");
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(dir))
+            throw new IOException("A new interrupted write requires review.");
         File.Delete(marker);
         return archive;
     }
@@ -380,6 +446,68 @@ internal sealed class WindowsRecoveryStore
         }
         return true;
     }
+    private static bool RetainsPreferenceSnapshot(string prior,string json)
+    {
+        if(prior==json)return true;
+        using var old=JsonDocument.Parse(prior);
+        using var incoming=JsonDocument.Parse(json);
+        if(!RetainsProtectedFields(old.RootElement.GetProperty("state"),incoming.RootElement.GetProperty("state")))return false;
+        var storage=incoming.RootElement.GetProperty("localStorage");
+        foreach(var field in old.RootElement.GetProperty("localStorage").EnumerateObject())
+        {
+            if(field.Name=="vida_rpg_personal_progress_v2")continue;
+            if(!storage.TryGetProperty(field.Name,out var current))return false;
+            if((field.Name is "michelsLife.journal.v30184" or "michelsLifeBackgroundSetsV3088")&&
+               !Equivalent(field.Value,current))return false;
+        }
+        return true;
+    }
+    // Only explicit review may resume a restored preference-only board.
+    // A verified same-scope lineage must retain protected fields and keys.
+    internal async Task<bool> CanResumePreferencesAsync(string owner,string json)
+    {
+        Validate(json);
+        if(!ReviewPending(owner))return false;
+        foreach(var copy in ResumeEvidence(owner))
+        {
+            string prior;
+            try{prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json;}
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+            {continue;}
+            if(RetainsPreferenceSnapshot(prior,json))return true;
+        }
+        return false;
+    }
+    // A board with incidental history/economy records must not bypass a
+    // known recovery lineage. Legacy/corrupt copies with no verifiable
+    // lineage retain the explicit archive-and-resume repair path. Do not
+    // treat an I/O or access error as evidence that no lineage exists.
+    internal async Task<bool> CanResumeMeaningfulAsync(string owner,string json)
+    {
+        Validate(json);
+        if(!ReviewPending(owner))return false;
+        static string? Lineage(string payload)
+        {
+            using var doc=JsonDocument.Parse(payload);
+            var board=doc.RootElement.GetProperty("state");
+            return board.TryGetProperty("createdAt",out var id)&&id.ValueKind==JsonValueKind.String&&
+                !string.IsNullOrWhiteSpace(id.GetString())?id.GetString():null;
+        }
+        string? next=Lineage(json);
+        bool known=false;
+        foreach(var copy in ResumeEvidence(owner))
+        {
+            string prior;
+            try {prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json;}
+            catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+            {continue;}
+            string? lineage=Lineage(prior);
+            if(lineage is null)continue;
+            known=true;
+            if(string.Equals(lineage,next,StringComparison.Ordinal))return true;
+        }
+        return !known;
+    }
     internal async Task<bool> CanCapturePreferencesAsync(string owner,string json)
     {
         Validate(json);
@@ -387,34 +515,25 @@ internal sealed class WindowsRecoveryStore
         if(ReviewPending(owner))return false;
         if(!HasRecoverableFiles(folder))return true;
         // An unpublished generation may be newer. Never infer its consent.
-        if(VerifiedBackupFile.StageNames(folder).Any()||!File.Exists(GenerationPath(owner,false)))return false;
-        using var incoming=JsonDocument.Parse(json);
-        var next=incoming.RootElement.GetProperty("state");
-        var storage=incoming.RootElement.GetProperty("localStorage");
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(folder)||!File.Exists(GenerationPath(owner,false)))return false;
         foreach(bool previous in new[]{false,true})
         {
             if(!File.Exists(GenerationPath(owner,previous)))continue;
             string prior=(await ReadAsync(owner,previous)).Json;
             if(!previous&&prior==json)return true; // unchanged, no rotation
-            using var old=JsonDocument.Parse(prior);
-            if(!RetainsProtectedFields(old.RootElement.GetProperty("state"),next))return false;
-            var priorStorage=old.RootElement.GetProperty("localStorage");
-            // A preference-only capture must not silently drop any existing
-            // shared key. Journal and user background collections are domain
-            // records, not mutable color/theme selection.
-            foreach(var field in priorStorage.EnumerateObject())
-            {
-                if(field.Name=="vida_rpg_personal_progress_v2")continue;
-                if(!storage.TryGetProperty(field.Name,out var current))return false;
-                if((field.Name is "michelsLife.journal.v30184" or "michelsLifeBackgroundSetsV3088")&&
-                   !Equivalent(field.Value,current))return false;
-            }
+            if(!RetainsPreferenceSnapshot(prior,json))return false;
         }
         return true;
     }
     internal async Task<bool> SaveAsync(string owner,string json)
     {
         Validate(json);string scope=Scope(owner);if(ReviewPending(owner))return false;
+        // A live browser profile is not evidence that an interrupted native
+        // generation was reviewed. Do not silently rotate around that data.
+        string folder=Folder(owner);
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(folder)||
+            (!HasGenerationFiles(folder)&&ArchiveFolders(folder).Any(HasGenerationFiles)))
+        {RequireReview(owner);return false;}
         string packed=Pack(scope,json);
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
@@ -432,7 +551,13 @@ internal sealed class WindowsRecoveryStore
                 if(new FileInfo(latest).Length>MaxBytes*4)throw new InvalidDataException("Existing recovery copy too large; retained");
                 old=await File.ReadAllTextAsync(latest);
                 var payload=Unpack(scope,old);
-                if(string.Equals(payload,json,StringComparison.Ordinal))return false;
+                if(string.Equals(payload,json,StringComparison.Ordinal))
+                {
+                    if(File.Exists(previous))return false;
+                    await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false);
+                    if(Unpack(scope,await File.ReadAllTextAsync(previous))!=json)throw new IOException("Seeded recovery copy readback failed");
+                    return true;
+                }
             }
         }
         catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
@@ -443,7 +568,16 @@ internal sealed class WindowsRecoveryStore
             throw;
         }
         if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,packed,old);
-        else await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false);
+        else
+        {
+            await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false);
+            // Seed both generations on first write, retaining a valid sole previous.
+            if(!File.Exists(previous))
+            {
+                await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false);
+                if(Unpack(scope,await File.ReadAllTextAsync(previous))!=json)throw new IOException("Initial recovery copy readback failed");
+            }
+        }
         return true;
     }
 }

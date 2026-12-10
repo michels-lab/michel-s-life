@@ -13,6 +13,12 @@ string Snapshot(int xp,string journal="fixture")
 try{
  var store=new WindowsRecoveryStore(root);string a="11111111-1111-1111-1111-111111111111",b="22222222-2222-2222-2222-222222222222";
  Check(await store.SaveAsync(a,Snapshot(1)),"initial account checkpoint");
+ Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"first board write seeds two verified generations");
+ string initialLatest=Path.Combine(store.Folder(a),"latest.checkpoint"),initialPrevious=Path.Combine(store.Folder(a),"previous.checkpoint");
+ DateTime initialSaved=File.GetLastWriteTimeUtc(initialLatest);
+ File.Delete(initialPrevious); // isolated interrupted seed
+ Check(await store.SaveAsync(a,Snapshot(1))&&(await store.ReadAsync(a,true)).Json==Snapshot(1)&&File.GetLastWriteTimeUtc(initialLatest)==initialSaved,
+       "unchanged board heals missing second generation without rotating latest");
  Check(!await store.SaveAsync(a,Snapshot(1)),"unchanged data does not rotate");
  Check(await store.SaveAsync(a,Snapshot(2)),"changed account checkpoint");
  Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"prior generation preserved");
@@ -22,7 +28,10 @@ try{
  await Reject(()=>VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,"{broken",beforeLatest),"malformed staged replacement rejected before rotation");
  try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious);throw new Exception("stale expected current accepted");}
  catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"stale current cannot rotate either generation");}
- Check(!Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Any(),"failed stage cleaned without touching recovery generations");
+ string retainedStale=Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Single();
+ Check(File.ReadAllText(retainedStale)==beforeLatest,"stale replace retains exact verified staged bytes");
+ Check(await VerifiedBackupFile.HasUnreviewedStagesAsync(store.Folder(a)),"failed verified stage detected for review");
+ File.Delete(retainedStale); // dispose this isolated fixture before later archive assertions
  if(OperatingSystem.IsWindows())
  {
   using(var locked=new FileStream(rotateLatest,FileMode.Open,FileAccess.Read,FileShare.Read))
@@ -30,6 +39,9 @@ try{
    try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),beforeLatest);throw new Exception("locked active generation replaced");}
    catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"Windows sharing denial preserves both verified generations");}
   }
+  string retainedLocked=Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Single();
+  Check(File.ReadAllText(retainedLocked)==WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),"sharing denial retains new verified stage");
+  File.Delete(retainedLocked); // synthetic fixture only
  }
  Check(RecoveryExitPolicy.Verified("saved","verified")&&RecoveryExitPolicy.Verified("unchanged","verified"),"normal exit requires verified board and alarms");
  foreach(var outcome in new[]{"review-pending","review-held","io-failed","not-ready","navigation-or-size","no-eligible-snapshot"})
@@ -50,6 +62,33 @@ try{
  // Test fixture only: remove these temporary inputs before existing archive-count checks.
  File.Delete(stagedBoard);File.Delete(malformedStage);File.Delete(foreignStage);
  Check(await store.SaveAsync(b,Snapshot(8)),"separate account");
+ // Outgoing archive must preserve a final edit even between timer captures,
+ // and cannot rotate or replace another active generation/account.
+ string outgoingRoot=Path.Combine(root,"outgoing-accounts");
+ var outgoing=new WindowsRecoveryStore(outgoingRoot);
+ await outgoing.SaveAsync(a,Snapshot(11));
+ await outgoing.SaveAsync(b,Snapshot(91));
+ await outgoing.PreserveOutgoingAsync(a,Snapshot(12));
+ var outgoingA=(await outgoing.ListVerifiedCopiesAsync(a)).Single(x=>x.Archive is not null);
+ Check((await outgoing.ReadCopyAsync(a,outgoingA)).Json==Snapshot(12)&&
+       (await outgoing.ReadAsync(a,false)).Json==Snapshot(11)&&
+       (await outgoing.ReadAsync(b,false)).Json==Snapshot(91),"outgoing final edit independently archived without rotating either account");
+ await outgoing.PreserveOutgoingAsync(a,Snapshot(12));
+ Check((await outgoing.ListVerifiedCopiesAsync(a)).Count(x=>x.Archive is not null)==1,"unchanged outgoing checkpoint is not duplicated");
+ outgoing.RequireReview(a);
+ await outgoing.PreserveOutgoingAsync(a,Snapshot(13));
+ Check(outgoing.ReviewPending(a)&&(await outgoing.ReadAsync(a,false)).Json==Snapshot(11)&&
+       (await outgoing.ListVerifiedCopiesAsync(a)).Count(x=>x.Archive is not null)==2,"outgoing archive preserves existing recovery hold");
+ string archiveOnly="88888888-8888-8888-8888-888888888888";
+ await outgoing.PreserveOutgoingAsync(archiveOnly,Snapshot(21));
+ Check(!outgoing.Exists(archiveOnly)&&outgoing.Any()&&outgoing.ListCopies(archiveOnly).Count==1,"outgoing-only archive discovered independently of live generations");
+ Check(!await outgoing.SaveAsync(archiveOnly,Snapshot(0))&&outgoing.ReviewPending(archiveOnly),"archive-only account cannot silently seed a new live board");
+ var archiveOnlyCopy=(await outgoing.ListVerifiedCopiesAsync(archiveOnly)).Single();
+ string archiveOnlyPath=await outgoing.PreserveAndResumeAsync(archiveOnly,Snapshot(22))??throw new Exception("archive-only resume failed");
+ Check(!outgoing.ReviewPending(archiveOnly)&&(await outgoing.ReadAsync(archiveOnly,false)).Json==Snapshot(22)&&
+       (await outgoing.ReadAsync(archiveOnly,true)).Json==Snapshot(21)&&
+       (await outgoing.ReadCopyAsync(archiveOnly,archiveOnlyCopy)).Json==Snapshot(21),"archive-only explicit resume seeds verified pair and retains original");
+ await Reject(async()=>{_=await outgoing.ReadCopyAsync(b,outgoingA);},"outgoing account archive cannot be opened in another scope");
  string preferencesOwner="55555555-5555-5555-5555-555555555555";
  string Prefs(string color,string lineage="2026-01-01T00:00:00Z",int records=0,string project="preserve")
  {
@@ -58,6 +97,26 @@ try{
   return JsonSerializer.Serialize(new {app="Michel's Life",type="portable",cloudPayloadVersion=2,state=board,
       localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)},{"michelsLife.textColor.v3042",color}}});
  }
+ string outgoingFence="99999999-9999-9999-9999-999999999999";
+ await outgoing.SaveAsync(outgoingFence,Prefs("#112233"));
+ outgoing.RequireReview(outgoingFence);
+ string foreignPreferences=Prefs("#778899","2026-03-01T00:00:00Z");
+ string foreignMeaningful=Prefs("#778899","2026-03-01T00:00:00Z",records:1);
+ await outgoing.PreserveOutgoingAsync(outgoingFence,foreignPreferences);
+ await outgoing.PreserveOutgoingAsync(outgoingFence,foreignMeaningful);
+ Check((await outgoing.ListVerifiedCopiesAsync(outgoingFence)).Count(x=>WindowsRecoveryStore.IsOutgoingArchive(x.Archive))==2,
+       "outgoing foreign lineage remains independently recoverable");
+ Check(!await outgoing.CanResumePreferencesAsync(outgoingFence,foreignPreferences),"outgoing fresh default is not consent to replace held preferences");
+ Check(!await outgoing.CanResumeMeaningfulAsync(outgoingFence,foreignMeaningful),"outgoing meaningful foreign lineage cannot unlock established board");
+ Check(await outgoing.CanResumePreferencesAsync(outgoingFence,Prefs("#445566"))&&await outgoing.CanResumeMeaningfulAsync(outgoingFence,Prefs("#445566",records:1)),
+       "established lineage still qualifies for explicit resume");
+ Check((await outgoing.ReadAsync(outgoingFence,false)).Json==Prefs("#112233")&&outgoing.ReviewPending(outgoingFence),
+       "outgoing archive does not rotate active board or clear review");
+ string outgoingFirst="aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+ await outgoing.PreserveOutgoingAsync(outgoingFirst,Prefs("#112233"));
+ outgoing.RequireReview(outgoingFirst);
+ Check(await outgoing.CanResumePreferencesAsync(outgoingFirst,Prefs("#445566"))&&!await outgoing.CanResumeMeaningfulAsync(outgoingFirst,foreignMeaningful),
+       "only outgoing archive can supply its own original lineage when no established copy exists");
  Check(await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#112233"))&&await store.SaveAsync(preferencesOwner,Prefs("#112233")),"empty completed board may seed scoped preferences");
  Check(await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#445566"))&&await store.SaveAsync(preferencesOwner,Prefs("#445566")),"same-lineage preference-only changes rotate");
  Check((await store.ReadAsync(preferencesOwner,true)).Json==Prefs("#112233"),"earlier preferences retained");
@@ -68,15 +127,42 @@ try{
  Check(!await store.CanCapturePreferencesAsync(preferencesOwner,dropped.ToJsonString()),"preference-only capture cannot drop existing shared key");
  await store.SaveAsync(preferencesOwner,Prefs("#445566",records:1));
  Check(!await store.CanCapturePreferencesAsync(preferencesOwner,Prefs("#778899")),"empty board cannot replace prior mission records");
+ string emptyOwner="66666666-6666-6666-6666-666666666666";
+ await store.SaveAsync(emptyOwner,Prefs("#112233"));
+ await store.SaveAsync(emptyOwner,Prefs("#445566"));
+ Check(!await store.CanResumePreferencesAsync(emptyOwner,Prefs("#445566")),"preference resume requires review hold");
+ store.RequireReview(emptyOwner);
+ Check(await store.CanResumePreferencesAsync(emptyOwner,Prefs("#445566"))&&await store.CanResumePreferencesAsync(emptyOwner,Prefs("#778899")),
+       "explicit resume eligible for same verified empty board lineage");
+ Check(!await store.CanResumePreferencesAsync(emptyOwner,Prefs("#778899","2026-03-01T00:00:00Z")),"fresh default lineage cannot unlock held preferences");
+ Check(!await store.CanResumePreferencesAsync(emptyOwner,Prefs("#778899",project:"foreign")),"changed protected record cannot unlock held preferences");
+ Check(await store.CanResumeMeaningfulAsync(emptyOwner,Prefs("#778899",records:1)),"meaningful same-lineage board may explicitly resume");
+ Check(!await store.CanResumeMeaningfulAsync(emptyOwner,Prefs("#778899","2026-03-01T00:00:00Z",records:1)),"new lineage with meaningful records cannot bypass recovery hold");
+ Check(!await store.CanResumeMeaningfulAsync(emptyOwner,Snapshot(99)),"missing lineage cannot bypass known recovery lineage");
+ Check(!await store.CanResumeMeaningfulAsync(preferencesOwner,Prefs("#778899",records:1)),"meaningful resume requires explicit review hold");
+ Check(!await store.CanResumePreferencesAsync(emptyOwner,dropped.ToJsonString()),"missing shared preference cannot unlock hold");
+ Check(store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#445566"),"eligibility alone does not change review or copies");
+ var emptyArchive=await store.PreserveAndResumeAsync(emptyOwner,Prefs("#778899"));
+ Check(emptyArchive is not null&&!store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#778899")&&
+       (await store.ReadAsync(emptyOwner,true)).Json==Prefs("#445566"),"confirmed preference-only resume keeps earlier generation");
  string onlyStageOwner="44444444-4444-4444-4444-444444444444";
  string onlyStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(store.Folder(onlyStageOwner),"latest.checkpoint"),WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(onlyStageOwner),Snapshot(20)));
- store.RequireReview(onlyStageOwner);
- Check(store.ReviewPending(onlyStageOwner)&&!await store.SaveAsync(onlyStageOwner,Snapshot(0)),"sole interrupted board freezes on recovery review");
+ Check(!await store.SaveAsync(onlyStageOwner,Snapshot(0))&&store.ReviewPending(onlyStageOwner),"sole interrupted board automatically holds live capture");
  var onlyChoice=(await store.ListVerifiedCopiesAsync(onlyStageOwner)).Single();
  Check((await store.ReadCopyAsync(onlyStageOwner,onlyChoice)).Json==Snapshot(20),"sole interrupted generation readable without current");
+ Check(await store.CanResumeMeaningfulAsync(onlyStageOwner,Snapshot(21)),"verified legacy generation without lineage retains explicit repair path");
  var onlyArchive=await store.PreserveAndResumeAsync(onlyStageOwner,Snapshot(21));
  Check(onlyArchive is not null&&File.Exists(onlyStage)&&File.Exists(Path.Combine(onlyArchive,Path.GetFileName(onlyStage)))&&
        (await store.ReadAsync(onlyStageOwner,true)).Json==Snapshot(20),"resume preserves interrupted original and verified previous");
+ Check(!await VerifiedBackupFile.HasUnreviewedStagesAsync(store.Folder(onlyStageOwner)),"exact archived stage is acknowledged without deletion");
+ Check(await store.SaveAsync(onlyStageOwner,Snapshot(22))&&!store.ReviewPending(onlyStageOwner),"reviewed stage does not block subsequent board saving");
+ string archivedStage=Path.Combine(onlyArchive!,Path.GetFileName(onlyStage));
+ string archivedStageRaw=File.ReadAllText(archivedStage);
+ File.WriteAllText(archivedStage,archivedStageRaw.Replace("20","29"));
+ Check(await VerifiedBackupFile.HasUnreviewedStagesAsync(store.Folder(onlyStageOwner)),"same-name changed archive cannot acknowledge a stage");
+ Check(!await store.SaveAsync(onlyStageOwner,Snapshot(23))&&store.ReviewPending(onlyStageOwner)&&
+       (await store.ReadAsync(onlyStageOwner,false)).Json==Snapshot(22),"archive mismatch holds without rotating");
+ File.WriteAllText(archivedStage,archivedStageRaw); // restore synthetic fixture
  Check(await store.SaveAsync("guest",Snapshot(3)),"separate guest");
  Check(store.Folder(a)!=store.Folder(b)&&!store.Folder(a).Contains(a)&&store.Exists("guest"),"scopes isolated and pseudonymous");
  store.FreezeExisting();
@@ -183,7 +269,13 @@ try{
  string alarmRoot=Path.Combine(root,"device-alarms");
  var device=new DeviceAlarmRecoveryStore(alarmRoot);
  string Alarm(string id,bool enabled=true)=>JsonSerializer.Serialize(new[]{new{id,label="Synthetic alarm",time="09:00",repeat="daily",date="",days=Array.Empty<int>(),sound="gentle",dueAt=0,enabled}});
- await device.CaptureAsync(Alarm("one"),false);await device.CaptureAsync(Alarm("two"),false);
+ await device.CaptureAsync(Alarm("one"),false);
+ Check(await device.ReadAsync(true)==Alarm("one"),"first alarm write seeds two verified generations");
+ string alarmLatest=Path.Combine(alarmRoot,"latest.json");DateTime firstAlarmSaved=File.GetLastWriteTimeUtc(alarmLatest);
+ File.Delete(Path.Combine(alarmRoot,"previous.json")); // isolated interrupted seed
+ await device.CaptureAsync(Alarm("one"),false);
+ Check(await device.ReadAsync(true)==Alarm("one")&&File.GetLastWriteTimeUtc(alarmLatest)==firstAlarmSaved,"unchanged alarms heal second copy without rotating latest");
+ await device.CaptureAsync(Alarm("two"),false);
  Check(await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"device alarm generations verified");
  string alarmStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(alarmRoot,"latest.json"),DeviceAlarmRecoveryStore.Pack(Alarm("three")));
  var interruptedAlarm=device.ListCopies().Single(x=>x.Generation==Path.GetFileName(alarmStage));
@@ -191,7 +283,9 @@ try{
  string partialAlarm=Path.Combine(alarmRoot,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
  File.WriteAllText(partialAlarm,"{bad");
  Check(!device.ListCopies().Any(x=>x.Generation==Path.GetFileName(partialAlarm))&&File.Exists(partialAlarm),"incomplete alarm write retained and excluded");
- File.Delete(alarmStage);File.Delete(partialAlarm);
+ await device.CaptureAsync(Alarm("fresh"),false);
+ Check(device.ReviewPending&&await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"unreviewed stage holds live alarm capture without profile loss");
+ // Keep both synthetic stages through the actual archive/merge flow.
  await device.CaptureAsync("[]",true);
  var alarmRestart=new DeviceAlarmRecoveryStore(Path.Combine(root,"device-alarms"));
  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two"),"profile loss freezes device alarm copies across restart");
@@ -243,6 +337,10 @@ try{
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(Alarm("new",false),before))),"merge cannot reorder existing alarm");
  await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false));
  Check(!alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false),"verified alarm merge activates new copy only after archive");
+ Check(File.Exists(alarmStage)&&File.Exists(partialAlarm)&&!await VerifiedBackupFile.HasUnreviewedStagesAsync(alarmRoot),"alarm stages preserved and exact archive acknowledged");
+ await alarmRestart.CaptureAsync(Alarm("next"),false);
+ Check(!alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("next"),"reviewed alarm stage does not block later save");
+ await alarmRestart.CaptureAsync(Alarm("two",false),false);
  Check(await alarmRestart.ReadCopyAsync(priorAlarm)==Alarm("one"),"unselected prior archive still recoverable after active generations replaced");
  await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"label\"","\"accessToken\""),false),"alarm recovery rejects arbitrary credential field");
  await Reject(()=>alarmRestart.CaptureAsync(Alarm("bad").Replace("\"09:00\"","\"99:99\""),false),"alarm recovery rejects invalid time");
@@ -308,6 +406,44 @@ try{
   await Reject(()=>partial.FinishAsync(),"incomplete audio is not promoted");
  }
  Check(audio.List().Count==1&&!Directory.EnumerateDirectories(audioRoot,".pending-*").Any(),"cancelled audio transfer leaves no selected generation");
+ // Exercise realistic multi-megabyte transport without whole-file buffering
+ // in the store and a same-length late-byte corruption before publication.
+ string largeRoot=Path.Combine(root,"large-device-audio");
+ var largeAudio=new DeviceAudioRecoveryStore(largeRoot);
+ string largeTrack="my_"+new string('c',32);
+ const int fullChunks=64;
+ long largeSize=(long)DeviceAudioRecoveryStore.ChunkBytes*fullChunks+137;
+ byte[] Block(int n,int length)=>Enumerable.Range(0,length).Select(i=>(byte)((i+n)%251)).ToArray();
+ DeviceAudioRecoveryStore.Item largeItem;
+ using(var digest=System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256))
+ using(var writer=largeAudio.Begin(largeTrack,"Synthetic large audio.wav",largeSize,"audio/wav",false))
+ {
+  for(int n=0;n<=fullChunks;n++)
+  {
+   byte[] block=Block(n,n==fullChunks?137:DeviceAudioRecoveryStore.ChunkBytes);
+   digest.AppendData(block);await writer.AppendAsync((long)n*DeviceAudioRecoveryStore.ChunkBytes,block);
+  }
+  largeItem=await writer.FinishAsync();
+  Check(largeItem.Size==largeSize&&largeItem.Sha256==Convert.ToHexString(digest.GetHashAndReset()).ToLowerInvariant(),
+        "16 MiB plus tail verified durable audio import");
+ }
+ string largeDir=Path.Combine(largeRoot,"focus-"+largeTrack);
+ await DeviceAudioRecoveryStore.VerifyStagedAsync(largeDir,largeItem);
+ string largeExport=Path.Combine(root,"large-focus-export.wav");
+ await new DeviceAudioRecoveryStore(largeRoot).ExportFocusCopyAsync(largeTrack,largeItem.Sha256,largeExport);
+ using(var exportedLarge=File.OpenRead(largeExport))
+  Check(exportedLarge.Length==largeSize&&Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(exportedLarge)).ToLowerInvariant()==largeItem.Sha256,
+        "large audio restart and streamed export preserve all bytes");
+ string syntheticStage=Path.Combine(root,"synthetic-audio-stage");
+ Directory.CreateDirectory(syntheticStage);
+ File.Copy(Path.Combine(largeDir,"audio.bin"),Path.Combine(syntheticStage,"audio.bin"));
+ File.Copy(Path.Combine(largeDir,"metadata.json"),Path.Combine(syntheticStage,"metadata.json"));
+ using(var fault=new FileStream(Path.Combine(syntheticStage,"audio.bin"),FileMode.Open,FileAccess.ReadWrite))
+ {fault.Position=largeSize-1;int last=fault.ReadByte();fault.Position=largeSize-1;fault.WriteByte((byte)(last^1));}
+ await Reject(()=>DeviceAudioRecoveryStore.VerifyStagedAsync(syntheticStage,largeItem),"independent staging readback rejects same-size late-byte corruption");
+ using(var independent=await largeAudio.OpenAsync(largeTrack))
+  Check(new FileInfo(Path.Combine(syntheticStage,"audio.bin")).Length==largeSize&&File.Exists(largeExport)&&
+       independent?.Info==largeItem,"late-stage corruption leaves independent original and export intact");
  // Isolate broken metadata without hiding independent Focus tracks.
  string damagedId="my_"+new string('b',32),damagedDir=Path.Combine(audioRoot,"focus-"+damagedId);
  Directory.CreateDirectory(damagedDir);File.WriteAllText(Path.Combine(damagedDir,"metadata.json"),"{bad");

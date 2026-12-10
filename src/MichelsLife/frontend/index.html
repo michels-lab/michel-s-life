@@ -13571,7 +13571,7 @@ body.v255-render-lock #tab-missions{
 
 <script id="v260-persistent-delete-fixed-top-script">
 (function(){
-  const DELETE_KEY='michelsLifeDeletedMissions.v260';
+  // Deletion markers belong exclusively to the current canonical board.
 
   function norm(s){
     return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
@@ -13587,19 +13587,16 @@ body.v255-render-lock #tab-missions{
     const s=settings(), ids=new Set(), keys=new Set();
     [s.v260DeletedMissionIds,s.v259DeletedMissionIds,s.deletedMissionIds].forEach(arr=>{ if(Array.isArray(arr)) arr.forEach(x=>ids.add(String(x))); });
     [s.v260DeletedMissionKeys,s.v259DeletedMissionKeys,s.deletedMissionKeys].forEach(arr=>{ if(Array.isArray(arr)) arr.forEach(x=>keys.add(String(x))); });
-    ['michelsLifeDeletedMissions.v260','michelsLifeDeletedMissions.v259'].forEach(k=>{
-      try{ const raw=JSON.parse(localStorage.getItem(k)||'{}')||{}; (raw.ids||[]).forEach(x=>ids.add(String(x))); (raw.keys||[]).forEach(x=>keys.add(String(x))); }catch(e){}
-    });
+    // Old unscoped mirrors cannot prove which account or restored board
+    // owns their contents. Preserve original bytes, but never apply them
+    // automatically. Canonical v259/v260 fields still migrate.
     s.v260DeletedMissionIds=Array.from(ids);
     s.v260DeletedMissionKeys=Array.from(keys);
     return {ids,keys};
   }
   function saveDeleted(){
-    const s=settings();
-    const data={ids:Array.from(new Set((s.v260DeletedMissionIds||[]).map(String))),keys:Array.from(new Set((s.v260DeletedMissionKeys||[]).map(String)))};
-    s.v260DeletedMissionIds=data.ids; s.v260DeletedMissionKeys=data.keys;
-    try{ localStorage.setItem(DELETE_KEY,JSON.stringify(data)); }catch(e){}
-    try{ localStorage.setItem('michelsLifeDeletedMissions.v259',JSON.stringify(data)); }catch(e){}
+    // The normal board save persists these fields with missions.
+    loadDeleted();
   }
   function rememberDeleted(m){
     const s=settings(), store=loadDeleted();
@@ -13886,7 +13883,7 @@ body.v255-render-lock #tab-missions{
 
 <script id="v264-clean-no-move-status-week-script">
 (function(){
-  const DISMISS_KEY='michelsLifeMissedCarryDismissed.v264';
+  // Carryover dismissal belongs to the current board.
   const PALETTE_KEY='michelsLifePalette.v264';
 
   function norm(s){
@@ -13974,13 +13971,10 @@ body.v255-render-lock #tab-missions{
   // ---- Missed/pending panel detection + close ----
   function markDismissed(){
     settings().v264MissedCarryDismissedDate=todayKey();
-    try{ localStorage.setItem(DISMISS_KEY,JSON.stringify({date:todayKey()})); }catch(e){}
     try{ if(typeof save==='function') save(); }catch(e){}
   }
   function dismissedToday(){
-    if(settings().v264MissedCarryDismissedDate===todayKey()) return true;
-    try{ return JSON.parse(localStorage.getItem(DISMISS_KEY)||'{}')?.date===todayKey(); }catch(e){}
-    return false;
+    return settings().v264MissedCarryDismissedDate===todayKey();
   }
   function isPanelText(txt){
     txt=norm(txt);
@@ -31124,8 +31118,10 @@ function boardOwner(){return localStorage.getItem(BOARD_OWNER_KEY)||''}
 function hasPersonalBoard(){
  const b=safeJson(localStorage.getItem('vida_rpg_personal_progress_v2')||'',null);
  if(!b)return false;
- return Number(b.xp||0)>0||Number(b.coins||0)>0||
-   ['missions','goals','history','owned'].some(k=>Array.isArray(b[k])&&b[k].length>0)||
+ return Number(b.xp||0)>0||Number(b.coins||0)>0||Number(b.totalCoinsEarned||0)>0||
+   (!!b.equipped&&typeof b.equipped==='object'&&!Array.isArray(b.equipped)&&Object.values(b.equipped).some(v=>typeof v==='string'&&v.trim().length>0))||
+   ['missions','goals','history','owned','achievements','projects','chapters','premiumContracts','contracts','v30162StoryChapters','v30162FocusSessions'].some(k=>Array.isArray(b[k])&&b[k].length>0)||
+   ['v30106Projects','v30106Inbox','v30106Decisions','v260DeletedMissionIds','v260DeletedMissionKeys','v259DeletedMissionIds','v259DeletedMissionKeys','deletedMissionIds','deletedMissionKeys'].some(k=>Array.isArray(b.settings?.[k])&&b.settings[k].length>0)||
    (typeof b.settings?.characterName==='string'&&
     !['','Player'].includes(b.settings.characterName))||
    (()=>{
@@ -31135,10 +31131,102 @@ function hasPersonalBoard(){
 }
 function accountVaultKey(id){return ACCOUNT_VAULT+encodeURIComponent(String(id))}
 function sharePolicy(){const p=window.MLVCloudSharedStorageV30216;if(!p||typeof p.capture!=='function'||typeof p.restore!=='function')throw new Error('Account isolation safety policy is unavailable.');return p}
+// Validate an existing local vault BEFORE touching the visible board. Legacy
+// vaults are retained, but malformed/cross-owner records are never interpreted
+// as an empty account or overwritten by a newly initialized default board.
+function readLocalVault(key,owner){
+ const raw=localStorage.getItem(key);
+ if(raw===null)return null;
+ const saved=safeJson(raw,null),snap=saved?.snapshot,board=snap?.state;
+ if(!saved||typeof saved!=='object'||Array.isArray(saved)||!board||typeof board!=='object'||
+    Array.isArray(board)||!Array.isArray(board.missions)||
+    ('xp' in board&&(!Number.isFinite(board.xp)||board.xp<0||board.xp>Number.MAX_SAFE_INTEGER)))
+  throw new Error('Local account copy is invalid; original data was preserved.');
+ const ids=new Set();
+ if(board.missions.some(m=>!m||typeof m!=='object'||!['string','number'].includes(typeof m.id)||
+    (typeof m.id==='number'&&!Number.isFinite(m.id))||!String(m.id).trim()||ids.has(String(m.id))||!ids.add(String(m.id))))
+  throw new Error('Local account copy contains invalid mission identities.');
+ const local=snap.localStorage;
+ if(local!=null&&(typeof local!=='object'||Array.isArray(local)))
+  throw new Error('Local account storage is invalid; original data was preserved.');
+ if(saved.version!==undefined&&(saved.version!==2||saved.ownerId!==owner||snap.cloudPayloadVersion!==2||
+    !local||local.vida_rpg_personal_progress_v2!==JSON.stringify(board)))
+  throw new Error('Local account copy identity or board integrity mismatch.');
+ if(saved.meta!=null&&(typeof saved.meta!=='object'||Array.isArray(saved.meta)))
+  throw new Error('Local account metadata is invalid.');
+ if(local){
+  const policy=sharePolicy();
+  if(Object.entries(local).some(([k,v])=>typeof v!=='string'||(typeof policy.allowed==='function'&&!policy.allowed(k))))
+   throw new Error('Local account copy contains nonshareable storage.');
+ }
+ return saved
+}
 function stashLocalBoard(key){
- const snap=safeJson(capture(),null)||{state:JSON.parse(JSON.stringify(state))};
- if(!snap?.state)throw new Error('Cannot safeguard local account data.');
- localStorage.setItem(key,JSON.stringify({snapshot:{state:snap.state,localStorage:sharePolicy().capture()},meta:meta(),savedAt:new Date().toISOString()}));
+ const owner=boardOwner();
+ if(key!==(owner?accountVaultKey(owner):GUEST_VAULT))
+  throw new Error('Cannot safeguard local data under another account.');
+ // Never replace a corrupt previous copy; the user may need its exact bytes.
+ readLocalVault(key,owner);
+ const board=JSON.parse(JSON.stringify(state)),policy=sharePolicy(),local={};
+ if(!Array.isArray(board?.missions))throw new Error('Cannot safeguard local account data.');
+ for(const [k,v] of Object.entries(policy.capture()))if(typeof v==='string')local[k]=v;
+ local.vida_rpg_personal_progress_v2=JSON.stringify(board);
+ const raw=JSON.stringify({version:2,ownerId:owner,snapshot:{cloudPayloadVersion:2,state:board,localStorage:local},meta:meta(),savedAt:new Date().toISOString()});
+ localStorage.setItem(key,raw);
+ if(localStorage.getItem(key)!==raw)throw new Error('Local account copy was not verified; account change cancelled.');
+}
+function authContext(){
+ return JSON.stringify([boardOwner(),localStorage.getItem(SESSION_KEY)]);
+}
+async function preserveBeforeAccountChange(target,expected=authContext()){
+ const assertIdentity=()=>{if(authContext()!==expected)throw new Error('Account changed during authentication; outdated response ignored.');};
+ assertIdentity();
+ if(boardOwner()===target)return assertIdentity;
+ const owner=boardOwner(),identity=String(session()?.user?.id||'');
+ if(owner!==identity)throw new Error('Local account identity is inconsistent; sign in to its original account before switching.');
+ // Windows must acknowledge a durable, identity-scoped native copy before
+ // the outgoing board can disappear from the active WebView. No board or
+ // credential is passed in the request; native reads the live snapshot.
+ if(platform()!=='windows'||!window.chrome?.webview)return assertIdentity;
+ const hook=window.__MLVPreserveAccountCheckpoint;
+ if(typeof hook!=='function')throw new Error(es()?'La protección local de Windows no está disponible. No se cambió la cuenta.':'Windows recovery protection is unavailable. Account not changed.');
+ const boardKey='vida_rpg_personal_progress_v2';
+ // A renderer can still hold an in-memory edit that the native reader cannot
+ // see. Use the canonical save path, and refuse to acknowledge a stale board.
+ if(localStorage.getItem(boardKey)!==JSON.stringify(state)){
+  if(typeof save==='function')save();
+  if(localStorage.getItem(boardKey)!==JSON.stringify(state))
+   throw new Error('The live board has not been persisted; account change cancelled.');
+ }
+ const before=JSON.stringify([sharePolicy().capture(),state]);
+ const assertFresh=()=>{
+  if(authContext()!==expected||JSON.stringify([sharePolicy().capture(),state])!==before)
+   throw new Error(es()?'La cuenta o el progreso cambió mientras se guardaba. Reintenta sin perder los cambios.':'Account or progress changed during checkpoint. Retry without losing your edits.');
+ };
+ if(!await hook())throw new Error(es()?'No se pudo verificar la copia local. No se cambió la cuenta.':'Local recovery could not be verified. Account not changed.');
+ assertFresh();
+ // The outer auth continuation is another microtask boundary. Recheck in
+ // the same synchronous turn as storeSession/clearLocalBoard.
+ return assertFresh
+}
+function accountTransitionUndo(){
+ const policy=sharePolicy(),previous=policy.capture(),previousState=JSON.parse(JSON.stringify(state));
+ const boardKey='vida_rpg_personal_progress_v2',previousBoard=localStorage.getItem(boardKey);
+ const previousMeta=localStorage.getItem(META_KEY),previousOwner=localStorage.getItem(BOARD_OWNER_KEY),previousOverview=overview;
+ return ()=>{
+  applying=true;
+  try{
+   policy.restore(previous,{replace:true,allowEmptyRollback:true});
+   const exact=(key,value)=>{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);if(localStorage.getItem(key)!==value)throw Error('Account rollback readback failed.');};
+   exact(boardKey,previousBoard);exact(META_KEY,previousMeta);exact(BOARD_OWNER_KEY,previousOwner);
+   const canonical=values=>JSON.stringify(Object.entries(values).filter(([,v])=>typeof v==='string').sort(([a],[b])=>a.localeCompare(b)));
+   const oldShared={...previous},restoredShared={...policy.capture()};
+   delete oldShared[boardKey];delete restoredShared[boardKey];
+   if(canonical(oldShared)!==canonical(restoredShared))throw Error('Account rollback shared storage verification failed.');
+   state=previousState;overview=previousOverview;
+   try{renderAll?.()}catch(_){}
+  }finally{applying=false}
+ }
 }
 function clearLocalBoard(){
  applying=true;
@@ -31153,20 +31241,27 @@ function clearLocalBoard(){
 function prepareAccountBoard(id){
  const target=String(id||'');if(!target)throw new Error('Missing Supabase user ID.');
  const previous=boardOwner();if(previous===target)return;
+ const saved=readLocalVault(accountVaultKey(target),target);
+ const undo=accountTransitionUndo();
  // A user's initial guest appearance choices should follow their first login,
  // but never transfer missions, journal or another account's preferences.
  const guestVisuals=!previous?Object.entries(sharePolicy().capture()).filter(([k])=>
    /(?:theme|background|typography|palette|glass|panel|premiumColor|textColor|dayText|dayChipText)/i.test(k)):[];
  if(previous)stashLocalBoard(accountVaultKey(previous));
  else if(hasPersonalBoard())stashLocalBoard(GUEST_VAULT);
- clearLocalBoard();
- const saved=safeJson(localStorage.getItem(accountVaultKey(target))||'',null);
- if(saved?.snapshot?.state){applySnapshot(saved.snapshot);if(saved.meta&&typeof saved.meta==='object')localStorage.setItem(META_KEY,JSON.stringify(saved.meta))}
- else if(!previous)for(const [key,value] of guestVisuals)localStorage.setItem(key,value);
- localStorage.setItem(BOARD_OWNER_KEY,target);
- // Prevent displaying A's device/history list while B authenticates.
- overview={devices:[],backups:[],currentDeviceId:deviceId(),currentDeviceName:deviceName()};
- try{renderAll?.()}catch(_){}
+ try{
+  clearLocalBoard();
+  if(saved?.snapshot?.state){applySnapshot(saved.snapshot);if(saved.meta&&typeof saved.meta==='object')localStorage.setItem(META_KEY,JSON.stringify(saved.meta))}
+  else if(!previous)for(const [key,value] of guestVisuals)localStorage.setItem(key,value);
+  localStorage.setItem(BOARD_OWNER_KEY,target);
+  if(boardOwner()!==target)throw new Error('Account owner marker was not verified.');
+  // Prevent displaying A's device/history list while B authenticates.
+  overview={devices:[],backups:[],currentDeviceId:deviceId(),currentDeviceName:deviceName()};
+  try{renderAll?.()}catch(_){}
+ }catch(error){
+  undo();throw error;
+ }
+ return undo
 }
 function pendingRestoreReview(){
  const raw=localStorage.getItem(RESTORE_REVIEW_KEY);
@@ -31201,15 +31296,18 @@ function storeSession(data){
  if(!owner)throw new Error('Supabase session is missing a verified account identity.');
  // Never expose account A's visible board while account B's credentials
  // have already been persisted. Fail closed before switching credentials.
- if(boardOwner()!==owner)prepareAccountBoard(owner);
+ const undo=boardOwner()!==owner?prepareAccountBoard(owner):null;
  const expiresAt=Date.now()+Math.max(30,Number(data.expires_in||3600))*1000;
- const next={access_token:data.access_token,refresh_token:data.refresh_token||previous?.refresh_token||'',expires_at:expiresAt,user};
- localStorage.setItem(SESSION_KEY,JSON.stringify(next));syncRuntime();return next
+ // A provider response for B must never inherit A's refresh credential.
+ const next={access_token:data.access_token,refresh_token:data.refresh_token||(String(previous?.user?.id||'')===owner?previous?.refresh_token||'':''),expires_at:expiresAt,user};
+ try{localStorage.setItem(SESSION_KEY,JSON.stringify(next))}
+ catch(error){if(typeof undo==='function')undo();throw error}
+ syncRuntime();return next
 }
 async function ensureSession(){
  let s=session();if(!s?.access_token)return null;
  if(Number(s.expires_at||0)-Date.now()>120000)return s;
- if(!s.refresh_token){signOutLocal();return null}
+ if(!s.refresh_token){await signOutLocal();return null}
  try{
   const data=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:s.refresh_token}});
   // A refresh started under account A must never resurrect A (or erase B)
@@ -31228,7 +31326,7 @@ async function ensureSession(){
   if(live?.access_token===s.access_token&&
      live?.refresh_token===s.refresh_token&&
      String(live?.user?.id||'')===String(s.user?.id||''))
-   signOutLocal();
+   await signOutLocal();
   throw err
  }
 }
@@ -31236,14 +31334,16 @@ function syncRuntime(){
  const s=session(),m=meta();runtime.connected=!!s?.access_token;runtime.cloudReady=runtime.connected;runtime.account=s?.user?.email||'';runtime.cloudLastSync=m.lastSync||'';runtime.revision=Number(m.revision||0);runtime.lastRemoteAt=m.lastRemoteAt||'';scheduleMount()
 }
 async function signIn(email,password){
+ const context=authContext();
  runtime.cloudBusy=true;runtime.cloudAction='auth';runtime.cloudError='';scheduleMount();
- try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});if(!data?.access_token||!data?.user?.id)throw new Error('Supabase sign-in did not return a verified account identity.');storeSession(data);await initializeAfterAuth();return data}
+ try{const data=await request('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}});if(!data?.access_token||!data?.user?.id)throw new Error('Supabase sign-in did not return a verified account identity.');const assertFresh=await preserveBeforeAccountChange(String(data.user.id),context);assertFresh();storeSession(data);await initializeAfterAuth();return data}
  catch(err){runtime.cloudError=String(err.message||err);throw err}finally{runtime.cloudBusy=false;runtime.cloudAction='';scheduleMount()}
 }
 async function signUp(email,password){
+ const context=authContext();
  runtime.cloudBusy=true;runtime.cloudAction='auth';runtime.cloudError='';scheduleMount();
  try{const data=await request('/auth/v1/signup',{method:'POST',body:{email,password}});
-   if(data?.access_token){if(!data?.user?.id)throw new Error('Supabase sign-up did not return a verified account identity.');storeSession(data);await initializeAfterAuth()}
+   if(data?.access_token){if(!data?.user?.id)throw new Error('Supabase sign-up did not return a verified account identity.');const assertFresh=await preserveBeforeAccountChange(String(data.user.id),context);assertFresh();storeSession(data);await initializeAfterAuth()}
    else notify(es()?'Cuenta creada':'Account created',es()?'Revisa tu correo para confirmar la cuenta y después inicia sesión.':'Check your email to confirm the account, then sign in.');
    return data
  }catch(err){runtime.cloudError=String(err.message||err);throw err}finally{runtime.cloudBusy=false;runtime.cloudAction='';scheduleMount()}
@@ -31256,25 +31356,46 @@ async function requestOtp(email){
  catch(err){runtime.cloudError=String(err.message||err);throw err}finally{runtime.cloudBusy=false;runtime.cloudAction='';scheduleMount()}
 }
 async function verifyOtp(email,token){
+ const context=authContext();
  runtime.cloudBusy=true;runtime.cloudAction='auth-code';runtime.cloudError='';scheduleMount();
- try{const data=await request('/auth/v1/verify',{method:'POST',body:{email,token,type:'email'}});if(!data?.access_token||!data?.user?.id)throw new Error('Supabase code verification did not return a verified account identity.');storeSession(data);localStorage.removeItem(OTP_EMAIL_KEY);await initializeAfterAuth();return data}
+ try{const data=await request('/auth/v1/verify',{method:'POST',body:{email,token,type:'email'}});if(!data?.access_token||!data?.user?.id)throw new Error('Supabase code verification did not return a verified account identity.');const assertFresh=await preserveBeforeAccountChange(String(data.user.id),context);assertFresh();storeSession(data);localStorage.removeItem(OTP_EMAIL_KEY);await initializeAfterAuth();return data}
  catch(err){runtime.cloudError=String(err.message||err);throw err}finally{runtime.cloudBusy=false;runtime.cloudAction='';scheduleMount()}
 }
-function signOutLocal(){
+async function signOutLocal(){
  const owned=boardOwner(),identity=String(session()?.user?.id||'');
- if(owned&&owned===identity)stashLocalBoard(accountVaultKey(owned));
- else if(hasPersonalBoard())stashLocalBoard(GUEST_VAULT);
- clearLocalBoard();localStorage.removeItem(SESSION_KEY);localStorage.removeItem(BOARD_OWNER_KEY);
+ if(!owned&&!identity)return; // An already logged-out guest is never wiped.
+ if(!owned||owned!==identity)throw new Error('Local account identity is inconsistent; sign-out cancelled to preserve progress.');
+ const assertFresh=await preserveBeforeAccountChange('');assertFresh();
+ const undo=accountTransitionUndo(),previousSession=localStorage.getItem(SESSION_KEY);
+ stashLocalBoard(accountVaultKey(owned));
+ try{
+  clearLocalBoard();localStorage.removeItem(SESSION_KEY);localStorage.removeItem(BOARD_OWNER_KEY);
+  if(localStorage.getItem(SESSION_KEY)!==null||boardOwner())throw new Error('Local sign-out was not verified.');
+ }catch(error){
+  undo();
+  if(previousSession!==null)localStorage.setItem(SESSION_KEY,previousSession);
+  throw error
+ }
  runtime.connected=false;runtime.cloudReady=false;runtime.account='';runtime.cloudLastSync='';runtime.revision=0;runtime.cloudConflict=null;runtime.firstMasterPending=false;
  overview={devices:[],backups:[],currentDeviceId:deviceId(),currentDeviceName:deviceName()};
  scheduleMount();setTimeout(()=>location.reload(),80);
 }
 async function signOut(){
- const s=await ensureSession().catch(()=>null);
- if(s)assertOwnedBoard(s);
- try{if(s?.access_token)await request('/auth/v1/logout',{method:'POST',access:s.access_token})}catch(_){}
- if(s)assertOwnedBoard(s); // A's delayed logout must not wipe B's session.
- signOutLocal()
+ const requested=String(session()?.user?.id||''),owner=boardOwner();
+ if(!requested&&!owner)return;
+ if(!requested||requested!==owner)throw new Error('Local account identity is inconsistent; sign-out cancelled to preserve progress.');
+ // Refresh may await the provider while another account signs in. Never
+ // convert its rejection into permission to sign out whatever is now live.
+ const s=await ensureSession();
+ if(!s){
+  if(boardOwner()||session())throw new Error('Authenticated account changed during sync. Local state was not modified; sign in again before retrying.');
+  return; // ensureSession already completed local sign-out.
+ }
+ if(String(s.user?.id||'')!==requested)throw new Error('Authenticated account changed during sync. Local state was not modified; sign in again before retrying.');
+ assertOwnedBoard(s);
+ try{if(s.access_token)await request('/auth/v1/logout',{method:'POST',access:s.access_token})}catch(_){}
+ assertOwnedBoard(s); // A's delayed logout must not wipe B's session.
+ await signOutLocal()
 }
 async function remoteState(s){
  const id=String(s?.user?.id||'');

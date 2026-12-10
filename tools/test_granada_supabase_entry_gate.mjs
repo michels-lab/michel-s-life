@@ -64,6 +64,8 @@ assert.ok(script.includes("applySnapshot(original);"),'Guest import must retain 
       assert.deepEqual(events,['isolate:account-b2222','persist:account-b2222','render']);
       assert.equal(saved[0][1].user.id,'account-b2222');
       assert.equal(saved[0][1].access_token,'B-token');
+      ctx.persist({access_token:'B-next',user:{id:'account-b2222'}});
+      assert.equal(saved[1][1].refresh_token,'','A refresh credential must never be inherited by B');
     }
     // Credential-less identities cannot bootstrap without a prior session.
     const noPrevious={...ctx,session:()=>null};
