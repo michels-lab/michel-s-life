@@ -185,7 +185,7 @@ try
     Require(File.ReadAllBytes(target).SequenceEqual(original)&&File.ReadAllBytes(previous).SequenceEqual(original),"rollback restores prior bytes without consuming backup");
     Require(File.ReadAllBytes(Path.Combine(atomicRoot,".mlv-update-"+id+".failed.exe")).SequenceEqual(replacement),"rollback preserves failed candidate");
     await RejectUpdate(()=>WindowsUpdateTransaction.RollbackPortableAsync(previous,target,Guid.NewGuid().ToString("N"),oldHash,newHash),"stale rollback rejected");
-    var candidate=new WindowsReleaseCatalog.Candidate(new Version(99,0,0),
+    var httpCandidate=new WindowsReleaseCatalog.Candidate(new Version(99,0,0),
         "https://github.com/michels-lab/michel-s-life-releases/releases/download/v99.0.0/MichelsLife-Portable-v99.0.0.exe",
         "https://github.com/michels-lab/michel-s-life-releases/releases/download/v99.0.0/MichelsLife-Portable-v99.0.0.exe.sha256","","");
     int calls=0;
@@ -194,24 +194,24 @@ try
         if(calls==1)return UpdateFixtureHandler.Redirect(req,"https://release-assets.githubusercontent.com/signed-checksum");
         return UpdateFixtureHandler.Ok(req,System.Text.Encoding.UTF8.GetBytes(newHash));
     })))
-        Require(await WindowsReleaseCatalog.ReadChecksumAsync(candidate,http)==newHash&&calls==2,"approved GitHub asset redirect followed");
+        Require(await WindowsReleaseCatalog.ReadChecksumAsync(httpCandidate,http)==newHash&&calls==2,"approved GitHub asset redirect followed");
     calls=0;
     using(var http=new HttpClient(new UpdateFixtureHandler(req=>{
         calls++;return UpdateFixtureHandler.Redirect(req,"https://example.invalid/asset");
     })))
-        await RejectUpdate(()=>WindowsReleaseCatalog.ReadChecksumAsync(candidate,http),"foreign checksum redirect rejected");
+        await RejectUpdate(()=>WindowsReleaseCatalog.ReadChecksumAsync(httpCandidate,http),"foreign checksum redirect rejected");
     Require(calls==1,"foreign redirect never requested");
     using(var http=new HttpClient(new UpdateFixtureHandler(req=>UpdateFixtureHandler.Ok(req,replacement))))
     {
         string downloaded=Path.Combine(atomicRoot,"downloaded.exe");
-        await WindowsReleaseCatalog.DownloadVerifiedAsync(candidate,downloaded,newHash,http);
+        await WindowsReleaseCatalog.DownloadVerifiedAsync(httpCandidate,downloaded,newHash,http);
         Require(File.ReadAllBytes(downloaded).SequenceEqual(replacement),"HTTP payload digest and readback verified");
     }
     using(var http=new HttpClient(new UpdateFixtureHandler(req=>UpdateFixtureHandler.Ok(req,new byte[2048]))))
-        await RejectUpdate(()=>WindowsReleaseCatalog.ReadChecksumAsync(candidate,http),"oversized checksum rejected");
+        await RejectUpdate(()=>WindowsReleaseCatalog.ReadChecksumAsync(httpCandidate,http),"oversized checksum rejected");
     using(var http=new HttpClient(new UpdateFixtureHandler(req=>UpdateFixtureHandler.Ok(req,original))))
     {
-        await RejectUpdate(()=>WindowsReleaseCatalog.DownloadVerifiedAsync(candidate,bad,newHash,http),"HTTP payload mismatch rejected");
+        await RejectUpdate(()=>WindowsReleaseCatalog.DownloadVerifiedAsync(httpCandidate,bad,newHash,http),"HTTP payload mismatch rejected");
         Require(!File.Exists(bad),"mismatched download leaves no executable");
     }
 }

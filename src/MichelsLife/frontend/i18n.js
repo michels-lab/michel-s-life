@@ -250,6 +250,7 @@ const PAIRS={
   "Tall condensed sans-serif with a sharper, poster-like rhythm.":"Tipografía de palo seco, alta y condensada, con un ritmo más marcado similar al de un cartel.",
   "Editorial Caslon-style serif with stronger contrast and bookish weight.":"Tipografía editorial con serifas al estilo Caslon, de mayor contraste y con una presencia más propia de libro.",
   "Tall condensed italic display direction adapted for interface readability.":"Estilo de exhibición alto, condensado e inclinado, adaptado para mantener la legibilidad de la interfaz.",
+  "Steelfish / condensed-era typography":"Steelfish / tipografía condensada de la era",
   "Narrow cinematic sans-serif using the era’s condensed visual language.":"Tipografía estrecha de palo seco con aire cinematográfico, basada en el lenguaje visual condensado de la era.",
   "Geometric display direction with a cleaner, lighter interface treatment.":"Estilo geométrico de exhibición con un tratamiento de interfaz más limpio y ligero.",
   "Elegant vintage serif with a restrained mid-century feel.":"Tipografía elegante con serifas, de aire clásico y carácter sobrio de mediados de siglo.",

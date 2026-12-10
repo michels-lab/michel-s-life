@@ -348,8 +348,10 @@ internal static class NativeVisualProbe
     [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr window);
     [DllImport("user32.dll")] [return:MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr SetActiveWindow(IntPtr window);
-    [DllImport("user32.dll",EntryPoint="SendMessageW",CharSet=CharSet.Unicode)]
-    private static extern IntPtr SetProbeControlText(IntPtr window,uint message,IntPtr wParam,string text);
+    [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetFocus();
+    // Send character input to the verified edit control, allowing the modern
+    // common dialog to receive its normal change notifications.
 
     private static IntPtr OwnedProbeDialog(IntPtr owner,params string[] titles)
     {
@@ -386,8 +388,12 @@ internal static class NativeVisualProbe
                 return true;
             },IntPtr.Zero);
             if(edits.Count!=1)throw new InvalidOperationException("Unique native filename field unavailable");
-            if(SetProbeControlText(edits[0],0x000C,IntPtr.Zero,destination)==IntPtr.Zero)
-                throw new InvalidOperationException("Native filename field rejected text");
+            SetActiveWindow(dialog);SetFocus(edits[0]);
+            if(GetFocus()!=edits[0])throw new InvalidOperationException("Native filename field focus unavailable");
+            RecoverySendMessage(edits[0],0x00B1,IntPtr.Zero,new IntPtr(-1)); // EM_SETSEL
+            foreach(char ch in destination)
+                RecoverySendMessage(edits[0],0x0102,new IntPtr(ch),new IntPtr(1)); // WM_CHAR
+            if(GetFocus()!=edits[0])throw new InvalidOperationException("Native filename focus changed");
             var observed=new StringBuilder(destination.Length+2);
             GetWindowText(edits[0],observed,observed.Capacity);
             if(observed.ToString()!=destination)throw new InvalidOperationException("Native filename field readback mismatch");
@@ -403,6 +409,18 @@ internal static class NativeVisualProbe
         SetActiveWindow(dialog);
         if(!PressRecoveryControl(dialog,id))throw new InvalidOperationException("Native file picker action rejected");
     }
+    private static string? _expectedAudioExportPath;
+    private static string _audioExportReceipt="not-observed";
+    // Evidence only: validate the actual dialog-returned path; do not rewrite
+    // it, force acceptance, or redirect the production export.
+    internal static void ObserveAudioExportDestination(string path)
+    {
+        if(!Active||RestartRecovery||_expectedAudioExportPath is null)return;
+        _audioExportReceipt=string.Equals(Path.GetFullPath(path),_expectedAudioExportPath,StringComparison.OrdinalIgnoreCase)?
+            "expected-path":"different-path";
+        if(_audioExportReceipt!="expected-path")
+            throw new InvalidOperationException("Synthetic audio picker returned a different destination");
+    }
     private static async Task DriveExportDialogAsync(CoreWebView2 core,Form owner,string selector,bool focus,string? destination)
     {
         if(!Active||RestartRecovery||!LocalIndex(core.Source))throw new InvalidOperationException("Unsafe export probe context");
@@ -416,6 +434,7 @@ internal static class NativeVisualProbe
         string[] titles=focus?new[]{"Save music copy","Guardar copia de música"}:new[]{"Save sound copy","Guardar copia de sonido"};
         string phase=(focus?"focus":"alarm")+"-audio-export-"+(destination is null?"cancel":"save");
         WriteProbeStage(phase);
+        _expectedAudioExportPath=destination;_audioExportReceipt="not-observed";
         var driven=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var deadline=DateTime.UtcNow.AddSeconds(20);
         using var timer=new System.Windows.Forms.Timer{Interval=100};
@@ -501,7 +520,9 @@ internal static class NativeVisualProbe
         await Require(core,"!window.MichelsLifeFocusAudio.personalExporting()&&/^(Verified music copy exported|Copia de música verificada exportada)/.test(window.MichelsLifeFocusAudio.personalExportStatus())","Focus export did not complete",30);
         if(!File.Exists(target)||new FileInfo(target).Length!=healthy.Size||
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).ToLowerInvariant()!=healthy.Sha256)
-            throw new InvalidOperationException("Exported Focus bytes mismatch");
+            throw new InvalidOperationException("Exported Focus bytes mismatch: "+_audioExportReceipt+"; target="+(File.Exists(target)?"present":"missing"));
+        if(_audioExportReceipt!="expected-path")throw new InvalidOperationException("Focus dialog destination not verified");
+        _expectedAudioExportPath=null;
         checks.Add("native-device-focus-export-dialog-cancel-save-verified");
         await core.ExecuteScriptAsync("window.MichelsLifeFocusImmersive.minimize()");
     }
@@ -591,7 +612,9 @@ internal static class NativeVisualProbe
         await Require(core,"document.querySelector('#mlv-alarm-audio-recovery-status')?.dataset.operation==='export-success'&&!document.querySelector('#mlv-alarm-audio-export')?.disabled","Alarm export not confirmed",30);
         if(!File.Exists(target)||new FileInfo(target).Length!=old.Meta.Size||
             Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(target))).ToLowerInvariant()!=old.Meta.Sha256)
-            throw new InvalidOperationException("Exported alarm bytes mismatch");
+            throw new InvalidOperationException("Exported alarm bytes mismatch: "+_audioExportReceipt+"; target="+(File.Exists(target)?"present":"missing"));
+        if(_audioExportReceipt!="expected-path")throw new InvalidOperationException("Alarm dialog destination not verified");
+        _expectedAudioExportPath=null;
         await VerifySelected(current);
         checks.Add("native-device-alarm-export-dialog-cancel-save-verified");
         await core.ExecuteScriptAsync("window.MichelsLifeAlarms.close()");
@@ -916,7 +939,7 @@ internal static class NativeVisualProbe
             var eligible=preferenceCheckpoint.ReadResumeSnapshotAsync("guest");
             await preferenceCheckpoint.CaptureAsync();
             if(await eligible is null)
-                throw new InvalidOperationException("Verified preference-only resume unavailable: "+preferenceCheckpoint.LastResumeOutcome);
+                throw new InvalidOperationException("Verified preference-only resume unavailable: "+preferenceCheckpoint.LastResumeOutcome+" / "+preferenceCheckpoint.LastResumeChangeKind);
             if(!preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||
                 (await preferenceStore.ReadAsync("guest",true)).Json!=previous)
                 throw new InvalidOperationException("Concurrent eligibility changed held copies");

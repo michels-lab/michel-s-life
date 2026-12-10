@@ -119,6 +119,7 @@ internal sealed class NativeDeviceAudioBridge:IDisposable
                     {
                         if(dialog.ShowDialog(_form)!=DialogResult.OK){value=false;break;}
                         if(!Eligible(epoch))return;
+                        NativeVisualProbe.ObserveAudioExportDestination(dialog.FileName);
                         if(focusExport)await _store.ExportFocusCopyAsync(gen,sha,dialog.FileName);
                         else await _store.ExportAlarmCopyAsync(gen,sha,dialog.FileName);
                         value=true;

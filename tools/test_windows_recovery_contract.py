@@ -117,6 +117,9 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('RetainsPreferenceSnapshot(prior,json)',native)
   resume=bridge.split('internal async Task<string?> ReadResumeSnapshotAsync',1)[1].split('private async Task<string?> ReadResumeSnapshotCoreAsync',1)[0]
   self.assertLess(resume.index('_selecting=true'),resume.index('await ReadResumeSnapshotCoreAsync'))
+  self.assertIn('attempt<4',resume)
+  self.assertIn('LastResumeOutcome!="live-snapshot-changed"',resume)
+  self.assertIn('DescribeSnapshotChange(replacement',bridge)
   self.assertIn('finally{_selecting=wasSelecting;_readingResume=false;}',resume)
   probe=(ROOT/'src/MichelsLife/NativeVisualProbe.cs').read_text()
   self.assertIn('await preferenceCheckpoint.CaptureAsync();',probe)

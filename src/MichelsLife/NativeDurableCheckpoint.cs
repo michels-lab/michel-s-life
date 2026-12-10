@@ -42,6 +42,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private long _documentEpoch;
     private bool _selecting,_readingResume;
     internal string LastResumeOutcome {get;private set;}="not-run";
+    internal string LastResumeChangeKind {get;private set;}="none";
     // Fixed diagnostic categories only: never include a board, path, ID or arbitrary exception message.
     internal string LastCaptureOutcome {get;private set;}="not-run";
     internal string LastAlarmCaptureOutcome {get;private set;}="not-run";
@@ -624,14 +625,26 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             // serialize eligibility without stopping future automatic captures.
             if(_capture is {IsCompleted:false} capture)
                 await capture.WaitAsync(TimeSpan.FromSeconds(6));
-            return await ReadResumeSnapshotCoreAsync(chosenScope,epoch);
+            // Before confirmation, transient background writes may invalidate
+            // a candidate while disk eligibility is being checked. Re-read
+            // and re-validate from scratch, never transfer eligibility from
+            // the old bytes. Confirmed callers still compare exact expected
+            // bytes and cannot approve a different snapshot.
+            for(int attempt=0;attempt<4;attempt++)
+            {
+                string? candidate=await ReadResumeSnapshotCoreAsync(chosenScope,epoch);
+                if(candidate is not null||LastResumeOutcome!="live-snapshot-changed"||
+                    _disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)
+                    return candidate;
+            }
+            return null;
         }
         catch(TimeoutException){LastResumeOutcome="capture-timeout";return null;}
         finally{_selecting=wasSelecting;_readingResume=false;}
     }
     private async Task<string?> ReadResumeSnapshotCoreAsync(string chosenScope,long epoch)
     {
-        LastResumeOutcome="scope-not-ready";
+        LastResumeOutcome="scope-not-ready";LastResumeChangeKind="none";
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
         LastResumeOutcome="snapshot-not-ready";
         string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
@@ -658,13 +671,43 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         if(liveRaw.Length>WindowsRecoveryStore.MaxBytes*2){LastResumeOutcome="snapshot-size";return null;}
         using var liveDoc=JsonDocument.Parse(liveRaw);
         var live=liveDoc.RootElement;
-        if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope||
-           live.GetProperty("backupJson").GetString()!=replacement||
-           live.GetProperty("meaningful").GetBoolean()!=meaningful||
-           (!meaningful&&!live.GetProperty("preferencesReady").GetBoolean()))return null;
+        if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope)
+        {LastResumeChangeKind="scope-or-document";return null;}
+        if(live.GetProperty("meaningful").GetBoolean()!=meaningful||
+           (!meaningful&&!live.GetProperty("preferencesReady").GetBoolean()))
+        {LastResumeChangeKind="eligibility";return null;}
+        if(live.GetProperty("backupJson").GetString()!=replacement)
+        {
+            LastResumeChangeKind=DescribeSnapshotChange(replacement,live.GetProperty("backupJson").GetString()??"");
+            return null;
+        }
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
         LastResumeOutcome="eligible";
         return replacement;
+    }
+    // Fixed categories only, never personal values, dynamic field names or
+    // account identifiers. Preserve the original byte comparison as authority.
+    internal static string DescribeSnapshotChange(string before,string after)
+    {
+        try
+        {
+            using var a=JsonDocument.Parse(before);using var b=JsonDocument.Parse(after);
+            var old=a.RootElement;var next=b.RootElement;
+            string Raw(JsonElement e,string key)=>e.TryGetProperty(key,out var value)?value.GetRawText():"";
+            var x=old.GetProperty("state");var y=next.GetProperty("state");
+            if(Raw(x,"createdAt")!=Raw(y,"createdAt"))return "lineage";
+            foreach(string key in new[]{"missions","goals","history","xp","coins","owned","equipped","achievements","projects","chapters","contracts","premiumContracts","v30162StoryChapters","v30162FocusSessions"})
+                if(Raw(x,key)!=Raw(y,key))return "progress";
+            if(Raw(x,"settings")!=Raw(y,"settings"))
+            {
+                var xs=x.GetProperty("settings");var ys=y.GetProperty("settings");
+                if(Raw(xs,"v30190Google")!=Raw(ys,"v30190Google"))return "google-settings";
+                return "board-settings";
+            }
+            if(x.GetRawText()!=y.GetRawText())return "other-board";
+            if(Raw(old,"localStorage")!=Raw(next,"localStorage"))return "shared-storage";
+            return "serialization";
+        }catch{return "invalid-snapshot";}
     }
     internal async Task<bool> ResumeConfirmedCopiesAsync(string chosenScope,string expected,long? confirmedEpoch=null)
     {

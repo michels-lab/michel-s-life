@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238: #268 prior 16/17; owned-dialog driver and explicit alarm import consent implemented; exact 0/17 PASS, 0 failed, 17 pending. Stable 3.0.237.",
+  "current_phase": "Windows 3.0.238: integrated #271 verified updater + #268 recovery/settings; exact CI pending; stable 3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -51,7 +51,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/266",
     "https://github.com/michels-lab/michel-s-life/pull/267",
     "https://github.com/michels-lab/michel-s-life/pull/268",
-    "https://github.com/michels-lab/michel-s-life/pull/269"
+    "https://github.com/michels-lab/michel-s-life/pull/269",
+    "https://github.com/michels-lab/michel-s-life/pull/271"
   ],
   "latest_public_release": "v3.0.237",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.237",
@@ -66,61 +67,80 @@
     "total": 15,
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
-    "source_pr": 268,
-    "head": "09f9e4e332c41ff23c853421fe0e1773c074ca2c",
-    "previous_head": "e4a67eb16ec67b150da6ebce17cf326e55ff1549",
-    "previous_ci": {
-      "total": 17,
-      "passed": 16,
-      "failed": 1
-    },
-    "previous_installed_run": 48611885395,
-    "previous_native_job": 149390182101,
-    "previous_failure": "Owned native save dialog was not driven; alarm audio export after damaged-selection recovery; exact focus/no-dialog cause unconfirmed",
+    "source_pr": 271,
+    "head": "383545826d0464cc0ad788b0225086a720193584",
+    "recovery_pr": 268,
+    "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
     "source_commits": [
-      "173fe30816fa9e197cee78f7a58b16213b929071",
-      "e112f4ff47b33fc28a6adbe1f94455a3aad312af",
-      "09f9e4e332c41ff23c853421fe0e1773c074ca2c"
+      "64770601bd09880e2835cf095891aa30dd4c57d7",
+      "d30c8713c9892afaa0c99df94387cd8c94707b6f",
+      "3e31d998c19ab6e265e7396c76b95706840d130a",
+      "7d11a3b15ef9b87b30298cdf2dbff1727048b742",
+      "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
+      "383545826d0464cc0ad788b0225086a720193584"
     ],
-    "included_palette_head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
     "implemented": [
-      "same-owner same-process UI-thread modal selection and targeted controls; audio and alarm schedule export/import",
-      "alarm import defaults Cancel, cancellation regression for browser and durable state",
-      "audio file dialog preserves working directory",
-      "exact latest product main reconciled"
+      "Replace legacy shell/copy updater with verified bounded streaming and unique native transactions; portable atomic replacement retains previous executable",
+      "Parent PID/start-time/path, helper readiness and explicit commit after fresh account-bound durable snapshot, real app exit",
+      "Rollback on launch failure; verified offline file matches official digest; Setup route preserved",
+      "Synthetic Windows parent/helper runtime cases: success, uncommitted cancellation, tamper, launch failure and rollback",
+      "Single Settings navigation authority, remove stale captured-key callbacks and legacy coordinate interception, bind preview undo to live picker identity",
+      "Draft branch convergence preserving recovery/Journaling changes and enable exact installed gate"
     ],
-    "direct_structural_checks": {
-      "old": 1,
-      "new": 11,
-      "total": 11
+    "direct_v8": {
+      "old_stale_pane": "google",
+      "new_pane": "general",
+      "old_queued_callbacks": 12,
+      "new_queued_callbacks": 0,
+      "old_unrelated_coordinate_route": "story",
+      "new_unrelated_coordinate_route": "",
+      "old_preview_dismissed": false,
+      "new_preview_dismissed": true,
+      "old_recreated_picker_undo": "#eaeaea",
+      "new_recreated_picker_undo": "#a1c5dd"
+    },
+    "previous_settings_failure": {
+      "run": 48630662376,
+      "job": 149456744023,
+      "error": "Preview trapped navigation or remained attached to hidden picker"
     },
     "ci": {
-      "total": 17,
+      "observed": 19,
       "passed": 0,
       "failed": 0,
-      "pending": 17
+      "pending": 19,
+      "other_completed": 0
     },
-    "installed_run": 48630660605,
-    "source_run": 48630660363,
+    "recovery_ci": {
+      "observed": 16,
+      "passed": 1,
+      "failed": 0,
+      "pending": 15,
+      "other_completed": 0
+    },
+    "installed_run": 48636223795,
+    "update_runtime_run": 48636223712,
+    "source_run": 48636223571,
     "new_release_published": false,
     "owner_acceptance": false,
     "private_data_used": false,
     "remaining": [
-      "Exact source/native and upgrade runtime CI, including real filename control IDs, must pass; no prior SHA proof transfer.",
-      "If dialog absent, distinguish product RPC failure from modal discovery with bounded diagnostics.",
-      "Check #266 ancestry after #268 merge; reconcile distribution intent and all release gates.",
-      "Real cleaner and live provider acceptance separate; Android suspended."
+      "Exact integrated C# build, actual portable-process tests, Settings browser regression and native installed upgrade/visual evidence; no old SHA proof transferred.",
+      "Actual GUI launch health after process start is not yet an automatic rollback criterion; prior executable and transaction files retained.",
+      "Local automatic replacement requires official current checksum verification; separate manually verified portable remains possible.",
+      "No merge into main or distribution publication until required exact gates pass; real cleaner/provider acceptance separate; Android suspended."
     ]
   },
-  "note": "53% = 8/15. Prior native checkpoint success does not certify new head; no release.",
+  "note": "53% (8/15) unchanged. Root updater and Settings fixes implemented; direct V8 evidence is not Windows runtime acceptance. No release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "owned_dialog_exact_ci_pending",
+    "status": "integrated_verified_update_exact_ci_pending",
     "source_prs": [
+      "https://github.com/michels-lab/michel-s-life/pull/271",
       "https://github.com/michels-lab/michel-s-life/pull/268",
       "https://github.com/michels-lab/michel-s-life/pull/266"
     ],
@@ -130,7 +150,8 @@
     "owner_acceptance": "pending",
     "milestones_verified": 8,
     "total_milestones": 15,
-    "head": "09f9e4e332c41ff23c853421fe0e1773c074ca2c"
+    "head": "383545826d0464cc0ad788b0225086a720193584",
+    "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5"
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
@@ -223,7 +244,7 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Exact source/native and upgrade runtime CI, including real filename control IDs, must pass; no prior SHA proof transfer. If dialog absent, distinguish product RPC failure from modal discovery with bounded diagnostics. Check #266 ancestry after #268 merge; reconcile distribution intent and all release gates. Real cleaner and live provider acceptance separate; Android suspended.",
+  "next_audit": "Review exact #271 integrated CI, portable process rollback and installed upgrade; resolve any native/dialog failure, then reconcile source PR ancestry and release gate.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "head": "86901427eb25e6d0ca03842f4a8661f9947ac823",
@@ -6367,6 +6388,60 @@
       "Check exact #268 installed and all other applicable workflows; independently inspect native and upgrade evidence.",
       "Earlier intermittent live-snapshot-changed field remains unproven. Preserve guard and diagnose exact logs if recurrence.",
       "Integrate #268 then reconcile #266 if no unique delta, exact main release intent and destination gates, #258/#108 applicable provider/cleaner evidence. Android suspended."
+    ]
+  },
+  "previous_granada_before_atomic_update_20261210": {
+    "date": "2026-12-10",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "source_pr": 268,
+    "head": "09f9e4e332c41ff23c853421fe0e1773c074ca2c",
+    "previous_head": "e4a67eb16ec67b150da6ebce17cf326e55ff1549",
+    "previous_ci": {
+      "total": 17,
+      "passed": 16,
+      "failed": 1
+    },
+    "previous_installed_run": 48611885395,
+    "previous_native_job": 149390182101,
+    "previous_failure": "Owned native save dialog was not driven; alarm audio export after damaged-selection recovery; exact focus/no-dialog cause unconfirmed",
+    "source_commits": [
+      "173fe30816fa9e197cee78f7a58b16213b929071",
+      "e112f4ff47b33fc28a6adbe1f94455a3aad312af",
+      "09f9e4e332c41ff23c853421fe0e1773c074ca2c"
+    ],
+    "included_palette_head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
+    "implemented": [
+      "same-owner same-process UI-thread modal selection and targeted controls; audio and alarm schedule export/import",
+      "alarm import defaults Cancel, cancellation regression for browser and durable state",
+      "audio file dialog preserves working directory",
+      "exact latest product main reconciled"
+    ],
+    "direct_structural_checks": {
+      "old": 1,
+      "new": 11,
+      "total": 11
+    },
+    "ci": {
+      "total": 17,
+      "passed": 0,
+      "failed": 0,
+      "pending": 17
+    },
+    "installed_run": 48630660605,
+    "source_run": 48630660363,
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "private_data_used": false,
+    "remaining": [
+      "Exact source/native and upgrade runtime CI, including real filename control IDs, must pass; no prior SHA proof transfer.",
+      "If dialog absent, distinguish product RPC failure from modal discovery with bounded diagnostics.",
+      "Check #266 ancestry after #268 merge; reconcile distribution intent and all release gates.",
+      "Real cleaner and live provider acceptance separate; Android suspended."
     ]
   }
 }
