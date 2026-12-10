@@ -1080,7 +1080,7 @@ internal static class NativeVisualProbe
             if(DesktopShell.ConfirmUnverifiedExit(alarmOwner,true))throw new InvalidOperationException("Default Exit warning accepted unsafe exit");
             return Task.CompletedTask;
         });
-        await DriveRecoveryWarningAsync("Michel’s Life","A current local board or alarm backup",true,()=>{
+        await DriveRecoveryWarningAsync("Michel’s Life","A current local board, saved-account or alarm backup could not be confirmed. Previous copies are retained.",true,()=>{
             if(!DesktopShell.ConfirmUnverifiedExit(alarmOwner,false))throw new InvalidOperationException("Explicit Exit warning choice was not accepted");
             return Task.CompletedTask;
         });
