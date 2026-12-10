@@ -26,7 +26,7 @@ try {
   [IO.File]::WriteAllText($invalid,'not a Windows executable; synthetic rollback fixture')
   $oldHash=Hash $old;$newHash=Hash $new
   Check ($oldHash -ne $newHash) 'distinct executable generations'
-  foreach($scenario in @('success','cancel','tamper','rollback')){
+  foreach($scenario in @('success','cancel','tamper','rollback','early-exit','wrong-receipt')){
     $folder=Join-Path $env:RUNNER_TEMP ('mlv-update-runtime-'+[guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $folder | Out-Null;$ownedFolders.Add($folder)
     $target=Join-Path $folder 'fixture.exe';Copy-Item -LiteralPath $old -Destination $target
@@ -52,7 +52,9 @@ try {
     $launched=Join-Path $folder 'launched.txt'
     if($scenario -eq 'success'){
       Wait-File $launched
-      Check ($receipt -eq 'replacement-launched') 'committed helper completed'
+      Check ($receipt -eq 'replacement-ready') 'committed helper received live startup evidence'
+      $proof=Get-Content -LiteralPath (Join-Path $job 'startup-ready.json') -Raw | ConvertFrom-Json
+      Check ($proof.TransactionId -eq $id -and $proof.Sha256 -eq $newHash.ToLowerInvariant() -and $proof.Pid -gt 0 -and $proof.StartUtcTicks -gt 0) 'startup evidence bound to transaction digest and process identity'
       Check ((Hash $target) -eq $newHash -and (Hash $previous) -eq $oldHash) 'actual EXE atomically replaced and previous bytes retained'
       Check ([IO.File]::ReadAllText($launched) -eq '2.0.0.0') 'new process relaunched after product mutex was released'
     }elseif($scenario -eq 'cancel'){
@@ -62,6 +64,11 @@ try {
       Wait-File $launched
       Check ($receipt -eq 'update-not-completed' -and (Hash $target) -eq $oldHash -and -not (Test-Path -LiteralPath $previous)) 'changed staged bytes rejected after parent exit'
       Check ([IO.File]::ReadAllText($launched) -eq '1.0.0.0') 'original process recovered after staged mismatch'
+    }elseif($scenario -in @('early-exit','wrong-receipt')){
+      Wait-File $launched
+      Check ($receipt -eq 'replacement-startup-unconfirmed') "$scenario cannot certify startup"
+      Check ((Hash $target) -eq $newHash -and (Hash $previous) -eq $oldHash) "$scenario retains both verified executables without unsafe post-start downgrade"
+      Check ([IO.File]::ReadAllText($launched) -eq '2.0.0.0') "$scenario actually started replacement"
     }else{
       Wait-File $launched
       $failed=Join-Path $folder ('.mlv-update-'+$id+'.failed.exe')

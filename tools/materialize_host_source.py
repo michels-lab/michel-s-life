@@ -234,7 +234,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('    private async Task InitializeWebViewAsync()\n    {\n        try\n        {',
                      '    private async Task InitializeWebViewAsync()\n    {\n        try\n        {\n            _startupSurface.Begin();')
         replace_once(f'            _webView.CoreWebView2.Navigate("https://michelslife.local/index.html?build={APP_VERSION}");',
-                     f'            await _startupSurface.NavigateAndRevealAsync("https://michelslife.local/index.html?build={APP_VERSION}");')
+                     f'            await _startupSurface.NavigateAndRevealAsync("https://michelslife.local/index.html?build={APP_VERSION}");\n            if (!NativeVisualProbe.Active) _ = WindowsUpdateTransaction.ConfirmStartupAsync();')
         replace_once('            Program.WriteCrashReport(ex, "startup");',
                      '            _startupSurface.Fail();\n            Program.WriteCrashReport(ex, "startup");')
         replace_once('MichelsLife.DesktopShell.RunSingleInstance(() => new MainForm());',
@@ -330,7 +330,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
 
 '''+text[hi:]
         replace_once('        if (!NativeVisualProbe.Configure(args)) return;',
-                     '        if (args.Length>0 && args[0]==WindowsUpdateTransaction.HelperArg) {\n            bool completed=WindowsUpdateTransaction.RunHelper(args,out bool reportFailure);\n            Environment.ExitCode=completed?0:1;\n            if(!completed && reportFailure) MessageBox.Show("No se pudo completar la actualización. Se conservaron las copias disponibles. / Update could not complete; available copies were retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);\n            return;\n        }\n        if (!NativeVisualProbe.Configure(args)) return;')
+                     '        if (args.Length>0 && args[0]==WindowsUpdateTransaction.HelperArg) {\n            bool completed=WindowsUpdateTransaction.RunHelper(args,out bool reportFailure);\n            Environment.ExitCode=completed?0:1;\n            if(!completed && reportFailure) MessageBox.Show("No se pudo confirmar la actualización. Se conservaron las copias disponibles. No se revierte automáticamente una versión que ya inició porque podría haber actualizado tus datos. / Update could not be confirmed; available copies were retained. A version that already started is not automatically downgraded because it may have migrated your data.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);\n            return;\n        }\n        WindowsUpdateTransaction.CaptureStartupTicket();\n        if (!NativeVisualProbe.Configure(args)) return;')
     if name=='Program.cs':
         # The legacy native Ctrl+I path cleared ALL WebView storage, including
         # device credentials. Route it through the same reviewed import as Settings.

@@ -9,6 +9,7 @@ if(!OperatingSystem.IsWindows()||Environment.GetEnvironmentVariable("GITHUB_ACTI
 if(args.Length>0&&args[0]==WindowsUpdateTransaction.HelperArg)
     return WindowsUpdateTransaction.RunHelper(args,out _)?0:1;
 
+WindowsUpdateTransaction.CaptureStartupTicket();
 string exe=Path.GetFullPath(Environment.ProcessPath??throw new InvalidOperationException());
 string folder=Path.GetDirectoryName(exe)!;
 string temp=Path.GetFullPath(Environment.GetEnvironmentVariable("RUNNER_TEMP")??throw new InvalidOperationException());
@@ -20,15 +21,34 @@ using var mutex=new Mutex(true,mutexName,out bool primary);
 if(!primary)return 99;
 if(args.Length==0)
 {
+    string scenario=File.ReadAllText(Path.Combine(folder,"scenario.txt"));
     Publish(Path.Combine(folder,"launched.txt"),Assembly.GetExecutingAssembly().GetName().Version!.ToString());
-    return 0;
+    if(scenario=="early-exit")return 7;
+    if(scenario=="wrong-receipt")
+    {
+        string transaction=File.ReadAllText(Path.Combine(folder,"job.txt"));
+        Publish(Path.Combine(transaction,"startup-ready.json"),"{\"TransactionId\":\"wrong\",\"Pid\":1,\"StartUtcTicks\":1,\"Sha256\":\"wrong\"}");
+    }
+    else if(scenario=="success")
+    {
+        if(Environment.GetEnvironmentVariable(WindowsUpdateTransaction.StartupTicketVariable) is not null)return 94;
+        if(!await WindowsUpdateTransaction.ConfirmStartupAsync())return 93;
+        if(await WindowsUpdateTransaction.ConfirmStartupAsync())return 92; // one-shot
+    }
+    else return 0; // old generation relaunched after pre-start rollback
+    // Keep exact process alive until helper records the terminal result.
+    var deadline=System.Diagnostics.Stopwatch.StartNew();
+    string result=Path.Combine(File.ReadAllText(Path.Combine(folder,"job.txt")),"result");
+    while(!File.Exists(result)&&deadline.Elapsed<TimeSpan.FromSeconds(30))await Task.Delay(100);
+    return File.Exists(result)?0:91;
 }
-if(args.Length!=3||args[0]!="--fixture-parent"||args[2] is not ("success" or "cancel" or "tamper" or "rollback"))return 96;
+if(args.Length!=3||args[0]!="--fixture-parent"||args[2] is not ("success" or "cancel" or "tamper" or "rollback" or "early-exit" or "wrong-receipt"))return 96;
 string source=Path.GetFullPath(args[1]);
 if(!source.StartsWith(temp+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))return 95;
 string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"MichelsLife","Updates");
 string job=WindowsUpdateTransaction.CreateJob(root);
 Publish(Path.Combine(folder,"job.txt"),job);
+Publish(Path.Combine(folder,"scenario.txt"),args[2]);
 string hash=WindowsUpdateTransaction.HashFile(source);
 string payload=Path.Combine(job,"payload.exe");
 await WindowsUpdateTransaction.CopyVerifiedAsync(source,payload,hash);

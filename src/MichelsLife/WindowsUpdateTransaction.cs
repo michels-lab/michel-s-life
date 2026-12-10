@@ -13,6 +13,85 @@ internal static class WindowsUpdateTransaction
 {
     internal const string HelperArg="--apply-verified-portable";
     private static int _busy;
+    internal const string StartupTicketVariable="MICHELS_LIFE_VERIFIED_UPDATE_JOB";
+    private static string? _startupTicket;
+    internal sealed record StartupProof(string TransactionId,int Pid,long StartUtcTicks,string Sha256);
+    // The ticket is process-local and removed before WebView2 or any child
+    // process is started. A regular launch is not an update acknowledgment.
+    internal static void CaptureStartupTicket()
+    {
+        try
+        {
+            string? ticket=Environment.GetEnvironmentVariable(StartupTicketVariable);
+            Environment.SetEnvironmentVariable(StartupTicketVariable,null,EnvironmentVariableTarget.Process);
+            _startupTicket=Id(ticket??"")?ticket:null;
+        }
+        catch{_startupTicket=null;}
+    }
+    private static string ReadSmall(string path,int maximum)
+    {
+        VerifiedBackupFile.RejectRedirect(path);
+        using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+        if(stream.Length<1||stream.Length>maximum)throw new InvalidDataException("Update receipt size rejected.");
+        using var reader=new StreamReader(stream,new System.Text.UTF8Encoding(false,true),detectEncodingFromByteOrderMarks:false);
+        string value=reader.ReadToEnd();
+        if(value.Length>maximum)throw new InvalidDataException("Update receipt size rejected.");
+        return value;
+    }
+    internal static bool MatchesStartupProof(StartupProof? proof,string id,int pid,long start,string hash)=>
+        proof is not null&&Id(id)&&Digest(hash)&&pid>0&&start>0&&
+        proof.TransactionId==id&&proof.Pid==pid&&proof.StartUtcTicks==start&&proof.Sha256==hash;
+    // Only called after the canonical local startup surface has been revealed.
+    // Failure to write evidence cannot interrupt a user's otherwise usable app.
+    internal static Task<bool> ConfirmStartupAsync()
+    {
+        string? id=Interlocked.Exchange(ref _startupTicket,null);
+        if(id is null)return Task.FromResult(false);
+        return Task.Run(()=>{
+            try
+            {
+                string job=Job(Root,id);
+                var plan=JsonSerializer.Deserialize<Plan>(ReadSmall(Path.Combine(job,"plan.json"),8192));
+                string? exe=Environment.ProcessPath;
+                if(plan is null||exe is null||!Same(exe,plan.Target)||!Digest(plan.NewHash)||
+                   !Digest(plan.OldHash)||plan.NewHash==plan.OldHash||plan.ParentPid==Environment.ProcessId)return false;
+                string ready=ReadSmall(Path.Combine(job,"ready"),32);
+                if(!int.TryParse(ready,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int helperPid)||
+                   helperPid<=0||helperPid==Environment.ProcessId||ReadSmall(Path.Combine(job,"commit"),32)!=ready)return false;
+                using var helper=Process.GetProcessById(helperPid);
+                if(helper.HasExited||!Same(helper.MainModule?.FileName??"",Path.Combine(job,"helper.exe"))||HashFile(exe)!=plan.NewHash)return false;
+                using var current=Process.GetCurrentProcess();
+                var proof=new StartupProof(id,current.Id,current.StartTime.ToUniversalTime().Ticks,plan.NewHash);
+                Receipt(Path.Combine(job,"startup-ready.json"),JsonSerializer.Serialize(proof));
+                return true;
+            }
+            catch{return false;}
+        });
+    }
+    // A successful CreateProcess is not proof that the application reached
+    // its usable UI. Bind proof to this exact live process, never a stale PID.
+    private static bool WaitForStartupProof(Process process,string job,string id,string expectedHash)
+    {
+        try
+        {
+            long start=process.StartTime.ToUniversalTime().Ticks;
+            var deadline=Stopwatch.StartNew();
+            string path=Path.Combine(job,"startup-ready.json");
+            while(deadline.Elapsed<TimeSpan.FromSeconds(180))
+            {
+                if(process.HasExited)return false;
+                if(File.Exists(path))
+                {
+                    var proof=JsonSerializer.Deserialize<StartupProof>(ReadSmall(path,2048));
+                    if(!MatchesStartupProof(proof,id,process.Id,start,expectedHash))return false;
+                    return !process.HasExited;
+                }
+                if(process.WaitForExit(200))return false;
+            }
+        }
+        catch{}
+        return false;
+    }
     private static string Root=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"MichelsLife","Updates");
     internal sealed record Plan(int ParentPid,long ParentStartUtcTicks,string Target,string OldHash,string NewHash);
     private sealed class Lease:IDisposable
@@ -191,7 +270,7 @@ internal static class WindowsUpdateTransaction
     internal static bool RunHelper(string[] args,out bool reportFailure)
     {
         reportFailure=false;
-        string? job=null;Plan? plan=null;bool authorizedExit=false;
+        string? job=null;Plan? plan=null;bool authorizedExit=false,replacementStarted=false;
         try
         {
             if(args.Length!=2||args[0]!=HelperArg||!Id(args[1]))return false;
@@ -234,10 +313,13 @@ internal static class WindowsUpdateTransaction
             }
             // Dispose the mutex handle, not just its ownership: DesktopShell
             // treats an existing named mutex as another application instance.
+            Process launched;
             try
             {
-                using var launched=Process.Start(new ProcessStartInfo{FileName=plan.Target,WorkingDirectory=Path.GetDirectoryName(plan.Target)!,UseShellExecute=false})
-                    ??throw new InvalidOperationException("Could not relaunch updated application.");
+                var start=new ProcessStartInfo{FileName=plan.Target,WorkingDirectory=Path.GetDirectoryName(plan.Target)!,UseShellExecute=false};
+                start.Environment[StartupTicketVariable]=id;
+                launched=Process.Start(start)??throw new InvalidOperationException("Could not relaunch updated application.");
+                replacementStarted=true;
             }
             catch
             {
@@ -252,14 +334,21 @@ internal static class WindowsUpdateTransaction
                 finally{if(held)guard.ReleaseMutex();}
                 throw;
             }
-            Receipt(Path.Combine(job,"result"),"replacement-launched");
-            return true;
+            using(launched)
+            {
+                bool confirmed=WaitForStartupProof(launched,job,id,plan.NewHash);
+                Receipt(Path.Combine(job,"result"),confirmed?"replacement-ready":"replacement-startup-unconfirmed");
+                // Do not downgrade after the replacement actually started:
+                // it may already have migrated the user's profile. Preserve
+                // both verified executables and report the uncertainty.
+                return confirmed;
+            }
         }
         catch
         {
-            if(job is not null)try{Receipt(Path.Combine(job,"result"),"update-not-completed");}catch{}
+            if(job is not null)try{Receipt(Path.Combine(job,"result"),replacementStarted?"replacement-startup-unconfirmed":"update-not-completed");}catch{}
             // Only relaunch the proven original after this exact parent exited.
-            if(authorizedExit&&plan is not null)try
+            if(authorizedExit&&!replacementStarted&&plan is not null)try
             {
                 if(HashFile(plan.Target)==plan.OldHash)
                     Process.Start(new ProcessStartInfo{FileName=plan.Target,WorkingDirectory=Path.GetDirectoryName(plan.Target)!,UseShellExecute=false})?.Dispose();

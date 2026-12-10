@@ -148,6 +148,15 @@ var unknownDraft=JsonSerializer.SerializeToElement(new {tag_name="v3.0.236",prer
 Require(WindowsReleaseCatalog.Select(new[]{unknownDraft},repo,false) is null,"valid asset pair with missing draft flag rejected");
 var unknownPreview=JsonSerializer.SerializeToElement(new {tag_name="v3.0.236",draft=false,assets=win.GetProperty("assets")});
 Require(WindowsReleaseCatalog.Select(new[]{unknownPreview},repo,false) is null,"valid asset pair with missing prerelease flag rejected");
+var startupId=Guid.NewGuid().ToString("N");
+var startupHash=new string('a',64);
+var startupProof=new WindowsUpdateTransaction.StartupProof(startupId,123,987654321,startupHash);
+Require(WindowsUpdateTransaction.MatchesStartupProof(startupProof,startupId,123,987654321,startupHash),"exact process startup receipt");
+Require(!WindowsUpdateTransaction.MatchesStartupProof(null,startupId,123,987654321,startupHash),"missing startup receipt cannot certify readiness");
+Require(!WindowsUpdateTransaction.MatchesStartupProof(startupProof with {Pid=124},startupId,123,987654321,startupHash),"different PID rejected");
+Require(!WindowsUpdateTransaction.MatchesStartupProof(startupProof with {StartUtcTicks=987654322},startupId,123,987654321,startupHash),"recycled PID rejected");
+Require(!WindowsUpdateTransaction.MatchesStartupProof(startupProof with {TransactionId=Guid.NewGuid().ToString("N")},startupId,123,987654321,startupHash),"foreign transaction rejected");
+Require(!WindowsUpdateTransaction.MatchesStartupProof(startupProof with {Sha256=new string('b',64)},startupId,123,987654321,startupHash),"wrong executable digest rejected");
 using(var lease=WindowsUpdateTransaction.Acquire())
     await RejectUpdate(()=>Task.Run(()=>{using var other=WindowsUpdateTransaction.Acquire();}),"concurrent update rejected");
 using(var nextLease=WindowsUpdateTransaction.Acquire())Require(true,"update lease released");
