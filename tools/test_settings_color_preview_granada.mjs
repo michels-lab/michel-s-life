@@ -253,3 +253,54 @@ test('hidden alias edit never captures stale undo origin for next visible picker
  f.fire('document','focusin',input);input.value='#a1c5dd';f.fire('document','input',input);
  assert.equal(f.api.undoColor(),true);assert.equal(input.value,'#d0ecf8');
 });
+
+
+function navigationAuthorityFixture(html){
+ const root=html.indexOf('function savedSetting(){');
+ const from=html.indexOf("document.addEventListener('click',function(e){",root);
+ const to=html.indexOf(' const focusPreset=',from);
+ assert.ok(root>=0&&from>root&&to>from,'canonical navigation handler missing');
+ const body=html.slice(from+"document.addEventListener('click',function(e){".length,to);
+ const context={window:{},state:{activeTab:'settings'},localStorage:{setItem(){}},timers:[],painted:null};
+ context.activateSetting=key=>{context.window.__mlvSettingsSectionLock=key;context.painted=key};
+ context.buildSettings=()=>context.activateSetting(context.window.__mlvSettingsSectionLock||'general');
+ context.setTimeout=(fn,ms)=>context.timers.push({fn,ms});
+ vm.createContext(context);vm.runInContext('function activateClick(e){'+body+'}',context);
+ const click=key=>context.activateClick({target:{closest:sel=>sel.includes('settings-nav')?{dataset:{v30171Setting:key}}:null},
+   preventDefault(){},stopPropagation(){},stopImmediatePropagation(){}});
+ return {click,context};
+}
+test('earlier category callbacks cannot reopen old selection after rapid navigation',()=>{
+ const html=readFileSync('src/MichelsLife/frontend/index.html','utf8');
+ const {click,context}=navigationAuthorityFixture(html);
+ click('google');const stale=context.timers.slice();click('colors');click('general');
+ for(const timer of stale.reverse())timer.fn();
+ assert.equal(context.painted,'general');
+ assert.equal(context.window.__mlvSettingsSectionLock,'general');
+});
+test('legacy route only recognizes actual controls, not coordinate overlap',()=>{
+ const html=readFileSync('src/MichelsLife/frontend/index.html','utf8');
+ const start=html.indexOf('function intended(ev){',html.indexOf('id="v30168-modern-settings-real-dragons-script"'));
+ const end=html.indexOf('\nwindow.addEventListener',start);
+ assert.ok(start>=0&&end>start);
+ const fn=html.slice(start,end).split('\nfunction swallow')[0];
+ const ctx={document:{querySelector:()=>({getBoundingClientRect:()=>({left:0,top:0,right:100,bottom:100})})}};
+ vm.createContext(ctx);vm.runInContext(fn,ctx);
+ assert.equal(ctx.intended({target:{closest:()=>null},clientX:20,clientY:20}),'');
+ assert.equal(ctx.intended({target:{closest:()=>({dataset:{tab:'story'}})}}),'story');
+});
+test('owner pane transition dismisses preview and replacement picker cannot inherit old undo',()=>{
+ const f=fixture(),input=f.fields.v133TextColor;
+ const pane={dataset:{v30171Pane:'colors'},classList:{contains:()=>true}};
+ input.closest=sel=>sel==='[data-v30171-pane]'?pane:f.root;
+ input.isConnected=true;input.getClientRects=()=>[{}];
+ f.doc.activeElement=input;f.fire('document','focusin',input);
+ input.value='#a1c5dd';f.fire('document','input',input);
+ f.fire('document','mlv:settings-pane-changed',null,{detail:{key:'general'}});
+ assert.equal(f.panel().style.display,'none');assert.equal(f.api.undoColor(),false);
+ input.isConnected=false;
+ const next={...input,isConnected:true,value:'#a1c5dd'};
+ f.doc.activeElement=next;f.fire('document','focusin',next);
+ next.value='#ccddff';f.fire('document','input',next);
+ assert.equal(f.api.undoColor(),true);assert.equal(next.value,'#a1c5dd');
+});

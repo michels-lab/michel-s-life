@@ -49,7 +49,23 @@ async function run(viewport){
     await page.locator('#ml-granada-undo-color').click();
     assert(await page.evaluate(()=>window.ColorThemeV30184.current().text)==='#d0ecf8','Actual Undo did not restore original color');
     await page.locator('[data-v30171-setting="general"]').click();
-    assert(await page.evaluate(()=>document.querySelector('[data-v30171-pane="general"]')?.classList.contains('active')&&document.querySelector('#ml-granada-color-floating-preview')?.style.display==='none'),'Preview trapped navigation or remained attached to hidden picker');
+    const navigationProof=()=>page.evaluate(()=>({
+      selected:window.LeftNavV30171.currentSetting?.(),
+      active:[...document.querySelectorAll('#tab-settings [data-v30171-pane].active')].map(p=>p.dataset.v30171Pane),
+      preview:document.querySelector('#ml-granada-color-floating-preview')?.style.display
+    }));
+    let navigated=await navigationProof();
+    assert(navigated.selected==='general'&&navigated.active.join(',')==='general'&&navigated.preview==='none',
+      'Preview trapped navigation or remained attached to hidden picker: '+JSON.stringify({viewport,navigated}));
+    // Exercise rapid category changes, then wait beyond the previous 760ms
+    // stale-key callbacks. Waiting is for a negative temporal assertion.
+    await page.locator('[data-v30171-setting="google"]').click();
+    await page.locator('[data-v30171-setting="colors"]').click();
+    await page.locator('[data-v30171-setting="general"]').click();
+    await page.waitForTimeout(1000);
+    navigated=await navigationProof();
+    assert(navigated.selected==='general'&&navigated.active.join(',')==='general'&&navigated.preview==='none',
+      'A stale category callback reopened a previous pane: '+JSON.stringify({viewport,navigated}));
     await page.evaluate(()=>window.LeftNavV30171.route('dashboard'));
     await page.waitForTimeout(350);
     await page.evaluate(()=>window.LeftNavV30171.route('settings'));

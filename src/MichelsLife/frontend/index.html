@@ -28270,7 +28270,6 @@ if(window.ModernNavV30168)return;
 const VERSION='3.0.168',SPECIAL=new Set(['story','settings']);
 const PRESETS=['cyan','gold','violet','green','forge','pink','rose','steel','black','desert','ocean','terminal','ultraviolet','frost'];
 const LABELS={desert:'Desert Clay',ocean:'Ocean Coral',terminal:'Retro Terminal',ultraviolet:'Ultraviolet Acid',frost:'Frosted Mono'};
-let lastRoute='',lastAt=0;
 function saveNow(){try{if(typeof save==='function')save()}catch(_){} }
 function mark(id){const wrap=document.getElementById('tabs');if(!wrap)return;wrap.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',String(b.dataset.tab||'')===id));const more=wrap.querySelector('#v131More,.v131-more');if(more)more.value=''}
 function ensurePresetButtons(){
@@ -28299,7 +28298,7 @@ function repairSettings(){
 }
 function fallbackStory(){const main=document.getElementById('main');if(!main)return;let html='';try{html=window.FocusStoryV30162?.renderStory?.()||''}catch(_){}if(html)main.innerHTML='<section class="tab active" id="tab-story">'+html+'</section>'}
 function route(id){
- id=String(id||'');if(!SPECIAL.has(id))return false;lastRoute=id;lastAt=Date.now();try{window.v3094ExitDayPage?.()}catch(_){};try{state.activeTab=id}catch(_){};saveNow();
+ id=String(id||'');if(!SPECIAL.has(id))return false;try{window.v3094ExitDayPage?.()}catch(_){};try{state.activeTab=id}catch(_){};saveNow();
  /* Crucial v168 rule: run the normal renderer once. Never replace Settings afterwards. */
  try{window.renderAll?.()}catch(e){console.warn('v30168 renderAll',e)}
  mark(id);
@@ -28307,17 +28306,19 @@ function route(id){
    repairSettings();mark('settings');
    [0,60,140,320,650].forEach(ms=>setTimeout(()=>{if(String(state?.activeTab||'')==='settings'){repairSettings();mark('settings')}},ms));
  }else{
-   setTimeout(()=>{if(String(state?.activeTab||'')==='story'&&!document.querySelector('#tab-story'))fallbackStory();mark('story')},40);
-   setTimeout(()=>{if(String(state?.activeTab||'')==='story'&&!document.querySelector('#tab-story'))fallbackStory();mark('story')},180);
+   const repairStory=()=>{if(String(state?.activeTab||'')!=='story')return;if(!document.querySelector('#tab-story'))fallbackStory();mark('story')};
+   [40,180].forEach(ms=>setTimeout(repairStory,ms));
  }
  return true;
 }
-function intended(ev){const t=ev.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"],.v30165-rpg-chapter-hero [data-tab="story"]');if(t)return String(t.dataset.tab||'story');const x=Number(ev.clientX),y=Number(ev.clientY);if(!Number.isFinite(x)||!Number.isFinite(y))return '';for(const id of ['story','settings']){const b=document.querySelector('#tabs [data-tab="'+id+'"]');if(!b)continue;const r=b.getBoundingClientRect();if(x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return id}return ''}
-function swallow(e){try{e.preventDefault();e.stopPropagation();e.stopImmediatePropagation()}catch(_){}}
-window.addEventListener('pointerdown',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);route(id)},true);
-window.addEventListener('mousedown',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);if(Date.now()-lastAt>250||lastRoute!==id)route(id)},true);
-window.addEventListener('click',e=>{const id=intended(e);if(!SPECIAL.has(id))return;swallow(e);if(Date.now()-lastAt>420||lastRoute!==id)route(id)},true);
-window.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const b=e.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"]');if(!b)return;swallow(e);route(String(b.dataset.tab||''))},true);
+// Route only actual user activation of a legacy control. Coordinate guessing
+// against a hidden/overlapping old tab bar hijacks unrelated Settings clicks.
+// Native buttons already synthesize click for Enter/Space.
+function intended(ev){
+ const t=ev.target?.closest?.('#tabs [data-tab="story"],#tabs [data-tab="settings"],.v30165-rpg-chapter-hero [data-tab="story"]');
+ return t?String(t.dataset.tab||'story'):'';
+}
+window.addEventListener('click',e=>{const id=intended(e);if(!SPECIAL.has(id))return;e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();route(id)},true);
 
 /* Obsolete Chapter dragon renderer retired in v3.0.184. */
 function refreshAdventure(){return false}
@@ -28609,10 +28610,9 @@ function desktopHeader(){
    // A real header outside the scrollable app; never clone the About pane.
    document.body.appendChild(header);
    header.querySelector('button').addEventListener('click',()=>{
-     window.__mlvSettingsSectionLock='about';
-     try{localStorage.setItem('michelsLife.settingsSection.v30171','about')}catch(_){}
+     activateSetting('about');
      route('settings');
-     if(String(state?.activeTab||'')==='settings'){buildSettings();activateSetting('about')}
+     if(String(state?.activeTab||'')==='settings')buildSettings()
      // The shared Dashboard masthead precedes Settings in the real document.
      // Route activation alone does not bring the requested product into view.
      // One bounded navigation request, cancelled by a different route or user scroll.
@@ -28959,38 +28959,36 @@ function buildSettings(){
      signatures.set(key,el);
    });
  });
- const requested=SETTINGS.some(x=>x[0]===window.__mlvSettingsSectionLock)?window.__mlvSettingsSectionLock:savedSetting();
- activateSetting(requested,root);
+ paintSetting(currentSetting(),root);
  return true;
+}
+// One authority: user/API activation changes intent; DOM repair only paints
+// the current intent. Old scheduled callbacks can no longer reopen a pane.
+function currentSetting(){const key=window.__mlvSettingsSectionLock;return SETTINGS.some(x=>x[0]===key)?key:savedSetting()}
+function paintSetting(key,root){
+ root=root||document.getElementById('tab-settings');if(!root)return;
+ const previous=root.querySelector('[data-v30171-pane].active')?.dataset.v30171Pane;
+ root.querySelectorAll('[data-v30171-setting]').forEach(b=>b.classList.toggle('active',b.dataset.v30171Setting===key));
+ root.querySelectorAll('[data-v30171-pane]').forEach(p=>p.classList.toggle('active',p.dataset.v30171Pane===key));
+ if(previous!==key)document.dispatchEvent(new CustomEvent('mlv:settings-pane-changed',{detail:{key}}));
+ if(key==='sync')queueMicrotask(()=>{if(String(state?.activeTab||'')==='settings'&&currentSetting()==='sync')window.SupabaseSyncV30216?.mount?.()});
 }
 function activateSetting(key,root){
  key=SETTINGS.some(x=>x[0]===key)?key:'general';
  window.__mlvSettingsSectionLock=key;
- root=root||document.getElementById('tab-settings');if(!root)return;
- root.querySelectorAll('[data-v30171-setting]').forEach(b=>b.classList.toggle('active',b.dataset.v30171Setting===key));
- root.querySelectorAll('[data-v30171-pane]').forEach(p=>p.classList.toggle('active',p.dataset.v30171Pane===key));
- try{localStorage.setItem('michelsLife.settingsSection.v30171',key)}catch(_){}
-  if(key==='sync')queueMicrotask(()=>window.SupabaseSyncV30216?.mount?.());
+ try{if(savedSetting()!==key)localStorage.setItem('michelsLife.settingsSection.v30171',key)}catch(_){}
+ paintSetting(key,root);
 }
 function enhance(){renderNav();if(String(state?.activeTab||'')==='settings')buildSettings()}
 const oldTabs=window.renderTabs;window.renderTabs=function(){renderNav();};try{renderTabs=window.renderTabs}catch(_){}
 const oldAll=window.renderAll;if(typeof oldAll==='function'&&!oldAll.__v30171){const w=function(){const out=oldAll.apply(this,arguments);if(String(state?.activeTab||'')==='settings')forceSettingsMain();renderNav();setTimeout(enhance,0);setTimeout(enhance,180);setTimeout(enhance,720);return out};w.__v30171=true;window.renderAll=w;try{renderAll=w}catch(_){} }
-document.addEventListener('pointerdown',function(e){
- const set=e.target?.closest?.('.v30171-settings-nav [data-v30171-setting]');if(!set)return;
- const key=set.dataset.v30171Setting;
- if(!SETTINGS.some(x=>x[0]===key))return;
- window.__mlvSettingsSectionLock=key;
- try{localStorage.setItem('michelsLife.settingsSection.v30171',key)}catch(_){}
-},true);
 document.addEventListener('click',function(e){
  const nav=e.target?.closest?.('#v30171PrimaryNav [data-tab]');if(nav){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();route(nav.dataset.tab);return}
  const today=e.target?.closest?.('[data-v30171-day="today"]');if(today){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();route('dashboard');return}
  const set=e.target?.closest?.('.v30171-settings-nav [data-v30171-setting]');if(set){
    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-   const key=set.dataset.v30171Setting;window.__mlvSettingsSectionLock=key;
-   try{localStorage.setItem('michelsLife.settingsSection.v30171',key)}catch(_){}
-   buildSettings();activateSetting(key);
-   [0,90,260,760].forEach(ms=>setTimeout(()=>{if(String(state?.activeTab||'')!=='settings')return;buildSettings();activateSetting(key)},ms));
+   activateSetting(set.dataset.v30171Setting);
+   buildSettings();
    return;
  }
  const focusPreset=e.target?.closest?.('[data-mlv-focus-preset]');if(focusPreset){
@@ -29017,7 +29015,7 @@ let mq=0;const mo=new MutationObserver(()=>{clearTimeout(mq);mq=setTimeout(()=>{
 applyTypography(typographyCurrent(),false);
 window.MLVTypographyV303={version:'3.0.209',presets:MLV303_TYPOGRAPHY,current:typographyCurrent,apply:applyTypography};
 setTimeout(enhance,0);setTimeout(enhance,350);setTimeout(enhance,950);
-window.LeftNavV30171={version:VERSION,renderNav,buildSettings,activateSetting,route};
+window.LeftNavV30171={version:VERSION,renderNav,buildSettings,activateSetting,currentSetting,route};
 window.__MICHELS_LIFE_BUILD__=VERSION;
 console.info("Michel's Life build "+VERSION+' — permanent left navigation + Settings category sidebar loaded');
 })();
@@ -30048,26 +30046,20 @@ if(a==='sync'){await syncNow();return}if(a==='open'){await bridge('openCalendar'
 document.addEventListener('change',e=>{if(e.target?.matches?.('[data-mlv190-calendar-mission-select]')){runtime.calendarSelectedMissionId=String(e.target.value||'');runtime.calendarPublishPreview=null;mountGoogleSettings();return;}const key=e.target?.dataset?.mlv190GoogleOption;if(!key)return;const s=settings();s[key]=!!e.target.checked;saveSafe();if(key==='showEvents')decorateCalendar();if(key==='autoSync')scheduleAutoSync();if(key==='cloudAutoSync'){scheduleCloudPoll();if(s[key]&&runtime.cloudReady)syncCloud('auto',{silent:true})}if(key==='pushMissions'&&s[key]&&runtime.connected)syncNow({silent:true});mountGoogleSettings()},true);
 window.addEventListener('focus',()=>{mountGoogleSettings();refreshStatus({sync:false,cloud:false});if(window.SupabaseSyncV30216?.runtime?.connected)return;if(runtime.cloudInitialDone&&runtime.connected&&runtime.cloudReady&&settings().cloudAutoSync){const t=Date.parse(runtime.cloudLastSync||'');if(!Number.isFinite(t)||Date.now()-t>2*60*1000)syncCloud('auto',{silent:true})}});
 
-let googlePanePinned=false;
-function forceGooglePaneOpen(){
-  if(String(state?.activeTab||'')!=='settings')return false;
-  try{window.LeftNavV30171?.buildSettings?.()}catch(_){}
-  const root=document.getElementById('tab-settings');if(!root)return false;
-  const btn=root.querySelector('[data-v30171-setting="google"]');
-  const pane=root.querySelector('[data-v30171-pane="google"]');
-  if(!btn||!pane)return false;
-  root.querySelectorAll('[data-v30171-setting]').forEach(x=>x.classList.toggle('active',x===btn));
-  root.querySelectorAll('[data-v30171-pane]').forEach(x=>x.classList.toggle('active',x===pane));
-  try{localStorage.setItem('michelsLife.settingsSection.v30171','google')}catch(_){}
-  mountGoogleSettings();
-  return true;
+// Calendar owns the contents, not the selected Settings pane.
+function mountSelectedGooglePane(){
+  if(String(state?.activeTab||'')!=='settings'||window.LeftNavV30171?.currentSetting?.()!=='google'||
+      !document.querySelector('[data-v30171-pane="google"].active'))return false;
+  mountGoogleSettings();return true;
 }
-document.addEventListener('click',e=>{
-  const g=e.target?.closest?.('[data-v30171-setting="google"]');
-  if(g){googlePanePinned=true;queueMicrotask(forceGooglePaneOpen);setTimeout(forceGooglePaneOpen,60);setTimeout(forceGooglePaneOpen,220);return}
-  const other=e.target?.closest?.('[data-v30171-setting]');if(other)googlePanePinned=false;
-},true);
-const googleSettingsObserver=new MutationObserver(()=>{if(String(state?.activeTab||'')!=='settings')return;const pane=document.querySelector('[data-v30171-pane="google"]');if(pane?.classList.contains('active'))requestAnimationFrame(mountGoogleSettings);else if(googlePanePinned)requestAnimationFrame(forceGooglePaneOpen)});
+function forceGooglePaneOpen(){
+  if(String(state?.activeTab||'')!=='settings'||!window.LeftNavV30171?.activateSetting)return false;
+  window.LeftNavV30171.activateSetting('google');
+  window.LeftNavV30171.buildSettings();
+  return mountSelectedGooglePane();
+}
+document.addEventListener('mlv:settings-pane-changed',e=>{if(e.detail?.key==='google')requestAnimationFrame(mountSelectedGooglePane)});
+const googleSettingsObserver=new MutationObserver(()=>{if(String(state?.activeTab||'')==='settings'&&window.LeftNavV30171?.currentSetting?.()==='google')requestAnimationFrame(mountSelectedGooglePane)});
 try{const main=document.getElementById('main');if(main)googleSettingsObserver.observe(main,{childList:true,subtree:true})}catch(_){}
 queueMicrotask(mountGoogleSettings);requestAnimationFrame(()=>mountGoogleSettings());const mlv216Idle=(fn,timeout=1400)=>{if(typeof requestIdleCallback==='function')requestIdleCallback(()=>fn(),{timeout});else setTimeout(fn,650)};mlv216Idle(()=>{mountGoogleSettings();decorateCalendar();refreshStatus({sync:true,cloud:true})},1400);
 window.GoogleCalendarV30190={version:BUILD,runtime,settings,status:()=>refreshStatus({sync:false,cloud:false}),sync:syncNow,cloudSync:syncCloud,decorateCalendar,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen,localMissions};window.GoogleCloudV30192={version:BUILD,runtime,sync:syncCloud,capture:captureCloudBackup,restoreHistory:restoreDriveHistory,mountSettings:mountGoogleSettings,openSettings:forceGooglePaneOpen};window.GoogleCloudV30191=window.GoogleCloudV30192;

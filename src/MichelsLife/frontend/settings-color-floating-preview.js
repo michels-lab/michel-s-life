@@ -35,7 +35,7 @@
     return colors;
   }
   let panel, active=null, saveTimer=0, restoreTimer=null;
-  const editOrigin=new Map();
+  let editOrigin=new WeakMap();
   const translate=(en,es)=>window.MichelsLifeI18n?.language==='es'?es:en;
   const LABEL_ES={
     bg:'Fondo',panel:'Panel',card:'Tarjeta',accent:'Acento principal',
@@ -56,9 +56,10 @@
   function beginEdit(input){
     const field=FIELDS[input?.id];
     if(!field||!input.closest?.('#tab-settings'))return;
-    if(!editOrigin.has(input.id)){
+    if(active&&active!==input)dismissPreview();
+    if(!editOrigin.has(input)){
       const initial=stateColors()[field[0]]||input.value;
-      if(valid(initial))editOrigin.set(input.id,initial);
+      if(valid(initial))editOrigin.set(input,initial);
     }
   }
   function palette() {
@@ -177,8 +178,14 @@
     document.body.appendChild(panel);
     return panel;
   }
-  function visiblePicker(input){return !!input&&input.isConnected!==false&&(!input.getClientRects||input.getClientRects().length>0);}
-  function dismissPreview(){if(panel)panel.style.display='none';editOrigin.clear();active=null;}
+  function visiblePicker(input){
+    if(!input||input.isConnected===false||!input.closest?.('#tab-settings'))return false;
+    const root=input.closest('#tab-settings'),pane=input.closest('[data-v30171-pane]');
+    if(root.classList&&!root.classList.contains('active'))return false;
+    if(pane?.dataset?.v30171Pane&&pane.classList&&!pane.classList.contains('active'))return false;
+    return !input.getClientRects||input.getClientRects().length>0;
+  }
+  function dismissPreview(){if(panel)panel.style.display='none';editOrigin=new WeakMap();active=null;}
   function preview(input){
     const field=FIELDS[input?.id];if(!field||!input.closest('#tab-settings')||!visiblePicker(input))return;
     const [key,label]=field, color=valid(input.value);if(!color)return;
@@ -246,7 +253,7 @@
     const ratio=contrast(fg,bg);
     q('[data-ml-contrast]').textContent=ratio===null?'':translate('Text contrast','Contraste del texto')+': '+ratio.toFixed(2)+':1'+(ratio<4.5?' · '+translate('low contrast','contraste bajo'):'');
     q('[data-ml-contrast]').style.color=ratio!==null&&ratio<4.5?'#ffd48b':'#bfeacb';
-    q('[data-ml-undo]').disabled=!editOrigin.has(input.id)||editOrigin.get(input.id)===color;
+    q('[data-ml-undo]').disabled=!editOrigin.has(input)||editOrigin.get(input)===color;
     p.style.display='block';
     const rect=input.getBoundingClientRect(),screenWidth=window.innerWidth||1024,screenHeight=window.innerHeight||768;
     const width=p.offsetWidth||Math.min(300,screenWidth-24),height=p.offsetHeight||0,gap=14;
@@ -274,13 +281,19 @@
   }
   function undoColor(){
     if(!active||!visiblePicker(active)){dismissPreview();return false;}
-    const field=FIELDS[active.id],original=editOrigin.get(active.id);
+    const field=FIELDS[active.id],original=editOrigin.get(active);
     if(!field||!valid(original))return false;
     active.value=original;
     store(field[0],original);
     preview(active);
     return true;
   }
+  // Navigation is a synchronous owner event, not a delayed guess about the DOM.
+  document.addEventListener('mlv:settings-pane-changed',e=>{
+    if(!active)return;
+    const pane=active.closest?.('[data-v30171-pane]')?.dataset?.v30171Pane;
+    if(!visiblePicker(active)||(pane&&pane!==e.detail?.key))dismissPreview();
+  });
   document.addEventListener('input',onInput,true);
   document.addEventListener('change',onInput,true);
   document.addEventListener('focusin',e=>{if(FIELDS[e.target?.id]&&visiblePicker(e.target)){beginEdit(e.target);preview(e.target)}else if(active&&!panel?.contains(e.target))dismissPreview()},true);
