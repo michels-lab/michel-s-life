@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #271: previous 15/19 with actual Portable processes and installed upgrade PASS; four continuation commits address recovery transaction, native picker, CI and Spanish, exact gates pending. Stable 3.0.237.",
+  "current_phase": "Windows 3.0.238 #271: native acknowledgment discovery, 26 recovery UI translations, exact envelope comparison and semantic bilingual Data Health; final exact CI pending. Stable 3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -68,93 +68,76 @@
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "source_pr": 271,
-    "head": "d63632a8606dac40126079f53657bad4c3391a29",
-    "previous_head": "383545826d0464cc0ad788b0225086a720193584",
+    "head": "deb00df718c60978074787b96947f52a68026115",
+    "previous_head": "d63632a8606dac40126079f53657bad4c3391a29",
     "previous_ci": {
       "total": 19,
-      "passed": 15,
-      "failed": 4,
+      "passed": 17,
+      "failed": 2,
       "installed_build": "success",
       "upgrade_existing": "success",
-      "native_visual": "failure",
-      "settings_color": "success",
       "portable_update_runtime": "success",
-      "portable_runtime_run": 48636223712,
-      "portable_runtime_job": 149473190648
-    },
-    "previous_native_failure": {
-      "run": 48636223795,
-      "job": 149486031639,
-      "reason": "Verified preference-only resume unavailable: live-snapshot-changed"
-    },
-    "parallel_native_failure": {
-      "pr": 268,
-      "run": 48634758524,
-      "job": 149481824926,
-      "reason": "Exported alarm bytes mismatch"
+      "portable_runtime_run": 48651248166,
+      "native_visual": "failure",
+      "native_run": 48651248191,
+      "native_job": 149533640487,
+      "ui_run": 48651248231,
+      "ui_job": 149526952992
     },
     "source_commits": [
-      "9a2dcce77cfae15b62b6ec1a7b51a6c76e143683",
-      "33e5ab11d432c3fc4183de8c74fc86550b01adda",
-      "3168d99e767de2bb9d31563dc393ba1670d36dc9",
-      "d63632a8606dac40126079f53657bad4c3391a29"
+      "769128545f1cf192f11285475a5ebf2ab55757fa",
+      "deb00df718c60978074787b96947f52a68026115"
     ],
     "implemented": [
-      "Fix test C# local shadowing; existing Windows-only Focus contract branch scope; 11 missing Spanish strings",
-      "Bounded fresh recovery eligibility revalidation before confirmation without transferring approval; fixed privacy-safe change categories",
-      "Preserve exact confirmation across archive and activation, retain review if invalidated; final audio destination bytes verified",
-      "Drive real owned file picker through focused control character input and observe actual returned destination; exact runtime cause unconfirmed",
-      "Idempotent canonical board writes/hints; re-create externally removed board and no hint on failed write"
+      "Canonical Spanish dictionary 26 previously missing UI strings, including mixed mission phrase and adjacent recovery actions.",
+      "Native alarm acknowledgment discovery based on exact owned dialog, single visible enabled button, allowed caption and default identity; actual multi-choice confirmation must be rejected by acknowledgment routine; default Cancel and bytes checks retained.",
+      "Read-only Data Health validates all canonical copies, exact bounded structural comparison, detects embedded credential fields and rejects malformed alternatives.",
+      "Source-owned bilingual diagnostics preserve redacted report and avoid identical DOM writes; real browser roundtrip regression added."
     ],
     "direct_v8": {
-      "unchanged_100_calls_before": {
-        "writes": 100,
-        "hints": 100
-      },
-      "after": {
-        "writes": 1,
-        "hints": 1
-      },
-      "real_edit_and_loss_recovery": true,
-      "quota_failure_no_hint": true,
       "translation_exact_before": 0,
-      "translation_exact_after": 10,
-      "translation_reverse_after": 10,
-      "long_embedded_after": 7
+      "translation_exact_after": 26,
+      "translation_reverse_after": 26,
+      "generated_corpus_assertions": 184568,
+      "inspector_before": {
+        "passed": 19,
+        "failed": 4
+      },
+      "inspector_after": {
+        "passed": 23,
+        "failed": 0
+      }
     },
-    "intermediate_classical_focus_run": 48650200450,
-    "intermediate_classical_focus_result": "success",
-    "intermediate_update_runtime_run": 48650200653,
-    "intermediate_update_runtime_result": "success",
-    "intermediate_spanish_failure_run": 48650200734,
     "ci": {
-      "observed": 18,
-      "passed": 1,
+      "observed": 19,
+      "passed": 0,
       "failed": 0,
-      "pending": 17,
+      "pending": 19,
       "other_completed": 0
     },
-    "installed_run": 48651248191,
-    "source_run": 48651248527,
-    "update_runtime_run": 48651248166,
+    "installed_run": 48658839134,
+    "source_run": 48658838442,
+    "update_runtime_run": 48658838918,
+    "data_health_run": 48658838779,
+    "ui_run": 48658838913,
     "new_release_published": false,
     "owner_acceptance": false,
     "private_data_used": false,
     "remaining": [
-      "Exact final SHA gates pending; no previous SHA pass transferred.",
-      "Actual background snapshot changing field and actual exported-file mismatch not yet proven; fixed diagnostic now separates causes; no weakening of review/byte checks.",
-      "C# and actual UI/native runtime of new changes not executed locally; hosted CI mandatory.",
-      "No merge/public release until all applicable exact gates pass; Android suspended. Physical cleaner/provider and GUI health after launch separate."
+      "Exact final SHA CI, installed visual and upgrade gates; prior SHA evidence must not be transferred.",
+      "Native acknowledgment actual button ID/layout/post failure still needs hosted reproduction; new fail-closed matcher and fixed diagnostic distinguish cases, not a confirmed production defect.",
+      "Browser language roundtrip in actual Data Health, C# compile and actual native process not executed locally.",
+      "No merge or official release until applicable gates pass; real cleaner/provider acceptance separate; Android suspended."
     ]
   },
-  "note": "53% (8/15) unchanged. Actual previous Portable runtime passed; final candidate not certified.",
+  "note": "53% (8/15) unchanged; actual prior build/upgrade/Portable passed; new source changes tested directly in V8, exact hosted gates pending.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "recovery_activation_fence_exact_ci_pending",
+    "status": "native_acknowledgment_and_backup_inspector_exact_ci_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/271",
       "https://github.com/michels-lab/michel-s-life/pull/268",
@@ -166,7 +149,7 @@
     "owner_acceptance": "pending",
     "milestones_verified": 8,
     "total_milestones": 15,
-    "head": "d63632a8606dac40126079f53657bad4c3391a29",
+    "head": "deb00df718c60978074787b96947f52a68026115",
     "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5"
   },
   "active_release_staging": {
