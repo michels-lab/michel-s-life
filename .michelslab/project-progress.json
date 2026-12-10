@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238: #269 merged after 9/9 workflows + 47 native/7 upgrade checks; #268 converges #266, inactive vaults, Drive and Journal safeguards. Exact combined CI 13/17 pass, 0 failed, 4 pending. Stable 3.0.237.",
+  "current_phase": "Windows 3.0.238: #268 prior 16/17; owned-dialog driver and explicit alarm import consent implemented; exact 0/17 PASS, 0 failed, 17 pending. Stable 3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -66,194 +66,60 @@
     "total": 15,
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
-    "alarm": {
-      "pr": 269,
-      "head": "a29336aa78f4b253e149678f012e76e634a83d50",
-      "merge_sha": "128f7e4ecb3b015958e8bfb706b984413f46ce59",
-      "workflows": "9/9 PASS",
-      "native_run": 48603093218,
-      "native_job": 149362452950,
-      "upgrade_job": 149362453098,
-      "native_checks": 47,
-      "upgrade_checks": 7,
-      "native_artifact": 16433638104,
-      "native_zip_sha256": "9e683449d344bda041c805ae6a47f74cc1d5818c072e765cb73c77b27410200a",
-      "upgrade_artifact": 16433353386,
-      "upgrade_zip_sha256": "d0076092d2755d5afdf94e0da9f48a652f16f6f5e0804be8c2cc168275e10918",
-      "pngs_decoded": 7,
-      "cold_samples": 242,
-      "prior_samples": 223,
-      "upgrade_samples": 231,
-      "white": 0,
-      "black": 0,
-      "profile_files": 3,
-      "setup_sha256": "d64d3a7afef9879bda8ff8cfcbdb48f684d6f6793d2a69e41439a6d3d22164b3",
-      "portable_sha256": "42b58b9de18071ce9abc3d214c85c6ab9ea917047eadc88ec5ca8b53c962a910"
+    "source_pr": 268,
+    "head": "09f9e4e332c41ff23c853421fe0e1773c074ca2c",
+    "previous_head": "e4a67eb16ec67b150da6ebce17cf326e55ff1549",
+    "previous_ci": {
+      "total": 17,
+      "passed": 16,
+      "failed": 1
     },
-    "convergence": {
-      "pr": 268,
-      "included_pr": 266,
-      "included_head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
-      "head": "e4a67eb16ec67b150da6ebce17cf326e55ff1549",
-      "merge_commit": "799296ae3e0ce84ba8688aafbd6a411f5b96026f",
-      "prior_head": "e202428591eef446dae2d72966eaf30226c9cc9c",
-      "prior_failures": [
-        {
-          "run": 48603854288,
-          "job": 149361963752,
-          "reason": "saved-account message changed, test searched old text"
-        },
-        {
-          "run": 48603854710,
-          "job": 149357182567,
-          "reason": "stale Windows-only branch allowlist ran three deferred Android-specific controls"
-        }
-      ],
-      "journal_direct_v8": 6,
-      "source_run": 48611885360,
-      "csharp_assertions": 261,
-      "transactional_run": 48611885299,
-      "transactional_assertions": 29,
-      "focus_run": 48611885390,
-      "focus_tests": 50,
-      "installed_run": 48611885395,
-      "ci": {
-        "total": 17,
-        "passed": 13,
-        "failed": 0,
-        "pending": 4
-      },
-      "runs": [
-        {
-          "id": 48611885419,
-          "name": "GRANADA Quick Mission and original Pomodoro audio",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885675,
-          "name": "GRANADA - account boundary contract",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885440,
-          "name": "GRANADA Android Calendar mission write",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885390,
-          "name": "GRANADA classical Focus excerpts",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885495,
-          "name": "GRANADA safe offline legacy backup converter",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885474,
-          "name": "UI smoke",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 48611885761,
-          "name": "GRANADA Android Google Calendar read integration",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885432,
-          "name": "GRANADA GRANDE Project Story cloud roundtrip",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885545,
-          "name": "GRANADA Chapter Pomodoro and Alarms regression",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885395,
-          "name": "Windows first — exact candidate installer",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 48611885360,
-          "name": "Source validation",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885349,
-          "name": "GRANADA Android daily mission XP and persistence",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 48611885299,
-          "name": "GRANADA P0 transactional backup restore",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885363,
-          "name": "Android UI smoke",
-          "status": "in_progress",
-          "conclusion": null
-        },
-        {
-          "id": 48611885292,
-          "name": "GRANADA Data Health and recovery safety",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885361,
-          "name": "GRANADA - Story Focus touch provenance",
-          "status": "completed",
-          "conclusion": "success"
-        },
-        {
-          "id": 48611885362,
-          "name": "GRANADA Settings live color persistence",
-          "status": "completed",
-          "conclusion": "success"
-        }
-      ]
+    "previous_installed_run": 48611885395,
+    "previous_native_job": 149390182101,
+    "previous_failure": "Owned native save dialog was not driven; alarm audio export after damaged-selection recovery; exact focus/no-dialog cause unconfirmed",
+    "source_commits": [
+      "173fe30816fa9e197cee78f7a58b16213b929071",
+      "e112f4ff47b33fc28a6adbe1f94455a3aad312af",
+      "09f9e4e332c41ff23c853421fe0e1773c074ca2c"
+    ],
+    "included_palette_head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
+    "implemented": [
+      "same-owner same-process UI-thread modal selection and targeted controls; audio and alarm schedule export/import",
+      "alarm import defaults Cancel, cancellation regression for browser and durable state",
+      "audio file dialog preserves working directory",
+      "exact latest product main reconciled"
+    ],
+    "direct_structural_checks": {
+      "old": 1,
+      "new": 11,
+      "total": 11
     },
-    "distribution": {
-      "pr": 41,
-      "head": "df136348fc4d4885314169d48eea4d2dc1174b82",
-      "merge_sha": "ce57bf1ed7bc6449057c2f03fb56c73cebe14e5d",
-      "workflows": "2/2 PASS",
-      "preflight_run": 48612273288,
-      "preflight_tests": 100,
-      "verify_run": 48612273204
+    "ci": {
+      "total": 17,
+      "passed": 0,
+      "failed": 0,
+      "pending": 17
     },
+    "installed_run": 48630660605,
+    "source_run": 48630660363,
     "new_release_published": false,
     "owner_acceptance": false,
     "private_data_used": false,
     "remaining": [
-      "Check exact #268 installed and all other applicable workflows; independently inspect native and upgrade evidence.",
-      "Earlier intermittent live-snapshot-changed field remains unproven. Preserve guard and diagnose exact logs if recurrence.",
-      "Integrate #268 then reconcile #266 if no unique delta, exact main release intent and destination gates, #258/#108 applicable provider/cleaner evidence. Android suspended."
+      "Exact source/native and upgrade runtime CI, including real filename control IDs, must pass; no prior SHA proof transfer.",
+      "If dialog absent, distinguish product RPC failure from modal discovery with bounded diagnostics.",
+      "Check #266 ancestry after #268 merge; reconcile distribution intent and all release gates.",
+      "Real cleaner and live provider acceptance separate; Android suspended."
     ]
   },
-  "note": "53% = 8/15; earlier #266 native pass cannot certify later SHAs, #268 C# prior test pass cannot certify later host. No release.",
+  "note": "53% = 8/15. Prior native checkpoint success does not certify new head; no release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "converged_windows_exact_installed_pending",
+    "status": "owned_dialog_exact_ci_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/268",
       "https://github.com/michels-lab/michel-s-life/pull/266"
@@ -263,7 +129,8 @@
     "new_release_published": false,
     "owner_acceptance": "pending",
     "milestones_verified": 8,
-    "total_milestones": 15
+    "total_milestones": 15,
+    "head": "09f9e4e332c41ff23c853421fe0e1773c074ca2c"
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
@@ -356,7 +223,7 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Verify exact #266 color browser/installed and other CI; #268 native compile, source and installed cleanup/restart. Reconcile only shared installer allowlist, NativeVisualProbe and native smoke script (different sections), then exact combined SHA. #258 real CCleaner, legacy unbound vault recovery and remaining device preferences; #108 live provider/account acceptance remain open. Android suspended.",
+  "next_audit": "Exact source/native and upgrade runtime CI, including real filename control IDs, must pass; no prior SHA proof transfer. If dialog absent, distinguish product RPC failure from modal discovery with bounded diagnostics. Check #266 ancestry after #268 merge; reconcile distribution intent and all release gates. Real cleaner and live provider acceptance separate; Android suspended.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "head": "86901427eb25e6d0ca03842f4a8661f9947ac823",
@@ -6312,6 +6179,194 @@
       "Find actual changing field in native preference-only recovery; do not relax identity, lineage or exact snapshot comparison.",
       "Finish exact new source and installer/upgrade CI, converge shared files without discarding other PRs, verify exact integrated Windows candidate.",
       "No release until applicable gates pass; Android remains suspended."
+    ]
+  },
+  "previous_granada_before_owned_dialog_20261210": {
+    "date": "2026-12-10",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "alarm": {
+      "pr": 269,
+      "head": "a29336aa78f4b253e149678f012e76e634a83d50",
+      "merge_sha": "128f7e4ecb3b015958e8bfb706b984413f46ce59",
+      "workflows": "9/9 PASS",
+      "native_run": 48603093218,
+      "native_job": 149362452950,
+      "upgrade_job": 149362453098,
+      "native_checks": 47,
+      "upgrade_checks": 7,
+      "native_artifact": 16433638104,
+      "native_zip_sha256": "9e683449d344bda041c805ae6a47f74cc1d5818c072e765cb73c77b27410200a",
+      "upgrade_artifact": 16433353386,
+      "upgrade_zip_sha256": "d0076092d2755d5afdf94e0da9f48a652f16f6f5e0804be8c2cc168275e10918",
+      "pngs_decoded": 7,
+      "cold_samples": 242,
+      "prior_samples": 223,
+      "upgrade_samples": 231,
+      "white": 0,
+      "black": 0,
+      "profile_files": 3,
+      "setup_sha256": "d64d3a7afef9879bda8ff8cfcbdb48f684d6f6793d2a69e41439a6d3d22164b3",
+      "portable_sha256": "42b58b9de18071ce9abc3d214c85c6ab9ea917047eadc88ec5ca8b53c962a910"
+    },
+    "convergence": {
+      "pr": 268,
+      "included_pr": 266,
+      "included_head": "7aeec51d259eba105c3cb3acfe536ccad69a3041",
+      "head": "e4a67eb16ec67b150da6ebce17cf326e55ff1549",
+      "merge_commit": "799296ae3e0ce84ba8688aafbd6a411f5b96026f",
+      "prior_head": "e202428591eef446dae2d72966eaf30226c9cc9c",
+      "prior_failures": [
+        {
+          "run": 48603854288,
+          "job": 149361963752,
+          "reason": "saved-account message changed, test searched old text"
+        },
+        {
+          "run": 48603854710,
+          "job": 149357182567,
+          "reason": "stale Windows-only branch allowlist ran three deferred Android-specific controls"
+        }
+      ],
+      "journal_direct_v8": 6,
+      "source_run": 48611885360,
+      "csharp_assertions": 261,
+      "transactional_run": 48611885299,
+      "transactional_assertions": 29,
+      "focus_run": 48611885390,
+      "focus_tests": 50,
+      "installed_run": 48611885395,
+      "ci": {
+        "total": 17,
+        "passed": 13,
+        "failed": 0,
+        "pending": 4
+      },
+      "runs": [
+        {
+          "id": 48611885419,
+          "name": "GRANADA Quick Mission and original Pomodoro audio",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885675,
+          "name": "GRANADA - account boundary contract",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885440,
+          "name": "GRANADA Android Calendar mission write",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885390,
+          "name": "GRANADA classical Focus excerpts",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885495,
+          "name": "GRANADA safe offline legacy backup converter",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885474,
+          "name": "UI smoke",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48611885761,
+          "name": "GRANADA Android Google Calendar read integration",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885432,
+          "name": "GRANADA GRANDE Project Story cloud roundtrip",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885545,
+          "name": "GRANADA Chapter Pomodoro and Alarms regression",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885395,
+          "name": "Windows first — exact candidate installer",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48611885360,
+          "name": "Source validation",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885349,
+          "name": "GRANADA Android daily mission XP and persistence",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48611885299,
+          "name": "GRANADA P0 transactional backup restore",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885363,
+          "name": "Android UI smoke",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 48611885292,
+          "name": "GRANADA Data Health and recovery safety",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885361,
+          "name": "GRANADA - Story Focus touch provenance",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 48611885362,
+          "name": "GRANADA Settings live color persistence",
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "distribution": {
+      "pr": 41,
+      "head": "df136348fc4d4885314169d48eea4d2dc1174b82",
+      "merge_sha": "ce57bf1ed7bc6449057c2f03fb56c73cebe14e5d",
+      "workflows": "2/2 PASS",
+      "preflight_run": 48612273288,
+      "preflight_tests": 100,
+      "verify_run": 48612273204
+    },
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "private_data_used": false,
+    "remaining": [
+      "Check exact #268 installed and all other applicable workflows; independently inspect native and upgrade evidence.",
+      "Earlier intermittent live-snapshot-changed field remains unproven. Preserve guard and diagnose exact logs if recurrence.",
+      "Integrate #268 then reconcile #266 if no unique delta, exact main release intent and destination gates, #258/#108 applicable provider/cleaner evidence. Android suspended."
     ]
   }
 }
