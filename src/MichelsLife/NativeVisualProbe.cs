@@ -1280,8 +1280,8 @@ internal static class NativeVisualProbe
             checks.Add("native-full-profile-restart-preserves-generations");
             foreach(var (id,mission,foreign) in new[]{("11111111-1111-1111-1111-111111111111","synthetic-inactive-A","synthetic-inactive-B"),("22222222-2222-2222-2222-222222222222","synthetic-inactive-B","synthetic-inactive-A")})
             {
-                var copy=(await store.ListVerifiedCopiesAsync(id)).Single();string payload=(await store.ReadCopyAsync(id,copy)).Json;
-                if(!store.ReviewPending(id)||store.Exists(id)||!payload.Contains(mission)||payload.Contains(foreign)||payload.Contains("synthetic-vault-meta-excluded"))
+                var copy=(await store.ListVerifiedCopiesAsync(id)).Single();string inactivePayload=(await store.ReadCopyAsync(id,copy)).Json;
+                if(!store.ReviewPending(id)||store.Exists(id)||!inactivePayload.Contains(mission)||inactivePayload.Contains(foreign)||inactivePayload.Contains("synthetic-vault-meta-excluded"))
                     throw new InvalidOperationException("Inactive vault lost or activated during full profile restart");
             }
             checks.Add("native-inactive-account-vaults-survive-full-profile-restart");
