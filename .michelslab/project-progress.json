@@ -1,6 +1,6 @@
 {
   "schema": "michels-lab-product-progress-v1",
-  "as_of": "2026-12-09",
+  "as_of": "2026-12-10",
   "repository": "michels-lab/michel-s-life",
   "scope": "Cierre funcional y aceptación de la siguiente estable unificada Windows/Android Michel's Life; pruebas de fuente y CI separadas de aceptación física",
   "state": "measured",
@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #263 e134cfe6: 16 source/shared workflows PASS, exact native 45 checks and 7 captures independently verified; upgrade attempt 2 in_progress/pending. Independent #264 fead7b36 mini phase/music safety and DPI layout: hosted WinForms 613 checks PASS; final source and installed convergence pending.",
+  "current_phase": "Windows 3.0.238 #263 merged after exact 17/17 PASS, 45 native + 7 upgrade checks and 7 PNGs independently verified. #39 distribution merged 2/2, 97 tests. #264 converged mini fix 6cf1a781 awaiting exact runtime proof; stable v3.0.237 unchanged.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -55,121 +55,127 @@
   "owner_acceptance": false,
   "release_hold": false,
   "last_granada": {
-    "date": "2026-12-09",
+    "date": "2026-12-10",
     "progress_before": 53,
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "candidate_sha": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
     "candidate_version": "3.0.238",
-    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "baseline": "v3.0.237",
-    "new_release_published": false,
-    "source_status": "exact_native_verified_upgrade_rerun_pending",
-    "source_workflows_passed": 16,
+    "candidate_sha": "86901427eb25e6d0ca03842f4a8661f9947ac823",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "source_status": "recovery_merged_mini_converged_pending_exact_CI",
+    "source_merge_sha": "094bd323487ac5bec20077e3bac2ea70a54bd76b",
+    "source_workflows_passed": 17,
     "source_workflows_total": 17,
-    "source_run": 48453705272,
-    "account_run": 48453704995,
-    "installer_run": 48453705134,
-    "initial_upgrade_job": 148838489659,
-    "initial_upgrade_result": "cancelled",
-    "cancelled_previous_jobs": [
-      148836228730,
-      148835226743
-    ],
-    "cancellation_logs": "BlobNotFound; exact cancellation root cause unproven",
-    "upgrade_rerun": {
-      "attempt": 2,
-      "job": 148886754615,
-      "status": "in_progress",
-      "conclusion": null
-    },
-    "native_evidence": {
-      "artifact": 16356634865,
-      "zip_sha256": "9b66095888b0a52827654791319ad51b2fde4832e1ee6cf37724b6d13551930d",
-      "setup_sha256": "e6e3eb74903c7961e2e9ca45df3e5c70b4e025149d56921d09f30021c1068b94",
-      "portable_sha256": "7da16a6b9d9fc2ad0a728c550d411ba9b33a671d44d6442c5376aa356697d0a0",
-      "checks": 45,
-      "png_hashes_and_dimensions_verified": 7,
-      "render_review": "Seven synthetic PNGs independently decoded and reviewed. Mini clock fits at captured scale; previous/next emoji glyphs indistinguishable; wide dashboard sparse; compact About footer close to floating controls. Not owner acceptance.",
-      "startup_samples": 239,
+    "source_run": 48564648438,
+    "installer_run": 48564648209,
+    "prior_cancelled_job": 148886754615,
+    "prior_cancelled_logs": "BlobNotFound; cause unproven",
+    "upgrade_evidence": {
+      "artifact": 16414892567,
+      "zip_sha256": "1838d1fe5e8e009434c6f9d88c1ce592ba5ddfcdf47dc291060ca26432bbed5f",
+      "stage": "complete",
+      "checks": 7,
+      "profile_files_verified": 3,
+      "prior_startup_samples": 245,
+      "upgraded_startup_samples": 240,
       "white": 0,
       "black": 0,
-      "content": 139
+      "job": 149218665981,
+      "checkpoint_artifacts": [
+        16415815735,
+        16416130956,
+        16415881850
+      ]
     },
-    "recovery_store_assertions": 219,
-    "logout_identity_regressions": 6,
+    "native_evidence": {
+      "artifact": 16414937817,
+      "zip_sha256": "edb6f9afc5305683c085eb8edb51ea55a1f83d8d9cfc6aa36369b378df14f8db",
+      "checks": 45,
+      "png_hashes_and_dimensions_verified": 7,
+      "setup_sha256": "aed6500ce03b2032de3f1361aaac53f1b35bf52366c018bb7b3666717fc6a464",
+      "portable_sha256": "19ab6d93b0dbc659151656b1f811827e0d0cd4f4a8ad2e1a742e07f391a1caa2",
+      "startup_samples": 216,
+      "white": 0,
+      "black": 0,
+      "content": 107,
+      "max_gap_ms": 463,
+      "job": 149218666049,
+      "stage": "complete",
+      "render_review": "Seven exact PNG hashes and dimensions verified, decoded and visually inspected; prior mini glyphs indistinguishable, wide dashboard sparse, compact About footer near floating buttons. Not owner review."
+    },
     "independent_mini": {
-      "pr": "https://github.com/michels-lab/michel-s-life/pull/264",
-      "head": "fead7b36c7b516bb5be9f742627b90341d427066",
-      "commits": [
-        "aabf50a208b7b23d00106d878ec72faa164edad1",
-        "fead7b36c7b516bb5be9f742627b90341d427066"
-      ],
-      "files": 5,
-      "additions": 281,
-      "deletions": 35,
-      "source_first_commit_run": 48469345968,
-      "source_first_commit_conclusion": "success",
-      "matrix_run": 48469744009,
-      "matrix_job": 148890658335,
-      "matrix_checks": 613,
-      "matrix_status": "success",
-      "matrix_scope": "Actual WinForms controls, synthetic logical 96/120/144 DPI; not physical DPI",
+      "pr": 264,
+      "head": "6cf1a781cc034b3b4524c001fd6a2d9d6ed63988",
+      "previous_head": "6744f80e7f3e6ea603ba8dd46ab83a9bd43ef0b1",
+      "previous_matrix_run": 48565517973,
+      "previous_matrix_checks": 615,
+      "previous_native_job": 149222474225,
+      "previous_native_failure": "Native music play did not reach canonical owner; new stale-click and previous/next checks already reached; fixture playback state/command reconciliation gap",
+      "fix": "Disable all command buttons until authoritative render; wait for settled stopped playback; converge exact main including recovery; add three WinForms command state checks.",
       "workflows": [
         {
+          "name": "Android UI smoke",
+          "id": 48567870388,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
           "name": "UI smoke",
-          "id": 48469744005,
+          "id": 48567870343,
           "status": "in_progress",
           "conclusion": null
         },
         {
           "name": "Windows first — exact candidate installer",
-          "id": 48469743875,
-          "status": "completed",
-          "conclusion": "skipped"
-        },
-        {
-          "name": "Android UI smoke",
-          "id": 48469743806,
+          "id": 48567870428,
           "status": "in_progress",
           "conclusion": null
         },
         {
-          "name": "Source validation",
-          "id": 48469744118,
+          "name": "Windows mini Pomodoro control matrix",
+          "id": 48567870560,
           "status": "completed",
           "conclusion": "success"
         },
         {
-          "name": "Windows mini Pomodoro control matrix",
-          "id": 48469744009,
+          "name": "Source validation",
+          "id": 48567870352,
           "status": "completed",
           "conclusion": "success"
         }
       ],
-      "deliverables": [
-        "Reject stale timer phase and audio control commands via live production script guard; invalidate navigation-crossing native reads.",
-        "Distinct readable transport arrows and localized accessibility; work area clamp after drag/show/monitor change.",
-        "One logical WinForms layout rederived at each DPI, explicit pixel fonts, real control matrix across EN/ES, phases, states, audio and scale roundtrip."
-      ]
+      "scope": "Synthetic DPI, no physical monitor proof"
     },
-    "remaining": [
-      "Complete exact #263 upgrade attempt 2 job 148886754615; download/hash/validate manifest and source/payload; compare fresh main, merge only if all required exact gates pass, then independently exact-main release intent and destination gates. If cancelled, get stage/log evidence; do not transfer another SHA's success.",
-      "#264 must reconcile after #263; source/shared CI and actual installed native validation required; branch allowlist currently intentionally skips installed workflow. Real monitor DPI/owner visual acceptance remains separate.",
-      "#258 inactive old vaults, remaining device preferences, real CCleaner/provider/physical acceptance, power/disk crash limits remain open. #108 real provider account acceptance pending. No new Android work."
-    ],
+    "destination": {
+      "pr": 39,
+      "head": "81be433e19f2a1ab34ee4e0badb9686cd84e2fe2",
+      "merge_sha": "8432451e7e1eb5b4fd39c8e766197cf3e85a948e",
+      "preflight_run": 48566827750,
+      "public_verifier_run": 48566827930,
+      "tests": 97,
+      "status": "merged_2_of_2_pass",
+      "publication_intent": false
+    },
+    "new_release_published": false,
+    "physical_owner_acceptance": false,
     "private_data_used": false,
-    "physical_owner_acceptance": false
+    "remaining": [
+      "Finish exact #264 source, WinForms, UI and real installed visual/upgrade run 48567870428; verify same-SHA artifacts, merge only if green. Then exact main release-intent validation, applicable P0 #258/#108/provider gates and distribution verification.",
+      "#258 real CCleaner authorized environment, inactive legacy vaults, remaining device preference inventory and physical crash/disk boundaries; no user exclusions or destructive migration.",
+      "#108 live provider acceptance remains pending; Android suspended. No release intent while applicable P0 gate remains."
+    ],
+    "initial_generation_error": "First split commit had duplicated suffix from JS replacement interpolation; detected and fixed before verified exact source. Prior runner cancellation root cause remains unproven."
   },
-  "note": "53% = 8/15; verified exact native evidence, targeted upgrade rerun and independent mini implementation. No release or new milestone.",
+  "note": "53% = 8/15. Recovery and distribution integrated; exact mini revalidation and applicable P0 acceptance remain. No new verified milestone or release.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "convergence_and_independent_mini",
+    "status": "recovery_and_destination_merged_mini_exact_ci_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/263",
       "https://github.com/michels-lab/michel-s-life/pull/264"
@@ -272,41 +278,35 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Complete exact #263 upgrade attempt 2 job 148886754615; download/hash/validate manifest and source/payload; compare fresh main, merge only if all required exact gates pass, then independently exact-main release intent and destination gates. If cancelled, get stage/log evidence; do not transfer another SHA's success.",
+  "next_audit": "Finish exact #264 source, WinForms, UI and real installed visual/upgrade run 48567870428; verify same-SHA artifacts, merge only if green. Then exact main release-intent validation, applicable P0 #258/#108/provider gates and distribution verification.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
-    "head": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
-    "status": "exact_native_verified_upgrade_rerun_pending",
+    "head": "86901427eb25e6d0ca03842f4a8661f9947ac823",
+    "status": "merged_exact_PR_native_and_upgrade_verified",
     "progress_percent": 53,
-    "build_run": 48453705134,
+    "build_run": 48564648209,
     "remaining": [
-      "Complete exact #263 upgrade attempt 2 job 148886754615; download/hash/validate manifest and source/payload; compare fresh main, merge only if all required exact gates pass, then independently exact-main release intent and destination gates. If cancelled, get stage/log evidence; do not transfer another SHA's success.",
-      "#264 must reconcile after #263; source/shared CI and actual installed native validation required; branch allowlist currently intentionally skips installed workflow. Real monitor DPI/owner visual acceptance remains separate.",
-      "#258 inactive old vaults, remaining device preferences, real CCleaner/provider/physical acceptance, power/disk crash limits remain open. #108 real provider account acceptance pending. No new Android work."
+      "Finish exact #264 source, WinForms, UI and real installed visual/upgrade run 48567870428; verify same-SHA artifacts, merge only if green. Then exact main release-intent validation, applicable P0 #258/#108/provider gates and distribution verification.",
+      "#258 real CCleaner authorized environment, inactive legacy vaults, remaining device preference inventory and physical crash/disk boundaries; no user exclusions or destructive migration.",
+      "#108 live provider acceptance remains pending; Android suspended. No release intent while applicable P0 gate remains."
     ],
     "latest_ci_observed": {
-      "success": 16,
+      "success": 17,
       "total": 17,
-      "pending": 1,
+      "pending": 0,
       "failed": 0,
       "cancelled": 0
     },
     "new_release_published": false,
     "destination_candidate": {
-      "pr": 38,
-      "head": "c9ad6825652a86f074e422c6b404d76bc067d6a9",
-      "merge_sha": "7b8fdd1ae4507a6e94d314f35fd818061cba7ad6",
-      "preflight_run": 48377927709,
-      "independent_verifier_run": 48377927645,
-      "workflows": {
-        "success": 2,
-        "total": 2,
-        "pending": 0,
-        "failed": 0
-      },
-      "status": "merged_gate_source_native_pending",
-      "publication_intent": false,
-      "new_release_published": false
+      "pr": 39,
+      "head": "81be433e19f2a1ab34ee4e0badb9686cd84e2fe2",
+      "merge_sha": "8432451e7e1eb5b4fd39c8e766197cf3e85a948e",
+      "preflight_run": 48566827750,
+      "public_verifier_run": 48566827930,
+      "tests": 97,
+      "status": "merged_2_of_2_pass",
+      "publication_intent": false
     },
     "previous_exact_installed_evidence": {
       "head": "95ba30bdf3362a45d2ee9b80e95297d67d572841",
@@ -365,8 +365,9 @@
       "limit": "Before semantic boot guard; not proof of final installed restart"
     },
     "source_validation": {
-      "status": "queued",
-      "conclusion": null
+      "run": 48564648438,
+      "status": "completed",
+      "conclusion": "success"
     },
     "previous_verified_head": {
       "head": "235a35cde3d7eead49dfcdc41e0ea0c4c3d4c6f9",
@@ -391,15 +392,10 @@
       "merge_delta": "only four progress/log docs; actual source unchanged from tested candidate"
     },
     "native_validation": {
-      "head": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
-      "run": 48453705134,
+      "head": "86901427eb25e6d0ca03842f4a8661f9947ac823",
+      "run": 48564648209,
       "visual": "success",
-      "upgrade": {
-        "attempt": 2,
-        "job": 148886754615,
-        "status": "in_progress",
-        "conclusion": null
-      }
+      "upgrade": "success"
     },
     "previous_native_evidence": {
       "head": "a732add4aecb7ee63f31221fa7011ad5586cdc6e",
@@ -526,6 +522,22 @@
       "large_audio": "16 MiB plus tail, restart, stream export and late-byte corruption PASS"
     },
     "latest_exact_native": {
+      "artifact": 16414937817,
+      "zip_sha256": "edb6f9afc5305683c085eb8edb51ea55a1f83d8d9cfc6aa36369b378df14f8db",
+      "checks": 45,
+      "png_hashes_and_dimensions_verified": 7,
+      "setup_sha256": "aed6500ce03b2032de3f1361aaac53f1b35bf52366c018bb7b3666717fc6a464",
+      "portable_sha256": "19ab6d93b0dbc659151656b1f811827e0d0cd4f4a8ad2e1a742e07f391a1caa2",
+      "startup_samples": 216,
+      "white": 0,
+      "black": 0,
+      "content": 107,
+      "max_gap_ms": 463,
+      "job": 149218666049,
+      "stage": "complete",
+      "render_review": "Seven exact PNG hashes and dimensions verified, decoded and visually inspected; prior mini glyphs indistinguishable, wide dashboard sparse, compact About footer near floating buttons. Not owner review."
+    },
+    "previous_exact_native_20261209": {
       "artifact": 16356634865,
       "zip_sha256": "9b66095888b0a52827654791319ad51b2fde4832e1ee6cf37724b6d13551930d",
       "setup_sha256": "e6e3eb74903c7961e2e9ca45df3e5c70b4e025149d56921d09f30021c1068b94",
@@ -537,6 +549,67 @@
       "white": 0,
       "black": 0,
       "content": 139
+    },
+    "merge_sha": "094bd323487ac5bec20077e3bac2ea70a54bd76b",
+    "latest_exact_upgrade": {
+      "artifact": 16414892567,
+      "zip_sha256": "1838d1fe5e8e009434c6f9d88c1ce592ba5ddfcdf47dc291060ca26432bbed5f",
+      "stage": "complete",
+      "checks": 7,
+      "profile_files_verified": 3,
+      "prior_startup_samples": 245,
+      "upgraded_startup_samples": 240,
+      "white": 0,
+      "black": 0,
+      "job": 149218665981,
+      "checkpoint_artifacts": [
+        16415815735,
+        16416130956,
+        16415881850
+      ]
+    },
+    "independent_mini": {
+      "pr": 264,
+      "head": "6cf1a781cc034b3b4524c001fd6a2d9d6ed63988",
+      "previous_head": "6744f80e7f3e6ea603ba8dd46ab83a9bd43ef0b1",
+      "previous_matrix_run": 48565517973,
+      "previous_matrix_checks": 615,
+      "previous_native_job": 149222474225,
+      "previous_native_failure": "Native music play did not reach canonical owner; new stale-click and previous/next checks already reached; fixture playback state/command reconciliation gap",
+      "fix": "Disable all command buttons until authoritative render; wait for settled stopped playback; converge exact main including recovery; add three WinForms command state checks.",
+      "workflows": [
+        {
+          "name": "Android UI smoke",
+          "id": 48567870388,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "UI smoke",
+          "id": 48567870343,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Windows first — exact candidate installer",
+          "id": 48567870428,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Windows mini Pomodoro control matrix",
+          "id": 48567870560,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Source validation",
+          "id": 48567870352,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "scope": "Synthetic DPI, no physical monitor proof"
     }
   },
   "owner_feedback_4b": {
@@ -4830,5 +4903,113 @@
       "Distinct readable transport arrows and localized accessibility; work area clamp after drag/show/monitor change.",
       "One logical WinForms layout rederived at each DPI, explicit pixel fonts, real control matrix across EN/ES, phases, states, audio and scale roundtrip."
     ]
+  },
+  "previous_granada_exact_native_mini_20261209": {
+    "date": "2026-12-09",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "candidate_sha": "e134cfe6839c9fd0857af3c7e313c3626b5b74e4",
+    "candidate_version": "3.0.238",
+    "source_pr": "https://github.com/michels-lab/michel-s-life/pull/263",
+    "baseline": "v3.0.237",
+    "new_release_published": false,
+    "source_status": "exact_native_verified_upgrade_rerun_pending",
+    "source_workflows_passed": 16,
+    "source_workflows_total": 17,
+    "source_run": 48453705272,
+    "account_run": 48453704995,
+    "installer_run": 48453705134,
+    "initial_upgrade_job": 148838489659,
+    "initial_upgrade_result": "cancelled",
+    "cancelled_previous_jobs": [
+      148836228730,
+      148835226743
+    ],
+    "cancellation_logs": "BlobNotFound; exact cancellation root cause unproven",
+    "upgrade_rerun": {
+      "attempt": 2,
+      "job": 148886754615,
+      "status": "in_progress",
+      "conclusion": null
+    },
+    "native_evidence": {
+      "artifact": 16356634865,
+      "zip_sha256": "9b66095888b0a52827654791319ad51b2fde4832e1ee6cf37724b6d13551930d",
+      "setup_sha256": "e6e3eb74903c7961e2e9ca45df3e5c70b4e025149d56921d09f30021c1068b94",
+      "portable_sha256": "7da16a6b9d9fc2ad0a728c550d411ba9b33a671d44d6442c5376aa356697d0a0",
+      "checks": 45,
+      "png_hashes_and_dimensions_verified": 7,
+      "render_review": "Seven synthetic PNGs independently decoded and reviewed. Mini clock fits at captured scale; previous/next emoji glyphs indistinguishable; wide dashboard sparse; compact About footer close to floating controls. Not owner acceptance.",
+      "startup_samples": 239,
+      "white": 0,
+      "black": 0,
+      "content": 139
+    },
+    "recovery_store_assertions": 219,
+    "logout_identity_regressions": 6,
+    "independent_mini": {
+      "pr": "https://github.com/michels-lab/michel-s-life/pull/264",
+      "head": "fead7b36c7b516bb5be9f742627b90341d427066",
+      "commits": [
+        "aabf50a208b7b23d00106d878ec72faa164edad1",
+        "fead7b36c7b516bb5be9f742627b90341d427066"
+      ],
+      "files": 5,
+      "additions": 281,
+      "deletions": 35,
+      "source_first_commit_run": 48469345968,
+      "source_first_commit_conclusion": "success",
+      "matrix_run": 48469744009,
+      "matrix_job": 148890658335,
+      "matrix_checks": 613,
+      "matrix_status": "success",
+      "matrix_scope": "Actual WinForms controls, synthetic logical 96/120/144 DPI; not physical DPI",
+      "workflows": [
+        {
+          "name": "UI smoke",
+          "id": 48469744005,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Windows first — exact candidate installer",
+          "id": 48469743875,
+          "status": "completed",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Android UI smoke",
+          "id": 48469743806,
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "name": "Source validation",
+          "id": 48469744118,
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "Windows mini Pomodoro control matrix",
+          "id": 48469744009,
+          "status": "completed",
+          "conclusion": "success"
+        }
+      ],
+      "deliverables": [
+        "Reject stale timer phase and audio control commands via live production script guard; invalidate navigation-crossing native reads.",
+        "Distinct readable transport arrows and localized accessibility; work area clamp after drag/show/monitor change.",
+        "One logical WinForms layout rederived at each DPI, explicit pixel fonts, real control matrix across EN/ES, phases, states, audio and scale roundtrip."
+      ]
+    },
+    "remaining": [
+      "Complete exact #263 upgrade attempt 2 job 148886754615; download/hash/validate manifest and source/payload; compare fresh main, merge only if all required exact gates pass, then independently exact-main release intent and destination gates. If cancelled, get stage/log evidence; do not transfer another SHA's success.",
+      "#264 must reconcile after #263; source/shared CI and actual installed native validation required; branch allowlist currently intentionally skips installed workflow. Real monitor DPI/owner visual acceptance remains separate.",
+      "#258 inactive old vaults, remaining device preferences, real CCleaner/provider/physical acceptance, power/disk crash limits remain open. #108 real provider account acceptance pending. No new Android work."
+    ],
+    "private_data_used": false,
+    "physical_owner_acceptance": false
   }
 }
