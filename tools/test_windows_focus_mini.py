@@ -174,6 +174,15 @@ if(failures.length)throw new Error(failures.join('\n'));
         self.assertIn("WorkingArea.Contains(mini.ProbeWindow.Bounds)",self.probe)
         self.assertIn("native-mini-distinct-transport-and-stale-command-rejected",read("tools/windows_native_visual_smoke.ps1"))
         self.assertIn("michelsLife.supabase.boardOwner.v30218",read("src/MichelsLife/frontend/index.html"))
+    def test_close_checkpoint_suspends_native_controls_without_stopping_session(self):
+        self.assertIn("!_interactionSuspended&&Backgrounded",self.code)
+        self.assertIn("_interactionSuspended=true;_window.Hide();",self.code)
+        self.assertIn("while(_command&&!_disposed",self.code)
+        self.assertIn("_interactionSuspended=false;_=RefreshAsync();",self.code)
+        self.assertEqual(self.shell.count("await _focusMini.SuspendInteractionAsync()"),2)
+        self.assertEqual(self.shell.count("_focusMini?.ResumeInteraction();"),2)
+        self.assertIn("native-mini-close-checkpoint-suspension-preserves-session",self.probe)
+        self.assertIn("native-mini-close-checkpoint-suspension-preserves-session",read("tools/windows_native_visual_smoke.ps1"))
     def test_transport_awaits_authoritative_reconciliation(self):
         self.assertEqual(self.code.count("_command=true;_last=null;_window.SuspendCommands();"),2)
         self.assertIn("Toggle.Enabled=MusicToggle.Enabled=Previous.Enabled=Next.Enabled=false",self.code)

@@ -697,6 +697,9 @@ internal static class RecoveryOutgoingCheckpoint
             var live=await read();
             if(live is null)return new(false,"snapshot-not-ready","none");
             if(live.Scope!=originalScope)return new(false,"scope-changed","scope-or-document");
+            // A configured/meaningful board cannot silently become an
+            // unfinished guest during this operation, even with its old ID.
+            if(candidate.Eligible&&!live.Eligible)return new(false,"eligibility-lost","eligibility");
             if(live==candidate)return new(true,"verified","none",VerifiedBackupFile.ContentDigest(live.Json));
             string change=WindowsRecoveryStore.DescribeSnapshotChange(candidate.Json,live.Json);
             if(originalLineage is null||Lineage(live.Json)!=originalLineage)

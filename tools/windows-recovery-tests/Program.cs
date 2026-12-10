@@ -96,6 +96,20 @@ try{
  Check(outgoingResult.Verified&&preserved.Count==0,"unfinished unchanged guest needs no outgoing archive");
  outgoingResult=await RunOutgoing(notEligible,out1,out1);
  Check(outgoingResult.Verified&&preserved.SequenceEqual(new[]{out1}),"newly eligible same lineage needs its own verified copy");
+ outgoingResult=await RunOutgoing(out1,notEligible);
+ Check(!outgoingResult.Verified&&outgoingResult.Outcome=="eligibility-lost"&&preserved.SequenceEqual(new[]{out1}),"configured board cannot become an unfinished guest during outgoing checkpoint");
+ // Exercise the real disk archive together with the production coordinator.
+ var liveFenceStore=new WindowsRecoveryStore(Path.Combine(root,"outgoing-live-fence"));
+ await liveFenceStore.SaveAsync(a,OutgoingPayload(9));
+ var liveFenceQueue=new Queue<RecoveryOutgoingCheckpoint.Snapshot?>(new[]{out1,out2,out2});
+ var diskFence=await RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult(liveFenceQueue.Dequeue()),
+   item=>liveFenceStore.PreserveOutgoingAsync(item.Scope,item.Json));
+ var archivedFence=new List<string>();
+ foreach(var copy in (await liveFenceStore.ListVerifiedCopiesAsync(a)).Where(x=>WindowsRecoveryStore.IsOutgoingArchive(x.Archive)))
+    archivedFence.Add((await liveFenceStore.ReadCopyAsync(a,copy)).Json);
+ Check(diskFence.Verified&&archivedFence.Count==2&&archivedFence.Contains(out1.Json)&&archivedFence.Contains(out2.Json)&&
+       (await liveFenceStore.ReadAsync(a,false)).Json==OutgoingPayload(9)&&(await liveFenceStore.ReadAsync(a,true)).Json==OutgoingPayload(9),
+       "actual changing outgoing revisions independently verified on disk; originals untouched");
  await Reject(()=>RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult<RecoveryOutgoingCheckpoint.Snapshot?>(out1),
      _=>throw new InvalidDataException("synthetic disk failure")),"outgoing write failure cannot acknowledge transition");
  // Simulate the files left by a process that died after verified staging

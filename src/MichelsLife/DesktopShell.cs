@@ -112,9 +112,10 @@ internal static class DesktopShell
         menu.Items.Add(miniItem);
         var showMini = menu.Items.Add(spanish ? "Mostrar mini Pomodoro" : "Show mini Pomodoro", null, (_, _) =>
         {
-            if (_focusMini is null || !_focusMini.Enabled) return;
+            if (_exitInProgress||_exitRequested||_focusMini is null || !_focusMini.Enabled) return;
             _focusMini.ShowRequested();
         });
+        menu.Opening += (_, e)=>{if(_exitInProgress||_exitRequested)e.Cancel=true;};
         menu.Opening += async (_, _) =>
         {
             var es = IsInstalledLanguageSpanish();
@@ -564,6 +565,8 @@ internal static class DesktopShell
         try
         {
             if(form is not null)form.Enabled=false;
+            if(_focusMini is not null&&!await _focusMini.SuspendInteractionAsync())
+                throw new InvalidOperationException("Focus controls are still completing an operation; update cancelled.");
             if(!await VerifyCloseCheckpointAsync())
                 throw new InvalidOperationException("A current local recovery checkpoint could not be verified; update cancelled.");
             await launch();
@@ -582,7 +585,7 @@ internal static class DesktopShell
         }
         finally
         {
-            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();}
+            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();_focusMini?.ResumeInteraction();}
             _exitInProgress=false;
         }
     }
@@ -609,7 +612,8 @@ internal static class DesktopShell
         try
         {
             if(form is not null)form.Enabled=false;
-            bool verified=await VerifyCloseCheckpointAsync();
+            bool miniReady=_focusMini is null||await _focusMini.SuspendInteractionAsync();
+            bool verified=miniReady&&await VerifyCloseCheckpointAsync();
             if(!verified)
             {
                 RestoreWindow();
@@ -624,7 +628,7 @@ internal static class DesktopShell
         }
         finally
         {
-            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();}
+            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();_focusMini?.ResumeInteraction();}
             _exitInProgress=false;
         }
     }

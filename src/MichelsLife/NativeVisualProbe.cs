@@ -1760,6 +1760,17 @@ internal static class NativeVisualProbe
                 // the isolated probe, without enabling production tray/registry.
                 form.Hide();mini.ShowRequested();
                 await WaitMini(()=>mini.ProbeWindow.Visible,"Hidden main form did not expose mini");
+                string phaseBefore=await core.ExecuteScriptAsync("JSON.stringify([window.FocusStoryV30162.focusState().status,window.FocusStoryV30162.focusState().deadlineAt])");
+                if(!await mini.SuspendInteractionAsync()||mini.ProbeWindow.Visible)
+                    throw new InvalidOperationException("Mini did not suspend for close checkpoint");
+                mini.ShowRequested();
+                await mini.ChangeAsync(); // deliberately invoke stale native action
+                await mini.RefreshAsync();
+                if(mini.ProbeWindow.Visible||!mini.Enabled||
+                   await core.ExecuteScriptAsync("JSON.stringify([window.FocusStoryV30162.focusState().status,window.FocusStoryV30162.focusState().deadlineAt])")!=phaseBefore)
+                    throw new InvalidOperationException("Suspended mini changed the live session or preference");
+                mini.ResumeInteraction();
+                await WaitMini(()=>mini.ProbeWindow.Visible,"Canceled close did not restore eligible mini");
                 mini.Enabled=false;
                 if(mini.ProbeWindow.Visible)throw new InvalidOperationException("Mini preference did not hide it");
                 form.Show();form.WindowState=FormWindowState.Normal;
@@ -1776,6 +1787,7 @@ internal static class NativeVisualProbe
             checks.Add("native-floating-focus-pause-resume-dismiss-restore-hide");
             checks.Add("native-floating-focus-close-keeps-app-and-session");
             checks.Add("native-floating-focus-text-fit-and-music-control");
+            checks.Add("native-mini-close-checkpoint-suspension-preserves-session");
 
             SetStage("focus-completion-notification");
             // Expire the actual canonical timer on an isolated synthetic

@@ -17,7 +17,7 @@ internal sealed class NativeFocusMini : IDisposable
     private readonly Action _restore;
     private readonly MiniWindow _window;
     private readonly System.Windows.Forms.Timer _poll;
-    private bool _busy, _command, _disposed, _enabled=true, _dismissed;
+    private bool _busy, _command, _disposed, _enabled=true, _dismissed, _interactionSuspended;
     private Snapshot? _last;
     private ulong? _navigationId;
     private long _documentEpoch;
@@ -126,7 +126,7 @@ internal sealed class NativeFocusMini : IDisposable
         set{_enabled=value;_dismissed=false;if(!value)_window.Hide();else _=RefreshAsync();}
     }
     private bool Backgrounded=>!_main.Visible||_main.WindowState==FormWindowState.Minimized;
-    private bool CanShow=>!_disposed&&_enabled&&Backgrounded&&!_dismissed;
+    private bool CanShow=>!_disposed&&_enabled&&!_interactionSuspended&&Backgrounded&&!_dismissed;
     private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)
     {
         _navigationId=e.NavigationId;_documentEpoch++;_last=null;_window.Hide();
@@ -149,12 +149,29 @@ internal sealed class NativeFocusMini : IDisposable
         _=RefreshAsync();
     }
     private void Dismiss(){_dismissed=true;_window.Hide();}
-    internal void ShowRequested(){if(_disposed)return;_dismissed=false;_=RefreshAsync();}
+    internal void ShowRequested(){if(_disposed||_interactionSuspended)return;_dismissed=false;_=RefreshAsync();}
+
+    // Native close/update owns a brief interaction boundary. Do not pause
+    // the real session or change the user's preference/dismissal; only stop
+    // accepting new native commands and drain an already-started command.
+    internal async Task<bool> SuspendInteractionAsync()
+    {
+        if(_disposed)return false;
+        _interactionSuspended=true;_window.Hide();
+        var deadline=System.Diagnostics.Stopwatch.StartNew();
+        while(_command&&!_disposed&&deadline.Elapsed<TimeSpan.FromSeconds(5))await Task.Delay(25);
+        return !_disposed&&!_command;
+    }
+    internal void ResumeInteraction()
+    {
+        if(_disposed)return;
+        _interactionSuspended=false;_=RefreshAsync();
+    }
 
     internal async Task RefreshAsync()
     {
         if(_disposed||_busy||_command||_main.IsDisposed)return;
-        if(!_enabled||!Backgrounded){_window.Hide();return;}
+        if(!_enabled||_interactionSuspended||!Backgrounded){_window.Hide();return;}
         _busy=true;
         try
         {
