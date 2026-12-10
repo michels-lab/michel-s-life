@@ -76,7 +76,7 @@ console.log('PASS: actual native mini command guard rejects stale phase, pause, 
                        "NavigationStarting-=OnNavigationStarting","NavigationCompleted-=OnNavigationCompleted",
                        "ClampToWorkArea(desired,Size,actual)","DpiChanged+=","18*DeviceDpi/96.0",
                        'Previous=ButtonAt("‹"','Next=ButtonAt("›"',"TextRenderer.MeasureText(dc,c.Text",
-                       "4*c.DeviceDpi/96.0"):
+                       "4*_layoutDpi/96.0"):
             self.assertIn(marker,self.code)
         self.assertNotIn('ButtonAt("⏮"',self.code)
         self.assertNotIn('ButtonAt("⏭"',self.code)

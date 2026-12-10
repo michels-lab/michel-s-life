@@ -21,7 +21,7 @@ internal sealed class NativeFocusMini : IDisposable
     private Snapshot? _last;
     private ulong? _navigationId;
     private long _documentEpoch;
-    private sealed record Snapshot(string Status,string Mode,int Seconds,int Total,bool Spanish,string Track,bool MusicPlaying,bool MusicAvailable,bool CanNavigate,string PhaseStamp,string MusicStamp);
+    internal sealed record Snapshot(string Status,string Mode,int Seconds,int Total,bool Spanish,string Track,bool MusicPlaying,bool MusicAvailable,bool CanNavigate,string PhaseStamp,string MusicStamp);
     private static readonly Color Background=Color.FromArgb(16,23,40);
     private static readonly Color Foreground=Color.FromArgb(239,245,255);
     private static readonly Color Accent=Color.FromArgb(117,228,255);
@@ -213,7 +213,7 @@ internal sealed class NativeFocusMini : IDisposable
         =>new(Math.Clamp(desired.X,work.Left,Math.Max(work.Left,work.Right-window.Width)),
             Math.Clamp(desired.Y,work.Top,Math.Max(work.Top,work.Bottom-window.Height)));
 
-    private sealed class MiniWindow : Form
+    internal sealed class MiniWindow : Form
     {
         internal readonly Button Toggle, OpenApp, Dismiss, MusicToggle, Previous, Next;
         internal readonly Label Clock;
@@ -221,7 +221,11 @@ internal sealed class NativeFocusMini : IDisposable
         private readonly Icon? _icon;
         private Color _accent=Accent;
         private double _progress;
-        private bool _placed;
+        private bool _placed,_layoutReady;
+        private int _layoutDpi=96;
+        private sealed record LayoutSpec(Control Control,Rectangle Bounds,float Points,FontStyle Style);
+        private readonly List<LayoutSpec> _layout=new();
+        private readonly Dictionary<Control,Font> _ownedFonts=new();
         private readonly System.Windows.Forms.ToolTip _tips=new();
         [DllImport("user32.dll")] private static extern bool ReleaseCapture();
         [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd,int msg,IntPtr wParam,IntPtr lParam);
@@ -232,8 +236,10 @@ internal sealed class NativeFocusMini : IDisposable
             _icon=icon;
             Text="Michel's Life · Pomodoro";
             FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;
-            StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.Dpi;
-            AutoScaleDimensions=new SizeF(96,96);ClientSize=new Size(360,218);
+            // Recompute logical coordinates on each monitor instead of
+            // cumulatively scaling already-scaled WinForms coordinates.
+            StartPosition=FormStartPosition.Manual;AutoScaleMode=AutoScaleMode.None;
+            ClientSize=new Size(360,218);
             BackColor=Background;ForeColor=Foreground;DoubleBuffered=true;
             _brand=LabelAt("MICHEL’S LIFE",36,10,174,30,9,Muted,FontStyle.Bold);
             _phase=LabelAt("ENFOQUE",17,44,320,25,10,Accent,FontStyle.Bold);
@@ -244,45 +250,79 @@ internal sealed class NativeFocusMini : IDisposable
             Toggle=ButtonAt("Pausar",226,83,116,42,Accent,Background);
             OpenApp=ButtonAt("Abrir",230,9,76,32,Color.FromArgb(38,48,68),Foreground);
             Dismiss=ButtonAt("×",312,9,30,32,Color.FromArgb(38,48,68),Foreground);
-            Previous=ButtonAt("‹",17,178,56,32,Color.FromArgb(38,48,68),Foreground);
-            MusicToggle=ButtonAt("Música ▶",80,178,199,32,Color.FromArgb(38,48,68),Foreground);
-            Next=ButtonAt("›",286,178,56,32,Color.FromArgb(38,48,68),Foreground);
             // Text arrows remain distinct in Segoe UI; emoji transport
             // glyphs can both fall back to identical missing-glyph boxes.
-            Previous.Font=new Font("Segoe UI",15,FontStyle.Bold);
-            Next.Font=new Font("Segoe UI",15,FontStyle.Bold);
+            Previous=ButtonAt("‹",17,178,56,32,Color.FromArgb(38,48,68),Foreground,15);
+            MusicToggle=ButtonAt("Música ▶",80,178,199,32,Color.FromArgb(38,48,68),Foreground);
+            Next=ButtonAt("›",286,178,56,32,Color.FromArgb(38,48,68),Foreground,15);
             Dismiss.AccessibleName="Ocultar mini Pomodoro / Hide mini Pomodoro";
             _tips.SetToolTip(Dismiss,"Ocultar sin detener / Hide without stopping");
             _tips.SetToolTip(OpenApp,"Abrir Michel’s Life / Open Michel’s Life");
             foreach(Control c in new Control[]{_brand,_phase,Clock})c.MouseDown+=Drag;
             MouseDown+=Drag;
             Resize+=(_,_)=>RoundCorners();
-            Shown+=(_,_)=>Place(Screen.FromRectangle(Bounds).WorkingArea);
+            Shown+=(_,_)=>{ApplyLayout(DeviceDpi);Place(Screen.FromRectangle(Bounds).WorkingArea);};
             DpiChanged+=(_,_)=>{
+                // Run after WinForms processes the suggested DPI rectangle.
                 if(IsHandleCreated&&!IsDisposed)BeginInvoke((Action)(()=>{
-                    if(!IsDisposed&&Visible)Place(Screen.FromRectangle(Bounds).WorkingArea);
+                    if(!IsDisposed){ApplyLayout(DeviceDpi);if(Visible)Place(Screen.FromRectangle(Bounds).WorkingArea);}
                 }));
             };
-            RoundCorners();
+            _layoutReady=true;
+            ApplyLayout(DeviceDpi);
         }
         private Label LabelAt(string text,int x,int y,int w,int h,float font,Color color,FontStyle style)
         {
             var l=new Label{Text=text,Location=new Point(x,y),Size=new Size(w,h),ForeColor=color,
-                BackColor=Color.Transparent,Font=new Font("Segoe UI",font,style),TextAlign=ContentAlignment.MiddleLeft};
-            Controls.Add(l);return l;
+                BackColor=Color.Transparent,TextAlign=ContentAlignment.MiddleLeft};
+            Controls.Add(l);_layout.Add(new LayoutSpec(l,new Rectangle(x,y,w,h),font,style));return l;
         }
-        private Button ButtonAt(string text,int x,int y,int w,int h,Color bg,Color fg)
+        private Button ButtonAt(string text,int x,int y,int w,int h,Color bg,Color fg,float points=9)
         {
             var b=new Button{Text=text,Location=new Point(x,y),Size=new Size(w,h),BackColor=bg,
-                ForeColor=fg,FlatStyle=FlatStyle.Flat,Font=new Font("Segoe UI",9,FontStyle.Bold),Cursor=Cursors.Hand};
+                ForeColor=fg,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
             b.FlatAppearance.BorderSize=0;
-            Controls.Add(b);return b;
+            Controls.Add(b);_layout.Add(new LayoutSpec(b,new Rectangle(x,y,w,h),points,FontStyle.Bold));return b;
+        }
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            if(_layoutReady)ApplyLayout(DeviceDpi);
+        }
+        // Shared by real DPI notifications and the hosted synthetic matrix.
+        // Explicit pixel fonts avoid a second scaling of point-size fonts.
+        internal void ApplyLayout(int dpi)
+        {
+            if(!_layoutReady||dpi is <48 or >768)return;
+            bool changed=_layoutDpi!=dpi;
+            _layoutDpi=dpi;
+            int Px(int value)=>(int)Math.Round(value*dpi/96.0);
+            SuspendLayout();
+            try
+            {
+                ClientSize=new Size(Px(360),Px(218));
+                foreach(var spec in _layout)
+                {
+                    var b=spec.Bounds;
+                    spec.Control.SetBounds(Px(b.Left),Px(b.Top),Px(b.Right)-Px(b.Left),Px(b.Bottom)-Px(b.Top));
+                    if(changed||!_ownedFonts.ContainsKey(spec.Control))
+                    {
+                        var font=new Font("Segoe UI",spec.Points*4f/3f*dpi/96f,spec.Style,GraphicsUnit.Pixel);
+                        _ownedFonts.TryGetValue(spec.Control,out var old);
+                        spec.Control.Font=font;
+                        _ownedFonts[spec.Control]=font;
+                        old?.Dispose();
+                    }
+                }
+            }
+            finally{ResumeLayout(false);}
+            RoundCorners();Invalidate();
         }
         private void RoundCorners()
         {
             if(ClientSize.Width<2||ClientSize.Height<2)return;
             using var path=new GraphicsPath();
-            int d=Math.Min((int)Math.Round(22*DeviceDpi/96.0),Math.Min(ClientSize.Width,ClientSize.Height));
+            int d=Math.Min((int)Math.Round(22*_layoutDpi/96.0),Math.Min(ClientSize.Width,ClientSize.Height));
             var w=ClientSize.Width;var h=ClientSize.Height;
             path.AddArc(0,0,d,d,180,90);path.AddArc(w-d,0,d,d,270,90);
             path.AddArc(w-d,h-d,d,d,0,90);path.AddArc(0,h-d,d,d,90,90);path.CloseFigure();
@@ -308,7 +348,7 @@ internal sealed class NativeFocusMini : IDisposable
             {
                 using var dc=c.CreateGraphics();
                 var measured=TextRenderer.MeasureText(dc,c.Text,c.Font,Size.Empty,TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
-                int padding=(int)Math.Ceiling(4*c.DeviceDpi/96.0);
+                int padding=(int)Math.Ceiling(4*_layoutDpi/96.0);
                 if(measured.Width+padding>c.ClientSize.Width||measured.Height+padding>c.ClientSize.Height||
                     !ClientRectangle.Contains(c.Bounds))return false;
             }
@@ -339,7 +379,7 @@ internal sealed class NativeFocusMini : IDisposable
         {
             base.OnPaint(e);
             e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
-            float scale=DeviceDpi/96f;
+            float scale=_layoutDpi/96f;
             if(_icon is not null)e.Graphics.DrawIcon(_icon,new Rectangle((int)(11*scale),(int)(12*scale),(int)(19*scale),(int)(19*scale)));
             using var border=new Pen(Color.FromArgb(95,_accent),Math.Max(1,scale));
             e.Graphics.DrawLine(border,16*scale,scale,ClientSize.Width-16*scale,scale);
@@ -349,6 +389,11 @@ internal sealed class NativeFocusMini : IDisposable
             e.Graphics.FillRectangle(dark,track);
             if(_progress>0)e.Graphics.FillRectangle(bright,track.X,track.Y,(float)(track.Width*_progress),track.Height);
         }
-        protected override void Dispose(bool disposing){if(disposing)_tips.Dispose();base.Dispose(disposing);}
+        protected override void Dispose(bool disposing)
+        {
+            if(disposing)_tips.Dispose();
+            base.Dispose(disposing);
+            if(disposing){foreach(var font in _ownedFonts.Values)font.Dispose();_ownedFonts.Clear();}
+        }
     }
 }
