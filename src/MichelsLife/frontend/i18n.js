@@ -6,6 +6,16 @@ const KEY='michelsLife.language.v1';
 const INSTALL_DEFAULT_KEY='michelsLife.language.installDefault.v1';
 const USER_OVERRIDE_BASE_KEY='michelsLife.language.userOverrideBase.v1';
 const PAIRS={
+  "Configure the same timer used in the immersive Pomodoro workspace.":"Configura el mismo temporizador del espacio inmersivo de Pomodoro.",
+  "Extended focus":"Concentración prolongada",
+  "Deep focus":"Concentración profunda",
+  "A running timer asks before switching durations. Applying a preset restarts the current phase; saved Focus history remains intact.":"Si hay un temporizador activo, se solicita confirmación antes de cambiar las duraciones. Aplicar un ajuste reinicia la fase actual; el historial de concentración guardado se conserva.",
+  "Default balance: Easy 25 · Medium 50 · Hard 75 · Boss 100. Updating the scale changes future mission rewards and current mission values, but never rewrites XP already earned in completion history.":"Equilibrio predeterminado: Fácil 25 · Media 50 · Difícil 75 · Jefe 100. Actualizar la escala cambia las recompensas futuras y los valores actuales de las misiones, pero nunca modifica la XP ya obtenida en el historial.",
+  "Version history, connected devices and automatic restore points.":"Historial de versiones, dispositivos conectados y puntos de restauración automáticos.",
+  "Backup history":"Historial de respaldos",
+  "Up to 10 private Drive snapshots. Automatic uploads are throttled so history stays useful.":"Hasta 10 copias privadas de Drive. Se limita la frecuencia de las cargas automáticas para mantener un historial útil.",
+  "No history backups yet. One will be created before the next cloud overwrite.":"Todavía no hay respaldos históricos. Se creará uno antes de reemplazar la siguiente copia en la nube.",
+  "No device records yet. They appear after Cloud Sync connects.":"Todavía no hay dispositivos registrados. Aparecerán al conectar la sincronización en la nube.",
   "Michel’s Life checks the public release channel automatically when the desktop app starts and every six hours while it stays open. Updates are never installed without your approval. Online builds must include a matching SHA-256 checksum, and a restore point is created before replacement.":"Michel’s Life revisa automáticamente el canal público de actualizaciones al iniciar la aplicación de escritorio y cada seis horas mientras permanece abierta. Las actualizaciones nunca se instalan sin tu aprobación. Las versiones en línea deben incluir una comprobación SHA-256 coincidente y se crea un punto de restauración antes de reemplazar la aplicación.",
   "No item shop. This is a long-term badge system based on consistency and weekly goal completion.":"No hay tienda de objetos. Este es un sistema de insignias a largo plazo basado en la constancia y en completar metas semanales.",
   "Unlocked achievements only.":"Sólo logros desbloqueados.",

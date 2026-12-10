@@ -99,6 +99,18 @@ const PAIRS=extractObject(src,'PAIRS');
   const staticEsCases=pairs.map(([en,es],i)=>({id:'pair-es-'+i,input:en,expected:es}));
   compareCases('Canonical EN -> ES dictionary',staticEsCases,mapMany(staticEsCases.map(x=>x.input)));
 
+  // Reproduce the real Settings audit failures without depending on DOM timing.
+  const recoverySettingsPairs=[["Configure the same timer used in the immersive Pomodoro workspace.","Configura el mismo temporizador del espacio inmersivo de Pomodoro."],["Extended focus","Concentración prolongada"],["Deep focus","Concentración profunda"],["A running timer asks before switching durations. Applying a preset restarts the current phase; saved Focus history remains intact.","Si hay un temporizador activo, se solicita confirmación antes de cambiar las duraciones. Aplicar un ajuste reinicia la fase actual; el historial de concentración guardado se conserva."],["Default balance: Easy 25 · Medium 50 · Hard 75 · Boss 100. Updating the scale changes future mission rewards and current mission values, but never rewrites XP already earned in completion history.","Equilibrio predeterminado: Fácil 25 · Media 50 · Difícil 75 · Jefe 100. Actualizar la escala cambia las recompensas futuras y los valores actuales de las misiones, pero nunca modifica la XP ya obtenida en el historial."],["Version history, connected devices and automatic restore points.","Historial de versiones, dispositivos conectados y puntos de restauración automáticos."],["Backup history","Historial de respaldos"],["Up to 10 private Drive snapshots. Automatic uploads are throttled so history stays useful.","Hasta 10 copias privadas de Drive. Se limita la frecuencia de las cargas automáticas para mantener un historial útil."],["No history backups yet. One will be created before the next cloud overwrite.","Todavía no hay respaldos históricos. Se creará uno antes de reemplazar la siguiente copia en la nube."],["No device records yet. They appear after Cloud Sync connects.","Todavía no hay dispositivos registrados. Aparecerán al conectar la sincronización en la nube."]];
+  for(const [en,es] of recoverySettingsPairs){
+    ok(api.mapText(en)===es,'Settings untranslated: '+en);
+    // Short labels must not become broad replacements in user-authored text.
+    if(/[.!?]/.test(en)||en.trim().split(/\s+/).length>=4)
+      ok(api.mapText('⟦ '+en+' ⟧')==='⟦ '+es+' ⟧','Settings partial translation: '+en);
+  }
+  setLanguage('en');
+  for(const [en,es] of recoverySettingsPairs)ok(api.mapText(es)===en,'Settings reverse mapping failed: '+en);
+  setLanguage('es');
+
   // 2) Every explicit system default must map exactly to Spanish.
   const defaultEsCases=Object.entries(SPANISH_SYSTEM_DEFAULTS).map(([en,es],i)=>({id:'default-es-'+i,input:en,expected:es}));
   compareCases('System-default EN -> ES',defaultEsCases,mapMany(defaultEsCases.map(x=>x.input)));
