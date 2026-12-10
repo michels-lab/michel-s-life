@@ -538,6 +538,10 @@ try{
  await audio.RecoverAlarmCopyAsync(replacementCopy.Generation,replacementCopy.Meta.Sha256);
  Check((await GetAudio(new DeviceAudioRecoveryStore(audioRoot),"selected")).SequenceEqual(second)&&File.ReadAllBytes(selectedDamaged).SequenceEqual(second),"explicit repair bypasses damaged former audio without changing it");
  Check(Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()==3&&Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*").Count()==2,"both previous selections and every audio generation survive");
+ File.Delete(pointer); // isolated synthetic cleaner removed only the selection
+ Check(audio.ListAlarmCopies().All(x=>!x.Selected),"missing pointer does not select a generation by guessing");
+ await audio.RecoverAlarmCopyAsync(replacementCopy.Generation,replacementCopy.Meta.Sha256);
+ Check((await GetAudio(new DeviceAudioRecoveryStore(audioRoot),"selected")).SequenceEqual(second)&&Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*").Count()==2,"missing pointer recreated only through explicit verified recovery");
  var languageRoot=Path.Combine(root,"device-language");
  var preference=new DeviceLanguagePreferenceStore(languageRoot);
  Check(preference.Read() is null&&await preference.ObserveInstallerAsync("en") is null,"fresh language store does not invent an explicit override");

@@ -472,6 +472,7 @@ test('archive import promotes the exact generation without uploading its bytes a
  let saved=original,preserved=0,promotions=0,fail=true;
  const native={preserveAlarm:async(name,blob)=>{assert.equal(name,original.name);assert.equal(blob,original.blob);preserved++;},
   put:async()=>assert.fail('verified archive must not upload bytes again'),
+  selectAlarmCopy:async()=>assert.fail('explicit recovery must not use ordinary selection'),
   recoverAlarmCopy:async(g,h)=>{assert.equal(g,archive.generation);assert.equal(h,archive.meta.sha256);promotions++;if(fail)throw Error('stale digest');return archive.meta;}};
  const context={window:{MLVNativeDeviceAudio:native,alert(){}},screen:null,android:()=>false,tr:en=>en,deviceAudioTask:null,readCustomBlob:async()=>saved,saveCustomBlob:async(blob,name)=>{saved={blob,name};}};
  vm.runInNewContext(alarms.slice(begin,end)+'\nwindow.runImport=importSound;',context);

@@ -802,7 +802,7 @@ function create(){
  q('#mlv-alarm-audio-restore',screen).addEventListener('click',async()=>{
   const generation=q('#mlv-alarm-audio-copies',screen).value,copy=alarmAudioCopies.find(x=>x.generation===generation);
   if(!copy||alarmAudioRestoring||alarmAudioListing||importingAudio)return;
-  if(!window.confirm(tr('Restore the selected sound? Current audio copies and the previous selection will be retained. Alarm schedules will not change.','¿Recuperar el sonido seleccionado? Se conservarán las copias de audio y la selección anterior. Los horarios de las alarmas no cambiarán.')))return;
+  if(!window.confirm(tr('Restore the selected sound? Current audio copies will be retained.','¿Recuperar el sonido seleccionado? Se conservarán las copias actuales.')))return;
   if(await restoreAlarmAudioCopy(copy)){
    const refreshed=await loadAlarmAudioCopies();
    const status=q('#mlv-alarm-audio-recovery-status',screen);
