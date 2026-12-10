@@ -49,7 +49,10 @@ const assert=require('node:assert/strict'),vm=require('node:vm');
 const scripts=JSON.parse(process.argv[1]);
 let state={status:'running',mode:'work',phaseTotalMs:1500000,deadlineAt:1700000000000,remainingMs:1500000},scene='moonlight',playing=false,paused=0,resumed=0,moved=0,toggled=0;
 const api={focusState:()=>state,remaining:()=>1000,pauseFocus:()=>{paused++;state={...state,status:'paused',deadlineAt:null,remainingMs:1000}},startFocus:()=>{resumed++;state={...state,status:'running',deadlineAt:1700000001000}}};
-const audio={sceneId:()=>scene,sceneOptions:()=>[],ambientPlayback:()=>({paused:!playing}),canNavigateAmbient:()=>true,toggleAmbientPlayback:()=>{toggled++;playing=!playing;return true},moveAmbient:()=>{moved++;return true}};
+let transportKey='',transportRevision=0;
+const audio={sceneId:()=>scene,sceneOptions:()=>[],ambientPlayback:()=>({paused:!playing}),canNavigateAmbient:()=>true,
+ transportState:()=>{const key=JSON.stringify([scene,playing]);if(key!==transportKey){transportKey=key;transportRevision++;}return {stamp:String(transportRevision),playing,available:true,canNavigate:true,loading:false}},
+ toggleAmbientPlayback:()=>{toggled++;playing=!playing;return true},moveAmbient:()=>{moved++;return true}};
 let owner='synthetic-owner-A',nonce=0;
 const freshDocument=()=>({FocusStoryV30162:api,MichelsLifeFocusAudio:audio,localStorage:{getItem:()=>owner},crypto:{randomUUID:()=>('00000000-0000-4000-8000-'+String(++nonce).padStart(12,'0'))}});
 const ctx=vm.createContext({window:freshDocument()});
@@ -81,6 +84,79 @@ assert.equal(command(ready,'MusicPreviousScript',true),false);assert.equal(moved
 console.log('PASS: actual native mini guard rejects stale phase, document, account and audio commands without exporting account marker');
 """
         subprocess.run(["node","-e",program,json.dumps(scripts)],check=True)
+    def test_real_audio_owner_invalidates_stale_transport(self):
+        def raw(name):
+            return re.search(r'internal const string '+name+r'\s*=\s*"""([\s\S]*?)"""',self.code).group(1)
+        scripts={name:raw(name) for name in ("ReadScript","CommandGuardScript")}
+        for name in ("MusicToggleScript","MusicNextScript"):
+            scripts[name]=re.search(r'internal const string '+name+r'\s*=\s*"([^"]+)"',self.code).group(1)
+        program=r"""
+const assert=require('node:assert/strict'),vm=require('node:vm');
+const {scripts,audioSource}=JSON.parse(process.argv[1]);
+function harness(){
+ const state={status:'running',mode:'work',phaseTotalMs:1500000,deadlineAt:1700000000000,remainingMs:1500000,v30165Soundscape:'mozart_k545',v30165AmbientMode:'playlist',v30165AmbientCollection:'all'};
+ const names={scene:'v30165Soundscape',ambientMode:'v30165AmbientMode',ambientCollection:'v30165AmbientCollection',archivedAmbient:'v30165ArchivedAmbient'};
+ class Audio{constructor(src){this.src=src;this.paused=true;this.currentTime=0;this.duration=120;}play(){this.paused=false;return Promise.resolve()}pause(){this.paused=true}removeAttribute(){}load(){}}
+ const sandbox={Audio,FocusStoryV30162:{focusState:()=>state,remaining:()=>1000,setAudioPreference:(kind,value)=>{if(!names[kind])return false;state[names[kind]]=value;return true;}},
+  localStorage:{getItem:()=>''},crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'},
+  document:{readyState:'loading',documentElement:{dataset:{}},querySelector(){return null},addEventListener(){}},addEventListener(){},setInterval(){return 1},clearInterval(){},setTimeout(){return 1},clearTimeout(){},console};
+ sandbox.window=sandbox;const ctx=vm.createContext(sandbox);
+ vm.runInContext(audioSource,ctx);
+ const api=sandbox.MichelsLifeFocusAudio;
+ const read=()=>vm.runInContext(scripts.ReadScript,ctx);
+ const command=(shown,action)=>vm.runInContext(scripts.CommandGuardScript.replace(/__READ__|__ACTION__|__MUSIC__|__PHASE__/g,k=>({'__READ__':scripts.ReadScript,'__ACTION__':scripts[action],'__MUSIC__':JSON.stringify(shown.musicStamp),'__PHASE__':JSON.stringify(shown.phaseStamp)})[k]),ctx);
+ assert.equal(api.startAmbient(),true);
+ return {api,read,command,sandbox};
+}
+const failures=[];
+function scenario(name,fn){try{fn();console.log('PASS '+name)}catch(e){failures.push(name+': '+e.message)}}
+scenario('same track, different collection',()=>{
+ const {api,read,command}=harness(),shown=read();
+ assert.equal(api.setAmbientCollection('Classical'),true);
+ assert.equal(api.sceneId(),'mozart_k545');assert.equal(api.canNavigateAmbient(),true);
+ assert.equal(command(shown,'MusicNextScript'),false);assert.equal(api.sceneId(),'mozart_k545');
+ assert.equal(command(read(),'MusicNextScript'),true);assert.notEqual(api.sceneId(),'mozart_k545');
+});
+scenario('same track, different mode',()=>{
+ const {api,read,command}=harness(),shown=read();
+ assert.equal(api.setAmbientMode('repeat'),true);
+ assert.equal(command(shown,'MusicNextScript'),false);assert.equal(api.sceneId(),'mozart_k545');
+ assert.equal(command(read(),'MusicNextScript'),true);
+});
+scenario('different collection inventory',()=>{
+ const {api,read,command}=harness(),shown=read();
+ assert.equal(api.archiveScene('tchaikovsky_op39',true),true);
+ assert.equal(api.sceneId(),'mozart_k545');assert.equal(api.canNavigateAmbient(),true);
+ assert.equal(command(shown,'MusicNextScript'),false);assert.equal(api.sceneId(),'mozart_k545');
+});
+scenario('new playback generation, same track and playing flag',()=>{
+ const {api,read,command}=harness(),shown=read();
+ assert.equal(api.stopAmbient(),true);assert.equal(api.startAmbient(),true);
+ assert.equal(api.ambientPlayback().paused,false);
+ assert.equal(command(shown,'MusicToggleScript'),false);assert.equal(api.ambientPlayback().paused,false);
+ assert.equal(command(read(),'MusicToggleScript'),true);assert.equal(api.ambientPlayback().paused,true);
+});
+scenario('clock advancement and language change do not invalidate transport',()=>{
+ const {api,read,command,sandbox}=harness(),shown=read();
+ const before=api.ambientPlayback();assert.equal(api.seekAmbient(15,before.generation),true);
+ sandbox.MichelsLifeI18n={language:'es'};
+ assert.equal(read().musicStamp,shown.musicStamp);
+ assert.equal(command(shown,'MusicToggleScript'),true);
+});
+scenario('transport stamp does not export track IDs or private inventory',()=>{
+ const {api,read}=harness();const state=api.transportState();
+ assert.deepEqual(Object.keys(state).sort(),['available','canNavigate','loading','playing','stamp']);
+ assert.match(read().musicStamp,/^[1-9][0-9]{0,15}$/);
+ assert.equal(JSON.stringify(state).includes('mozart_k545'),false);
+});
+scenario('mismatched old bundle cannot issue an unguarded music command',()=>{
+ const {api,read,command}=harness();delete api.transportState;
+ const shown=read();assert.equal(shown.musicAvailable,false);assert.equal(shown.canNavigate,false);
+ assert.equal(command(shown,'MusicToggleScript'),false);assert.equal(api.ambientPlayback().paused,false);
+});
+if(failures.length)throw new Error(failures.join('\n'));
+"""
+        subprocess.run(["node","-e",program,json.dumps({"scripts":scripts,"audioSource":read("src/MichelsLife/frontend/focus-immersive.js")})],check=True)
     def test_navigation_epoch_and_monitor_placement_contract(self):
         for marker in ("NavigationStarting+=OnNavigationStarting","NavigationCompleted+=OnNavigationCompleted",
                        "_documentEpoch++;_last=null;_window.Hide()", "epoch!=_documentEpoch",

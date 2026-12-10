@@ -548,7 +548,23 @@
     const es=window.MichelsLifeI18n?.language==='es';
     return Object.entries(items).map(([id,item])=>({id,label:(group?({A:lang('Original soundscape','Ambiente original'),C:lang('Original soundscape','Ambiente original'),Ambient:lang('Ambient','Ambiental'),Cinematic:lang('Cinematic','Cinematográfica'),Classical:lang('Classical piano','Piano clásico'),Personal:lang('My music','Mi música')}[item.group]||item.group)+' · ':'')+(es?item.es:item.en)}));
   }
+  // A native or external control must operate on the same transport
+  // snapshot it displayed, not just the same track name. Keep the exact
+  // inventory and shuffle state inside this single audio owner; expose only
+  // a bounded per-document revision and nonpersonal control flags.
+  let transportKey=null,transportRevision=0;
+  function transportState(){
+    const selected=sceneId(),ids=collectionIds();
+    const playing=ambientRecording?!ambientRecording.paused:!!ambientScene&&!pauseOnReady;
+    const available=!!selected,canNavigate=ids.length>1||(ids.length===1&&!ids.includes(selected));
+    const key=JSON.stringify([selected,ambientScene,ambientCollection(),ambientMode(),ids,
+      personalGeneration,!!ambientRecording,!!ambientContext,personalPending,pauseOnReady,playing,
+      shuffleHistory,shuffleBag]);
+    if(key!==transportKey){transportKey=key;transportRevision++;}
+    return {stamp:String(transportRevision),playing,available,canNavigate,loading:personalPending};
+  }
   window.MichelsLifeFocusAudio={
+    transportState,
     completionOptions:()=>textOptions(finishTones),
     sceneOptions:()=>textOptions(ambientScenes,true).filter(x=>activeIds().includes(x.id)),
     archivedOptions:()=>textOptions(ambientScenes,true).filter(x=>archivedIds().has(x.id)),archiveScene,
