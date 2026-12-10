@@ -829,3 +829,7 @@ Automatic evidence deltas, pending human triage. No deletion authority.
 ## 2026-12-10 16:33 UTC
 
 - All tracked 605; findings 8; inventory eee2e59f6ea8; evidence aaf5190b225a. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
+
+## 2026-12-10 17:31 UTC
+
+- All tracked 605; findings 7; inventory 94f3d9121ec2; evidence f6dd38078b47. Full local report in reports/file-governance/. Status REVIEW_REQUIRED.
