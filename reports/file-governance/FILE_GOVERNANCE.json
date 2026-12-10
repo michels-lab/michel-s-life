@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 602,
-  "classified_files_total": 598,
+  "tracked_files_total": 605,
+  "classified_files_total": 601,
   "docs_content_inspected": 140,
   "large_docs_skipped": 0,
   "excluded_reports": 4,
@@ -10,7 +10,7 @@
     "agent": 9,
     "asset": 48,
     "bitacora": 4,
-    "build_script": 8,
+    "build_script": 9,
     "config": 32,
     "database_migration": 3,
     "document": 131,
@@ -18,20 +18,20 @@
     "index": 5,
     "installer_metadata": 1,
     "release_intent": 28,
-    "source": 164,
+    "source": 165,
     "test": 83,
     "text_metadata": 1,
     "unknown": 6,
     "web_ui": 3,
-    "workflow": 70
+    "workflow": 71
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "7aa2e134e1d3af989108d80013a645de6e62b1c2ed187b284b6ec789b57c248e",
-  "evidence_fingerprint": "fb264a5cb461b420b774ee2f854394407d78fee14103071806f3e756f3439ae2",
+  "finding_total": 8,
+  "inventory_fingerprint": "93e349536e5ed24eb83533dad61b9dd74aa7433f90facb8ca2452c08ac45bad6",
+  "evidence_fingerprint": "1c51308f661d1492b7e0e2e68a626f13cfe4ecf0ea2cd4912279660ba39f63fa",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "f8003e9626d3ead139847944ac32d0bd28e37858"
+      "blob": "a125b47546029022c51404cffae1ffb83b261c24"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -550,6 +550,13 @@
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
       "blob": "edb5de96a48f19e45b86ebede891e2fa9c5ffa4f"
+    },
+    {
+      "path": ".github/workflows/windows-focus-mini-contract.yml",
+      "role": "workflow",
+      "purpose": "GitHub Actions automation",
+      "certainty": "rule",
+      "blob": "3c291058f0df042c66ef544d1ea49e694699c3ea"
     },
     {
       "path": ".github/workflows/windows-local-integrity.yml",
@@ -2579,7 +2586,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c6dfdf04084bcc40e97aaeccec8a51d86ffc0ec0"
+      "blob": "7dd6f916ddce5ed52ef5f7571ccf62df1272078d"
     },
     {
       "path": "src/MichelsLife/NativeOnboardingConfirmation.cs",
@@ -2593,7 +2600,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "529fc44e64d4be862a5f61ae6c1bd7ee2dd240c5"
+      "blob": "7279b88249e61eab066437106f2c2a6a309b5dbf"
     },
     {
       "path": "src/MichelsLife/Program.cs.gz.b64",
@@ -3720,7 +3727,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "71e37eb8a737434ca152252e3dd82a742d6ac1cc"
+      "blob": "66e8e6520c35e7fc1d71f50dcf03dacfb105f5b3"
     },
     {
       "path": "tools/test_windows_native_job_contract.py",
@@ -4150,6 +4157,20 @@
       "blob": "724f2c9b5eb8b069e266eb1619375c97628d9202"
     },
     {
+      "path": "tools/windows-focus-mini-tests/Program.cs",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a88a1a02ff982f07c88bbd3517ce953216cc753a"
+    },
+    {
+      "path": "tools/windows-focus-mini-tests/WindowsFocusMini.Tests.csproj",
+      "role": "build_script",
+      "purpose": "platform build/project/installer script",
+      "certainty": "inferred",
+      "blob": "5e815a1eb47198639d47f6efbc20d5d824665c4d"
+    },
+    {
       "path": "tools/windows-recovery-tests/Program.cs",
       "role": "source",
       "purpose": "code/test implementation",
@@ -4196,7 +4217,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "dd05abcbe77023124ffd0848390a956664b34915"
+      "blob": "3a49001aac633c78adaf56994a20cf67d18db601"
     },
     {
       "path": "tools/windows_probe_process_tree.ps1",
@@ -4222,11 +4243,20 @@
   ],
   "findings": [
     {
-      "id": "5cb7f90182b7fa21",
+      "id": "f5f096f1f85971c0",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "8 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/windows-focus-mini-contract.yml, src/MichelsLife/NativeFocusMini.cs, src/MichelsLife/NativeVisualProbe.cs, tools/test_windows_focus_mini.py, tools/windows-focus-mini-tests/Program.cs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "10bad9a5e385a0d5",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "173 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
+      "observation": "176 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },

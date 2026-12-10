@@ -1318,7 +1318,7 @@ internal static class NativeVisualProbe
          const gold='#d6b86a', purple='#a779ff', expected='rgb(214, 184, 106)';
          owner.persist({gold,accent2:purple},'');
          nav.route('settings');nav.activateSetting('general');
-         let running=false,startAt=0,last=0;
+         let running=false,restored=false,startAt=0,last=0;
          const report={status:'prepared',frames:0,brandFrames:0,headingFrames:0,badFrames:0,elapsedMs:0,maxGapMs:0,firstBad:null};
          const visible=el=>{if(!el)return false;const r=el.getBoundingClientRect(),s=getComputedStyle(el);return r.width>0&&r.height>0&&s.visibility!=='hidden'&&s.display!=='none'};
          function sample(now){
@@ -1344,7 +1344,8 @@ internal static class NativeVisualProbe
           requestAnimationFrame(sample);
          }
          function restore(){
-          running=false;
+          if(restored)return;
+          restored=true;running=false;
           if(prior.cache===null)localStorage.removeItem(key);else localStorage.setItem(key,prior.cache);
           owner.persist(prior.palette,prior.preset||'');
           i18n.setLanguage(prior.language);
