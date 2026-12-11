@@ -298,7 +298,7 @@ internal sealed class DeviceAlarmRecoveryStore
     // Bind activation to the actual complete archive for this operation.
     // A review marker alone, an unrelated old archive or a copied filename
     // must never authorize replacing active generations.
-    private async Task VerifyMergeArchiveAsync(string archive,string current)
+    internal async Task VerifyMergeArchiveAsync(string archive,string current)
     {
         string id=Path.GetFileName(Path.GetFullPath(archive));
         if(!Regex.IsMatch(id,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z")||

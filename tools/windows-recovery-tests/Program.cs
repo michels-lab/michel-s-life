@@ -504,10 +504,13 @@ try{
   string wrongAlarmArchive=await alarmRestart.PreserveAsync(Alarm("unrelated"));
   await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),wrongAlarmArchive),"unrelated archive cannot authorize alarm activation");
   string priorAlarmPacked=File.ReadAllText(Path.Combine(alarmRoot,"previous.json"));
-  File.WriteAllText(Path.Combine(archive,"previous.json"),DeviceAlarmRecoveryStore.Pack(Alarm("tamper")));
+  string archivedPriorAlarmPath=Path.Combine(archive,"previous.json");
+  DateTime archivedPriorAlarmTime=File.GetLastWriteTimeUtc(archivedPriorAlarmPath);
+  File.WriteAllText(archivedPriorAlarmPath,DeviceAlarmRecoveryStore.Pack(Alarm("tamper")));
   try{await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),archive);throw new Exception("tampered archive accepted");}
   catch(IOException){Check(alarmRestart.ReviewPending&&File.ReadAllText(Path.Combine(alarmRoot,"previous.json"))==priorAlarmPacked,"tampered archive retains active bytes and hold");}
-  File.WriteAllText(Path.Combine(archive,"previous.json"),priorAlarmPacked);
+  File.WriteAllText(archivedPriorAlarmPath,priorAlarmPacked);
+  File.SetLastWriteTimeUtc(archivedPriorAlarmPath,archivedPriorAlarmTime);
   await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),archive,()=>Task.FromResult(false)),"stale live confirmation before activation rejected");
   Check(alarmRestart.ReviewPending&&File.ReadAllText(Path.Combine(alarmRoot,"previous.json"))==priorAlarmPacked,"stale consent changes no active generation");
   int confirmationCalls=0;

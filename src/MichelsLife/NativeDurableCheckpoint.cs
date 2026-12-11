@@ -545,7 +545,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             else return;
             // Both entry points share one exact preflight/consent contract.
             var plan=await ReadAlarmMergePlanAsync(selected,epoch);
-            if(plan is null)return;
+            if(plan is null)
+            {
+                if(!_disposed&&epoch==_documentEpoch&&!_navigationId.HasValue&&Local())
+                    throw new InvalidOperationException("Alarm recovery plan unavailable");
+                return;
+            }
             using var preview=JsonDocument.Parse(selected);
             int count=preview.RootElement.GetArrayLength();
             if(epoch!=_documentEpoch||_navigationId.HasValue||!Local()||
@@ -623,6 +628,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             if(await ReadAlarmMergePlanAsync(selected,epoch)!=plan)return false;
             string archive=await _alarms.PreserveAsync(current);
+            await _alarms.VerifyMergeArchiveAsync(archive,current);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+","+JsonSerializer.Serialize(planned)+")");
             using var merged=JsonDocument.Parse(result);

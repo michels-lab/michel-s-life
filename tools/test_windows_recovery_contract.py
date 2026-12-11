@@ -347,5 +347,6 @@ class RecoveryContract(unittest.TestCase):
   self.assertLess(activation.rindex('await RequireConfirmation();'),activation.index('File.Delete(PathFor("review.pending"))'))
   self.assertIn('JsonSerializer.Serialize(planned)',merge)
   self.assertIn('if(snapshot!=planned)return false',merge)
+  self.assertLess(merge.index('_alarms.VerifyMergeArchiveAsync(archive,current)'),merge.index('mergeWindowsRecovery('))
   self.assertIn('OverwritePrompt=false,CheckPathExists=true,AddExtension=false,RestoreDirectory=true',audio)
 if __name__=='__main__':unittest.main()
