@@ -27,7 +27,11 @@ Michel explicitly prioritizes a dependable Windows desktop release before furthe
 
 ---
 
-## Desarrollo Windows 3.0.238 — integrado parcialmente, no publicado (9-dic-2026)
+## Desarrollo Windows 3.0.238 — integrado, publicación pendiente (11-dic-2026)
+
+[#271](https://github.com/michels-lab/michel-s-life/pull/271) integrado tras 22/22 workflows exactos, 54 comprobaciones nativas y actualización real sintética 3.0.237→3.0.238. [Distribución #42](https://github.com/michels-lab/michel-s-life-releases/pull/42) integrada, 101 tests PASS; [validación final de main](https://github.com/michels-lab/michel-s-life/actions/runs/48875461435) en curso al registrar. Windows 3.0.237 permanece la estable pública; Android 0.2.24 suspendido e intacto. [Evidencia](docs/CURRENT_HANDOFF.md).
+
+### Histórico del 9-dic-2026 (antes de convergencia)
 
 [#259](https://github.com/michels-lab/michel-s-life/pull/259) integrado después de 20/20 workflows exactos y tres jobs instalados PASS. Incluye arranque/marca, mini Focus y recuperación local independiente del perfil. [Auditoría P0 #258](docs/audit/2026-12-09-windows-durable-recovery.md). [#262](https://github.com/michels-lab/michel-s-life/pull/262) amplía QA de confirmaciones y respaldo previo real; instalador exacto pendiente. Los gates de destino #34/#37 se integraron; no existe nueva release. La estable Windows sigue siendo 3.0.237 y Android 0.2.24 permanece suspendido.
 
