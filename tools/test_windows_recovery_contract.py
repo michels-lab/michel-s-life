@@ -312,6 +312,12 @@ class RecoveryContract(unittest.TestCase):
   for marker in ('EnumThreadWindows(thread','GetWindow(h,4)!=owner','matches.Count==1','OwnedProbeDialog(IntPtr.Zero,titles)','Native filename field readback mismatch','cancelConfirmation:true','Canceled alarm confirmation modified live or durable schedule'):
    self.assertIn(marker,probe)
   self.assertIn('MessageBoxButtons.OKCancel,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2',host)
+  self.assertIn('GetAncestor(child,1)',probe)
+  self.assertIn('NativeFilenameControl.Select(edits)',probe)
+  self.assertIn('FindOwnedFilenameField(dialog)!=field',probe)
+  self.assertIn('ObserveAlarmScheduleDestination(save.FileName,true)',host)
+  self.assertIn('ObserveAlarmScheduleDestination(open.FileName,false)',host)
+  self.assertIn('alarm schedule path not verified',probe)
   notice=probe.split('private static bool TryAcknowledgeAlarmNotice',1)[1].split('private static async Task DriveAlarmScheduleDialogAsync',1)[0]
   self.assertIn('buttons.Count!=1',notice)
   self.assertIn('DialogTextContains(dialog,expected)',notice)

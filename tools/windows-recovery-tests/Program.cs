@@ -11,6 +11,15 @@ string Snapshot(int xp,string journal="fixture")
      localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)},{"michelsLife.journal.v30184",journal}}});
 }
 try{
+ nint Pick(params NativeFilenameControl.Candidate[] items)=>NativeFilenameControl.Select(items);
+ Check(Pick(new(1,1001,false,true),new(2,1001,true,true))==2,"filename host distinguishes two reused modern IDs");
+ Check(Pick(new(1,1001,false,true),new(2,0,true,true))==2,"filename combo supports edit with no assigned ID");
+ Check(Pick(new(3,0x480,false,true),new(4,1001,false,true))==3,"classic filename edit takes priority over unrelated search");
+ Check(Pick(new(1,1001,false,true),new(2,1001,false,true))==0,"ambiguous unanchored IDs fail closed");
+ Check(Pick(new(1,0,true,true),new(2,1001,true,true))==0,"ambiguous anchored fields fail closed");
+ Check(Pick(new(1,0,true,false),new(2,1001,false,true))==2,"ineligible anchored field cannot be selected");
+ Check(Pick(new(1,0,false,true))==0,"unrelated edit never selected");
+ Check(Pick(new(1,1001,false,true),new(1,1001,false,true))==1,"duplicate enumeration cannot create false ambiguity");
  var store=new WindowsRecoveryStore(root);string a="11111111-1111-1111-1111-111111111111",b="22222222-2222-2222-2222-222222222222";
  Check(await store.SaveAsync(a,Snapshot(1)),"initial account checkpoint");
  Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"first board write seeds two verified generations");

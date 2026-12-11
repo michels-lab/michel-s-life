@@ -346,6 +346,7 @@ internal static class NativeVisualProbe
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern int GetClassName(IntPtr hWnd,StringBuilder value,int count);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window,uint command);
     [DllImport("user32.dll")] private static extern int GetDlgCtrlID(IntPtr window);
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr window,uint flags);
     [DllImport("user32.dll")] [return:MarshalAs(UnmanagedType.Bool)] private static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr SetActiveWindow(IntPtr window);
     [DllImport("user32.dll")] private static extern IntPtr SetFocus(IntPtr window);
@@ -369,6 +370,40 @@ internal static class NativeVisualProbe
         },IntPtr.Zero);
         return matches.Count==1?matches[0]:IntPtr.Zero;
     }
+    private static bool InFilenameHost(IntPtr child,IntPtr dialog)
+    {
+        // Follow parent ancestry, not a global ID search. The filename combo
+        // can contain an Edit with a different ID than the modern Save dialog.
+        for(IntPtr parent=GetAncestor(child,1);parent!=IntPtr.Zero&&parent!=dialog;parent=GetAncestor(parent,1))
+        {
+            var kind=new StringBuilder(64);GetClassName(parent,kind,kind.Capacity);
+            string name=kind.ToString();
+            if(name=="FileNameControlHost"||
+               ((name=="ComboBox"||name=="ComboBoxEx32")&&GetDlgCtrlID(parent)==NativeFilenameControl.FilenameCombo))
+                return true;
+        }
+        return false;
+    }
+    private static IntPtr FindOwnedFilenameField(IntPtr dialog)
+    {
+        var edits=new List<NativeFilenameControl.Candidate>();
+        EnumChildWindows(dialog,(child,_)=>{
+            if(!IsWindowVisible(child)||!IsWindowEnabled(child)||
+               GetWindowThreadProcessId(child,out uint pid)!=GetCurrentThreadId()||pid!=(uint)Environment.ProcessId)return true;
+            var kind=new StringBuilder(64);GetClassName(child,kind,kind.Capacity);
+            if(kind.ToString()=="Edit")edits.Add(new(child,GetDlgCtrlID(child),InFilenameHost(child,dialog),true));
+            return true;
+        },IntPtr.Zero);
+        IntPtr field=NativeFilenameControl.Select(edits);
+        if(field==IntPtr.Zero)
+        {
+            // Bounded diagnostics contain only control counts/IDs, no text,
+            // filenames, paths or data. A mismatch remains a hard failure.
+            string topology=string.Join(",",edits.Take(12).Select(x=>x.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)+(x.InFilenameHost?"h":"")));
+            throw new InvalidOperationException("Unique native filename field unavailable: count="+edits.Count+"; topology="+topology);
+        }
+        return field;
+    }
     private static void DriveOwnedFilePicker(IntPtr owner,IntPtr dialog,string? destination,params string[] titles)
     {
         if(OwnedProbeDialog(owner,titles)!=dialog||
@@ -377,25 +412,15 @@ internal static class NativeVisualProbe
             throw new InvalidOperationException("File picker ownership or negative isolation check failed");
         if(destination is not null)
         {
-            // Modern and classic common dialogs expose their filename Edit
-            // via ID 1001 or edt1 (0x480). Refuse an ambiguous or missing field.
-            var edits=new List<IntPtr>();
-            EnumChildWindows(dialog,(child,_)=>{
-                if(!IsWindowVisible(child)||!IsWindowEnabled(child)||
-                   GetWindowThreadProcessId(child,out uint pid)!=GetCurrentThreadId()||pid!=(uint)Environment.ProcessId)return true;
-                var kind=new StringBuilder(64);GetClassName(child,kind,kind.Capacity);
-                if(kind.ToString()=="Edit"&&GetDlgCtrlID(child) is 1001 or 0x480)edits.Add(child);
-                return true;
-            },IntPtr.Zero);
-            if(edits.Count!=1)throw new InvalidOperationException("Unique native filename field unavailable");
-            SetActiveWindow(dialog);SetFocus(edits[0]);
-            if(GetFocus()!=edits[0])throw new InvalidOperationException("Native filename field focus unavailable");
-            RecoverySendMessage(edits[0],0x00B1,IntPtr.Zero,new IntPtr(-1)); // EM_SETSEL
+            IntPtr field=FindOwnedFilenameField(dialog);
+            SetActiveWindow(dialog);SetFocus(field);
+            if(GetFocus()!=field)throw new InvalidOperationException("Native filename field focus unavailable");
+            RecoverySendMessage(field,0x00B1,IntPtr.Zero,new IntPtr(-1)); // EM_SETSEL
             foreach(char ch in destination)
-                RecoverySendMessage(edits[0],0x0102,new IntPtr(ch),new IntPtr(1)); // WM_CHAR
-            if(GetFocus()!=edits[0])throw new InvalidOperationException("Native filename focus changed");
+                RecoverySendMessage(field,0x0102,new IntPtr(ch),new IntPtr(1)); // WM_CHAR
+            if(GetFocus()!=field||FindOwnedFilenameField(dialog)!=field)throw new InvalidOperationException("Native filename focus or identity changed");
             var observed=new StringBuilder(destination.Length+2);
-            GetWindowText(edits[0],observed,observed.Capacity);
+            GetWindowText(field,observed,observed.Capacity);
             if(observed.ToString()!=destination)throw new InvalidOperationException("Native filename field readback mismatch");
         }
         if(OwnedProbeDialog(owner,titles)!=dialog)throw new InvalidOperationException("Native file picker changed before action");
@@ -408,6 +433,20 @@ internal static class NativeVisualProbe
         // already verified HWND, never broadcast keys to the desktop.
         SetActiveWindow(dialog);
         if(!PressRecoveryControl(dialog,id))throw new InvalidOperationException("Native file picker action rejected");
+    }
+    private static string? _expectedAlarmSchedulePath;
+    private static bool _expectedAlarmScheduleExport;
+    private static string _alarmScheduleReceipt="not-observed";
+    internal static void ObserveAlarmScheduleDestination(string path,bool export)
+    {
+        if(!Active||RestartRecovery)return;
+        if(_expectedAlarmSchedulePath is null||export!=_expectedAlarmScheduleExport||
+           !string.Equals(Path.GetFullPath(path),_expectedAlarmSchedulePath,StringComparison.OrdinalIgnoreCase))
+        {
+            _alarmScheduleReceipt="different-path";
+            throw new InvalidOperationException("Synthetic alarm schedule picker returned a different path or action");
+        }
+        _alarmScheduleReceipt="expected-path";
     }
     private static string? _expectedAudioExportPath;
     private static string _audioExportReceipt="not-observed";
@@ -686,8 +725,10 @@ internal static class NativeVisualProbe
         if(!Active||RestartRecovery||!string.Equals(Path.GetFullPath(target),expected,StringComparison.OrdinalIgnoreCase)||
            !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z")||
            (export?File.Exists(target):!File.Exists(target))||(cancelConfirmation&&(export||cancel)))throw new InvalidOperationException("Unsafe alarm archive probe target");
-        WriteProbeStage(export?(cancel?"alarm-schedule-export-cancel":"alarm-schedule-export-save"):
-            cancel?"alarm-schedule-import-picker-cancel":cancelConfirmation?"alarm-schedule-import-confirmation-cancel":"alarm-schedule-import-confirmed");
+        string phase=export?(cancel?"alarm-schedule-export-cancel":"alarm-schedule-export-save"):
+            cancel?"alarm-schedule-import-picker-cancel":cancelConfirmation?"alarm-schedule-import-confirmation-cancel":"alarm-schedule-import-confirmed";
+        WriteProbeStage(phase);
+        _expectedAlarmSchedulePath=cancel?null:target;_expectedAlarmScheduleExport=export;_alarmScheduleReceipt="not-observed";
         int stage=0;string? failure=null;
         string picker=export?"Exportar alarmas locales / Export local alarms":"Importar alarmas locales / Import local alarms";
         var deadline=DateTime.UtcNow.AddSeconds(35);
@@ -761,10 +802,15 @@ internal static class NativeVisualProbe
             catch(Exception ex){failure=ex.GetType().Name+": "+ex.Message;IntPtr h=OwnedProbeDialog(owner.Handle,picker);if(h!=IntPtr.Zero)PressRecoveryControl(h,2);IntPtr message=OwnedProbeDialog(owner.Handle,"Michel’s Life");if(message!=IntPtr.Zero)DismissFailedRecoveryMessage(message);var dialog=Application.OpenForms.Cast<Form>().FirstOrDefault(f=>f.Text=="Michel’s Life · Alarmas / Alarms"&&f!=owner);dialog?.Close();}
             finally{driving=false;}
         };
-        timer.Start();
-        await checkpoint.OpenAlarmCopiesAsync(owner);
-        timer.Stop();
-        if(failure is not null||stage!=4)throw new InvalidOperationException(failure??"Native alarm archive dialog did not complete");
+        try
+        {
+            timer.Start();
+            await checkpoint.OpenAlarmCopiesAsync(owner);
+            if(failure is not null||stage!=4)throw new InvalidOperationException(phase+": "+(failure??"Native alarm archive dialog did not complete"));
+            if(_alarmScheduleReceipt!=(cancel?"not-observed":"expected-path"))
+                throw new InvalidOperationException(phase+": alarm schedule path not verified");
+        }
+        finally{timer.Stop();_expectedAlarmSchedulePath=null;}
     }
     [DllImport("user32.dll",EntryPoint="GetDlgItem")]
     private static extern IntPtr RecoveryGetDlgItem(IntPtr dialog,int id);

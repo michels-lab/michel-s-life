@@ -527,6 +527,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                     AddExtension=true,CheckPathExists=true,OverwritePrompt=false,RestoreDirectory=true,
                     FileName="MichelsLife-Alarms-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json"};
                 if(save.ShowDialog(owner)!=DialogResult.OK||epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+                NativeVisualProbe.ObserveAlarmScheduleDestination(save.FileName,true);
                 await _alarms.ExportCopyAsync(copies[list.SelectedIndex],save.FileName);
                 MessageBox.Show(owner,"Copia de alarmas verificada exportada. Guárdala en privado. / Verified alarm copy exported. Keep it private.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information,MessageBoxDefaultButton.Button1);
                 return;
@@ -535,6 +536,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             {
                 using var open=new OpenFileDialog{Title="Importar alarmas locales / Import local alarms",Filter="Michel’s Life alarms (*.json)|*.json",CheckFileExists=true,Multiselect=false,RestoreDirectory=true};
                 if(open.ShowDialog(owner)!=DialogResult.OK||epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+                NativeVisualProbe.ObserveAlarmScheduleDestination(open.FileName,false);
                 string external=await _alarms.ReadExternalAsync(open.FileName);
                 using var preview=JsonDocument.Parse(external);
                 int count=preview.RootElement.GetArrayLength();
