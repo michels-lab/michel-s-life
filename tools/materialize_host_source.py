@@ -119,59 +119,101 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         text=text[:lo]+r'''    private async Task<object> DownloadAndPrepareOnlineUpdateAsync(string backupJson, string downloadUrl, string checksumUrl, string versionText)
     {
         ValidateRestorableBackup(backupJson);
-        if (!Version.TryParse((versionText ?? string.Empty).Trim().TrimStart('v', 'V'), out var expectedVersion) ||
-            expectedVersion <= CurrentAppVersion)
-            throw new InvalidOperationException("The online release version is invalid or is not newer than this build.");
-        var candidate = await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp, PublicReleaseRepository, WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath));
-        if (candidate is null || candidate.Version != expectedVersion ||
-            candidate.DownloadUrl != downloadUrl || candidate.ChecksumUrl != checksumUrl)
+        if (!Version.TryParse((versionText ?? string.Empty).Trim().TrimStart('v','V'),out var expectedVersion) ||
+            expectedVersion<=CurrentAppVersion)
+            throw new InvalidOperationException("The online release version is invalid or not newer.");
+        var candidate=await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp,PublicReleaseRepository,WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath));
+        if(candidate is null||candidate.Version!=expectedVersion||candidate.DownloadUrl!=downloadUrl||candidate.ChecksumUrl!=checksumUrl)
             throw new InvalidOperationException("The selected update is no longer the verified stable Windows release. Refresh and retry.");
-        string expectedHash;
-        using (var req = new HttpRequestMessage(HttpMethod.Get, candidate.ChecksumUrl))
-        {
-            req.Headers.UserAgent.ParseAdd("MichelsLife/Windows");
-            using var res = await UpdateHttp.SendAsync(req);
-            res.EnsureSuccessStatusCode();
-            var checksumText = await res.Content.ReadAsStringAsync();
-            expectedHash = WindowsReleaseCatalog.ParseChecksum(checksumText, candidate.DownloadUrl);
-        }
-        Directory.CreateDirectory(_updateDir);
-        var installed = WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath);
-        var target = Path.Combine(_updateDir, installed ? $"MichelsLife-Setup-v{expectedVersion.ToString(3)}.exe" : $"MichelsLife_v{expectedVersion.ToString(3)}_downloaded.exe");
-        var partial = Path.Combine(_updateDir, $".ml-update-{Guid.NewGuid():N}.exe");
+        return await RunVerifiedUpdateAsync(backupJson,candidate,null);
+    }
+
+    private async Task<object> RunVerifiedUpdateAsync(string backupJson,WindowsReleaseCatalog.Candidate candidate,string? localSource)
+    {
+        var lease=WindowsUpdateTransaction.Acquire();
+        bool deferred=false;
         try
         {
-            using (var req = new HttpRequestMessage(HttpMethod.Get, candidate.DownloadUrl))
+            ValidateRestorableBackup(backupJson);
+            bool installed=WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath);
+            if(candidate.Version<=CurrentAppVersion||(installed&&localSource is not null))
+                throw new InvalidOperationException("Invalid update route.");
+            string hash=await WindowsReleaseCatalog.ReadChecksumAsync(candidate);
+            string job=WindowsUpdateTransaction.CreateJob(_updateDir);
+            string package=Path.Combine(job,"payload.exe");
+            if(localSource is null)
+                await WindowsReleaseCatalog.DownloadVerifiedAsync(candidate,package,hash);
+            else
+                await WindowsUpdateTransaction.CopyVerifiedAsync(localSource,package,hash);
+            var actual=TryGetExecutableVersion(package);
+            if(actual is null||actual.ToString(3)!=candidate.Version.ToString(3))
+                throw new InvalidDataException("Verified executable version does not match the release.");
+            // The confirmation payload may be minutes old after a download.
+            // Capture the live account-bound board from the native recovery
+            // authority rather than accepting that stale copy as current.
+            var initial=await ReadUpdateSnapshotAsync();
+            string reason="before_update_"+candidate.Version.ToString(3).Replace('.','_');
+            await WriteRestorePointAsync(initial.Json,reason);
+            if(installed)
             {
-                req.Headers.UserAgent.ParseAdd("MichelsLife/Windows");
-                using var res = await UpdateHttp.SendAsync(req);
-                res.EnsureSuccessStatusCode();
-                await using var input = await res.Content.ReadAsStreamAsync();
-                await using var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                await input.CopyToAsync(output);
+                await DesktopShell.WithVerifiedUpdateCheckpointAsync(async()=>{
+                    await VerifyFinalUpdateSnapshotAsync(initial,reason);
+                    if(await Task.Run(()=>WindowsUpdateTransaction.HashFile(package))!=hash)
+                        throw new InvalidDataException("Verified Setup changed before launch.");
+                    using var installer=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo{
+                        FileName=package,UseShellExecute=true
+                    })??throw new InvalidOperationException("Could not open verified Windows Setup.");
+                },exit:false);
+                return new {toVersion=candidate.Version.ToString(3),installerLaunched=true};
             }
-            await using (var file = File.OpenRead(partial))
-            {
-                var actual = Convert.ToHexString(await SHA256.HashDataAsync(file));
-                if (!string.Equals(actual, expectedHash, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("The downloaded update failed SHA-256 verification. Update cancelled.");
-            }
-            var actualVersion = TryGetExecutableVersion(partial);
-            if (actualVersion is null || actualVersion.ToString(3) != expectedVersion.ToString(3))
-                throw new InvalidDataException("The downloaded executable version does not match the GitHub release tag.");
-            File.Move(partial, target, overwrite: true);
-            if (!installed) return await PrepareUpdateAsync(backupJson, target);
-            await WriteRestorePointAsync(backupJson, "before_update_" + expectedVersion.ToString(3).Replace('.', '_'));
-            // Inno Setup owns Program Files/UAC and the existing installation location.
-            // No silent flags or automatic elevation of arbitrary local executables.
-            using var installer = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = target,
-                UseShellExecute = true
-            }) ?? throw new InvalidOperationException("Could not open the verified Windows installer.");
-            return new { toVersion = expectedVersion.ToString(3), installerLaunched = true };
+            var plan=await WindowsUpdateTransaction.PreparePortableAsync(job,Application.ExecutablePath,hash);
+            BeginInvoke(new Action(async()=>{
+                try
+                {
+                    // Deliver the bridge result before the actual application
+                    // exit. A failed checkpoint never starts the helper.
+                    await Task.Delay(900);
+                    int helperPid=0;
+                    await DesktopShell.WithVerifiedUpdateCheckpointAsync(async()=>{helperPid=await WindowsUpdateTransaction.StartHelperAsync(job,plan);},
+                        exit:true,authorizeExit:async()=>{
+                            await VerifyFinalUpdateSnapshotAsync(initial,reason);
+                            WindowsUpdateTransaction.AuthorizeHelper(job,helperPid);
+                        });
+                }
+                catch(Exception ex)
+                {
+                    MessageBox.Show(this,"No se pudo completar la actualización. Se conservaron los archivos. / Update could not complete; files were preserved.\n\n"+ex.Message,
+                        "Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                }
+                finally{lease.Dispose();}
+            }));
+            deferred=true;
+            return new {ready=true,fromVersion=CurrentAppVersion.ToString(3),toVersion=candidate.Version.ToString(3),
+                fileName=Path.GetFileName(new Uri(candidate.DownloadUrl).AbsolutePath),restorePointCreated=true};
         }
-        finally { try { File.Delete(partial); } catch { } }
+        finally{if(!deferred)lease.Dispose();}
+    }
+
+    private async Task<(string Scope,string Json)> ReadUpdateSnapshotAsync()
+    {
+        var core=_webView.CoreWebView2??throw new InvalidOperationException("Recovery is not ready.");
+        string flush=await core.ExecuteScriptAsync("(()=>{const j=window.JournalV30189;if(typeof j?.flush!=='function'||typeof j?.hasPending!=='function')return false;j.flush();return !j.hasPending()})()");
+        if(flush!="true")throw new InvalidOperationException("Journal must be saved before an update.");
+        string raw=await core.ExecuteScriptAsync(NativeDurableCheckpoint.ReadScript);
+        using var doc=JsonDocument.Parse(raw);
+        if(doc.RootElement.ValueKind!=JsonValueKind.Object)throw new InvalidOperationException("Current account checkpoint unavailable.");
+        string scope=doc.RootElement.GetProperty("scope").GetString()??"";
+        string json=doc.RootElement.GetProperty("backupJson").GetString()??"";
+        _=WindowsRecoveryStore.Scope(scope);WindowsRecoveryStore.Validate(json);
+        return (scope,json);
+    }
+    private async Task VerifyFinalUpdateSnapshotAsync((string Scope,string Json) initial,string reason)
+    {
+        var latest=await ReadUpdateSnapshotAsync();
+        if(latest.Scope!=initial.Scope)throw new InvalidOperationException("La cuenta cambió durante la actualización. / Account changed during the update.");
+        if(latest.Json!=initial.Json)await WriteRestorePointAsync(latest.Json,reason+"_final");
+        var recheck=await ReadUpdateSnapshotAsync();
+        if(recheck!=latest)throw new InvalidOperationException("El tablero cambió durante el respaldo. / Board changed during backup.");
     }
 
 '''+text[hi:]
@@ -192,7 +234,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('    private async Task InitializeWebViewAsync()\n    {\n        try\n        {',
                      '    private async Task InitializeWebViewAsync()\n    {\n        try\n        {\n            _startupSurface.Begin();')
         replace_once(f'            _webView.CoreWebView2.Navigate("https://michelslife.local/index.html?build={APP_VERSION}");',
-                     f'            await _startupSurface.NavigateAndRevealAsync("https://michelslife.local/index.html?build={APP_VERSION}");')
+                     f'            await _startupSurface.NavigateAndRevealAsync("https://michelslife.local/index.html?build={APP_VERSION}");\n            if (!NativeVisualProbe.Active) _ = WindowsUpdateTransaction.ConfirmStartupAsync();')
         replace_once('            Program.WriteCrashReport(ex, "startup");',
                      '            _startupSurface.Fail();\n            Program.WriteCrashReport(ex, "startup");')
         replace_once('MichelsLife.DesktopShell.RunSingleInstance(() => new MainForm());',
@@ -208,14 +250,87 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         replace_once('        FormClosing += async (_, _) => await AutoBackupOnCloseAsync();',
                      '        FormClosing += async (_, _) => { if (!NativeVisualProbe.Active) await AutoBackupOnCloseAsync(); };')
     if name=='Program.cs':
-        replace_once('        foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase))',
-                     '        foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase).Where(_ => !WindowsReleaseCatalog.IsInstalledCopy(currentExe)))')
-        replace_once('                    if (!name.Contains("Michel", StringComparison.OrdinalIgnoreCase) &&\n                        !name.Contains("MichelsLife", StringComparison.OrdinalIgnoreCase))',
-                     '                    if (!WindowsReleaseCatalog.IsPortableName(full))')
-        replace_once('        string? source = candidatePath;',
-                     '        if (WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath))\n            throw new InvalidOperationException("This installed copy must be upgraded with the official Windows Setup. Use the online update or download the official installer.");\n        ValidateRestorableBackup(backupJson);\n        string? source = candidatePath;')
-        replace_once('        source = Path.GetFullPath(source);',
-                     '        source = Path.GetFullPath(source);\n        if (!WindowsReleaseCatalog.IsPortableName(source) || System.Diagnostics.FileVersionInfo.GetVersionInfo(source).ProductName != "Michel\'s Life")\n            throw new InvalidOperationException("Choose an official Michel\'s Life Portable executable, not Setup.");')
+        # Replace the complete legacy discovery/install path rather than
+        # injecting more checks into the shared .cmd/copy implementation.
+        start='    private async Task<object> GetUpdateStatusAsync()'
+        end='    private sealed class OnlineReleaseInfo'
+        if text.count(start)!=1 or text.count(end)!=1 or text.index(start)>=text.index(end):
+            raise SystemExit('Windows local updater anchors changed')
+        lo,hi=text.index(start),text.index(end)
+        text=text[:lo]+r'''    private async Task<object> GetUpdateStatusAsync()
+    {
+        var online=await TryGetLatestOnlineReleaseAsync();
+        bool newer=online.Version is not null&&online.Version>CurrentAppVersion&&!string.IsNullOrEmpty(online.DownloadUrl);
+        string? local=null;
+        // A filename and editable PE version resource are not proof of an
+        // official download. Only surface a local portable that matches the
+        // currently published release digest.
+        if(newer&&!WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath))
+        {
+            try
+            {
+                string current=Path.GetFullPath(Application.ExecutablePath);
+                var candidate=new WindowsReleaseCatalog.Candidate(online.Version!,online.DownloadUrl,online.ChecksumUrl,online.Notes,online.ReleasePage);
+                string? digest=null;
+                var folders=new[]{Path.GetDirectoryName(current)!,Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"),_updateDir};
+                foreach(string folder in folders.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if(!Directory.Exists(folder))continue;
+                    foreach(string source in Directory.EnumerateFiles(folder,"*.exe").Take(512))
+                    {
+                        if(string.Equals(Path.GetFullPath(source),current,StringComparison.OrdinalIgnoreCase)||
+                            !WindowsReleaseCatalog.IsPortableName(source)||
+                            TryGetExecutableVersion(source)?.ToString(3)!=candidate.Version.ToString(3))continue;
+                        digest??=await WindowsReleaseCatalog.ReadChecksumAsync(candidate);
+                        try{if(await Task.Run(()=>WindowsUpdateTransaction.HashFile(source))==digest){local=source;break;}}catch{}
+                    }
+                    if(local is not null)break;
+                }
+            }
+            catch{/* The online route remains available; unverified local files do not. */}
+        }
+        return new {
+            currentVersion=CurrentAppVersion.ToString(3),updateAvailable=newer,
+            candidateVersion=newer?online.Version!.ToString(3):string.Empty,
+            candidatePath=local??string.Empty,candidateFileName=local is null?string.Empty:Path.GetFileName(local),
+            scanLocations=new[]{"App folder","Downloads","Michel's Life Updates folder"},
+            onlineChannelConfigured=true,onlineAvailable=newer,onlineVersion=online.Version?.ToString(3)??string.Empty,
+            onlineDownloadUrl=online.DownloadUrl,onlineChecksumUrl=online.ChecksumUrl,onlineReleaseNotes=online.Notes,
+            onlineReleasePage=online.ReleasePage,onlineStatus=online.Status
+        };
+    }
+
+    private async Task<object> PrepareUpdateAsync(string backupJson,string? candidatePath)
+    {
+        if(WindowsReleaseCatalog.IsInstalledCopy(Application.ExecutablePath))
+            throw new InvalidOperationException("Installed copies must use official Windows Setup.");
+        ValidateRestorableBackup(backupJson);
+        string? source=candidatePath;
+        if(string.IsNullOrWhiteSpace(source))
+        {
+            using var dialog=new OpenFileDialog{
+                Title="Choose official Michel's Life Portable EXE",
+                Filter="Michel's Life executable (*.exe)|*.exe",CheckFileExists=true,RestoreDirectory=true,
+                InitialDirectory=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads")
+            };
+            if(dialog.ShowDialog(this)!=DialogResult.OK)return new {cancelled=true};
+            source=dialog.FileName;
+        }
+        source=Path.GetFullPath(source);
+        if(!File.Exists(source)||!WindowsReleaseCatalog.IsPortableName(source)||
+            string.Equals(source,Path.GetFullPath(Application.ExecutablePath),StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Choose a different official Michel's Life Portable EXE.");
+        var candidate=await WindowsReleaseCatalog.DiscoverAsync(UpdateHttp,PublicReleaseRepository,installed:false);
+        if(candidate is null||candidate.Version<=CurrentAppVersion||
+            TryGetExecutableVersion(source)?.ToString(3)!=candidate.Version.ToString(3))
+            throw new InvalidOperationException("The local file cannot be matched to the current official release. Connect to GitHub or run the separately verified portable manually.");
+        return await RunVerifiedUpdateAsync(backupJson,candidate,source);
+    }
+
+
+'''+text[hi:]
+        replace_once('        if (!NativeVisualProbe.Configure(args)) return;',
+                     '        if (args.Length>0 && args[0]==WindowsUpdateTransaction.HelperArg) {\n            bool completed=WindowsUpdateTransaction.RunHelper(args,out bool reportFailure);\n            Environment.ExitCode=completed?0:1;\n            if(!completed && reportFailure) MessageBox.Show("No se pudo confirmar la actualización. Se conservaron las copias disponibles. No se revierte automáticamente una versión que ya inició porque podría haber actualizado tus datos. / Update could not be confirmed; available copies were retained. A version that already started is not automatically downgraded because it may have migrated your data.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);\n            return;\n        }\n        WindowsUpdateTransaction.CaptureStartupTicket();\n        if (!NativeVisualProbe.Configure(args)) return;')
     if name=='Program.cs':
         # The legacy native Ctrl+I path cleared ALL WebView storage, including
         # device credentials. Route it through the same reviewed import as Settings.

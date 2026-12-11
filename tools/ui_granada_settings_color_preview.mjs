@@ -19,45 +19,53 @@ async function run(viewport){
     await page.waitForFunction(()=>!!window.MLColorFloatingPreview&&!!window.LeftNavV30171,{timeout:60000});
     await page.evaluate(()=>window.LeftNavV30171.route('settings'));
     await page.waitForTimeout(700);
-    const selected=await page.evaluate(()=>{
-      const root=document.querySelector('#tab-settings');
-      const color=root?.querySelector('#v133TextColor, #v30168MainText');
-      if(!color)return {missing:true};
-      const chosen='#d0ecf8';
-      color.focus();
-      color.value=chosen;
-      color.dispatchEvent(new Event('input',{bubbles:true}));
-      const preview=document.querySelector('#ml-granada-color-floating-preview');
-      const sidebar=preview?.querySelector('[data-ml-sidebar]');
-      const rect=preview?.getBoundingClientRect();
-      return {
-        missing:false,value:color.value,
-        preview:!!preview&&preview.style.display==='block',
-        focusCard:!!preview?.querySelector('[data-ml-focus-title]'),
-        alarmCard:!!preview?.querySelector('[data-ml-alarm-title]'),
-        sidebar:!!sidebar&&['[data-ml-sidebar-active]','[data-ml-sidebar-muted]','[data-ml-sidebar-settings]'].every(s=>!!sidebar.querySelector(s)),
-        sidebarColors:sidebar?{
-          active:getComputedStyle(sidebar.querySelector('[data-ml-sidebar-active]')).backgroundColor,
-          secondary:getComputedStyle(sidebar.querySelector('[data-ml-sidebar-muted]')).color,
-          surface:getComputedStyle(sidebar).backgroundColor
-        }:null,
-        bounds:rect?{left:rect.left,top:rect.top,right:rect.right,bottom:rect.bottom,width:rect.width,height:rect.height}:null,
-        applied:document.documentElement.style.getPropertyValue('--text').trim(),
-        persisted:JSON.parse(localStorage.getItem('michelsLife.granadaColorPreview.v1')||'{}').text
-      };
+    const originalEdit=await page.evaluate(()=>{
+      const color=document.querySelector('#tab-settings #v133TextColor, #tab-settings #v30168MainText');
+      if(!color)return null;
+      color.value='#d0ecf8';color.dispatchEvent(new Event('input',{bubbles:true}));
+      return {value:color.value,applied:document.documentElement.style.getPropertyValue('--text').trim(),
+        persisted:JSON.parse(localStorage.getItem('michelsLife.granadaColorPreview.v1')||'{}').text,
+        pane:color.closest('[data-v30171-pane]')?.dataset.v30171Pane};
     });
-    assert(!selected.missing,'Settings must expose a canonical main text color control');
-    assert(selected.value==='#d0ecf8','Picker value was not applied: '+JSON.stringify(selected));
-    assert(selected.preview&&selected.focusCard&&selected.alarmCard,
-      'Contextual preview missing chapter/focus/alarm: '+JSON.stringify(selected));
-    assert(selected.sidebar,'Contextual preview is missing the sidebar/navigation sample: '+JSON.stringify(selected));
-    assert(selected.sidebarColors.active&&selected.sidebarColors.secondary&&selected.sidebarColors.surface,
-      'Sidebar sample is not painted from the selected palette: '+JSON.stringify(selected));
-    assert(selected.bounds&&selected.bounds.left>=0&&selected.bounds.top>=0&&
-      selected.bounds.right<=viewport.width&&selected.bounds.bottom<=viewport.height,
-      'Floating preview is clipped outside the viewport: '+JSON.stringify(selected.bounds));
-    assert(selected.applied==='#d0ecf8'&&selected.persisted==='#d0ecf8',
-      'Color not live/persisted: '+JSON.stringify(selected));
+    assert(originalEdit?.value==='#d0ecf8'&&originalEdit.applied==='#d0ecf8'&&originalEdit.persisted==='#d0ecf8','Nonfocused picker update lost: '+JSON.stringify(originalEdit));
+    assert(!!originalEdit.pane,'Canonical picker is not assigned to a Settings pane');
+    await page.locator('[data-v30171-setting="'+originalEdit.pane+'"]').click();
+    const picker=page.locator('#tab-settings .v30171-settings-pane.active #v133TextColor:visible, #tab-settings .v30171-settings-pane.active #v30168MainText:visible').first();
+    await picker.waitFor({state:'visible'});
+    await picker.scrollIntoViewIfNeeded();
+    await picker.evaluate(el=>{el.focus();el.value='#a1c5dd';el.dispatchEvent(new Event('input',{bubbles:true}));});
+    const selected=await page.evaluate(()=>{
+      const preview=document.querySelector('#ml-granada-color-floating-preview'),r=preview?.getBoundingClientRect();
+      return {shown:preview?.style.display==='block',bounds:r&&{left:r.left,top:r.top,right:r.right,bottom:r.bottom},
+        passThrough:preview&&getComputedStyle(preview).pointerEvents==='none',
+        undo:preview?.querySelector('[data-ml-undo]')&&getComputedStyle(preview.querySelector('[data-ml-undo]')).pointerEvents==='auto',
+        focus:!!preview?.querySelector('[data-ml-focus-title]'),alarm:!!preview?.querySelector('[data-ml-alarm-title]'),
+        sidebar:!!preview?.querySelector('[data-ml-sidebar-active]')&&!!preview?.querySelector('[data-ml-sidebar-muted]')&&!!preview?.querySelector('[data-ml-sidebar-settings]'),
+        color:window.ColorThemeV30184.current().text};
+    });
+    assert(selected.shown&&selected.focus&&selected.alarm&&selected.sidebar&&selected.color==='#a1c5dd','Visible preview missing or wrong color: '+JSON.stringify(selected));
+    assert(selected.passThrough&&selected.undo,'Preview must be nonmodal while Undo remains interactive');
+    assert(selected.bounds&&selected.bounds.left>=0&&selected.bounds.top>=0&&selected.bounds.right<=viewport.width&&selected.bounds.bottom<=viewport.height,'Preview clipped outside viewport');
+    await page.locator('#ml-granada-undo-color').click();
+    assert(await page.evaluate(()=>window.ColorThemeV30184.current().text)==='#d0ecf8','Actual Undo did not restore original color');
+    await page.locator('[data-v30171-setting="general"]').click();
+    const navigationProof=()=>page.evaluate(()=>({
+      selected:window.LeftNavV30171.currentSetting?.(),
+      active:[...document.querySelectorAll('#tab-settings [data-v30171-pane].active')].map(p=>p.dataset.v30171Pane),
+      preview:document.querySelector('#ml-granada-color-floating-preview')?.style.display
+    }));
+    let navigated=await navigationProof();
+    assert(navigated.selected==='general'&&navigated.active.join(',')==='general'&&navigated.preview==='none',
+      'Preview trapped navigation or remained attached to hidden picker: '+JSON.stringify({viewport,navigated}));
+    // Exercise rapid category changes, then wait beyond the previous 760ms
+    // stale-key callbacks. Waiting is for a negative temporal assertion.
+    await page.locator('[data-v30171-setting="google"]').click();
+    await page.locator('[data-v30171-setting="colors"]').click();
+    await page.locator('[data-v30171-setting="general"]').click();
+    await page.waitForTimeout(1000);
+    navigated=await navigationProof();
+    assert(navigated.selected==='general'&&navigated.active.join(',')==='general'&&navigated.preview==='none',
+      'A stale category callback reopened a previous pane: '+JSON.stringify({viewport,navigated}));
     await page.evaluate(()=>window.LeftNavV30171.route('dashboard'));
     await page.waitForTimeout(350);
     await page.evaluate(()=>window.LeftNavV30171.route('settings'));

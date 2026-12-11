@@ -168,3 +168,70 @@ test('earned coin history and equipped inventory alone are meaningful, defaults 
  for(const equipped of [{},{head:null,petHat:'',petFace:'   '},{head:false}])
   assert.equal(fixture({board:{missions:[],xp:0,totalCoinsEarned:0,equipped}}).read().meaningful,false);
 });
+
+const vaultPrefix='michelsLife.supabase.localAccount.v30218.',guestVault='michelsLife.supabase.localGuest.v30218';
+function vault(owner,id='old-account'){
+ const board={missions:[{id}],xp:42},local={[boardKey]:JSON.stringify(board),'michelsLife.journal.v30184':'{"note":{"body":"synthetic"}}'};
+ return JSON.stringify({version:2,ownerId:owner,snapshot:{cloudPayloadVersion:2,state:board,localStorage:local},meta:{private:'NEVER_COPY_META'}});
+}
+function vaultFixture(records,auth=null,owner=''){
+ const f=fixture({owner,session:auth});
+ for(const [k,v]of records)f.data.set(k,v);
+ Object.defineProperty(f.ctx.localStorage,'length',{get:()=>f.data.size});
+ f.ctx.localStorage.key=i=>[...f.data.keys()][i];
+ f.ctx.MLVCloudSharedStorageV30216.allowed=k=>[boardKey,'michelsLife.journal.v30184'].includes(k);
+ return {f,read:()=>vm.runInContext(script('VaultReadScript'),f.ctx)};
+}
+test('inactive A, B and guest v2 vaults project separate portable boards without metadata or live state',()=>{
+ const x=vaultFixture([[vaultPrefix+a,vault(a,'A-only')],[vaultPrefix+b,vault(b,'B-only')],[guestVault,vault('','guest-only')]]);
+ const before=[...x.f.data],result=x.read();
+ assert.equal(result.rejected,0);assert.equal(result.entries.length,3);
+ assert.deepEqual(Array.from(result.entries,e=>e.ownerId),[a,b,'']);
+ assert.deepEqual(Array.from(result.entries,e=>JSON.parse(e.backupJson).state.missions[0].id),['A-only','B-only','guest-only']);
+ assert.doesNotMatch(JSON.stringify(result),/NEVER_COPY_META|SECRET_SENTINEL|private.session/);
+ assert.deepEqual([...x.f.data],before,'read-only projection must not remove or rewrite vaults');
+});
+test('wrong scope, legacy, malformed, conflicting board and nonshareable fields are excluded without blocking valid neighbor',()=>{
+ const mismatched=vault(b),legacy=JSON.stringify({snapshot:{state:{missions:[]}}});
+ const corrupt=JSON.parse(vault(a));corrupt.snapshot.localStorage[boardKey]='{"missions":[]}';
+ const foreign=JSON.parse(vault(a));foreign.snapshot.localStorage['private.session']='secret';
+ for(const invalid of [mismatched,legacy,'{broken',JSON.stringify(corrupt),JSON.stringify(foreign)]){
+  const x=vaultFixture([[vaultPrefix+a,invalid],[vaultPrefix+b,vault(b)]]);
+  const result=x.read();assert.equal(result.rejected,1);assert.equal(result.entries.length,1);assert.equal(result.entries[0].ownerId,b);
+  assert.equal(x.f.data.get(vaultPrefix+a),invalid);
+ }
+});
+test('vault projection cannot run from foreign documents or mismatched current session',()=>{
+ const x=vaultFixture([[vaultPrefix+a,vault(a)]],{user:{id:b}},a);assert.equal(x.read(),null);
+ const y=vaultFixture([[vaultPrefix+a,vault(a)]]);y.f.ctx.location.origin='https://example.invalid';assert.equal(y.read(),null);
+});
+test('oversized or noncanonical vault identity is rejected without reading arbitrary keys',()=>{
+ const x=vaultFixture([[vaultPrefix+'../outside',vault(a)],[vaultPrefix+a,'x'.repeat(8*1024*1024+1)],[vaultPrefix+b,vault(b)]]);
+ const result=x.read();assert.equal(result.rejected,2);assert.equal(result.entries.length,1);assert.equal(result.entries[0].ownerId,b);
+});
+
+
+// Exercise the actual canonical board save body with synthetic storage.
+// Renderer-driven identical calls should not produce a native capture storm;
+// actual edits and external loss must still schedule a durable checkpoint.
+test('canonical board save emits a native hint only after changed bytes persist',()=>{
+ const html=fs.readFileSync('src/MichelsLife/frontend/index.html','utf8');
+ const from=html.indexOf('function save(){'),to=html.indexOf('function log(',from);
+ assert.ok(from>=0&&to>from);
+ const data=new Map(),hints=[],writes=[];
+ const context={STORAGE_KEY:boardKey,state:{missions:[],xp:0},
+  localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>{writes.push(k);data.set(k,v)}},
+  window:{__MLVRequestNativeCheckpoint:()=>hints.push(data.get(boardKey))}};
+ vm.createContext(context);vm.runInContext(html.slice(from,to),context);
+ for(let i=0;i<100;i++)context.save();
+ assert.equal(writes.length,1);assert.equal(hints.length,1);
+ context.state.xp=1;context.save();context.save();
+ assert.equal(writes.length,2);assert.equal(hints.length,2);
+ data.delete(boardKey);context.save();
+ assert.equal(writes.length,3);assert.equal(hints.length,3);
+ assert.equal(JSON.parse(hints.at(-1)).xp,1);
+ context.state.xp=2;
+ context.localStorage.setItem=()=>{throw new Error('synthetic quota failure')};
+ assert.throws(()=>context.save(),/quota/);assert.equal(hints.length,3);
+ assert.equal(JSON.parse(data.get(boardKey)).xp,1);
+});

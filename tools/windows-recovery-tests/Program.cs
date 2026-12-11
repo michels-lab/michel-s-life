@@ -11,6 +11,15 @@ string Snapshot(int xp,string journal="fixture")
      localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)},{"michelsLife.journal.v30184",journal}}});
 }
 try{
+ nint Pick(params NativeFilenameControl.Candidate[] items)=>NativeFilenameControl.Select(items);
+ Check(Pick(new NativeFilenameControl.Candidate(1,1001,false,true),new NativeFilenameControl.Candidate(2,1001,true,true))==2,"filename host distinguishes two reused modern IDs");
+ Check(Pick(new NativeFilenameControl.Candidate(1,1001,false,true),new NativeFilenameControl.Candidate(2,0,true,true))==2,"filename combo supports edit with no assigned ID");
+ Check(Pick(new NativeFilenameControl.Candidate(3,0x480,false,true),new NativeFilenameControl.Candidate(4,1001,false,true))==3,"classic filename edit takes priority over unrelated search");
+ Check(Pick(new NativeFilenameControl.Candidate(1,1001,false,true),new NativeFilenameControl.Candidate(2,1001,false,true))==0,"ambiguous unanchored IDs fail closed");
+ Check(Pick(new NativeFilenameControl.Candidate(1,0,true,true),new NativeFilenameControl.Candidate(2,1001,true,true))==0,"ambiguous anchored fields fail closed");
+ Check(Pick(new NativeFilenameControl.Candidate(1,0,true,false),new NativeFilenameControl.Candidate(2,1001,false,true))==2,"ineligible anchored field cannot be selected");
+ Check(Pick(new NativeFilenameControl.Candidate(1,0,false,true))==0,"unrelated edit never selected");
+ Check(Pick(new NativeFilenameControl.Candidate(1,1001,false,true),new NativeFilenameControl.Candidate(1,1001,false,true))==1,"duplicate enumeration cannot create false ambiguity");
  var store=new WindowsRecoveryStore(root);string a="11111111-1111-1111-1111-111111111111",b="22222222-2222-2222-2222-222222222222";
  Check(await store.SaveAsync(a,Snapshot(1)),"initial account checkpoint");
  Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"first board write seeds two verified generations");
@@ -46,6 +55,72 @@ try{
  Check(RecoveryExitPolicy.Verified("saved","verified")&&RecoveryExitPolicy.Verified("unchanged","verified"),"normal exit requires verified board and alarms");
  foreach(var outcome in new[]{"review-pending","review-held","io-failed","not-ready","navigation-or-size","no-eligible-snapshot"})
   Check(!RecoveryExitPolicy.Verified(outcome,"verified")&&!RecoveryExitPolicy.Verified("saved",outcome),"unverified close status rejected: "+outcome);
+ // Close uses actual production ordering, with failure/dirty-state fixtures.
+ var closeOrder=new List<string>();
+ Task<bool> CloseStep(string name,bool result){closeOrder.Add(name);return Task.FromResult(result);}
+ async Task<bool> Close(bool flush,bool capture,bool clean)
+ {
+   closeOrder.Clear();
+   return await RecoveryExitPolicy.VerifyCloseAsync(()=>CloseStep("journal-flush",flush),
+       ()=>CloseStep("durable-capture",capture),()=>CloseStep("journal-recheck",clean));
+ }
+ Check(await Close(true,true,true)&&closeOrder.SequenceEqual(new[]{"journal-flush","durable-capture","journal-recheck"}),"close drains journal before durable checkpoint and rechecks");
+ Check(!await Close(false,true,true)&&closeOrder.SequenceEqual(new[]{"journal-flush"}),"unsaved journal cannot be certified by old checkpoint");
+ Check(!await Close(true,false,true)&&closeOrder.SequenceEqual(new[]{"journal-flush","durable-capture"}),"durable failure blocks close gate");
+ Check(!await Close(true,true,false)&&closeOrder.Count==3,"journal changed during disk capture blocks close gate");
+ Check(!await RecoveryExitPolicy.VerifyCloseAsync(()=>Task.FromException<bool>(new IOException("synthetic journal failure")),
+   ()=>Task.FromResult(true),()=>Task.FromResult(true)),"exception fails close gate without auto approval");
+ // Actual production outgoing coordinator: every changed revision requires
+ // its own proof; scope/lineage changes and continuous edits fail closed.
+ string OutgoingPayload(int value,string lineage="2026-01-01T00:00:00Z")
+ {
+   var board=new {createdAt=lineage,missions=new[]{new{id="synthetic"}},xp=value};
+   return JsonSerializer.Serialize(new {app="Michel's Life",type="portable",cloudPayloadVersion=2,state=board,
+       localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)}}});
+ }
+ var out1=new RecoveryOutgoingCheckpoint.Snapshot(a,OutgoingPayload(10),true);
+ var out2=out1 with {Json=OutgoingPayload(11)};
+ var out3=out1 with {Json=OutgoingPayload(12)};
+ var out4=out1 with {Json=OutgoingPayload(13)};
+ var out5=out1 with {Json=OutgoingPayload(14)};
+ var preserved=new List<RecoveryOutgoingCheckpoint.Snapshot>();
+ async Task<RecoveryOutgoingCheckpoint.Result> RunOutgoing(params RecoveryOutgoingCheckpoint.Snapshot?[] snapshots)
+ {
+   preserved.Clear();var reads=new Queue<RecoveryOutgoingCheckpoint.Snapshot?>(snapshots);
+   return await RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult(reads.Dequeue()),
+     item=>{preserved.Add(item);return Task.CompletedTask;});
+ }
+ var outgoingResult=await RunOutgoing(out1,out2,out2);
+ Check(outgoingResult.Verified&&outgoingResult.Digest==VerifiedBackupFile.ContentDigest(out2.Json)&&preserved.SequenceEqual(new[]{out1,out2}),"outgoing mutation during archive preserves exact final revision");
+ outgoingResult=await RunOutgoing(out1,out2 with {Scope=b});
+ Check(!outgoingResult.Verified&&outgoingResult.Outcome=="scope-changed"&&preserved.SequenceEqual(new[]{out1}),"outgoing scope change cannot inherit approval");
+ outgoingResult=await RunOutgoing(out1,out2 with {Json=OutgoingPayload(11,"2026-02-02T00:00:00Z")});
+ Check(!outgoingResult.Verified&&outgoingResult.Outcome=="lineage-changed"&&preserved.SequenceEqual(new[]{out1}),"outgoing board replacement cannot inherit approval");
+ outgoingResult=await RunOutgoing(out1,out2,out3,out4,out5);
+ Check(!outgoingResult.Verified&&outgoingResult.ChangeKind=="progress"&&preserved.SequenceEqual(new[]{out1,out2,out3,out4}),"continuously changing board bounded and not acknowledged");
+ outgoingResult=await RunOutgoing(out1,null);
+ Check(!outgoingResult.Verified&&preserved.SequenceEqual(new[]{out1}),"navigation or unavailable snapshot not acknowledged");
+ var notEligible=out1 with {Eligible=false};
+ outgoingResult=await RunOutgoing(notEligible,notEligible);
+ Check(outgoingResult.Verified&&preserved.Count==0,"unfinished unchanged guest needs no outgoing archive");
+ outgoingResult=await RunOutgoing(notEligible,out1,out1);
+ Check(outgoingResult.Verified&&preserved.SequenceEqual(new[]{out1}),"newly eligible same lineage needs its own verified copy");
+ outgoingResult=await RunOutgoing(out1,notEligible);
+ Check(!outgoingResult.Verified&&outgoingResult.Outcome=="eligibility-lost"&&preserved.SequenceEqual(new[]{out1}),"configured board cannot become an unfinished guest during outgoing checkpoint");
+ // Exercise the real disk archive together with the production coordinator.
+ var liveFenceStore=new WindowsRecoveryStore(Path.Combine(root,"outgoing-live-fence"));
+ await liveFenceStore.SaveAsync(a,OutgoingPayload(9));
+ var liveFenceQueue=new Queue<RecoveryOutgoingCheckpoint.Snapshot?>(new[]{out1,out2,out2});
+ var diskFence=await RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult(liveFenceQueue.Dequeue()),
+   item=>liveFenceStore.PreserveOutgoingAsync(item.Scope,item.Json));
+ var archivedFence=new List<string>();
+ foreach(var copy in (await liveFenceStore.ListVerifiedCopiesAsync(a)).Where(x=>WindowsRecoveryStore.IsOutgoingArchive(x.Archive)))
+    archivedFence.Add((await liveFenceStore.ReadCopyAsync(a,copy)).Json);
+ Check(diskFence.Verified&&archivedFence.Count==2&&archivedFence.Contains(out1.Json)&&archivedFence.Contains(out2.Json)&&
+       (await liveFenceStore.ReadAsync(a,false)).Json==OutgoingPayload(9)&&(await liveFenceStore.ReadAsync(a,true)).Json==OutgoingPayload(9),
+       "actual changing outgoing revisions independently verified on disk; originals untouched");
+ await Reject(()=>RecoveryOutgoingCheckpoint.PreserveLatestAsync(()=>Task.FromResult<RecoveryOutgoingCheckpoint.Snapshot?>(out1),
+     _=>throw new InvalidDataException("synthetic disk failure")),"outgoing write failure cannot acknowledge transition");
  // Simulate the files left by a process that died after verified staging
  // and one incomplete/foreign write. Neither is allowed to become live.
  string stagedBoard=await VerifiedBackupFile.StageRotationAsync(rotateLatest,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)));
@@ -89,6 +164,28 @@ try{
        (await outgoing.ReadAsync(archiveOnly,true)).Json==Snapshot(21)&&
        (await outgoing.ReadCopyAsync(archiveOnly,archiveOnlyCopy)).Json==Snapshot(21),"archive-only explicit resume seeds verified pair and retains original");
  await Reject(async()=>{_=await outgoing.ReadCopyAsync(b,outgoingA);},"outgoing account archive cannot be opened in another scope");
+ var vaultStore=new WindowsRecoveryStore(Path.Combine(root,"inactive-vaults"));
+ string VaultWire(params object[] entries)=>JsonSerializer.Serialize(new {entries,rejected=0});
+ object VaultEntry(string key,string id,string payload)=>new {vaultKey=key,ownerId=id,backupJson=payload};
+ const string vaultPrefix="michelsLife.supabase.localAccount.v30218.";
+ string wire=VaultWire(VaultEntry(vaultPrefix+a,a,Snapshot(61)),VaultEntry(vaultPrefix+b,b,Snapshot(62)),VaultEntry("michelsLife.supabase.localGuest.v30218","",Snapshot(63)));
+ Check(await vaultStore.ArchiveInactiveVaultsAsync(wire),"inactive vault projection archives three identity-scoped copies");
+ Check(await vaultStore.ArchiveInactiveVaultsAsync(wire)&&(await vaultStore.ListVerifiedCopiesAsync(a)).Count==1,"inactive vault migration is idempotent");
+ var vaultA=(await vaultStore.ListVerifiedCopiesAsync(a)).Single();
+ Check((await vaultStore.ReadCopyAsync(a,vaultA)).Json==Snapshot(61)&&!vaultStore.Exists(a),"vault copy is independent of active generation");
+ await Reject(async()=>{_=await vaultStore.ReadCopyAsync(b,vaultA);},"inactive vault cannot open under another owner");
+ string badVaultId="cccccccc-cccc-cccc-cccc-cccccccccccc";
+ Check(!await vaultStore.ArchiveInactiveVaultsAsync(VaultWire(VaultEntry(vaultPrefix+badVaultId,a,Snapshot(99)),VaultEntry(vaultPrefix+b,b,Snapshot(64))))&&vaultStore.ListCopies(b).Count==2&&vaultStore.ListCopies(badVaultId).Count==0,"mismatched vault rejected; valid neighbor preserved");
+ Check(!await vaultStore.ArchiveInactiveVaultsAsync(VaultWire(VaultEntry(vaultPrefix+badVaultId,badVaultId,Snapshot(-1))))&&vaultStore.ListCopies(badVaultId).Count==0,"invalid vault payload never archived");
+ Check(!await vaultStore.SaveAsync(a,Snapshot(0))&&vaultStore.ReviewPending(a),"inactive vault cannot authorize blank active replacement");
+ string interruptedOutgoingOwner="bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+ string oldStage=Path.Combine(outgoing.Folder(interruptedOutgoingOwner),".outgoing-20261210000000-"+Guid.NewGuid().ToString("N"));
+ Directory.CreateDirectory(oldStage);
+ string oldStageFile=Path.Combine(oldStage,"latest.checkpoint");
+ File.WriteAllText(oldStageFile,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(interruptedOutgoingOwner),Snapshot(65)));
+ var recoveredStage=(await outgoing.ListVerifiedCopiesAsync(interruptedOutgoingOwner)).Single();
+ Check((await outgoing.ReadCopyAsync(interruptedOutgoingOwner,recoveredStage)).Json==Snapshot(65),"verified legacy outgoing directory discovered after interrupted publication");
+ Check(!await outgoing.SaveAsync(interruptedOutgoingOwner,Snapshot(0))&&outgoing.ReviewPending(interruptedOutgoingOwner)&&File.Exists(oldStageFile),"interrupted outgoing copy protects sole lineage");
  string preferencesOwner="55555555-5555-5555-5555-555555555555";
  string Prefs(string color,string lineage="2026-01-01T00:00:00Z",int records=0,string project="preserve")
  {
@@ -142,6 +239,36 @@ try{
  Check(!await store.CanResumeMeaningfulAsync(preferencesOwner,Prefs("#778899",records:1)),"meaningful resume requires explicit review hold");
  Check(!await store.CanResumePreferencesAsync(emptyOwner,dropped.ToJsonString()),"missing shared preference cannot unlock hold");
  Check(store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#445566"),"eligibility alone does not change review or copies");
+ // Exercise the real preservation transaction with an invalidated live
+ // confirmation at each asynchronous boundary, not a timing-only mock.
+ var fenced=new WindowsRecoveryStore(Path.Combine(root,"resume-confirmation-fence"));
+ string fencedOwner="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+ Check(await fenced.SaveAsync(fencedOwner,Snapshot(40)),"fence fixture first generation");
+ Check(await fenced.SaveAsync(fencedOwner,Snapshot(41)),"fence fixture second generation");
+ fenced.RequireReview(fencedOwner);
+ int fenceChecks=0;
+ var rejectedBefore=await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(42),()=>Task.FromResult(++fenceChecks!=1));
+ Check(rejectedBefore is null&&fenceChecks==1&&fenced.ReviewPending(fencedOwner)&&
+    (await fenced.ReadAsync(fencedOwner,false)).Json==Snapshot(41)&&
+    (await fenced.ReadAsync(fencedOwner,true)).Json==Snapshot(40),"stale confirmation during archive cannot activate replacement");
+ fenceChecks=0;
+ var rejectedAfter=await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(42),()=>Task.FromResult(++fenceChecks==1));
+ Check(rejectedAfter is null&&fenceChecks==2&&fenced.ReviewPending(fencedOwner),"stale confirmation after disk activation cannot release hold");
+ Check(!await fenced.SaveAsync(fencedOwner,Snapshot(99)),"ordinary autosave cannot bypass failed final fence");
+ var retainedFenceCopies=await fenced.ListVerifiedCopiesAsync(fencedOwner);
+ bool prior41=false,prior40=false;
+ foreach(var copy in retainedFenceCopies.Where(x=>x.Archive is not null))
+ {
+     string saved=(await fenced.ReadCopyAsync(fencedOwner,copy)).Json;
+     prior41|=saved==Snapshot(41);prior40|=saved==Snapshot(40);
+ }
+ Check(prior41&&prior40,"failed final fence retains both original generations");
+ Check(await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(43),()=>Task.FromResult(true)) is not null&&
+      !fenced.ReviewPending(fencedOwner)&&(await fenced.ReadAsync(fencedOwner,false)).Json==Snapshot(43),"fresh exact confirmation can safely resume");
+ Check(WindowsRecoveryStore.DescribeSnapshotChange(Snapshot(40),Snapshot(41))=="progress","fixed diagnostic identifies progress without values");
+ Check(WindowsRecoveryStore.DescribeSnapshotChange(Prefs("#445566"),Prefs("#778899")) is "board-settings" or "shared-storage","fixed diagnostic identifies preferences without values");
+ Check(WindowsRecoveryStore.DescribeSnapshotChange("bad","bad")=="invalid-snapshot","malformed diagnostic returns fixed category");
+
  var emptyArchive=await store.PreserveAndResumeAsync(emptyOwner,Prefs("#778899"));
  Check(emptyArchive is not null&&!store.ReviewPending(emptyOwner)&&(await store.ReadAsync(emptyOwner,false)).Json==Prefs("#778899")&&
        (await store.ReadAsync(emptyOwner,true)).Json==Prefs("#445566"),"confirmed preference-only resume keeps earlier generation");
@@ -174,10 +301,10 @@ try{
  File.SetLastWriteTimeUtc(Path.Combine(store.Folder(a),"latest.checkpoint"),originalSaved);
  originalSaved=File.GetLastWriteTimeUtc(Path.Combine(store.Folder(a),"latest.checkpoint"));
  string priorLatest=File.ReadAllText(Path.Combine(store.Folder(a),"latest.checkpoint"));
- string? preserved=await restarted.PreserveAndResumeAsync(a,Snapshot(3));
- Check(preserved is not null&&!restarted.ReviewPending(a)&&restarted.ReviewPending(b),"explicit resume scoped to one account");
- Check(File.ReadAllText(Path.Combine(preserved!,"latest.checkpoint"))==priorLatest,"resumed account prior bytes archived");
- Check(File.GetLastWriteTimeUtc(Path.Combine(preserved!,"latest.checkpoint"))==originalSaved,"archive retains original checkpoint date");
+ string? resumedArchive=await restarted.PreserveAndResumeAsync(a,Snapshot(3));
+ Check(resumedArchive is not null&&!restarted.ReviewPending(a)&&restarted.ReviewPending(b),"explicit resume scoped to one account");
+ Check(File.ReadAllText(Path.Combine(resumedArchive!,"latest.checkpoint"))==priorLatest,"resumed account prior bytes archived");
+ Check(File.GetLastWriteTimeUtc(Path.Combine(resumedArchive!,"latest.checkpoint"))==originalSaved,"archive retains original checkpoint date");
  Check((await restarted.ReadAsync(a,false)).Json==Snapshot(3),"resume promotes confirmed current board");
  Check((await restarted.ReadAsync(a,true)).Json==Snapshot(2),"resume preserves last valid active generation");
  Check(await restarted.SaveAsync(a,Snapshot(4)),"reviewed account can checkpoint again");
@@ -212,7 +339,11 @@ try{
  string cLatest=Path.Combine(store.Folder(c),"latest.checkpoint"),cPrevious=Path.Combine(store.Folder(c),"previous.checkpoint");
  File.Delete(cLatest);
  string survivor=File.ReadAllText(cPrevious);
- Check(await store.SaveAsync(c,Snapshot(12))&&File.ReadAllText(cPrevious)==survivor,"valid sole previous generation survives new latest");
+ Check(await store.SaveAsync(c,Snapshot(10))&&File.ReadAllText(cPrevious)==survivor,"identical sole previous safely heals latest");
+ File.Delete(cLatest);
+ Check(!await store.SaveAsync(c,Snapshot(12))&&store.ReviewPending(c)&&!File.Exists(cLatest)&&File.ReadAllText(cPrevious)==survivor,"divergent board cannot establish a new lineage over sole survivor");
+ Check(!await store.SaveAsync(c,Snapshot(13))&&File.ReadAllText(cPrevious)==survivor,"second ordinary save cannot rotate away sole survivor");
+ await store.PreserveAndResumeAsync(c,Snapshot(12));
  File.Delete(cLatest);File.WriteAllText(cPrevious,"corrupt sole survivor");
  await Reject(()=>store.SaveAsync(c,Snapshot(13)),"corrupt sole previous blocks automatic replacement");
  Check(!File.Exists(cLatest)&&File.ReadAllText(cPrevious)=="corrupt sole survivor","no new latest or overwrite on corrupt survivor");
@@ -277,6 +408,14 @@ try{
  Check(await device.ReadAsync(true)==Alarm("one")&&File.GetLastWriteTimeUtc(alarmLatest)==firstAlarmSaved,"unchanged alarms heal second copy without rotating latest");
  await device.CaptureAsync(Alarm("two"),false);
  Check(await device.ReadAsync()==Alarm("two")&&await device.ReadAsync(true)==Alarm("one"),"device alarm generations verified");
+ string soleAlarmRoot=Path.Combine(root,"sole-device-alarm"),soleAlarmLatest=Path.Combine(soleAlarmRoot,"latest.json"),soleAlarmPrevious=Path.Combine(soleAlarmRoot,"previous.json");
+ var soleAlarm=new DeviceAlarmRecoveryStore(soleAlarmRoot);
+ await soleAlarm.CaptureAsync(Alarm("old"),false);File.Delete(soleAlarmLatest);
+ await soleAlarm.CaptureAsync(Alarm("old"),false);
+ Check(await soleAlarm.ReadAsync()==Alarm("old")&&!soleAlarm.ReviewPending,"identical sole alarm generation heals latest");
+ File.Delete(soleAlarmLatest);string soleAlarmBytes=File.ReadAllText(soleAlarmPrevious);
+ await soleAlarm.CaptureAsync(Alarm("different"),false);await soleAlarm.CaptureAsync(Alarm("another"),false);
+ Check(soleAlarm.ReviewPending&&!File.Exists(soleAlarmLatest)&&File.ReadAllText(soleAlarmPrevious)==soleAlarmBytes,"divergent alarm schedule cannot rotate sole survivor");
  string alarmStage=await VerifiedBackupFile.StageRotationAsync(Path.Combine(alarmRoot,"latest.json"),DeviceAlarmRecoveryStore.Pack(Alarm("three")));
  var interruptedAlarm=device.ListCopies().Single(x=>x.Generation==Path.GetFileName(alarmStage));
  Check(await device.ReadCopyAsync(interruptedAlarm)==Alarm("three")&&await device.ReadAsync()==Alarm("two"),"interrupted alarm copy independently recoverable without activation");
@@ -322,7 +461,7 @@ try{
  string incomplete=Path.Combine(root,"device-alarms",".preserving-20261209000000-"+Guid.NewGuid().ToString("N"));
  Directory.CreateDirectory(incomplete);File.Copy(Path.Combine(archive,"latest.json"),Path.Combine(incomplete,"latest.json"));
  Check(alarmRestart.ListCopies().Count==alarmCopies.Count,"incomplete alarm archive not selectable");
- await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two")),"recovery cannot rearm imported alarm");
+ await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two"),archive),"recovery cannot rearm imported alarm");
  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two"),"unsafe merge retains hold and generation");
  string Union(string left,string right)=>left[..^1]+","+right[1..];
  string before=Alarm("existing");
@@ -330,12 +469,55 @@ try{
  string validMerge=Union(before,Alarm("new",false));
  DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,validMerge);
  Check(true,"merge keeps conflicting existing ID unchanged and appends missing disabled alarm");
+  Check(DeviceAlarmRecoveryStore.CountMissing(before,selectedAlarm)==1,"merge preflight counts only new identities");
+  string legacyAlarm=Alarm("legacy").Replace("\"repeat\":\"daily\"","\"repeat\":\"weekly\"")
+      .Replace("\"days\":[]","\"days\":[6,1]").Replace("\"label\":\"Synthetic alarm\"","\"label\":null").Replace("\"date\":\"\"","\"date\":null");
+  string canonicalLegacy=Alarm("legacy",false).Replace("\"repeat\":\"daily\"","\"repeat\":\"weekly\"")
+      .Replace("\"days\":[]","\"days\":[1,6]").Replace("\"label\":\"Synthetic alarm\"","\"label\":\"\"");
+  DeviceAlarmRecoveryStore.ValidateMerge(before,legacyAlarm,Union(before,canonicalLegacy));
+  Check(true,"legacy weekday order and optional null strings normalize only for recovered disabled rows");
+  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,legacyAlarm,Union(before,canonicalLegacy.Replace("\"days\":[1,6]","\"days\":[1,5]")))),"preflight rejects changed weekday");
+  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,legacyAlarm,Union(before,canonicalLegacy.Replace("\"enabled\":false","\"enabled\":true")))),"preflight rejects rearmed recovered row");
+  string many="["+string.Join(",",Enumerable.Range(0,80).Select(i=>Alarm("capacity-"+i)[1..^1]))+"]";
+  Check(DeviceAlarmRecoveryStore.CountMissing(many,Alarm("capacity-0"))==0,"full schedule permits duplicate no-op");
+  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.CountMissing(many,Alarm("new"))),"over-capacity union rejected before mutation");
+  string unchangedRoot=Path.Combine(root,"alarm-noop");
+  var unchangedStore=new DeviceAlarmRecoveryStore(unchangedRoot);
+  await unchangedStore.CaptureAsync(Alarm("history"),false);
+  await unchangedStore.CaptureAsync(before,false);
+  string unchangedLatest=File.ReadAllText(Path.Combine(unchangedRoot,"latest.json"));
+  string unchangedPrevious=File.ReadAllText(Path.Combine(unchangedRoot,"previous.json"));
+  Check(await unchangedStore.CanSkipUnchangedMergeAsync(before,Alarm("existing",false)),"duplicate healthy import does not need archival");
+  Check(File.ReadAllText(Path.Combine(unchangedRoot,"latest.json"))==unchangedLatest&&File.ReadAllText(Path.Combine(unchangedRoot,"previous.json"))==unchangedPrevious&&!unchangedStore.ReviewPending,"no-op decision is read-only");
+  Check(!await unchangedStore.CanSkipUnchangedMergeAsync(before,selectedAlarm),"new identity cannot skip archive");
+  File.WriteAllText(Path.Combine(unchangedRoot,"previous.json"),"{damaged");
+  Check(!await unchangedStore.CanSkipUnchangedMergeAsync(before,Alarm("existing")),"damaged previous generation cannot skip recovery");
+  File.WriteAllText(Path.Combine(unchangedRoot,"previous.json"),unchangedPrevious);
+  await unchangedStore.CaptureAsync(null,false);
+  Check(!await unchangedStore.CanSkipUnchangedMergeAsync(before,Alarm("existing")),"review-held schedule cannot skip recovery");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Alarm("new",false))),"merge cannot drop existing alarm");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(Alarm("existing",false),Alarm("new",false)))),"merge cannot alter existing alarm");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(before,Alarm("unexpected",false)))),"merge cannot introduce unrelated alarm");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,validMerge.Replace("09:00","10:00"))),"merge cannot change schedule");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(Alarm("new",false),before))),"merge cannot reorder existing alarm");
- await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false));
+ // A hold alone cannot authorize replacing active generations.
+  string wrongAlarmArchive=await alarmRestart.PreserveAsync(Alarm("unrelated"));
+  await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),wrongAlarmArchive),"unrelated archive cannot authorize alarm activation");
+  string priorAlarmPacked=File.ReadAllText(Path.Combine(alarmRoot,"previous.json"));
+  string archivedPriorAlarmPath=Path.Combine(archive,"previous.json");
+  DateTime archivedPriorAlarmTime=File.GetLastWriteTimeUtc(archivedPriorAlarmPath);
+  File.WriteAllText(archivedPriorAlarmPath,DeviceAlarmRecoveryStore.Pack(Alarm("tamper")));
+  try{await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),archive);throw new Exception("tampered archive accepted");}
+  catch(IOException){Check(alarmRestart.ReviewPending&&File.ReadAllText(Path.Combine(alarmRoot,"previous.json"))==priorAlarmPacked,"tampered archive retains active bytes and hold");}
+  File.WriteAllText(archivedPriorAlarmPath,priorAlarmPacked);
+  File.SetLastWriteTimeUtc(archivedPriorAlarmPath,archivedPriorAlarmTime);
+  await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),archive,()=>Task.FromResult(false)),"stale live confirmation before activation rejected");
+  Check(alarmRestart.ReviewPending&&File.ReadAllText(Path.Combine(alarmRoot,"previous.json"))==priorAlarmPacked,"stale consent changes no active generation");
+  int confirmationCalls=0;
+  await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),archive,()=>Task.FromResult(++confirmationCalls<3)),"live change after writes cannot release review");
+  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false)&&await alarmRestart.ReadCopyAsync(priorAlarm)==Alarm("one"),"interrupted activation preserves old archive and review marker");
+  string retryAlarmArchive=await alarmRestart.PreserveAsync("[]");
+  await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),retryAlarmArchive,()=>Task.FromResult(true));
  Check(!alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false),"verified alarm merge activates new copy only after archive");
  Check(File.Exists(alarmStage)&&File.Exists(partialAlarm)&&!await VerifiedBackupFile.HasUnreviewedStagesAsync(alarmRoot),"alarm stages preserved and exact archive acknowledged");
  await alarmRestart.CaptureAsync(Alarm("next"),false);

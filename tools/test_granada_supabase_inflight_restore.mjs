@@ -27,7 +27,7 @@ function fixture(){
  const historySnapshots=[],current=()=>({state:{xp:1,missions:[{id:localId}]}});
  const currentSession=()=>({user:{id:account},access_token:'SYNTHETIC'});
  const ctx={
-  Date,Math,Number,String,JSON,
+  Date,Math,Number,String,JSON,window:{},
   ensureSession:async()=>currentSession(),
   es:()=>false,
   assertOwnedBoard:s=>{
@@ -50,6 +50,7 @@ function fixture(){
  return {
   start:()=>ctx.pullFromProduction({reload:false}),remote,history,
   edit:id=>{localId=id},failCapture:()=>{invalid=true},
+  pendingDraft:()=>{ctx.window.JournalV30189={flush:()=>{},hasPending:()=>true}},
   changeAccount:()=>{account=B},get local(){return localId},
   get historyCalls(){return historyCalls},get historySnapshots(){return historySnapshots},
   get remoteReads(){return remoteReads},get applied(){return applied},
@@ -85,6 +86,12 @@ async function reachHistory(x){
  assert.equal(x.historySnapshots[0].state.missions[0].id,'alpha');
  assert.equal(x.local,'bravo','New in-flight mission must remain on device');
  assert.equal(x.applied,0);assert.equal(x.removed,0);assert.equal(x.saved,0);
+}
+// A draft not yet written to storage must not disappear during a download.
+{
+ const x=fixture(),{task}=await reachHistory(x);x.pendingDraft();x.history.resolve();
+ await assert.rejects(task,/Local data changed during cloud download/);
+ assert.equal(x.applied,0);assert.equal(x.local,'alpha');
 }
 // If capture fails, a download must not proceed without a recoverable local copy.
 {

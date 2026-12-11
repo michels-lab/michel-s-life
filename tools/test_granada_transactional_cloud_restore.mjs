@@ -162,7 +162,7 @@ test('rollback failure fails closed without claiming the old progress was safely
   checkDevice(t);
 });
 test('all four production entrypoints use atomic shared board application',()=>{
-  assert.match(frontend,/mlvRestoreSharedStorageKeys\(ls\|\|\{\},\{incomingState:incoming/);
+  assert.match(frontend,/mlvRestoreSharedStorageKeys\(ls\|\|\{\},\{incomingState:nextState/);
   assert.match(frontend,/shared\.restore\(Object\.fromEntries\(safeEntries\),\{incomingState:incoming\}\)/);
   assert.match(frontend,/shared\.restore\(Object\.fromEntries\(safeEntries\),\{incomingState:st\}\)/);
   assert.match(frontend,/MLVCloudSharedStorageV30216\.restore\(ls\|\|\{\},\s*\{incomingState:restoredState/);

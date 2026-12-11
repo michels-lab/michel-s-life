@@ -64,6 +64,19 @@ test('failed new session write rolls back visible board and owner',()=>{
  assert.equal(x.data.get(BOARD),JSON.stringify(initial));assert.equal(x.data.get(OWNER),A);
  assert.equal(JSON.parse(x.data.get(SESSION)).user.id,A);assert.equal(x.data.get(JOURNAL),'{"private":"A journal"}');
 });
+test('unpersisted Journal draft blocks account switch before native capture',async()=>{
+ const x=fixture();let flushes=0;
+ x.ctx.window.JournalV30189={flush:()=>flushes++,hasPending:()=>true};
+ await assert.rejects(x.api.preserveBeforeAccountChange(B),/Pending Journal edit/);
+ assert.equal(flushes,1);assert.equal(x.requests(),0);assert.equal(x.data.get(OWNER),A);
+});
+test('Journal draft created during native acknowledgement blocks account switch',async()=>{
+ const x=fixture();let pending=false;
+ x.ctx.window.JournalV30189={flush:()=>{},hasPending:()=>pending};
+ const task=x.api.preserveBeforeAccountChange(B);pending=true;x.ack(true);
+ await assert.rejects(task,/Account or progress changed/);
+ assert.equal(x.data.get(OWNER),A);
+});
 test('native negative acknowledgement and concurrent edit both cancel switch',async()=>{
  const x=fixture();let pending=x.api.preserveBeforeAccountChange(B);assert.equal(x.requests(),1);
  x.ack(false);await assert.rejects(pending,/Local recovery could not be verified/);

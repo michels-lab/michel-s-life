@@ -63,15 +63,19 @@ internal static class DesktopShell
                 (spanish?"Hay copias locales. Revisa Recuperación antes de continuar.":"Local recovery copies found. Review Recovery before continuing."):
                 code=="alarm-review"?(spanish?"Revisa las copias de alarmas locales.":"Review local alarm copies."):
                 code=="alarm-failed"?(spanish?"No se pudo guardar la copia de alarmas.":"Could not save alarm recovery copy."):
+                code.StartsWith("vault-",StringComparison.Ordinal)?(spanish?"Hay copias antiguas de cuentas sin verificar. Se conservaron; revisa cada cuenta y exporta un respaldo.":"Some older account copies could not be verified. They were retained; review each account and export a backup."):
                 (spanish?"No se pudo guardar una copia de recuperación. Conserva un respaldo manual.":"Recovery copy could not be saved. Keep a manual backup."),ToolTipIcon.Warning);
         },new DeviceAlarmRecoveryStore(DeviceAlarmRecoveryStore.DefaultRoot));
         var recoveryItem=menu.Items.Add(spanish?"Copias de recuperación":"Recovery copies",null,async (_,_)=>{
+            if(_exitInProgress||_exitRequested)return;
             RestoreWindow();if(_recovery is not null)await _recovery.OpenCopiesAsync(form);
         });
         var resumeRecoveryItem=menu.Items.Add(spanish?"Reanudar copias automáticas":"Resume automatic copies",null,async (_,_)=>{
+            if(_exitInProgress||_exitRequested)return;
             RestoreWindow();if(_recovery is not null)await _recovery.ResumeCopiesAsync(form);
         });
         var alarmRecoveryItem=menu.Items.Add(spanish?"Recuperar alarmas locales":"Recover local alarms",null,async (_,_)=>{
+            if(_exitInProgress||_exitRequested)return;
             RestoreWindow();if(_recovery is not null)await _recovery.OpenAlarmCopiesAsync(form);
         });
         var startupItem = new ToolStripMenuItem(spanish ? "Iniciar con Windows" : "Start with Windows")
@@ -108,9 +112,10 @@ internal static class DesktopShell
         menu.Items.Add(miniItem);
         var showMini = menu.Items.Add(spanish ? "Mostrar mini Pomodoro" : "Show mini Pomodoro", null, (_, _) =>
         {
-            if (_focusMini is null || !_focusMini.Enabled) return;
+            if (_exitInProgress||_exitRequested||_focusMini is null || !_focusMini.Enabled) return;
             _focusMini.ShowRequested();
         });
+        menu.Opening += (_, e)=>{if(_exitInProgress||_exitRequested)e.Cancel=true;};
         menu.Opening += async (_, _) =>
         {
             var es = IsInstalledLanguageSpanish();
@@ -195,6 +200,7 @@ internal static class DesktopShell
 
     private static async Task ShowQuickCaptureAsync()
     {
+        if(_exitInProgress||_exitRequested)return;
         RestoreWindow();
         await ExecuteDesktopScriptAsync(
             "window.MLV216QuickCapture&&window.MLV216QuickCapture.open({source:'desktop'});"
@@ -203,6 +209,7 @@ internal static class DesktopShell
 
     private static async Task OpenCurrentMissionAsync()
     {
+        if(_exitInProgress||_exitRequested)return;
         RestoreWindow();
         await ExecuteDesktopScriptAsync(
             "(()=>{const api=window.CurrentMissionV131;const current=api?.getState?.();" +
@@ -213,6 +220,7 @@ internal static class DesktopShell
 
     private static async Task SyncNowAsync()
     {
+        if(_exitInProgress||_exitRequested)return;
         RestoreWindow();
         await ExecuteDesktopScriptAsync(
             "(()=>{const api=window.SupabaseSyncV30216||window.GoogleCloudV30192||window.GoogleCloudV30191;" +
@@ -538,35 +546,91 @@ internal static class DesktopShell
     internal static bool ConfirmUnverifiedExit(Form? owner,bool spanish)
     {
         return MessageBox.Show(owner,spanish?
-            "No se pudo confirmar una copia local actual del tablero o de las alarmas. Las copias anteriores se conservan. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
-            "A current local board or alarm backup could not be confirmed. Previous copies are retained. Exit anyway? Choose No to stay in the app and review Recovery.",
+            "No se pudo confirmar una copia local actual del tablero, de las cuentas guardadas o de las alarmas. Las copias anteriores se conservan. El diario podría contener cambios sin guardar. ¿Salir de todos modos? Pulsa No para permanecer en la aplicación y revisar Recuperación.":
+            "A current local board, saved-account or alarm backup could not be confirmed. Previous copies are retained. The journal may contain unsaved changes. Exit anyway? Choose No to stay in the app and review Recovery.",
             "Michel’s Life",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
     }
+
+    // Updates must pass the same durable checkpoint boundary as explicit
+    // Exit, but unlike ordinary Exit there is no override for an unsafe save.
+    internal static async Task WithVerifiedUpdateCheckpointAsync(Func<Task> launch,bool exit,Func<Task>? authorizeExit=null)
+    {
+        if(_exitRequested||_exitInProgress||_recovery is null)
+            throw new InvalidOperationException("The application is not ready for a verified update.");
+        if(exit&&authorizeExit is null)throw new InvalidOperationException("Portable exit requires explicit update authorization.");
+        _exitInProgress=true;
+        bool closing=false;
+        var form=_form;
+        bool enabled=form?.Enabled??false;
+        try
+        {
+            if(form is not null)form.Enabled=false;
+            if(_focusMini is not null&&!await _focusMini.SuspendInteractionAsync())
+                throw new InvalidOperationException("Focus controls are still completing an operation; update cancelled.");
+            if(!await VerifyCloseCheckpointAsync())
+                throw new InvalidOperationException("A current local recovery checkpoint could not be verified; update cancelled.");
+            await launch();
+            if(exit)
+            {
+                // The helper cannot replace anything merely because the parent
+                // later closes: a second verified save must authorize this exit.
+                if(!await VerifyCloseCheckpointAsync())
+                    throw new InvalidOperationException("Final recovery checkpoint failed; update cancelled.");
+                await authorizeExit!();
+                _exitRequested=true;closing=true;
+                Dispose();
+                if(_form is {IsDisposed:false})_form.Close();
+                else Application.Exit();
+            }
+        }
+        finally
+        {
+            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();_focusMini?.ResumeInteraction();}
+            _exitInProgress=false;
+        }
+    }
+
+    private static async Task<bool> JournalReadyAsync(bool flush)
+    {
+        if(_webView?.CoreWebView2 is not { } core||!NativeFocusCompletionNotice.IsLocal(core.Source))return false;
+        string script=flush?
+            "(()=>{const journal=window.JournalV30189;if(typeof journal?.flush!=='function'||typeof journal?.hasPending!=='function')return false;journal.flush();return !journal.hasPending()})()":
+            "(()=>{const journal=window.JournalV30189;return typeof journal?.hasPending==='function'&&!journal.hasPending()})()";
+        return await core.ExecuteScriptAsync(script).WaitAsync(TimeSpan.FromSeconds(5))=="true"&&
+            NativeFocusCompletionNotice.IsLocal(core.Source);
+    }
+    private static Task<bool> VerifyCloseCheckpointAsync()=>RecoveryExitPolicy.VerifyCloseAsync(
+        ()=>JournalReadyAsync(true),
+        async()=>_recovery is not null&&await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)),
+        ()=>JournalReadyAsync(false));
 
     private static async void ExitApplication()
     {
         if(_exitRequested||_exitInProgress)return;
         _exitInProgress=true;
+        var form=_form;bool enabled=form?.Enabled??false,closing=false;
         try
         {
-            if(_recovery is not null)
+            if(form is not null)form.Enabled=false;
+            bool miniReady=_focusMini is null||await _focusMini.SuspendInteractionAsync();
+            bool verified=miniReady&&await VerifyCloseCheckpointAsync();
+            if(!verified)
             {
-                bool verified=false;
-                try{verified=await _recovery.FlushForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));}catch{}
-                if(!verified)
-                {
-                    RestoreWindow();
-                    bool spanish=IsInstalledLanguageSpanish();
-                    try{if(_webView?.CoreWebView2 is { } core)spanish=await core.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'").WaitAsync(TimeSpan.FromSeconds(2))=="true";}catch{}
-                    if(!ConfirmUnverifiedExit(_form,spanish)){_recovery?.ResumeAfterExitCanceled();return;}
-                }
+                RestoreWindow();
+                bool spanish=IsInstalledLanguageSpanish();
+                try{if(_webView?.CoreWebView2 is { } core)spanish=await core.ExecuteScriptAsync("window.MichelsLifeI18n?.language==='es'").WaitAsync(TimeSpan.FromSeconds(2))=="true";}catch{}
+                if(!ConfirmUnverifiedExit(_form,spanish))return;
             }
-            _exitRequested=true;
+            _exitRequested=true;closing=true;
             Dispose();
-            if (_form is { IsDisposed: false })_form.Close();
+            if (_form is { IsDisposed: false }) _form.Close();
             else Application.Exit();
         }
-        finally{_exitInProgress=false;}
+        finally
+        {
+            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();_focusMini?.ResumeInteraction();}
+            _exitInProgress=false;
+        }
     }
 
     private static void Dispose()

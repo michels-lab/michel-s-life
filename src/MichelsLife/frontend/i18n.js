@@ -6,6 +6,42 @@ const KEY='michelsLife.language.v1';
 const INSTALL_DEFAULT_KEY='michelsLife.language.installDefault.v1';
 const USER_OVERRIDE_BASE_KEY='michelsLife.language.userOverrideBase.v1';
 const PAIRS={
+  "Each PC keeps its own device identity and last cloud activity.":"Cada PC conserva su propia identidad de dispositivo y su última actividad en la nube.",
+  "Automatic restore points:":"Puntos de restauración automáticos:",
+  "Michel’s Life creates a local JSON restore point before reset/import operations, and preserves the previous Drive copy before cloud overwrites.":"Michel’s Life crea un punto de restauración JSON local antes de restablecer o importar, y conserva la copia anterior de Drive antes de sobrescribirla en la nube.",
+  "Supabase account, devices and cross-platform data sync.":"Cuenta de Supabase, dispositivos y sincronización de datos entre plataformas.",
+  "Data health & backup preflight":"Estado de los datos y comprobación previa del respaldo",
+  "Inspect your saved progress or a JSON backup before importing. Checks are read-only and run entirely on this device. Nothing is uploaded or restored.":"Inspecciona tu progreso guardado o un respaldo JSON antes de importar. Las comprobaciones son de solo lectura y se ejecutan íntegramente en este dispositivo. No se sube ni se restaura nada.",
+  "Check saved progress":"Comprobar progreso guardado",
+  "Inspect backup JSON":"Inspeccionar respaldo JSON",
+  "Compare counts & XP":"Comparar recuentos y XP",
+  "Copy safe report":"Copiar informe sin datos sensibles",
+  "Download report":"Descargar informe",
+  "Not checked":"Sin comprobar",
+  "Read-only preflight. A healthy result does not guarantee a successful restore.":"Comprobación previa de solo lectura. Un resultado correcto no garantiza una restauración exitosa.",
+  "Run a check to see the result.":"Ejecuta una comprobación para ver el resultado.",
+  "Create a mission with its own repeat days.":"Crea una misión con sus propios días de repetición.",
+  "Editable, repeatable and optionally linked to a goal":"Editable, repetible y con vinculación opcional a una meta",
+  "Linked goal":"Meta vinculada",
+  "Selected file exceeds the 10 MiB safety limit.":"El archivo seleccionado supera el límite de seguridad de 10 MiB.",
+  "The selected file could not be read.":"No se pudo leer el archivo seleccionado.",
+  "Run a check before exporting.":"Ejecuta una comprobación antes de exportar.",
+  "Redacted report copied. No mission names, credentials or journal text included.":"Informe sin datos sensibles copiado. No incluye nombres de misiones, credenciales ni texto del diario.",
+  "Redacted report copied.":"Informe sin datos sensibles copiado.",
+  "Clipboard unavailable. Use Download report instead.":"Portapapeles no disponible. Usa Descargar informe.",
+  "Requested redacted JSON download. Check your device downloads.":"Se solicitó la descarga del JSON sin datos sensibles. Revisa las descargas de tu dispositivo.",
+  "Browser download unavailable. Try Copy safe report.":"Descarga no disponible en el navegador. Intenta copiar el informe sin datos sensibles.",
+  "Inspect a backup file first.":"Inspecciona primero un archivo de respaldo.",
+  "Configure the same timer used in the immersive Pomodoro workspace.":"Configura el mismo temporizador del espacio inmersivo de Pomodoro.",
+  "Extended focus":"Concentración prolongada",
+  "Deep focus":"Concentración profunda",
+  "A running timer asks before switching durations. Applying a preset restarts the current phase; saved Focus history remains intact.":"Si hay un temporizador activo, se solicita confirmación antes de cambiar las duraciones. Aplicar un ajuste reinicia la fase actual; el historial de concentración guardado se conserva.",
+  "Default balance: Easy 25 · Medium 50 · Hard 75 · Boss 100. Updating the scale changes future mission rewards and current mission values, but never rewrites XP already earned in completion history.":"Equilibrio predeterminado: Fácil 25 · Media 50 · Difícil 75 · Jefe 100. Actualizar la escala cambia las recompensas futuras y los valores actuales de las misiones, pero nunca modifica la XP ya obtenida en el historial.",
+  "Version history, connected devices and automatic restore points.":"Historial de versiones, dispositivos conectados y puntos de restauración automáticos.",
+  "Backup history":"Historial de respaldos",
+  "Up to 10 private Drive snapshots. Automatic uploads are throttled so history stays useful.":"Hasta 10 copias privadas de Drive. Se limita la frecuencia de las cargas automáticas para mantener un historial útil.",
+  "No history backups yet. One will be created before the next cloud overwrite.":"Todavía no hay respaldos históricos. Se creará uno antes de reemplazar la siguiente copia en la nube.",
+  "No device records yet. They appear after Cloud Sync connects.":"Todavía no hay dispositivos registrados. Aparecerán al conectar la sincronización en la nube.",
   "Michel’s Life checks the public release channel automatically when the desktop app starts and every six hours while it stays open. Updates are never installed without your approval. Online builds must include a matching SHA-256 checksum, and a restore point is created before replacement.":"Michel’s Life revisa automáticamente el canal público de actualizaciones al iniciar la aplicación de escritorio y cada seis horas mientras permanece abierta. Las actualizaciones nunca se instalan sin tu aprobación. Las versiones en línea deben incluir una comprobación SHA-256 coincidente y se crea un punto de restauración antes de reemplazar la aplicación.",
   "No item shop. This is a long-term badge system based on consistency and weekly goal completion.":"No hay tienda de objetos. Este es un sistema de insignias a largo plazo basado en la constancia y en completar metas semanales.",
   "Unlocked achievements only.":"Sólo logros desbloqueados.",
@@ -250,6 +286,7 @@ const PAIRS={
   "Tall condensed sans-serif with a sharper, poster-like rhythm.":"Tipografía de palo seco, alta y condensada, con un ritmo más marcado similar al de un cartel.",
   "Editorial Caslon-style serif with stronger contrast and bookish weight.":"Tipografía editorial con serifas al estilo Caslon, de mayor contraste y con una presencia más propia de libro.",
   "Tall condensed italic display direction adapted for interface readability.":"Estilo de exhibición alto, condensado e inclinado, adaptado para mantener la legibilidad de la interfaz.",
+  "Steelfish / condensed-era typography":"Steelfish / tipografía condensada de la era",
   "Narrow cinematic sans-serif using the era’s condensed visual language.":"Tipografía estrecha de palo seco con aire cinematográfico, basada en el lenguaje visual condensado de la era.",
   "Geometric display direction with a cleaner, lighter interface treatment.":"Estilo geométrico de exhibición con un tratamiento de interfaz más limpio y ligero.",
   "Elegant vintage serif with a restrained mid-century feel.":"Tipografía elegante con serifas, de aire clásico y carácter sobrio de mediados de siglo.",
@@ -1324,6 +1361,7 @@ const PAIRS={
   "Write freely…":"Escribe libremente…",
   "Nothing saved yet":"Nada guardado aún",
   "Saving…":"Guardando…",
+  'Could not save. Edit or try again before leaving.':'No se pudo guardar. Edita o inténtalo de nuevo antes de salir.',
   "Nothing saved":"Nada guardado",
   "word":"palabra",
   "words":"palabras",
@@ -2779,8 +2817,15 @@ function translateNode(node){
   [...el.childNodes].forEach(translateNode);
 }
 function ensureLanguageControl(){
-  const pane=document.querySelector('[data-v30171-pane="general"]')||document.querySelector('#tab-settings');
-  if(!pane||pane.querySelector('[data-mlv-language-card]'))return;
+  const pane=document.querySelector('[data-v30171-pane="general"]');
+  if(!pane)return; // never mount a second card in the transient root
+  const cards=[...document.querySelectorAll('#tab-settings [data-mlv-language-card]')];
+  const existing=cards.find(card=>card.parentElement===pane)||cards[0];
+  if(existing){
+    if(existing.parentElement!==pane)pane.prepend(existing);
+    for(const duplicate of cards)if(duplicate!==existing)duplicate.remove();
+    return;
+  }
   const card=document.createElement('section');
   card.className='card';
   card.dataset.mlvLanguageCard='v1';
@@ -2879,6 +2924,7 @@ function applyInstalledLanguage(next){
 }
 function setLanguage(next,{userInitiated=false}={}){
   if(next!=='en'&&next!=='es')return;
+  const changed=language!==next;
   language=next;
   try{
     localStorage.setItem(KEY,next);
@@ -2889,6 +2935,9 @@ function setLanguage(next,{userInitiated=false}={}){
     }
   }catch(_){}
 
+  if(!changed){updateLanguageControls();return;} // repeated choice is not a full render
+  // Flush the editor's own dated draft before source-language renderers replace DOM.
+  window.JournalV30189?.flush?.();
   if(next==='en'){
     // Restore only legacy DOM values previously changed by this translation layer.
     restoreTranslatedNode(document.body);

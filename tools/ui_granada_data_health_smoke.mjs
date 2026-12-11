@@ -177,6 +177,17 @@ try{
     assert.equal(progressProjection(await page.evaluate(k=>localStorage.getItem(k),key)),
       baselineProgress,'Health inspector changed XP or identity/completion progress');
     await page.screenshot({path:out+'/compared-'+width+'.png',animations:'disabled'});
+    // Language changes must render the existing diagnostic from its semantic
+    // record, not translate or overwrite the redacted export or recreate controls.
+    await page.evaluate(()=>window.MichelsLifeI18n.setLanguage('es'));
+    await page.waitForFunction(()=>document.querySelector('#mlvGranadaDataHealth [data-granada-health-summary]')?.textContent.startsWith('Respaldo frente al progreso guardado: diferente'));
+    assert((await card.locator('[data-granada-health="download"]').innerText())==='Descargar informe');
+    assert((await card.locator('[data-granada-health-status]').innerText())==='Estado de los datos: correcto');
+    assert.equal(JSON.stringify(await page.evaluate(()=>window.MLVGranadaDataHealth.report())),JSON.stringify(exported));
+    await page.evaluate(()=>window.MichelsLifeI18n.setLanguage('en'));
+    await page.waitForFunction(()=>document.querySelector('#mlvGranadaDataHealth [data-granada-health-summary]')?.textContent.startsWith('Backup vs saved progress: different'));
+    assert((await card.locator('[data-granada-health="download"]').innerText())==='Download report');
+
 
     for(let i=0;i<2;i++){
       await page.reload({waitUntil:'domcontentloaded',timeout:60000});

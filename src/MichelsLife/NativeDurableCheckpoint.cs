@@ -9,7 +9,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private readonly WebView2 _web;
     private readonly WindowsRecoveryStore _store;
     private readonly DeviceAlarmRecoveryStore? _alarms;
-    private bool _alarmBootChecked;
+    private bool _alarmBootChecked,_vaultBootChecked;
+    private string? _vaultWarningCode;
+    internal string LastVaultCaptureOutcome {get;private set;}="not-run";
     private string? _alarmWarningCode;
     private readonly Action<string> _warning;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
@@ -40,6 +42,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private long _documentEpoch;
     private bool _selecting,_readingResume;
     internal string LastResumeOutcome {get;private set;}="not-run";
+    internal string LastResumeChangeKind {get;private set;}="none";
     // Fixed diagnostic categories only: never include a board, path, ID or arbitrary exception message.
     internal string LastCaptureOutcome {get;private set;}="not-run";
     internal string LastAlarmCaptureOutcome {get;private set;}="not-run";
@@ -145,6 +148,39 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             backupJson:JSON.stringify({app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local})};
         }catch(_){return null}})()
         """;
+    // Project identity-bound v2 vaults; never activate them or copy metadata.
+    internal const string VaultReadScript="""
+        (()=>{try{
+          if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return null;
+          const policy=window.MLVCloudSharedStorageV30216,auth=window.SupabaseSyncV30216;
+          if(typeof policy?.allowed!=='function'||typeof auth?.session!=='function')return null;
+          const owner=localStorage.getItem('michelsLife.supabase.boardOwner.v30218')||'';
+          const session=auth.session(),account=String(session?.user?.id||'');
+          if(owner!==account||(session&&!account))return null;
+          const prefix='michelsLife.supabase.localAccount.v30218.',guest='michelsLife.supabase.localGuest.v30218',boardKey='vida_rpg_personal_progress_v2';
+          const entries=[];let rejected=0,seen=0,budget=0;
+          for(let i=0;i<localStorage.length;i++){
+            const key=localStorage.key(i);
+            if(typeof key!=='string'||(key!==guest&&!key.startsWith(prefix)))continue;
+            if(++seen>64){rejected++;break;}
+            try{
+              const expected=key===guest?'':key.slice(prefix.length);
+              if(key!==guest&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(expected))throw Error('identity');
+              const raw=localStorage.getItem(key);
+              if(typeof raw!=='string'||raw.length>8*1024*1024)throw Error('size');
+              const v=JSON.parse(raw),snap=v?.snapshot,board=snap?.state,local=snap?.localStorage;
+              if(v?.version!==2||v.ownerId!==expected||snap?.cloudPayloadVersion!==2||
+                !board||typeof board!=='object'||Array.isArray(board)||!Array.isArray(board.missions)||
+                !local||typeof local!=='object'||Array.isArray(local)||local[boardKey]!==JSON.stringify(board)||
+                Object.entries(local).some(([k,value])=>typeof value!=='string'||!policy.allowed(k)))throw Error('vault');
+              const backupJson=JSON.stringify({app:"Michel's Life",type:'portable',cloudPayloadVersion:2,state:board,localStorage:local});
+              if(budget+backupJson.length>8*1024*1024)throw Error('budget');
+              budget+=backupJson.length;entries.push({vaultKey:key,ownerId:expected,backupJson});
+            }catch(_){rejected++;}
+          }
+          return {entries,rejected};
+        }catch(_){return null}})()
+        """;
     internal const string AlarmReadScript="""
         (()=>{if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return null;
           const api=window.MichelsLifeAlarms;if(typeof api?.recoverySnapshot!=='function'||api.recoveryReady?.()!==true)return null;
@@ -184,33 +220,43 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         // postpone capture indefinitely. One fixed coalesced hint per interval.
         if(!_hintTimer.Enabled)_hintTimer.Start();
     }
+    internal string LastOutgoingOutcome {get;private set;}="not-run";
+    internal string LastOutgoingChangeKind {get;private set;}="none";
+    internal string? LastOutgoingVerifiedDigest {get;private set;}
     internal async Task<bool> PreserveCurrentAccountAsync(long? confirmedEpoch=null)
     {
         long epoch=confirmedEpoch??_documentEpoch;
-        if(_disposed||_selecting||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
-        if(_capture is {IsCompleted:false} capture)
-            await capture.WaitAsync(TimeSpan.FromSeconds(6));
-        if(_disposed||_busy||_selecting||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+        LastOutgoingOutcome="not-ready";LastOutgoingChangeKind="none";LastOutgoingVerifiedDigest=null;
+        bool Current()=>!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local();
+        if(!Current()||_selecting)return false;
+        // Own the selection boundary BEFORE awaiting the existing capture.
+        // Timer/hint callbacks must not start another capture in the gap.
         _selecting=true;
         try
         {
-            string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return false;
-            using var doc=JsonDocument.Parse(raw);var r=doc.RootElement;
-            if(r.ValueKind!=JsonValueKind.Object)return false;
-            string scope=r.GetProperty("scope").GetString()??"",payload=r.GetProperty("backupJson").GetString()??"";
-            _=WindowsRecoveryStore.Scope(scope);WindowsRecoveryStore.Validate(payload);
-            // A truly unfinished first-run guest need not create an archive.
-            // Meaningful or configured preference-only boards always qualify.
-            if(r.GetProperty("meaningful").GetBoolean()||r.GetProperty("preferencesReady").GetBoolean())
-                await _store.PreserveOutgoingAsync(scope,payload);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
-            string current=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-            using var liveDoc=JsonDocument.Parse(current);var live=liveDoc.RootElement;
-            return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&
-                live.ValueKind==JsonValueKind.Object&&live.GetProperty("scope").GetString()==scope&&
-                live.GetProperty("backupJson").GetString()==payload;
+            if(_capture is {IsCompleted:false} capture)
+                await capture.WaitAsync(TimeSpan.FromSeconds(6));
+            if(!Current()||_busy)return false;
+            async Task<RecoveryOutgoingCheckpoint.Snapshot?> Read()
+            {
+                if(!Current())return null;
+                string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+                if(!Current()||raw.Length>WindowsRecoveryStore.MaxBytes*2)return null;
+                using var doc=JsonDocument.Parse(raw);var snapshot=doc.RootElement;
+                if(snapshot.ValueKind!=JsonValueKind.Object)return null;
+                string scope=snapshot.GetProperty("scope").GetString()??"",payload=snapshot.GetProperty("backupJson").GetString()??"";
+                _=WindowsRecoveryStore.Scope(scope);WindowsRecoveryStore.Validate(payload);
+                return new(scope,payload,snapshot.GetProperty("meaningful").GetBoolean()||snapshot.GetProperty("preferencesReady").GetBoolean());
+            }
+            var result=await RecoveryOutgoingCheckpoint.PreserveLatestAsync(Read,
+                candidate=>_store.PreserveOutgoingAsync(candidate.Scope,candidate.Json));
+            LastOutgoingOutcome=result.Outcome;LastOutgoingChangeKind=result.ChangeKind;
+            if(!Current()){LastOutgoingOutcome="document-changed";return false;}
+            LastOutgoingVerifiedDigest=result.Digest;
+            return result.Verified;
         }
+        catch(TimeoutException){LastOutgoingOutcome="capture-timeout";return false;}
+        catch(Exception ex){LastOutgoingOutcome=FailureCode(ex);Warn("failed");return false;}
         finally{_selecting=false;}
     }
     private void OnNavigationStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)
@@ -219,7 +265,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _hintPending=false;_hintTimer.Stop();
         _documentEpoch++;
         _bootChecked=false;
-        _alarmBootChecked=false;
+        _alarmBootChecked=false;_vaultBootChecked=false;LastVaultCaptureOutcome="not-run";
         _scope=null;
         _timer.Interval=2000;
     }
@@ -242,12 +288,13 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _timer.Stop();_hintTimer.Stop();_hintPending=false;
         await CaptureAsync();
         while(_busy&&!_disposed)await Task.Delay(50);
+        _vaultBootChecked=false; // reverify on explicit close
         if(!_disposed)await CaptureAsync();
     }
     internal async Task<bool> FlushForExitAsync()
     {
         await FlushAsync();
-        return !_disposed&&RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome);
+        return !_disposed&&RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome)&&LastVaultCaptureOutcome=="verified";
     }
     internal void ResumeAfterExitCanceled()
     {
@@ -255,6 +302,25 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _timer.Start();
         _hintPending=true;
         if(!_hintTimer.Enabled)_hintTimer.Start();
+    }
+    private async Task CaptureVaultsAsync(long epoch)
+    {
+        if(_vaultBootChecked)return;
+        string outcome="failed";
+        try
+        {
+            string raw=await _web.CoreWebView2.ExecuteScriptAsync(VaultReadScript);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
+            bool verified=await _store.ArchiveInactiveVaultsAsync(raw);
+            outcome=verified?"verified":"review-needed";
+        }
+        catch{ /* Fixed diagnostic only, no vault identity or content. */ }
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
+        LastVaultCaptureOutcome=outcome;
+        _vaultBootChecked=outcome=="verified";
+        string? warning=outcome=="verified"?null:"vault-"+outcome;
+        if(warning is not null&&warning!=_vaultWarningCode)_warning(warning);
+        _vaultWarningCode=warning;
     }
     private async Task CaptureCoreAsync()
     {
@@ -293,6 +359,18 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(r.ValueKind!=JsonValueKind.Object){LastCaptureOutcome="no-eligible-snapshot";return;}
             string scope=r.GetProperty("scope").GetString()??"";
             _=WindowsRecoveryStore.Scope(scope);_scope=scope;
+            if(!_vaultBootChecked)
+            {
+                await CaptureVaultsAsync(epoch);
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()){LastCaptureOutcome="navigation-or-size";return;}
+                string liveRaw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+                if(liveRaw.Length>WindowsRecoveryStore.MaxBytes*2){LastCaptureOutcome="navigation-or-size";return;}
+                using var afterVaults=JsonDocument.Parse(liveRaw);
+                var live=afterVaults.RootElement;
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||live.ValueKind!=JsonValueKind.Object||
+                   live.GetProperty("scope").GetString()!=scope||live.GetProperty("backupJson").GetString()!=r.GetProperty("backupJson").GetString())
+                {LastCaptureOutcome="changed-before-write";return;}
+            }
             if(!_bootChecked)
             {
                 if(r.GetProperty("missing").GetBoolean()&&_store.Any())
@@ -440,7 +518,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             list.SelectedIndexChanged+=(_,_)=>select.Enabled=export.Enabled=list.SelectedIndex>=0;
             buttons.Controls.Add(export,0,0);buttons.Controls.Add(import,1,0);buttons.Controls.Add(cancel,0,1);buttons.Controls.Add(select,1,1);
             dialog.Controls.Add(list);dialog.Controls.Add(label);dialog.Controls.Add(buttons);
-            dialog.AcceptButton=select;dialog.CancelButton=cancel;
+            dialog.AcceptButton=cancel;dialog.CancelButton=cancel;
             var action=dialog.ShowDialog(owner);
             if(epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
             if(action==DialogResult.Retry&&list.SelectedIndex>=0)
@@ -449,28 +527,37 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                     AddExtension=true,CheckPathExists=true,OverwritePrompt=false,RestoreDirectory=true,
                     FileName="MichelsLife-Alarms-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".json"};
                 if(save.ShowDialog(owner)!=DialogResult.OK||epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
+                NativeVisualProbe.ObserveAlarmScheduleDestination(save.FileName,true);
                 await _alarms.ExportCopyAsync(copies[list.SelectedIndex],save.FileName);
-                MessageBox.Show(owner,"Copia de alarmas verificada exportada. Guárdala en privado. / Verified alarm copy exported. Keep it private.","Michel’s Life");
+                MessageBox.Show(owner,"Copia de alarmas verificada exportada. Guárdala en privado. / Verified alarm copy exported. Keep it private.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information,MessageBoxDefaultButton.Button1);
                 return;
             }
+            string selected;
             if(action==DialogResult.Yes)
             {
                 using var open=new OpenFileDialog{Title="Importar alarmas locales / Import local alarms",Filter="Michel’s Life alarms (*.json)|*.json",CheckFileExists=true,Multiselect=false,RestoreDirectory=true};
                 if(open.ShowDialog(owner)!=DialogResult.OK||epoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
-                string external=await _alarms.ReadExternalAsync(open.FileName);
-                using var preview=JsonDocument.Parse(external);
-                int count=preview.RootElement.GetArrayLength();
-                if(epoch!=_documentEpoch||_navigationId.HasValue||!Local()||
-                    MessageBox.Show(owner,$"{count} alarmas en el archivo verificado. Se conservarán las actuales; solo se agregarán las faltantes y estarán desactivadas. / {count} alarms in the verified file. Existing alarms stay unchanged; only missing alarms are added disabled.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
-                if(!await MergeAlarmSnapshotAsync(external,epoch))throw new InvalidOperationException("Alarm import not confirmed");
+                NativeVisualProbe.ObserveAlarmScheduleDestination(open.FileName,false);
+                selected=await _alarms.ReadExternalAsync(open.FileName);
             }
             else if(action==DialogResult.OK&&list.SelectedIndex>=0)
-            {
-                if(!await RestoreAlarmCopyAsync(copies[list.SelectedIndex],epoch))
-                    throw new InvalidOperationException("Alarm merge not confirmed");
-            }
+                selected=await _alarms.ReadCopyAsync(copies[list.SelectedIndex]);
             else return;
-            MessageBox.Show(owner,"Copias preservadas. Revisa las alarmas recuperadas antes de activarlas. / Copies preserved. Review restored alarms before enabling.","Michel’s Life");
+            // Both entry points share one exact preflight/consent contract.
+            var plan=await ReadAlarmMergePlanAsync(selected,epoch);
+            if(plan is null)
+            {
+                if(!_disposed&&epoch==_documentEpoch&&!_navigationId.HasValue&&Local())
+                    throw new InvalidOperationException("Alarm recovery plan unavailable");
+                return;
+            }
+            using var preview=JsonDocument.Parse(selected);
+            int count=preview.RootElement.GetArrayLength();
+            if(epoch!=_documentEpoch||_navigationId.HasValue||!Local()||
+                MessageBox.Show(owner,$"{count} alarmas en la copia verificada; {plan.Missing} faltantes. Se conservarán las actuales; solo se agregarán las faltantes y estarán desactivadas. / {count} alarms in the verified copy; {plan.Missing} missing. Existing alarms stay unchanged; only missing alarms are added disabled.","Michel’s Life",MessageBoxButtons.OKCancel,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
+            if(!await MergeAlarmSnapshotAsync(selected,epoch,plan))
+                throw new InvalidOperationException("Alarm recovery plan changed or could not be confirmed");
+            MessageBox.Show(owner,"Copias preservadas. Revisa las alarmas recuperadas antes de activarlas. / Copies preserved. Review restored alarms before enabling.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information,MessageBoxDefaultButton.Button1);
         }
         catch{MessageBox.Show(owner,"No se pudo completar la recuperación de alarmas. Las copias se conservaron. / Alarm recovery could not complete; copies retained.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         finally{_selecting=false;}
@@ -496,35 +583,74 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         }
         finally{_selecting=wasSelecting;}
     }
-    internal async Task<bool> MergeAlarmSnapshotAsync(string selected,long? confirmedEpoch=null)
+    internal sealed record AlarmMergePlan(long Epoch,string Current,string Selected,string Planned,int Missing);
+    internal async Task<AlarmMergePlan?> ReadAlarmMergePlanAsync(string selected,long? confirmedEpoch=null)
+    {
+        long epoch=confirmedEpoch??_documentEpoch;
+        if(_alarms is null||_busy||_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return null;
+        DeviceAlarmRecoveryStore.Validate(selected);
+        string raw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+        using var doc=JsonDocument.Parse(raw);
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||doc.RootElement.ValueKind!=JsonValueKind.Object)return null;
+        string? current=doc.RootElement.GetProperty("snapshot").GetString();
+        if(current is null)throw new InvalidDataException("Current schedule unavailable");
+        int missing=DeviceAlarmRecoveryStore.CountMissing(current,selected);
+        string previewRaw=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.previewWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+")");
+        using var preview=JsonDocument.Parse(previewRaw);
+        if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+            preview.RootElement.ValueKind!=JsonValueKind.Object||!preview.RootElement.GetProperty("ok").GetBoolean()||
+            preview.RootElement.GetProperty("added").GetInt32()!=missing)return null;
+        string planned=preview.RootElement.GetProperty("snapshot").GetString()??throw new InvalidDataException("Alarm merge preview missing");
+        DeviceAlarmRecoveryStore.ValidateMerge(current,selected,planned);
+        return new(epoch,current,selected,planned,missing);
+    }
+    internal async Task<bool> MergeAlarmSnapshotAsync(string selected,long? confirmedEpoch=null,AlarmMergePlan? confirmedPlan=null)
     {
         long epoch=confirmedEpoch??_documentEpoch;
         if(_alarms is null||_busy||_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
-        DeviceAlarmRecoveryStore.Validate(selected);
         bool wasSelecting=_selecting;_selecting=true;
         try
         {
-            string raw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
-            using var doc=JsonDocument.Parse(raw);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||doc.RootElement.ValueKind!=JsonValueKind.Object)return false;
-            string? current=doc.RootElement.GetProperty("snapshot").GetString();
-            if(current is null)throw new InvalidDataException("Current schedule unavailable");
-            await _alarms.PreserveAsync(current);
+            var plan=await ReadAlarmMergePlanAsync(selected,epoch);
+            if(plan is null||(confirmedPlan is not null&&plan!=confirmedPlan))return false;
+            string current=plan.Current,planned=plan.Planned;
+            if(await _alarms.CanSkipUnchangedMergeAsync(current,selected))
+            {
+                // No state or generations are changed. Recheck the exact live
+                // schedule after disk awaits before reporting a no-op success.
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+                string unchangedRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+                using var unchanged=JsonDocument.Parse(unchangedRaw);
+                return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&
+                    unchanged.RootElement.ValueKind==JsonValueKind.Object&&
+                    unchanged.RootElement.GetProperty("snapshot").GetString()==current;
+            }
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
-            string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+")");
+            if(await ReadAlarmMergePlanAsync(selected,epoch)!=plan)return false;
+            string archive=await _alarms.PreserveAsync(current);
+            await _alarms.VerifyMergeArchiveAsync(archive,current);
+            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+            string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+","+JsonSerializer.Serialize(planned)+")");
             using var merged=JsonDocument.Parse(result);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
                 merged.RootElement.ValueKind!=JsonValueKind.Object||!merged.RootElement.GetProperty("ok").GetBoolean())
                 return false;
             string snapshot=merged.RootElement.GetProperty("snapshot").GetString()??throw new InvalidDataException("Alarm merge snapshot missing");
+            if(snapshot!=planned)return false;
             DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot);
-            // Confirm the persisted browser schedule, not just the merge return.
-            string verifyRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
-            using var verified=JsonDocument.Parse(verifyRaw);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
-                verified.RootElement.ValueKind!=JsonValueKind.Object||
-                verified.RootElement.GetProperty("snapshot").GetString()!=snapshot)return false;
-            await _alarms.CompleteMergeAsync(current,selected,snapshot);
+            // Confirm persisted browser state before and during disk activation.
+            async Task<bool> StillConfirmed()
+            {
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+                string verifyRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+                using var verified=JsonDocument.Parse(verifyRaw);
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                    verified.RootElement.ValueKind!=JsonValueKind.Object||
+                    verified.RootElement.GetProperty("snapshot").GetString()!=snapshot)return false;
+                return true;
+            }
+            if(!await StillConfirmed())return false;
+            await _alarms.CompleteMergeAsync(current,selected,snapshot,archive,StillConfirmed);
             _alarmBootChecked=true;_alarmWarningCode=null;
             return true;
         }
@@ -557,14 +683,26 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             // serialize eligibility without stopping future automatic captures.
             if(_capture is {IsCompleted:false} capture)
                 await capture.WaitAsync(TimeSpan.FromSeconds(6));
-            return await ReadResumeSnapshotCoreAsync(chosenScope,epoch);
+            // Before confirmation, transient background writes may invalidate
+            // a candidate while disk eligibility is being checked. Re-read
+            // and re-validate from scratch, never transfer eligibility from
+            // the old bytes. Confirmed callers still compare exact expected
+            // bytes and cannot approve a different snapshot.
+            for(int attempt=0;attempt<4;attempt++)
+            {
+                string? candidate=await ReadResumeSnapshotCoreAsync(chosenScope,epoch);
+                if(candidate is not null||LastResumeOutcome!="live-snapshot-changed"||
+                    _disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)
+                    return candidate;
+            }
+            return null;
         }
         catch(TimeoutException){LastResumeOutcome="capture-timeout";return null;}
         finally{_selecting=wasSelecting;_readingResume=false;}
     }
     private async Task<string?> ReadResumeSnapshotCoreAsync(string chosenScope,long epoch)
     {
-        LastResumeOutcome="scope-not-ready";
+        LastResumeOutcome="scope-not-ready";LastResumeChangeKind="none";
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
         LastResumeOutcome="snapshot-not-ready";
         string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
@@ -591,10 +729,16 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         if(liveRaw.Length>WindowsRecoveryStore.MaxBytes*2){LastResumeOutcome="snapshot-size";return null;}
         using var liveDoc=JsonDocument.Parse(liveRaw);
         var live=liveDoc.RootElement;
-        if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope||
-           live.GetProperty("backupJson").GetString()!=replacement||
-           live.GetProperty("meaningful").GetBoolean()!=meaningful||
-           (!meaningful&&!live.GetProperty("preferencesReady").GetBoolean()))return null;
+        if(live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope)
+        {LastResumeChangeKind="scope-or-document";return null;}
+        if(live.GetProperty("meaningful").GetBoolean()!=meaningful||
+           (!meaningful&&!live.GetProperty("preferencesReady").GetBoolean()))
+        {LastResumeChangeKind="eligibility";return null;}
+        if(live.GetProperty("backupJson").GetString()!=replacement)
+        {
+            LastResumeChangeKind=WindowsRecoveryStore.DescribeSnapshotChange(replacement,live.GetProperty("backupJson").GetString()??"");
+            return null;
+        }
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return null;
         LastResumeOutcome="eligible";
         return replacement;
@@ -609,7 +753,17 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         {
             string? replacement=await ReadResumeSnapshotAsync(chosenScope,epoch);
             if(replacement is null||replacement!=expected)return false;
-            string? archive=await _store.PreserveAndResumeAsync(chosenScope,replacement);
+            async Task<bool> StillConfirmed()
+            {
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return false;
+                string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
+                if(raw.Length>WindowsRecoveryStore.MaxBytes*2)return false;
+                using var doc=JsonDocument.Parse(raw);var live=doc.RootElement;
+                return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&_scope==chosenScope&&
+                    live.ValueKind==JsonValueKind.Object&&live.GetProperty("scope").GetString()==chosenScope&&
+                    live.GetProperty("backupJson").GetString()==expected;
+            }
+            string? archive=await _store.PreserveAndResumeAsync(chosenScope,replacement,StillConfirmed);
             if(archive is null||_store.ReviewPending(chosenScope))return false;
             if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&_scope==chosenScope)
             {_review=false;_warningCode=null;}

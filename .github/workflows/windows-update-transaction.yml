@@ -1,0 +1,39 @@
+name: Windows verified update transaction runtime
+on:
+  pull_request:
+    # The dependent startup-proof branch can run its real process tests while
+    # the base candidate finishes installed CI; it cannot publish anything.
+    branches: [main, granada/windows-atomic-update-20261210]
+    paths:
+      - 'src/MichelsLife/WindowsUpdateTransaction.cs'
+      - 'src/MichelsLife/WindowsReleaseCatalog.cs'
+      - 'src/MichelsLife/DesktopShell.cs'
+      - 'tools/materialize_host_source.py'
+      - 'tools/windows-update-runtime-fixture/**'
+      - 'tools/test_windows_update_runtime.ps1'
+      - '.github/workflows/windows-update-transaction.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/MichelsLife/WindowsUpdateTransaction.cs'
+      - 'src/MichelsLife/WindowsReleaseCatalog.cs'
+      - 'src/MichelsLife/DesktopShell.cs'
+      - 'tools/materialize_host_source.py'
+      - 'tools/windows-update-runtime-fixture/**'
+      - 'tools/test_windows_update_runtime.ps1'
+      - '.github/workflows/windows-update-transaction.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  actual-portable-processes:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Real synthetic parent, helper, replacement and rollback
+        shell: pwsh
+        run: pwsh -NoProfile -File tools/test_windows_update_runtime.ps1

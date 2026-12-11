@@ -169,7 +169,11 @@ internal sealed class DeviceAlarmRecoveryStore
         string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null;
         try
         {
-            if(File.Exists(previous))Unpack(await ReadPacked(previous));
+            if(File.Exists(previous))
+            {
+                string survivor=Unpack(await ReadPacked(previous));
+                if(!File.Exists(latest)&&survivor!=raw){Hold();return;}
+            }
             if(File.Exists(latest))
             {
                 old=await ReadPacked(latest);
@@ -227,6 +231,34 @@ internal sealed class DeviceAlarmRecoveryStore
         Directory.Move(dir,archive);
         return archive;
     }
+    // Reject an oversized union before creating a review marker, archiving
+    // data or asking the WebView to mutate its live schedule.
+    internal static int CountMissing(string current,string selected)
+    {
+        Validate(current);Validate(selected);
+        using var before=JsonDocument.Parse(current);
+        using var incoming=JsonDocument.Parse(selected);
+        var known=before.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()).ToHashSet(StringComparer.Ordinal);
+        int missing=incoming.RootElement.EnumerateArray().Count(x=>!known.Contains(x.GetProperty("id").GetString()));
+        if(known.Count+missing>80)throw new InvalidDataException("Alarm merge capacity");
+        return missing;
+    }
+    // Repeated import must not rotate a healthy device's recovery history.
+    // Held, missing, damaged or unreviewed copies must take the existing
+    // preserve/verify/activate path.
+    internal async Task<bool> CanSkipUnchangedMergeAsync(string current,string selected)
+    {
+        if(CountMissing(current,selected)!=0||ReviewPending||!Exists()||!Exists(true))return false;
+        try
+        {
+            if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root))return false;
+            if(await ReadAsync()!=current)return false;
+            _=await ReadAsync(true);
+            return !ReviewPending&&!await VerifiedBackupFile.HasUnreviewedStagesAsync(_root);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or InvalidOperationException or KeyNotFoundException or FormatException)
+        {return false;}
+    }
     // The WebView result is not the authority for what a restore may change.
     // Verify the exact ordered union: existing records unchanged, only missing
     // selected records appended, and those records always disabled.
@@ -247,23 +279,67 @@ internal sealed class DeviceAlarmRecoveryStore
             var expected=recovered?additions[i-existing.Length]:existing[i];
             var record=actual[i];
             foreach(string field in new[]{"id","label","time","repeat","date","sound"})
-                if(record.GetProperty(field).GetString()!=expected.GetProperty(field).GetString())
+            {
+                string? value=expected.GetProperty(field).GetString();
+                // Legacy envelopes accepted nullable optional strings; the
+                // canonical web model represents them as empty.
+                if(recovered&&(field is "label" or "date"))value??="";
+                if(record.GetProperty(field).GetString()!=value)
                     throw new InvalidDataException("Alarm merge changed record");
+            }
+            IEnumerable<int> expectedDays=expected.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32());
+            if(recovered)expectedDays=expectedDays.OrderBy(x=>x);
             if(record.GetProperty("dueAt").GetInt64()!=expected.GetProperty("dueAt").GetInt64()||
-                !record.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32()).SequenceEqual(expected.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32()))||
+                !record.GetProperty("days").EnumerateArray().Select(x=>x.GetInt32()).SequenceEqual(expectedDays)||
                 record.GetProperty("enabled").GetBoolean()!=(!recovered&&expected.GetProperty("enabled").GetBoolean()))
                 throw new InvalidDataException("Alarm merge changed schedule");
         }
     }
-    internal async Task CompleteMergeAsync(string current,string selected,string merged)
+    // Bind activation to the actual complete archive for this operation.
+    // A review marker alone, an unrelated old archive or a copied filename
+    // must never authorize replacing active generations.
+    internal async Task VerifyMergeArchiveAsync(string archive,string current)
+    {
+        string id=Path.GetFileName(Path.GetFullPath(archive));
+        if(!Regex.IsMatch(id,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z")||
+           !string.Equals(Path.GetFullPath(archive),PathFor(id),StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("Alarm merge archive identity");
+        if(Unpack(await ReadPacked(CopyPath(id,"before-merge.json")))!=current)
+            throw new InvalidDataException("Alarm pre-merge archive revision changed");
+        async Task<byte[]> Digest(string path)
+        {
+            VerifiedBackupFile.RejectRedirect(path);
+            await using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+            return await SHA256.HashDataAsync(stream);
+        }
+        foreach(string name in new[]{"latest.json","previous.json"}.Concat(VerifiedBackupFile.StageNames(_root)))
+        {
+            string source=PathFor(name),copy=CopyPath(id,name);
+            if(File.Exists(source)!=File.Exists(copy))throw new IOException("Alarm archive inventory changed");
+            if(!File.Exists(source))continue;
+            byte[] a=await Digest(source),b=await Digest(copy);
+            if(!CryptographicOperations.FixedTimeEquals(a,b))throw new IOException("Alarm archive bytes changed");
+        }
+    }
+    internal async Task CompleteMergeAsync(string current,string selected,string merged,string archive,Func<Task<bool>>? stillConfirmed=null)
     {
         ValidateMerge(current,selected,merged);
         if(!ReviewPending)throw new InvalidOperationException("Alarm review not active");
+        await VerifyMergeArchiveAsync(archive,current);
+        async Task RequireConfirmation()
+        {
+            if(!ReviewPending||(stillConfirmed is not null&&!await stillConfirmed()))
+                throw new InvalidOperationException("Alarm merge confirmation changed");
+        }
+        await RequireConfirmation();
         await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),Pack(selected));
+        await RequireConfirmation();
         await VerifiedBackupFile.WriteAsync(PathFor("latest.json"),Pack(merged));
         if(await ReadAsync()!=merged||await ReadAsync(true)!=selected)throw new IOException("Alarm merge verification failed");
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root))
             throw new IOException("A new interrupted alarm write requires review.");
+        // Do not release review if the page navigated or changed during disk IO.
+        await RequireConfirmation();
         File.Delete(PathFor("review.pending"));
     }
 }

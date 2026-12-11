@@ -1182,20 +1182,32 @@ if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&
  window.MichelsLifeAlarms.restoreCustomAudioCopy=restoreAlarmAudioCopy;
  window.MichelsLifeAlarms.recoveryReady=()=>ready;
  window.MichelsLifeAlarms.recoverySnapshot=recoverySnapshot;
- window.MichelsLifeAlarms.mergeWindowsRecovery=(incoming,expected)=>{
-  if(recoverySnapshot()!==expected||expected===null||!Array.isArray(incoming)||incoming.length>80)return {ok:false};
+ // One pure planning path for the native preflight and actual commit.
+ // No archive, write or checkpoint hint is issued by the preview.
+ function planWindowsRecovery(incoming,expected){
+  if(recoverySnapshot()!==expected||expected===null||!Array.isArray(incoming)||incoming.length>80)return null;
   const normalized=incoming.map(normal);
   if(normalized.some(x=>!x)||new Set(normalized.map(x=>x.id)).size!==normalized.length||
-     normalized.some((x,i)=>x.sound!==incoming[i].sound))return {ok:false};
+     normalized.some((x,i)=>x.sound!==incoming[i].sound))return null;
   const known=new Set(records.map(x=>x.id));
-  // Preserve existing schedules. Recovered entries are explicitly disabled,
-  // including expired one-shots; the user decides which ones to re-enable.
+  // Preserve existing schedules. Recovered entries are explicitly disabled.
   const added=normalized.filter(x=>!known.has(x.id)).map(x=>({...x,enabled:false}));
-  if(records.length+added.length>80)return {ok:false};
-  if(added.length===0)return {ok:true,added:0,snapshot:recoverySnapshot()};
-  const prior=records;records=[...records,...added];
+  if(records.length+added.length>80)return null;
+  const next=[...records,...added];
+  return {added:added.length,snapshot:JSON.stringify(next),next};
+ }
+ window.MichelsLifeAlarms.previewWindowsRecovery=(incoming,expected)=>{
+  const plan=planWindowsRecovery(incoming,expected);
+  return plan?{ok:true,added:plan.added,snapshot:plan.snapshot}:{ok:false};
+ };
+ window.MichelsLifeAlarms.mergeWindowsRecovery=(incoming,expected,expectedResult)=>{
+  const plan=planWindowsRecovery(incoming,expected);
+  if(!plan||(expectedResult!==undefined&&expectedResult!==plan.snapshot))return {ok:false};
+  if(plan.added===0)return {ok:true,added:0,snapshot:plan.snapshot};
+  const prior=records;records=plan.next;
   if(!store()){records=prior;return {ok:false};}
-  return {ok:true,added:added.length,snapshot:recoverySnapshot()};
+  const snapshot=recoverySnapshot();
+  return snapshot===plan.snapshot?{ok:true,added:plan.added,snapshot}:{ok:false};
  };
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});
