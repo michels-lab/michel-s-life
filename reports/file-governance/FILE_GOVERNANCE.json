@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "95d225e4b32e55e640d7e0d9b11b4db183796dce2270aac8dd9306796322e48a",
-  "evidence_fingerprint": "fed82f12db80a79c051145214542dfda2c0eb274a070a0b4504c55d69ff5bd07",
+  "inventory_fingerprint": "7e075c1acc91417ee6b8e4f9bea53cd9f23a99ccc2a8befc8951f865a5e475b0",
+  "evidence_fingerprint": "47a1f14893ec99267fe342c68897c054772dcaaf15eecbb24474ec5fc0df36c9",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -556,7 +556,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "3c291058f0df042c66ef544d1ea49e694699c3ea"
+      "blob": "56f5655ca99cb8079b80de962fafb881037981c8"
     },
     {
       "path": ".github/workflows/windows-local-integrity.yml",
@@ -570,7 +570,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "04d3477875e19e7069491da8a2ec74e930fbc2ee"
+      "blob": "a0cfd69852bb5d828fd208f1fc3dd82be1f4ef27"
     },
     {
       "path": ".gitignore",
@@ -829,7 +829,7 @@
       "role": "release_intent",
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
-      "blob": "31e4757b97a26349cdcb8885c2c5eab04e27d62a"
+      "blob": "2da921e3eecb6f449b36e9c89c0e8ec8e99314ff"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -2474,7 +2474,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "1cc8c30ac46c265029721e1c0ab37edc26dd3a68"
+      "blob": "29b11f2ff2a8fb45666ed769a017faa71e6c99a7"
     },
     {
       "path": "installer/MichelsLife.iss",
@@ -4320,11 +4320,11 @@
   ],
   "findings": [
     {
-      "id": "54ad67e14d187cc2",
+      "id": "5e92f96abc3f3955",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "53 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-account-boundary.yml, .github/workflows/granada-classical-focus.yml, .github/workflows/granada-daily-mission-ledger.yml, .github/workflows/granada-settings-live-color.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/ui-smoke.yml",
+      "observation": "55 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-account-boundary.yml, .github/workflows/granada-classical-focus.yml, .github/workflows/granada-daily-mission-ledger.yml, .github/workflows/granada-settings-live-color.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/ui-smoke.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
