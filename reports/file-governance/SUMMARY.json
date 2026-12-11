@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "7e075c1acc91417ee6b8e4f9bea53cd9f23a99ccc2a8befc8951f865a5e475b0",
-  "evidence_fingerprint": "47a1f14893ec99267fe342c68897c054772dcaaf15eecbb24474ec5fc0df36c9",
+  "finding_total": 7,
+  "inventory_fingerprint": "ccf668527b562f7fb18b6a848651479e48903cb14026a550e2bbad8600c138d9",
+  "evidence_fingerprint": "5a0641e633106ab2f5a232ababb5f42d7f2412a574a5f11c5caac2df50cb4508",
   "untracked_audited": false,
   "ignored_audited": false,
   "binary_contents_audited": false,
