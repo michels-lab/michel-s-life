@@ -1,6 +1,6 @@
 {
   "schema": "michels-lab-product-progress-v1",
-  "as_of": "2026-12-10",
+  "as_of": "2026-12-11",
   "repository": "michels-lab/michel-s-life",
   "scope": "Cierre funcional y aceptación de la siguiente estable unificada Windows/Android Michel's Life; pruebas de fuente y CI separadas de aceptación física",
   "state": "measured",
@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.238 #271: native alarm notice and canonical recovery preflight/commit, unchanged-generation protection; exact installed gate pending. Stable 3.0.237.",
+  "current_phase": "Windows 3.0.238 #271: native picker semantic field identity, shared exact alarm consent and archive activation fence; exact installed gate pending. Stable 3.0.237.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -62,7 +62,7 @@
   "owner_acceptance": false,
   "release_hold": false,
   "last_granada": {
-    "date": "2026-12-10",
+    "date": "2026-12-11",
     "progress_before": 53,
     "progress_after": 53,
     "verified": 8,
@@ -70,41 +70,41 @@
     "baseline": "v3.0.237",
     "candidate_version": "3.0.238",
     "source_pr": 271,
-    "head": "dc716430eefded9fd97657b3cbfb1540fd992dcf",
-    "previous_head": "c61becff032ec34741638299bc134ce802860b8f",
+    "head": "2035837a1fe327c7b90929888b1be9d6e4413dc5",
+    "previous_head": "dc716430eefded9fd97657b3cbfb1540fd992dcf",
     "prior_ci": {
       "observed": 22,
-      "passed": 20,
-      "failed": 2,
-      "installed_run": 48664828872,
-      "native_job": 149584711264,
-      "native_error": "Alarm archive acknowledgment unavailable: default-button-conflict",
-      "source_run": 48664828760,
-      "source_job": 149575008629,
-      "source_error": "CS0128 duplicate local preserved; CS1503 consequent type mismatch",
+      "passed": 21,
+      "failed": 1,
+      "installed_run": 48675706856,
+      "native_job": 149618147410,
+      "native_error": "Unique native filename field unavailable",
+      "source_run": 48675706790,
+      "source_result": "PASS",
       "actual_build": "PASS",
       "actual_upgrade": "PASS",
       "update_runtime": "PASS",
       "mini_matrix": "PASS",
-      "native_checkpoint_and_audio": "passed stages before alarm archive failure"
+      "native_earlier_alarm_export_notice_and_storage_clean": "PASS through device audio IDB clean; later import picker failed. No complete native acceptance."
     },
     "source_commits": [
-      "c0e29c39807c2e3d8fd4f19723654d567a583c87",
-      "dc716430eefded9fd97657b3cbfb1540fd992dcf"
+      "aa0a6722a95426237ae8bf6ae190739d9e022e8e",
+      "91d8d1b5c8e32e52a06517764c3e70c9ed9b14a6",
+      "d8e2687a0d2251411f4693032f89a3ccd58febf4",
+      "2035837a1fe327c7b90929888b1be9d6e4413dc5"
     ],
     "functional": [
-      "Native informational notice explicitly uses one OK button; probe directly targets exact sole visible enabled owned button, not keyboard default; two-choice import retains mandatory default Cancel and negative rejection.",
-      "Capacity preflight rejects oversized union before review hold or mutation. Healthy duplicate import verifies both generations and exact live schedule without rotating; damaged/held generations cannot skip recovery.",
-      "Single pure browser recovery planner; native verifies normalized union before archive and binds commit to exact current/planned result; recovered legacy weekdays sorted and nullable optional strings canonicalized, existing rows unchanged and new rows disabled."
+      "Native file driver uses scoped filename host ancestry, unique candidate policy, focus/identity readback, fixed topology diagnostics and actual alarm picker path receipt; no change to OS picker. Previous failure only proves missing/ambiguous ID detection; exact topology unobserved.",
+      "External import and local archive share one preflight showing number of missing alarms, default Cancel and exact current/selected/planned/epoch consent. Changed revision rejected before archive.",
+      "Before browser mutation and durable activation, verify complete archive's pre-merge revision and active/staged bytes; recheck exact live state before/between disk writes and before releasing hold. Unrelated/tampered archive and stale consent refused; partial activation keeps hold and originals. Not crash-atomic across both files."
     ],
-    "direct_v8": {
-      "direct_old": "1/8",
-      "direct_new": "8/8",
-      "repo_targeted_tests_old": "0/2",
-      "repo_targeted_tests_new": "2/2",
-      "assertions_new": 36,
-      "scope": "Actual frontend source with synthetic storage and VM adapter, not Windows/WebView2/native .NET"
+    "source_static_checks": {
+      "old": 0,
+      "new": 10,
+      "total": 10,
+      "scope": "Exact source text invariants in V8; not C# runtime or native Windows"
     },
+    "added_regressions": "8 filename selection cases, native local archive cancel/accept and stale plan, tampered/unrelated archive, confirmation change and retry; new C# not executed locally",
     "ci": {
       "observed": 22,
       "passed": 0,
@@ -112,30 +112,29 @@
       "pending": 22,
       "other_completed": 0
     },
-    "installed_run": 48675706856,
-    "source_run": 48675706790,
-    "alarm_contract_run": 48675706952,
-    "update_runtime_run": 48675707004,
-    "mini_run": 48675706822,
-    "data_health_run": 48675706940,
-    "ui_run": 48675706799,
+    "installed_run": 48837366919,
+    "source_run": 48837366976,
+    "alarm_contract_run": 48837366959,
+    "update_runtime_run": 48837367120,
+    "mini_run": 48837366999,
+    "data_health_run": 48837367339,
+    "ui_run": 48837366918,
     "new_release_published": false,
     "owner_acceptance": false,
     "private_data_used": false,
     "remaining": [
-      "Exact native C# compile, installed notice/consent and archive/restore/restart; prior default conflict root in fixture semantics, actual pass not established.",
-      "Exact final CI, merge against fresh main, protected stable publication only after applicable gates. Actual CCleaner/provider and human acceptance remain distinct.",
-      "No new Android work; retain signed Android feed and v3.0.237."
+      "Exact hosted C# and native installed OpenFileDialog selection and real path/consent, archive and restart. Previous failure does not prove exact filename HWND topology; new bounded diagnostic if still fails.",
+      "Verify final fresh-main convergence and release gates, actual CCleaner/provider/human acceptance separately. Android suspended."
     ]
   },
-  "note": "53% (8/15) unchanged: alarm recovery vertical implemented on existing draft #271, exact integrated installed gate pending.",
+  "note": "53% (8/15) unchanged; 4 source commits on existing #271, exact installed proof pending.",
   "latest_public_release_source_sha": "a6e181e499851116f0852d189db28077a3e2d424",
   "latest_public_release_source_run": 48281504191,
   "latest_public_release_publisher_run": 48283013829,
   "latest_public_release_utc": "2026-12-09T10:38:31Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_candidate_alarm_recovery_preflight_exact_ci_pending",
+    "status": "windows_candidate_native_picker_and_alarm_consent_exact_ci_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/271"
     ],
@@ -145,7 +144,7 @@
     "owner_acceptance": "pending",
     "milestones_verified": 8,
     "total_milestones": 15,
-    "head": "dc716430eefded9fd97657b3cbfb1540fd992dcf",
+    "head": "2035837a1fe327c7b90929888b1be9d6e4413dc5",
     "recovery_head": "6480ca5fe6d39565a1053e996b923a42df3ec7c5",
     "continuations": [],
     "converged": [
@@ -267,7 +266,7 @@
     "authenticode": "certificate not configured",
     "physical_owner_acceptance": false
   },
-  "next_audit": "Read exact #271 CI; use fixed live snapshot category and actual selected file path receipt to distinguish remaining native causes. Resolve all actual failures before integration/publication.",
+  "next_audit": "Inspect exact #271 source and native installer run, specifically filename-host selection and path receipt, local/external consent, stale plan and archive activation. No release without full native gate.",
   "active_candidate": {
     "pr": "https://github.com/michels-lab/michel-s-life/pull/263",
     "head": "86901427eb25e6d0ca03842f4a8661f9947ac823",
@@ -6634,6 +6633,73 @@
       "Run #272 real synthetic Windows process, .NET build and source gate; exact installed app startup proof must be validated on integrated source before promotion.",
       "Run #273 exact source and Windows mini matrix; integrate independent change without overwriting #271 or #272; final installed gate must run on converged SHA.",
       "Real cleaner/provider and human acceptance remain separate. No Android development or public release."
+    ]
+  },
+  "previous_granada_before_native_picker_consent_20261211": {
+    "date": "2026-12-10",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "baseline": "v3.0.237",
+    "candidate_version": "3.0.238",
+    "source_pr": 271,
+    "head": "dc716430eefded9fd97657b3cbfb1540fd992dcf",
+    "previous_head": "c61becff032ec34741638299bc134ce802860b8f",
+    "prior_ci": {
+      "observed": 22,
+      "passed": 20,
+      "failed": 2,
+      "installed_run": 48664828872,
+      "native_job": 149584711264,
+      "native_error": "Alarm archive acknowledgment unavailable: default-button-conflict",
+      "source_run": 48664828760,
+      "source_job": 149575008629,
+      "source_error": "CS0128 duplicate local preserved; CS1503 consequent type mismatch",
+      "actual_build": "PASS",
+      "actual_upgrade": "PASS",
+      "update_runtime": "PASS",
+      "mini_matrix": "PASS",
+      "native_checkpoint_and_audio": "passed stages before alarm archive failure"
+    },
+    "source_commits": [
+      "c0e29c39807c2e3d8fd4f19723654d567a583c87",
+      "dc716430eefded9fd97657b3cbfb1540fd992dcf"
+    ],
+    "functional": [
+      "Native informational notice explicitly uses one OK button; probe directly targets exact sole visible enabled owned button, not keyboard default; two-choice import retains mandatory default Cancel and negative rejection.",
+      "Capacity preflight rejects oversized union before review hold or mutation. Healthy duplicate import verifies both generations and exact live schedule without rotating; damaged/held generations cannot skip recovery.",
+      "Single pure browser recovery planner; native verifies normalized union before archive and binds commit to exact current/planned result; recovered legacy weekdays sorted and nullable optional strings canonicalized, existing rows unchanged and new rows disabled."
+    ],
+    "direct_v8": {
+      "direct_old": "1/8",
+      "direct_new": "8/8",
+      "repo_targeted_tests_old": "0/2",
+      "repo_targeted_tests_new": "2/2",
+      "assertions_new": 36,
+      "scope": "Actual frontend source with synthetic storage and VM adapter, not Windows/WebView2/native .NET"
+    },
+    "ci": {
+      "observed": 22,
+      "passed": 0,
+      "failed": 0,
+      "pending": 22,
+      "other_completed": 0
+    },
+    "installed_run": 48675706856,
+    "source_run": 48675706790,
+    "alarm_contract_run": 48675706952,
+    "update_runtime_run": 48675707004,
+    "mini_run": 48675706822,
+    "data_health_run": 48675706940,
+    "ui_run": 48675706799,
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "private_data_used": false,
+    "remaining": [
+      "Exact native C# compile, installed notice/consent and archive/restore/restart; prior default conflict root in fixture semantics, actual pass not established.",
+      "Exact final CI, merge against fresh main, protected stable publication only after applicable gates. Actual CCleaner/provider and human acceptance remain distinct.",
+      "No new Android work; retain signed Android feed and v3.0.237."
     ]
   }
 }
