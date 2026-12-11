@@ -719,16 +719,17 @@ internal static class NativeVisualProbe
     }
     // Drive only this process's own explicitly named WinForms recovery form
     // and native file dialogs. No generic input or owner profile is accepted.
-    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false)
+    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false,bool archive=false)
     {
         string expected=Path.Combine(_root!,"synthetic-alarm-schedule-export.json");
         if(!Active||RestartRecovery||!string.Equals(Path.GetFullPath(target),expected,StringComparison.OrdinalIgnoreCase)||
            !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z")||
-           (export?File.Exists(target):!File.Exists(target))||(cancelConfirmation&&(export||cancel)))throw new InvalidOperationException("Unsafe alarm archive probe target");
-        string phase=export?(cancel?"alarm-schedule-export-cancel":"alarm-schedule-export-save"):
+           (export?File.Exists(target):!File.Exists(target))||(cancelConfirmation&&(export||cancel))||(archive&&(export||cancel)))throw new InvalidOperationException("Unsafe alarm archive probe target");
+        string phase=archive?(cancelConfirmation?"alarm-schedule-copy-confirmation-cancel":"alarm-schedule-copy-confirmed"):
+            export?(cancel?"alarm-schedule-export-cancel":"alarm-schedule-export-save"):
             cancel?"alarm-schedule-import-picker-cancel":cancelConfirmation?"alarm-schedule-import-confirmation-cancel":"alarm-schedule-import-confirmed";
         WriteProbeStage(phase);
-        _expectedAlarmSchedulePath=cancel?null:target;_expectedAlarmScheduleExport=export;_alarmScheduleReceipt="not-observed";
+        _expectedAlarmSchedulePath=(cancel||archive)?null:target;_expectedAlarmScheduleExport=export;_alarmScheduleReceipt="not-observed";
         int stage=0;string? failure=null;
         string picker=export?"Exportar alarmas locales / Export local alarms":"Importar alarmas locales / Import local alarms";
         var deadline=DateTime.UtcNow.AddSeconds(35);
@@ -759,16 +760,18 @@ internal static class NativeVisualProbe
                     if(buttons.Length!=4||buttons.Any(b=>!b.Visible||b.Bounds.Left<0||b.Bounds.Top<0||
                         b.Bounds.Right>panel.ClientSize.Width||b.Bounds.Bottom>panel.ClientSize.Height||b.Width<80||b.Height<24))
                         throw new InvalidOperationException("Compact native alarm archive controls clipped");
-                    if(export)
+                    if(dialog.AcceptButton is not Button defaultButton||defaultButton.DialogResult!=DialogResult.Cancel)
+                        throw new InvalidOperationException("Alarm recovery picker must default to Cancel");
+                    if(export||archive)
                     {
                         var list=dialog.Controls.OfType<ListBox>().Single();
                         int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true,-1);
                         if(index<0)throw new InvalidOperationException("Latest verified schedule missing from dialog");
                         list.SelectedIndex=index;
                     }
-                    Button action=buttons.Single(b=>b.DialogResult==(export?DialogResult.Retry:DialogResult.Yes));
+                    Button action=buttons.Single(b=>b.DialogResult==(archive?DialogResult.OK:export?DialogResult.Retry:DialogResult.Yes));
                     if(!action.Enabled)throw new InvalidOperationException("Native alarm archive action disabled");
-                    stage=1;action.PerformClick();return;
+                    stage=archive?2:1;action.PerformClick();return;
                 }
                 if(stage==1)
                 {
@@ -807,7 +810,7 @@ internal static class NativeVisualProbe
             timer.Start();
             await checkpoint.OpenAlarmCopiesAsync(owner);
             if(failure is not null||stage!=4)throw new InvalidOperationException(phase+": "+(failure??"Native alarm archive dialog did not complete"));
-            if(_alarmScheduleReceipt!=(cancel?"not-observed":"expected-path"))
+            if(_alarmScheduleReceipt!=((cancel||archive)?"not-observed":"expected-path"))
                 throw new InvalidOperationException(phase+": alarm schedule path not verified");
         }
         finally{timer.Stop();_expectedAlarmSchedulePath=null;}
@@ -1292,6 +1295,11 @@ internal static class NativeVisualProbe
         // Exercise the actual native import file picker and confirmation in
         // this hosted synthetic profile, never in the owner's production data.
         string beforeExternal=await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()");
+        var copiesBeforeConsent=alarmStore.ListCopies().ToArray();
+        await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,false,cancelConfirmation:true,archive:true);
+        if(await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=beforeExternal||await alarmStore.ReadAsync()!=alarmsBefore||
+           !alarmStore.ReviewPending||!alarmStore.ListCopies().SequenceEqual(copiesBeforeConsent))
+            throw new InvalidOperationException("Canceled local alarm copy consent changed state or archive");
         await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,true);
         if(await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=beforeExternal||await alarmStore.ReadAsync()!=alarmsBefore)
             throw new InvalidOperationException("Canceled alarm import modified live or durable schedule");
@@ -1317,6 +1325,11 @@ internal static class NativeVisualProbe
         await Require(core,alarmProof,"Repeated external file import duplicated or enabled a schedule");
         checks.Add("native-device-alarm-external-roundtrip-disabled-idempotent");
         checks.Add("native-device-alarm-schedule-dialog-compact-cancel-export-import");
+        var copiesBeforeArchiveConsent=alarmStore.ListCopies().ToArray();
+        await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,false,archive:true);
+        if(await alarmStore.ReadAsync()!=restoredAlarms||!alarmStore.ListCopies().SequenceEqual(copiesBeforeArchiveConsent))
+            throw new InvalidOperationException("Confirmed unchanged local alarm copy unexpectedly rotated or modified data");
+        checks.Add("native-device-alarm-local-copy-explicit-cancel-and-consent");
         DeviceAlarmRecoveryStore.Copy? preservedAlarm=null;
         foreach(var copy in alarmStore.ListCopies().Where(x=>x.Archive is not null&&x.Generation=="latest.json"))
         {
