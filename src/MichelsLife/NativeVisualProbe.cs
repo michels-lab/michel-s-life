@@ -1305,6 +1305,7 @@ internal static class NativeVisualProbe
             throw new InvalidOperationException("Canceled alarm import modified live or durable schedule");
         string importedAlarms=await alarmStore.ReadExternalAsync(alarmExport);
         if(importedAlarms!=alarmsBefore)throw new InvalidOperationException("External alarm copy changed");
+        var staleAlarmPlan=await checkpoint.ReadAlarmMergePlanAsync(importedAlarms)??throw new InvalidOperationException("Alarm consent plan missing");
         await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,false,false,cancelConfirmation:true);
         if(await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=beforeExternal||await alarmStore.ReadAsync()!=alarmsBefore||!alarmStore.ReviewPending)
             throw new InvalidOperationException("Canceled alarm confirmation modified live or durable schedule");
@@ -1318,6 +1319,10 @@ internal static class NativeVisualProbe
         string alarmProof="(()=>{const expected="+ids+";const rows=window.MichelsLifeAlarms?.records?.()||[];return rows.length===expected.length&&expected.every(id=>rows.some(x=>x.id===id&&!x.enabled));})()";
         await Require(core,alarmProof,"Recovered alarm schedule not applied");
         var alarmCopiesBeforeRepeat=alarmStore.ListCopies().ToArray();
+        if(await checkpoint.MergeAlarmSnapshotAsync(importedAlarms,confirmedPlan:staleAlarmPlan)||
+           !alarmStore.ListCopies().SequenceEqual(alarmCopiesBeforeRepeat)||await alarmStore.ReadAsync()!=restoredAlarms)
+            throw new InvalidOperationException("Stale alarm consent accepted a different schedule revision");
+        checks.Add("native-device-alarm-stale-consent-rejected");
         if(!await checkpoint.MergeAlarmSnapshotAsync(await alarmStore.ReadExternalAsync(alarmExport)))
             throw new InvalidOperationException("Repeated external alarm import not confirmed");
         if(!alarmStore.ListCopies().SequenceEqual(alarmCopiesBeforeRepeat))

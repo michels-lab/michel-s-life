@@ -461,7 +461,7 @@ try{
  string incomplete=Path.Combine(root,"device-alarms",".preserving-20261209000000-"+Guid.NewGuid().ToString("N"));
  Directory.CreateDirectory(incomplete);File.Copy(Path.Combine(archive,"latest.json"),Path.Combine(incomplete,"latest.json"));
  Check(alarmRestart.ListCopies().Count==alarmCopies.Count,"incomplete alarm archive not selectable");
- await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two")),"recovery cannot rearm imported alarm");
+ await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two"),archive),"recovery cannot rearm imported alarm");
  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two"),"unsafe merge retains hold and generation");
  string Union(string left,string right)=>left[..^1]+","+right[1..];
  string before=Alarm("existing");
@@ -500,7 +500,21 @@ try{
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(before,Alarm("unexpected",false)))),"merge cannot introduce unrelated alarm");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,validMerge.Replace("09:00","10:00"))),"merge cannot change schedule");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(Alarm("new",false),before))),"merge cannot reorder existing alarm");
- await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false));
+ // A hold alone cannot authorize replacing active generations.
+  string wrongAlarmArchive=await alarmRestart.PreserveAsync(Alarm("unrelated"));
+  await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),wrongAlarmArchive),"unrelated archive cannot authorize alarm activation");
+  string priorAlarmPacked=File.ReadAllText(Path.Combine(alarmRoot,"previous.json"));
+  File.WriteAllText(Path.Combine(archive,"previous.json"),DeviceAlarmRecoveryStore.Pack(Alarm("tamper")));
+  try{await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),archive);throw new Exception("tampered archive accepted");}
+  catch(IOException){Check(alarmRestart.ReviewPending&&File.ReadAllText(Path.Combine(alarmRoot,"previous.json"))==priorAlarmPacked,"tampered archive retains active bytes and hold");}
+  File.WriteAllText(Path.Combine(archive,"previous.json"),priorAlarmPacked);
+  await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),archive,()=>Task.FromResult(false)),"stale live confirmation before activation rejected");
+  Check(alarmRestart.ReviewPending&&File.ReadAllText(Path.Combine(alarmRoot,"previous.json"))==priorAlarmPacked,"stale consent changes no active generation");
+  int confirmationCalls=0;
+  await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),archive,()=>Task.FromResult(++confirmationCalls<3)),"live change after writes cannot release review");
+  Check(alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false)&&await alarmRestart.ReadCopyAsync(priorAlarm)==Alarm("one"),"interrupted activation preserves old archive and review marker");
+  string retryAlarmArchive=await alarmRestart.PreserveAsync("[]");
+  await alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),retryAlarmArchive,()=>Task.FromResult(true));
  Check(!alarmRestart.ReviewPending&&await alarmRestart.ReadAsync()==Alarm("two",false),"verified alarm merge activates new copy only after archive");
  Check(File.Exists(alarmStage)&&File.Exists(partialAlarm)&&!await VerifiedBackupFile.HasUnreviewedStagesAsync(alarmRoot),"alarm stages preserved and exact archive acknowledged");
  await alarmRestart.CaptureAsync(Alarm("next"),false);

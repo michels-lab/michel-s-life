@@ -579,8 +579,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         finally{_selecting=wasSelecting;}
     }
     internal sealed record AlarmMergePlan(long Epoch,string Current,string Selected,string Planned,int Missing);
-    internal async Task<AlarmMergePlan?> ReadAlarmMergePlanAsync(string selected,long epoch)
+    internal async Task<AlarmMergePlan?> ReadAlarmMergePlanAsync(string selected,long? confirmedEpoch=null)
     {
+        long epoch=confirmedEpoch??_documentEpoch;
         if(_alarms is null||_busy||_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return null;
         DeviceAlarmRecoveryStore.Validate(selected);
         string raw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
@@ -621,7 +622,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             }
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             if(await ReadAlarmMergePlanAsync(selected,epoch)!=plan)return false;
-            await _alarms.PreserveAsync(current);
+            string archive=await _alarms.PreserveAsync(current);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+","+JsonSerializer.Serialize(planned)+")");
             using var merged=JsonDocument.Parse(result);
@@ -631,13 +632,19 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             string snapshot=merged.RootElement.GetProperty("snapshot").GetString()??throw new InvalidDataException("Alarm merge snapshot missing");
             if(snapshot!=planned)return false;
             DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot);
-            // Confirm the persisted browser schedule, not just the merge return.
-            string verifyRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
-            using var verified=JsonDocument.Parse(verifyRaw);
-            if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
-                verified.RootElement.ValueKind!=JsonValueKind.Object||
-                verified.RootElement.GetProperty("snapshot").GetString()!=snapshot)return false;
-            await _alarms.CompleteMergeAsync(current,selected,snapshot);
+            // Confirm persisted browser state before and during disk activation.
+            async Task<bool> StillConfirmed()
+            {
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
+                string verifyRaw=await _web.CoreWebView2.ExecuteScriptAsync(AlarmReadScript);
+                using var verified=JsonDocument.Parse(verifyRaw);
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
+                    verified.RootElement.ValueKind!=JsonValueKind.Object||
+                    verified.RootElement.GetProperty("snapshot").GetString()!=snapshot)return false;
+                return true;
+            }
+            if(!await StillConfirmed())return false;
+            await _alarms.CompleteMergeAsync(current,selected,snapshot,archive,StillConfirmed);
             _alarmBootChecked=true;_alarmWarningCode=null;
             return true;
         }

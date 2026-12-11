@@ -286,7 +286,7 @@ class RecoveryContract(unittest.TestCase):
    self.assertIn(checkpoint,runner)
   alarm_restore=bridge.split('internal async Task<bool> RestoreAlarmCopyAsync',1)[1].split('private async Task<bool> IsCurrentScopeAsync',1)[0]
   self.assertIn('DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot)',alarm_restore)
-  self.assertLess(alarm_restore.index('verified.RootElement.GetProperty("snapshot").GetString()!=snapshot'),alarm_restore.index('_alarms.CompleteMergeAsync(current,selected,snapshot)'))
+  self.assertLess(alarm_restore.index('verified.RootElement.GetProperty("snapshot").GetString()!=snapshot'),alarm_restore.index('_alarms.CompleteMergeAsync(current,selected,snapshot,archive,StillConfirmed)'))
   self.assertGreaterEqual(alarm_restore.count('epoch!=_documentEpoch'),5)
   resume=bridge.split('internal async Task ResumeCopiesAsync',1)[1]
   self.assertIn('confirmedEpoch!=_documentEpoch',resume)
@@ -339,6 +339,12 @@ class RecoveryContract(unittest.TestCase):
   self.assertLess(alarm_ui.index('ReadAlarmMergePlanAsync(selected,epoch)'),alarm_ui.index('MessageBoxButtons.OKCancel'))
   self.assertLess(alarm_ui.index('MessageBoxButtons.OKCancel'),alarm_ui.index('MergeAlarmSnapshotAsync(selected,epoch,plan)'))
   self.assertIn('native-device-alarm-local-copy-explicit-cancel-and-consent',probe)
+  self.assertIn('native-device-alarm-stale-consent-rejected',probe)
+  store=(ROOT/'src/MichelsLife/DeviceAlarmRecoveryStore.cs').read_text()
+  activation=store.split('internal async Task CompleteMergeAsync',1)[1]
+  self.assertLess(activation.index('VerifyMergeArchiveAsync(archive,current)'),activation.index('VerifiedBackupFile.WriteAsync'))
+  self.assertEqual(activation.count('await RequireConfirmation();'),3)
+  self.assertLess(activation.rindex('await RequireConfirmation();'),activation.index('File.Delete(PathFor("review.pending"))'))
   self.assertIn('JsonSerializer.Serialize(planned)',merge)
   self.assertIn('if(snapshot!=planned)return false',merge)
   self.assertIn('OverwritePrompt=false,CheckPathExists=true,AddExtension=false,RestoreDirectory=true',audio)
