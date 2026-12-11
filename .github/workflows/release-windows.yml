@@ -571,6 +571,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cold installed startup sampling failed; native visual probe cannot override it.' }
 
           if ('${{ inputs.native_visual }}' -eq 'true') {
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/test_windows_startup_brand.ps1
+            if ($LASTEXITCODE -ne 0) { throw 'Startup studio mark negative regression failed.' }
             powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/windows_native_visual_smoke.ps1 -ExePath $installedExe -SetupPath $installer -OutputDir artifacts/windows-native-visual -SourceSha (Get-Content artifacts/windows-source-sha.txt -Raw).Trim()
             if ($LASTEXITCODE -ne 0) { throw 'Installed native Windows visual validation failed.' }
           }

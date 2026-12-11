@@ -1,0 +1,7 @@
+# Windows 3.0.238 — studio mark corruption and false visual pass
+
+Owner reported purple rectangle obscuring the Michel’s Lab mark on startup. The same defect is visible in exact published CI artifact 16570560825 (source 12ca35203bb6bcb8e406e33aedc473052deda291), not specific to owner hardware. The Git blob f205c15c3b6bd7fe676ced83fd1ea2ae24c25586 is 7,539 bytes: its IDAT declares 31,544 bytes but only 6,446 bytes remain for payload after chunk overhead. The former pinned identity and minimum color-count checks accepted the invalid file and product icon elsewhere in the capture. No review of this capture should have passed.
+
+Restore the exact original official mark from the master (shared-assets/michels-lab/official-mark.png, d92418d1525a47fe6c1a8374a622b9497697cf63, 810,304 bytes, 1254x1254 RGBA). Preserve product icon, original startup layout and existing About lockup. Validate full PNG chunk bounds, CRC, IEND, decompression and scanline lengths; explicitly validate image decoding and compare the actual composited startup mark area against the separate canonical reference. The actual 48x48 crop from the released CI capture is a negative native regression. No user recording or personal data committed.
+
+Source repair branch only; real installed Windows and native comparison pending. Public 3.0.238 remains immutable. No new release authorized by the report alone. Android suspended.

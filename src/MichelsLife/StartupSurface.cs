@@ -20,6 +20,7 @@ internal sealed class StartupSurface
     private readonly Image _labMark;
     private Icon? _productIcon;
     private bool _brandPainted;
+    private int _brandDpi;
     private readonly Stopwatch _clock = new();
     private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool _painted, _frontmost, _matched, _released;
@@ -37,7 +38,7 @@ internal sealed class StartupSurface
         _web = web;
         using(var stream=typeof(StartupSurface).Assembly.GetManifestResourceStream("MichelsLife.StartupLab.png")
             ?? throw new InvalidOperationException("Official studio mark missing"))
-        using(var decoded=Image.FromStream(stream))
+        using(var decoded=Image.FromStream(stream,useEmbeddedColorManagement:false,validateImageData:true))
             _labMark=new Bitmap(decoded);
         _cover = new Panel { Dock = DockStyle.Fill, BackColor = form.BackColor, TabStop = false, Name = "MlvStartupCover" };
         _cover.Paint += (_, e) =>
@@ -69,6 +70,7 @@ internal sealed class StartupSurface
             float labSize=43*unit,ratio=(float)_labMark.Width/_labMark.Height;
             float lw=labSize*Math.Min(1,ratio),lh=labSize*Math.Min(1,1/ratio);
             g.DrawImage(_labMark,new RectangleF(cx-lw/2,top+161*unit,lw,lh));
+            _brandDpi=_cover.DeviceDpi;
             _brandPainted=true;
         };
         form.Controls.Add(_cover);
@@ -78,7 +80,7 @@ internal sealed class StartupSurface
     internal Task<bool> Ready => _ready.Task;
     internal bool Passed => _painted && _brandPainted && _frontmost && _matched && _released && _cover.IsDisposed;
     internal object Evidence => new { coverPainted = _painted, coverFrontmostBeforeNavigation = _frontmost,
-        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, elapsedMs = _elapsed };
+        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, startupBrandDpi = _brandDpi, elapsedMs = _elapsed };
 
     internal void Begin()
     {

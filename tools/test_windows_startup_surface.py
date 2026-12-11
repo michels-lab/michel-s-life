@@ -1,6 +1,7 @@
 """Regression for owner #251; inspect actual materialized Windows host."""
 from pathlib import Path
 import unittest
+from brand_png_integrity import validate_png
 
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
@@ -43,6 +44,13 @@ class StartupTests(unittest.TestCase):
             self.assertIn(marker,self.surface)
         self.assertNotIn("if (_form.Icon is Icon icon)",self.surface)
         self.assertIn("../../branding/michels_lab_mark.png",read("src/MichelsLife/MichelsLife.csproj"))
+    def test_studio_png_full_decode_and_truncation(self):
+        data=(ROOT/"branding/michels_lab_mark.png").read_bytes()
+        self.assertEqual(validate_png(data),(1254,1254))
+        # Owner's 3.0.238 damaged embedded mark had only 7539 bytes.
+        for damaged in (data[:7539], data[:-12], data[:100]+bytes([data[100]^1])+data[101:]):
+            with self.assertRaises(ValueError):validate_png(damaged)
+        self.assertIn("Assert-MlvStartupStudioMark",self.wrapper)
     def test_sampler_uses_one_screen_transfer_not_per_pixel_screen_reads(self):
         source=read("tools/WindowsStartupFrameSampler.cs")
         self.assertIn("BitBlt(memory,0,0,width,height,dc,origin.X,origin.Y",source)

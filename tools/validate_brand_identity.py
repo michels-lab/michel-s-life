@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from pathlib import Path
 import hashlib
+from brand_png_integrity import validate_png
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -32,12 +33,14 @@ expected_git_blobs={
     ROOT/'branding/michels_life_mark.svg':'420a506ecffcebd3fc1cf6dbb8875168c039abfd',
     ROOT/'branding/michels_life_lockup.svg':'d9101edf4de944a74fb845d9c1cb453268f71362',
     ROOT/'branding/michel_duarte_avatar.jpg':'18fe1a68722850c3d8f918dc0799f46ffeb6dbaf',
-    ROOT/'branding/michels_lab_mark.png':'f205c15c3b6bd7fe676ced83fd1ea2ae24c25586',
+    ROOT/'branding/michels_lab_mark.png':'d92418d1525a47fe6c1a8374a622b9497697cf63',
     ROOT/'branding/michels_lab_lockup.png':'7fd48093968b31ddacd3098f5b15d962de580652',
 }
 for path,expected in expected_git_blobs.items():
     actual=git_blob_sha(path)
     assert actual==expected, f"canonical brand asset drift: {path} {actual} != {expected}"
+
+assert validate_png((ROOT/'branding/michels_lab_mark.png').read_bytes()) == (1254,1254), 'invalid official studio mark'
 
 frontend=text(ROOT/'src/MichelsLife/frontend/index.html')
 for marker in (

@@ -6,6 +6,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'windows_probe_process_tree.ps1')
+. (Join-Path $PSScriptRoot 'windows_startup_brand_gate.ps1')
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or -not $env:RUNNER_TEMP) {throw 'Disposable hosted CI required.'}
 if ($SourceSha -notmatch '^[0-9a-f]{40}$' -or (git rev-parse HEAD).Trim() -cne $SourceSha) {throw 'Exact source mismatch.'}
 $exe=(Resolve-Path $ExePath).Path
@@ -100,6 +101,10 @@ try {
           for($xx=[int]($brand.Width*.25);$xx -lt ($brand.Width*.75);$xx+=3){[void]$brandColors.Add($brand.GetPixel($xx,$yy).ToArgb())}
         }
         if($brandColors.Count -lt 24){throw 'Startup branding capture blank.'}
+        # The prior color-count check passed the visibly corrupt purple block.
+        # Compare the actual studio-mark pixels against the official RGBA source.
+        $reference=Join-Path (Split-Path $PSScriptRoot -Parent) 'branding/michels_lab_mark.png'
+        Assert-MlvStartupStudioMark -Capture $brand -ReferencePath $reference -Dpi ([int]$startup.startupBrandDpi)
         $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen'}
     }finally{$brand.Dispose()}
     Copy-Item $brandPath (Join-Path $out 'windows-startup-brand.png')
