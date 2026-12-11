@@ -8,6 +8,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
       - 'src/MichelsLife/NativeFocusMini.cs'
       - 'tools/windows-focus-mini-tests/**'
       - '.github/workflows/windows-focus-mini-contract.yml'

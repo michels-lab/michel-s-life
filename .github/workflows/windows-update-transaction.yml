@@ -15,6 +15,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.michelslab/release-intents/windows-only-v*.txt'
       - 'src/MichelsLife/WindowsUpdateTransaction.cs'
       - 'src/MichelsLife/WindowsReleaseCatalog.cs'
       - 'src/MichelsLife/DesktopShell.cs'
