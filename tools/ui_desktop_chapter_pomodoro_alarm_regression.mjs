@@ -208,7 +208,7 @@ try{
    return created.every(url=>revoked.includes(url));
  }), 'Replacing custom preview leaked its object URL');
  await page.locator('#mlv-alarm-sound').selectOption('custom');
- await page.locator('[data-alarm-page=schedule]').click();
+ await page.locator('.mlv-alarm-desktop-tabs [data-alarm-page=schedule]').click();
  await page.locator('#mlv-alarm-name').fill('Granada: prueba de alarma');
  await page.locator('#mlv-alarm-repeat').selectOption('daily');
  await page.locator('#mlv-alarm-time').fill('22:15');
@@ -246,7 +246,7 @@ try{
  for(const size of [{width:1024,height:640},{width:800,height:520},{width:720,height:460}]){
    await page.setViewportSize(size);
    await page.evaluate(()=>window.MichelsLifeAlarms.open());
-   await page.locator('[data-alarm-page=schedule]').click();
+   await page.locator('.mlv-alarm-desktop-tabs [data-alarm-page=schedule]').click();
    await page.locator('#mlv-alarm-repeat').selectOption('weekly');
    const visible=async(selectors,root)=>page.evaluate(({selectors,root})=>{
      const host=document.querySelector(root),box=host.getBoundingClientRect();
@@ -259,7 +259,7 @@ try{
    const schedule=await visible(['#mlv-alarm-close','#mlv-alarm-name','#mlv-alarm-time','#mlv-alarm-repeat','#mlv-alarm-days-wrap','#mlv-alarm-sound','#mlv-alarm-save','[data-quick-minutes="120"]'],'#mlv-alarm-screen');
    assert(schedule.all&&schedule.scroll<=1,'Weekly schedule requires scrolling at '+JSON.stringify({size,schedule}));
    await page.locator('[data-alarm-page=audio]').click();
-   const audio=await visible(['#mlv-alarm-custom-file','#mlv-alarm-preview','#mlv-alarm-save'],'#mlv-alarm-screen');
+   const audio=await visible(['#mlv-alarm-custom-file','#mlv-alarm-preview','#mlv-alarm-audio-return'],'#mlv-alarm-screen');
    assert(audio.all&&audio.scroll<=1,'Audio controls require scrolling '+JSON.stringify({size,audio}));
    await page.locator('[data-alarm-page=list]').click();
    const list=await visible(['#mlv-alarm-close','#mlv-alarm-list .edit','#mlv-alarm-list .remove'],'#mlv-alarm-screen');
@@ -269,6 +269,31 @@ try{
    assert(ring.all&&ring.scroll<=1,'Active alarm stop/snooze outside viewport '+JSON.stringify({size,ring}));
    await page.locator('[data-ring-dismiss]').click();
  }
+ // Populate only disposable test storage; verify every record can be
+ // reached via paging and editing a record from a later page preserves ID.
+ await page.setViewportSize({width:800,height:520});
+ const originalAlarmStorage=await page.evaluate(()=>{
+   const key='michelsLife.alarms.v1',raw=localStorage.getItem(key);
+   const items=Array.from({length:13},(_,i)=>({id:'paging_fixture_'+i,label:'Page fixture '+i,time:'12:'+String(i).padStart(2,'0'),repeat:'daily',date:'',days:[],sound:'soft',enabled:false}));
+   localStorage.setItem(key,JSON.stringify(items));window.MichelsLifeAlarms.read();window.MichelsLifeAlarms.open();return raw;
+ });
+ await page.locator('[data-alarm-page=list]').click();
+ const seen=new Set();
+ for(let i=0;i<13;i++){
+   const ids=await page.locator('#mlv-alarm-list [data-alarm-id]').evaluateAll(rows=>rows.map(x=>x.dataset.alarmId));
+   for(const id of ids){assert(!seen.has(id),'Duplicate paginated alarm '+id);seen.add(id);}
+   const next=page.locator('[data-alarm-page-delta="1"]');
+   if(await next.isDisabled())break;
+   await next.click();
+ }
+ assert(seen.size===13,'Not all saved alarms are accessible without scrolling');
+ await page.locator('#mlv-alarm-list .edit').last().click();
+ assert(await page.locator('#mlv-alarm-name').inputValue()==='Page fixture 12','Editing a later page did not preserve correct record');
+ await page.locator('[data-alarm-page=audio]').click();
+ await page.locator('#mlv-alarm-audio-return').click();
+ assert(await page.locator('#mlv-alarm-name').inputValue()==='Page fixture 12','Audio navigation lost alarm draft');
+ await page.locator('#mlv-alarm-cancel-edit').click();
+ await page.evaluate(raw=>{const key='michelsLife.alarms.v1';if(raw===null)localStorage.removeItem(key);else localStorage.setItem(key,raw);window.MichelsLifeAlarms.read();window.MichelsLifeAlarms.close();},originalAlarmStorage);
  await page.setViewportSize(originalViewport);
  // Regression: old tick() used break after the first alarm, then advanced
  // lastTick, irretrievably losing the second alarm due in the same second.

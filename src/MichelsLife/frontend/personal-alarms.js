@@ -737,7 +737,7 @@ body.mlv-alarm-visible{overflow:hidden!important}
 }
 #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-heading h2{font-size:clamp(23px,4vh,34px);line-height:1.1;margin:2px 0}
 #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-heading p{font-size:12px;line-height:1.25}
-.mlv-alarm-desktop-tabs,.mlv-alarm-pager{display:none}
+.mlv-alarm-desktop-tabs,.mlv-alarm-pager,#mlv-alarm-audio-return{display:none}
 #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-desktop-tabs{
  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px
 }
@@ -776,6 +776,7 @@ body.mlv-alarm-visible{overflow:hidden!important}
 #mlv-alarm-screen.mlv-desktop-alarm[data-desktop-page=list] :is(#mlv-alarm-quick,#mlv-alarm-form),
 #mlv-alarm-screen.mlv-desktop-alarm[data-desktop-page=audio] :is(#mlv-alarm-quick,[data-alarm-section=schedule]),
 #mlv-alarm-screen.mlv-desktop-alarm[data-desktop-page=schedule] [data-alarm-section=audio]{display:none!important}
+#mlv-alarm-screen.mlv-desktop-alarm[data-desktop-page=audio] #mlv-alarm-audio-return{display:block;grid-column:1/-1;min-height:40px}
 #mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-audio-recovery{min-width:0;overflow-wrap:anywhere;font-size:12px}
 #mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-audio-recovery summary{cursor:pointer;padding:4px}
 #mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-audio-recovery select{width:100%;margin:4px 0}
@@ -824,7 +825,7 @@ let desktopAlarmPage='schedule',desktopAlarmListPage=0;
 function desktopPage(page){
  if(!screen||android()||!['schedule','list','audio'].includes(page))return;
  desktopAlarmPage=page;screen.dataset.desktopPage=page;
- screen.querySelectorAll('[data-alarm-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.alarmPage===page)));
+ screen.querySelectorAll('.mlv-alarm-desktop-tabs [data-alarm-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.alarmPage===page)));
  if(page==='list')renderList();
 }
 function desktopPageSize(){const h=window.innerHeight||640;return Math.max(1,Math.min(8,Math.floor((h-250)/76)));}
@@ -864,8 +865,8 @@ function create(){
   <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-restore" disabled>Restore sound</button><button type="button" id="mlv-alarm-audio-export" disabled>Export copy</button></div>
   <small id="mlv-alarm-audio-recovery-status" role="status" aria-live="polite"></small>
  </details>
- <div class="mlv-alarm-buttons full"><button type="submit" class="primary" id="mlv-alarm-save">Create alarm</button>
- <button type="button" id="mlv-alarm-cancel-edit" hidden>Cancel edit</button></div></form>
+ <div class="mlv-alarm-buttons full" data-alarm-section="schedule"><button type="submit" class="primary" id="mlv-alarm-save">Create alarm</button>
+ <button type="button" id="mlv-alarm-cancel-edit" hidden>Cancel edit</button></div><button type="button" class="primary full" id="mlv-alarm-audio-return" data-alarm-page="schedule">Back to schedule</button></form>
  <div class="mlv-alarm-count" id="mlv-alarm-count"></div><div id="mlv-alarm-list" class="mlv-alarm-list"></div>
  <div class="mlv-alarm-pager" hidden><button type="button" data-alarm-page-delta="-1">Previous</button><span id="mlv-alarm-page-status" aria-live="polite"></span><button type="button" data-alarm-page-delta="1">Next</button></div>
  <p id="mlv-alarm-note" class="mlv-alarm-note"></p>
@@ -1045,6 +1046,7 @@ function localize(){
  q('[data-alarm-page=schedule]',screen).textContent=tr('Schedule','Programar');
  q('[data-alarm-page=list]',screen).textContent=tr('My alarms','Mis alarmas')+' ('+records.length+')';
  q('[data-alarm-page=audio]',screen).textContent=tr('Personal audio','Audio personal');
+ q('#mlv-alarm-audio-return',screen).textContent=tr('Back to schedule','Volver a programar');
  q('[data-alarm-page-delta="-1"]',screen).textContent=tr('Previous','Anterior');
  q('[data-alarm-page-delta="1"]',screen).textContent=tr('Next','Siguiente');
  q('#mlv-alarm-subtitle',screen).textContent=tr('Schedule one-time, daily or weekly reminders.','Programa alarmas únicas, diarias o semanales.');
