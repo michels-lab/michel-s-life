@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 621,
-  "classified_files_total": 617,
-  "docs_content_inspected": 140,
+  "tracked_files_total": 623,
+  "classified_files_total": 619,
+  "docs_content_inspected": 141,
   "large_docs_skipped": 1,
   "excluded_reports": 4,
   "roles": {
@@ -13,11 +13,11 @@
     "build_script": 10,
     "config": 32,
     "database_migration": 3,
-    "document": 132,
+    "document": 133,
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
-    "release_intent": 28,
+    "release_intent": 29,
     "source": 172,
     "test": 89,
     "text_metadata": 1,
@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "3b038932b6bb2c9e7e19f7c21222ca8cfeed66d206b7cf5eebff33bb861020b3",
-  "evidence_fingerprint": "968e691ff62506254767cd25985adffc97f5bafce252d17fca6602e0a918ec27",
+  "finding_total": 7,
+  "inventory_fingerprint": "b8045e812c42ba6b647e76926c8bdc6abba885624423f11f05b621b0f954385f",
+  "evidence_fingerprint": "82c2c54be0f9bb9195db682b028a4d0c94fc4be3168b6c035e684d828ff6d588",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "8dce56a77692b98e607ec73a6922ef07aa4a50ff"
+      "blob": "a891829c94ee65d41ac53f63d67b946c4ee7dafc"
     },
     {
       "path": ".michelslab/project.yml",
@@ -832,6 +832,13 @@
       "blob": "2da921e3eecb6f449b36e9c89c0e8ec8e99314ff"
     },
     {
+      "path": ".michelslab/release-intents/windows-only-v3.0.239.txt",
+      "role": "release_intent",
+      "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
+      "certainty": "rule",
+      "blob": "530eefaa1b301d6a5f68173f2897494b91d98b30"
+    },
+    {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
       "role": "release_intent",
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
@@ -878,14 +885,14 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "59cdca7413e8382dbd052397837591877e47365c"
+      "blob": "b77f57aadc7bf5fae0acc3cc52cc71394a9bb36f"
     },
     {
       "path": "GIT_AUDIT_LOG.md",
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "d48b045f7dda595530c0dc4a449c0cca5d263963"
+      "blob": "f36a933ac9c623aa2bcea08dd9bb35df035e323c"
     },
     {
       "path": "LICENSE.txt",
@@ -1837,7 +1844,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "2ede9509840719cca12e5545c0953a9414e93967"
+      "blob": "540fb371788139a09bc446cf3ce0c1d71e3b50ea"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1879,7 +1886,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "0ab07395086f2de7d55d305d3160c6a0f8b18c7a"
+      "blob": "cc9a497eecb4ce58180d00445a7ce9beae24cd6c"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2482,6 +2489,13 @@
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
       "blob": "29b11f2ff2a8fb45666ed769a017faa71e6c99a7"
+    },
+    {
+      "path": "docs/releases/v3.0.239.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "406a485346056a752af7e29fc5091fd726109924"
     },
     {
       "path": "installer/MichelsLife.iss",
@@ -4355,20 +4369,11 @@
   ],
   "findings": [
     {
-      "id": "6ccb627d63252849",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "12 implementation/config paths changed since this log's last commit; examples: .github/workflows/release-windows.yml, src/MichelsLife/InstallerLanguageBootstrap.cs, src/MichelsLife/NativeVisualProbe.cs, src/MichelsLife/StartupSurface.cs, src/MichelsLife/WindowsInstallerLanguage.cs, tools/materialize_host_source.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "a83658357601d6ae",
+      "id": "9e0b4e5ac2e21207",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "200 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
+      "observation": "201 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
