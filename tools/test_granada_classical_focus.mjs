@@ -17,7 +17,7 @@ const piano=['debussy_clair_de_lune','chopin_nocturne_op9','satie_gymnopedie_1',
 const all=new Set([...legacy,...library,...piano,...classical]);
 const classicalCollection=[...piano,...classical];
 
-function harness(persisted={v30165Soundscape:'moonlight',v30165CompletionSound:'soft'}){
+function harness(persisted={v30165Soundscape:'moonlight',v30165CompletionSound:'soft'},deferPlayback=false){
   const frequencies=[],startTimes=[],contexts=[],timers=new Map(),buffers=[],sources=[],gains=[],timeouts=new Map();
   let timerCounter=0;
   class AudioContext{
@@ -35,7 +35,7 @@ function harness(persisted={v30165Soundscape:'moonlight',v30165CompletionSound:'
     }
   }
   const recordings=[];
-  class Audio{constructor(src){this.src=src;this.paused=true;this.currentTime=0;this.playCalls=0;recordings.push(this);}play(){this.playCalls++;this.paused=false;return Promise.resolve();}pause(){this.paused=true;}removeAttribute(name){if(name==='src')this.src='';}load(){this.released=true;}}
+  class Audio{constructor(src){this.src=src;this.paused=true;this.currentTime=0;this.playCalls=0;this.pendingPlays=[];recordings.push(this);}play(){this.playCalls++;this.paused=false;if(!deferPlayback)return Promise.resolve();return new Promise((resolve,reject)=>this.pendingPlays.push({resolve,reject}));}pause(){this.paused=true;}removeAttribute(name){if(name==='src')this.src='';}load(){this.released=true;}}
   const window={
     AudioContext,Audio,
     FocusStoryV30162:{
@@ -427,4 +427,36 @@ test('one damaged native Focus identity does not hide healthy tracks or permit o
  assert.ok(f.api.sceneOptions().some(x=>x.id===good));assert.equal(store.tracks.get(bad),localBad);
  assert.equal(await f.api.exportPersonalCopy(bad),false);assert.equal(await f.api.exportPersonalCopy(good),true);assert.equal(exports,1);
  assert.match(f.api.personalExportStatus(),/Verified music copy exported/);assert.equal(f.api.playing(),false);
+});
+
+
+// Simulate HTMLMediaElement.play() settling after a later user action, as
+// happens when WebView2 interrupts a pending play request with pause().
+const settleRecording=async()=>{await Promise.resolve();await Promise.resolve();};
+test('late initial play rejection after deliberate pause preserves the recording and position',async()=>{
+ const f=harness({v30165Soundscape:library[0]},true);assert.equal(f.api.startAmbient(),true);
+ const p=f.recordings[0];p.currentTime=19;f.api.toggleAmbientPlayback();
+ p.pendingPlays[0].reject(new Error('interrupted by pause'));await settleRecording();
+ assert.equal(f.api.playingScene(),library[0]);assert.equal(f.api.ambientPlayback().paused,true);
+ assert.equal(p.currentTime,19);assert.equal(p.released,undefined);assert.equal(f.api.personalStatus(),'');
+ f.api.toggleAmbientPlayback();p.pendingPlays[1].resolve();await settleRecording();assert.equal(p.paused,false);f.api.stopAmbient();
+});
+test('older play and resume rejections cannot invalidate a newer resume of the same player',async()=>{
+ const f=harness({v30165Soundscape:library[0]},true);f.api.startAmbient();const p=f.recordings[0];
+ f.api.toggleAmbientPlayback();f.api.toggleAmbientPlayback();f.api.toggleAmbientPlayback();f.api.toggleAmbientPlayback();
+ p.pendingPlays[0].reject(new Error('old initial play'));p.pendingPlays[1].reject(new Error('old resume'));
+ p.pendingPlays[2].resolve();await settleRecording();
+ assert.equal(f.api.playingScene(),library[0]);assert.equal(p.paused,false);assert.equal(f.api.personalStatus(),'');assert.equal(f.recordings.length,1);f.api.stopAmbient();
+});
+test('a queued ended event after explicit pause must not start the next track',async()=>{
+ const f=harness({v30165Soundscape:library[0]},true);f.api.setAmbientMode('playlist');f.api.startAmbient();const p=f.recordings[0];
+ p.pendingPlays[0].resolve();await settleRecording();f.api.toggleAmbientPlayback();p.onended();
+ assert.equal(f.api.playingScene(),library[0]);assert.equal(f.recordings.length,1);assert.equal(p.paused,true);f.api.stopAmbient();
+});
+test('a genuine current start or resume rejection is still visible and recoverable',async()=>{
+ const f=harness({v30165Soundscape:library[0]},true);f.api.startAmbient();let p=f.recordings[0];
+ p.pendingPlays[0].reject(new Error('actual media error'));await settleRecording();assert.equal(f.api.playing(),false);assert.match(f.api.personalStatus(),/Cannot play/);assert.equal(p.released,true);
+ f.api.startAmbient();p=f.recordings[1];p.pendingPlays[0].resolve();await settleRecording();f.api.toggleAmbientPlayback();p.currentTime=22;f.api.toggleAmbientPlayback();p.pendingPlays[1].reject(new Error('actual resume failure'));await settleRecording();
+ assert.equal(f.api.playingScene(),library[0]);assert.equal(f.api.ambientPlayback().paused,true);assert.equal(p.currentTime,22);assert.match(f.api.personalStatus(),/Could not resume/);
+ f.api.toggleAmbientPlayback();p.pendingPlays[2].resolve();await settleRecording();assert.equal(f.api.personalStatus(),'');assert.equal(p.paused,false);f.api.stopAmbient();
 });
