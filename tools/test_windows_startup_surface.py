@@ -44,6 +44,17 @@ class StartupTests(unittest.TestCase):
             self.assertIn(marker,self.surface)
         self.assertNotIn("if (_form.Icon is Icon icon)",self.surface)
         self.assertIn("../../branding/michels_lab_mark.png",read("src/MichelsLife/MichelsLife.csproj"))
+    def test_horizontal_startup_identity_contract(self):
+        for marker in ("width/400f,height/240f", "productX=cx-92*unit,studioX=cx+100*unit",
+                       "160*unit", "labSize=144*unit", "logoY-lh/2"):
+            self.assertIn(marker,self.surface)
+        self.assertNotIn("labSize=43*unit",self.surface)
+        gate=read("tools/windows_startup_brand_gate.ps1")
+        self.assertIn("-Rect $rect.Product -Name 'Product'",gate)
+        self.assertIn("-Rect $rect.Studio -Name 'Studio'",gate)
+        fixture=read("tools/test_windows_startup_brand.ps1")
+        for negative in ("Missing product","Missing studio","Old small vertical layout","Actual released purple-block fixture"):
+            self.assertIn(negative,fixture)
     def test_studio_png_full_decode_and_truncation(self):
         data=(ROOT/"branding/michels_lab_mark.png").read_bytes()
         self.assertEqual(validate_png(data),(1254,1254))

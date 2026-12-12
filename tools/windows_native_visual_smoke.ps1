@@ -104,7 +104,8 @@ try {
         # The prior color-count check passed the visibly corrupt purple block.
         # Compare the actual studio-mark pixels against the official RGBA source.
         $reference=Join-Path (Split-Path $PSScriptRoot -Parent) 'branding/michels_lab_mark.png'
-        Assert-MlvStartupStudioMark -Capture $brand -ReferencePath $reference -Dpi ([int]$startup.startupBrandDpi)
+        $productIcon=Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts/michels_life_icon.ico'
+        Assert-MlvStartupStudioMark -Capture $brand -ReferencePath $reference -Dpi ([int]$startup.startupBrandDpi) -ProductIconPath $productIcon
         $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen'}
     }finally{$brand.Dispose()}
     Copy-Item $brandPath (Join-Path $out 'windows-startup-brand.png')
