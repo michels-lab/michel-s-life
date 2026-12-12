@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "35e4e875117442a31b65b307ae71f0a0c1e151ef744d055cd25d97ecbd467c6a",
-  "evidence_fingerprint": "ce8654651829169204f11e4ef05deb41db738936c76e65261e7e0b911164f8e6",
+  "inventory_fingerprint": "5bc4665cf9c1e8cd07d2262a4e17ce63e3960276ff930e7d794f5cfa31f8f0ef",
+  "evidence_fingerprint": "3e53cdc4114d94a6881b76bb47bf967155bd981295395a6764b453e8737c4ecd",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "75f1a21232cc3e57482aba91ab412fcd3cc87f96"
+      "blob": "1bb43fe33bea569a208216617ef887f82adde35c"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -521,7 +521,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "357a6a85dd422120e2ea712b6cba31cd7aea87db"
+      "blob": "f2a8ef9acb9a84a9b42e2e42ba401dcb4b05f736"
     },
     {
       "path": ".github/workflows/stage-life-android-direct-v023.yml",
@@ -2572,7 +2572,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "b9f6f9702340ed7f413ccb22e077bdf7de237cd5"
+      "blob": "89f1c8c762d4058db2f9cc9b0a44d908e79ebe13"
     },
     {
       "path": "src/MichelsLife/NativeAboutEvidence.cs",
@@ -3062,7 +3062,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f10b5d3b3862fd993391d195b41f16073b96d7f6"
+      "blob": "7810e78414c6b6e594863e0f6f7dc8e1507e0979"
     },
     {
       "path": "tools/ci_publish_file_steward.py",
@@ -3216,7 +3216,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "72a66f1d0a22ca5cf3b3dddf02a211ec7c2ce023"
+      "blob": "df2ab7696f152e2286a13d2dc3595761f8788ba4"
     },
     {
       "path": "tools/prepare_windows_upgrade_input.py",
@@ -3230,7 +3230,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "36c510d2cc201a95fd2492d50fcbc0e5f4bcfcab"
+      "blob": "2757819a4cbf1f4427e84118a0e9557aa0b79218"
     },
     {
       "path": "tools/render_store_manifest.py",
@@ -3839,7 +3839,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f8339080c5d6dec807a003c98c1e2fb5c9375d11"
+      "blob": "9a7ee6d13db6c7c46ec09165a6e973000603b126"
     },
     {
       "path": "tools/test_windows_portable_backup_entry.mjs",
@@ -4238,7 +4238,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f0ffd2dee507d92e38681f38c644ac4aae19f368"
+      "blob": "2845cb1374b9a6d057703dea88177b0801032e53"
     },
     {
       "path": "tools/validate_external_ui_design.py",
@@ -4252,7 +4252,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "136a1960b35f4ae2ca4258c575e4957cd7daa1e7"
+      "blob": "58d459a175d6d39e3ac97773a609c4c5561a9325"
     },
     {
       "path": "tools/validate_granada_inline_scripts.mjs",
@@ -4378,7 +4378,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "b36f929d27fe0278379180a603f2ce51a66104ca"
+      "blob": "31deb9a4b1ae10daf700a292729b29a0c2a80712"
     },
     {
       "path": "tools/windows_upgrade_smoke.ps1",
@@ -4390,11 +4390,11 @@
   ],
   "findings": [
     {
-      "id": "2430c484b7b0823d",
+      "id": "713184ac8a5eeee0",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "21 implementation/config paths changed since this log's last commit; examples: .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/MichelsLife.csproj",
+      "observation": "26 implementation/config paths changed since this log's last commit; examples: .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/MichelsLife.csproj",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
