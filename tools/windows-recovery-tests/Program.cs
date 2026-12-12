@@ -365,7 +365,11 @@ try{
     (await fenced.ReadAsync(fencedOwner,true)).Json==Snapshot(40),"stale confirmation during archive cannot activate replacement");
  fenceChecks=0;
  var rejectedAfter=await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(42),()=>Task.FromResult(++fenceChecks==1));
- Check(rejectedAfter is null&&fenceChecks==2&&fenced.ReviewPending(fencedOwner),"stale confirmation after disk activation cannot release hold");
+ Check(rejectedAfter is null&&fenceChecks==2&&fenced.ReviewPending(fencedOwner)&&
+      (await fenced.ReadAsync(fencedOwner,false)).Json==Snapshot(41),"stale confirmation during previous write cannot activate latest");
+ fenceChecks=0;
+ var rejectedFinal=await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(42),()=>Task.FromResult(++fenceChecks<3));
+ Check(rejectedFinal is null&&fenceChecks==3&&fenced.ReviewPending(fencedOwner),"stale confirmation after disk activation cannot release hold");
  Check(!await fenced.SaveAsync(fencedOwner,Snapshot(99)),"ordinary autosave cannot bypass failed final fence");
  var retainedFenceCopies=await fenced.ListVerifiedCopiesAsync(fencedOwner);
  bool prior41=false,prior40=false;

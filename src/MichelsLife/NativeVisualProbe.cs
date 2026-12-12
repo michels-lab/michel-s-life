@@ -1182,7 +1182,11 @@ internal static class NativeVisualProbe
             if(!await Eval(core,"""
                 (()=>{state=defaultState();state.createdAt='2026-01-02T00:00:00Z';
                 state.settings.onboardingRequired=false;state.settings.characterName='Player';
-                state.settings.hideCompleted=true;localStorage.removeItem('michelsLife.journal.v30184');save();return true;})()
+                state.settings.hideCompleted=true;localStorage.removeItem('michelsLife.journal.v30184');
+                // Use the same canonical initializer a real focus/Settings event
+                // calls, before freezing the synthetic preference fixture.
+                if(typeof window.GoogleCalendarV30190?.settings!=='function')return false;
+                window.GoogleCalendarV30190.settings();save();return true;})()
                 """))throw new InvalidOperationException("Unable to prepare empty preference-only fixture");
             await Require(core,"(()=>{const r="+NativeDurableCheckpoint.ReadScript+";return r?.scope==='guest'&&!r.meaningful&&r.preferencesReady;})()",
                 "Preference-only fixture misclassified");
@@ -1263,8 +1267,20 @@ internal static class NativeVisualProbe
             if(!preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||
                (await preferenceStore.ReadAsync("guest",true)).Json!=previous)
                 throw new InvalidOperationException("Canceled preference-only resume altered copies");
+            WriteProbeStage("preference-resume-stale-confirmation");
+            string held=await preferenceCheckpoint.ReadResumeSnapshotAsync("guest")??throw new InvalidOperationException("Preference resume snapshot unavailable");
+            if(!await Eval(core,"(()=>{state.settings.hideCompleted=false;save();return true;})()"))
+                throw new InvalidOperationException("Preference edit fixture failed");
+            if(await preferenceCheckpoint.ResumeConfirmedCopiesAsync("guest",held)||
+                preferenceCheckpoint.LastResumeOutcome!="confirmed-snapshot-changed"||
+                !preferenceStore.ReviewPending("guest")||(await preferenceStore.ReadAsync("guest",false)).Json!=latest||
+                (await preferenceStore.ReadAsync("guest",true)).Json!=previous)
+                throw new InvalidOperationException("Stale preference consent was not rejected: "+preferenceCheckpoint.LastResumeOutcome+" / "+preferenceCheckpoint.LastResumeChangeKind);
+            if(!await Eval(core,"(()=>{state.settings.hideCompleted=true;save();return true;})()"))
+                throw new InvalidOperationException("Preference fixture restore failed");
             WriteProbeStage("preference-resume-confirm");
-            await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",true,()=>preferenceCheckpoint.ResumeCopiesAsync(owner));
+            try{await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",true,()=>preferenceCheckpoint.ResumeCopiesAsync(owner));}
+            catch(InvalidOperationException ex){throw new InvalidOperationException(ex.Message+" / "+preferenceCheckpoint.LastResumeOutcome+" / "+preferenceCheckpoint.LastResumeChangeKind,ex);}
             if(preferenceStore.ReviewPending("guest")||!preferenceStore.ListCopies("guest").Any(c=>c.Archive is not null))
                 throw new InvalidOperationException("Explicit preference-only resume did not preserve original copies");
         }
