@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "3.0.241 published and independently verified; #275 recovery merged; 3.0.242 Focus + recovery candidate in exact CI; Android suspended.",
+  "current_phase": "Windows 3.0.242 source integrated #283 after 14/14 exact workflows and 4/4 real installed jobs. Main source validation staging; no publication yet. Independent #284 alarm catalog separate; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -62,7 +62,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/281",
     "https://github.com/michels-lab/michel-s-life/pull/282",
     "https://github.com/michels-lab/michel-s-life/pull/283",
-    "https://github.com/michels-lab/michel-s-life/pull/275"
+    "https://github.com/michels-lab/michel-s-life/pull/275",
+    "https://github.com/michels-lab/michel-s-life/pull/284"
   ],
   "latest_public_release": "v3.0.241",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
@@ -80,25 +81,47 @@
     "publisher_run": 48989276694,
     "independent_verifier_run": 48989508672,
     "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
-    "new_release_published": true,
+    "new_release_published": false,
     "owner_acceptance": false,
-    "master_sync": "MASTER_SYNC_BLOCKED"
+    "master_sync": "prior snapshot synced 17c688a4; new merge pending reconciliation",
+    "latest_public_release": "v3.0.241",
+    "source_pr": 283,
+    "candidate_sha": "cc359c5b9303c1723a6454ed0c37c16b9bb78b9f",
+    "candidate_run": 48992549095,
+    "failed_installer_run": 48991709970,
+    "distribution_prs": [
+      53,
+      54,
+      55
+    ],
+    "independent_pr": 284,
+    "master_pr": 244,
+    "master_validation": 48993183520,
+    "source_merge": "1457323994304d04b535260cf47e4a66a2e8b9df",
+    "exact_pr_workflows": {
+      "passed": 14,
+      "total": 14
+    },
+    "exact_pr_installed_jobs": {
+      "passed": 4,
+      "total": 4
+    }
   },
-  "note": "53% (8/15) unchanged; public release corrected, physical owner review pending. Recovery merge not in public 3.0.241. MASTER_SYNC_BLOCKED (DNS and no workflow dispatch).",
+  "note": "53% (8/15) unchanged; master synchronized; 3.0.242 exact installed QA pending. Owner review and real CCleaner/provider gates pending.",
   "latest_public_release_source_sha": "8df419bb74e2ba7e2193e1f1fdf87ec6d8572cc0",
   "latest_public_release_source_run": 48954724756,
   "latest_public_release_publisher_run": 48989276694,
   "latest_public_release_utc": "2026-12-12T15:07:43Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_242_converged_candidate_exact_ci",
+    "status": "windows_242_integrated_main_exact_validation",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
       "https://github.com/michels-lab/michel-s-life/pull/278",
       "https://github.com/michels-lab/michel-s-life/pull/280"
     ],
     "open_prs": [
-      283,
+      284,
       244,
       166
     ],
@@ -255,7 +278,7 @@
     },
     "recording_intent_pr": {
       "number": 283,
-      "head": "76b688f46fc1b8e8cefa732edd2bb32ca259039a",
+      "head": "cc359c5b9303c1723a6454ed0c37c16b9bb78b9f",
       "first_head": "17ea4665f1383710ec03bb84dd32b27f76f14bc4",
       "first_run": 48954075053,
       "new_regressions_passed": 5,
@@ -265,8 +288,8 @@
       },
       "first_failures": "three suspended Android-specific UI assertions",
       "current_run": 48954257625,
-      "installed_run": 48990009652,
-      "status": "exact CI pending, no merge/publication",
+      "installed_run": 48992549095,
+      "status": "integrated; main exact installed QA pending",
       "additional_regressions": 4,
       "prior_exact_workflows": {
         "passed": 12,
@@ -285,11 +308,52 @@
         "total": 5
       },
       "exact_ci_at_observation": {
-        "passed": 4,
-        "total": 14,
-        "pending": 10
+        "passed": 14,
+        "total": 14
       },
-      "resource_guard": "Only exact Focus module and index version metadata may differ from pinned 3.0.241 bundle; other resources immutable."
+      "resource_guard": "Only exact Focus module and index version metadata may differ from pinned 3.0.241 bundle; other resources immutable.",
+      "previous_failed_head": "f656daa3f86933d523b42d934c13443ea42facf2",
+      "previous_failed_installed_run": 48991709970,
+      "observed_legacy_auto_close": {
+        "exit_code": 0,
+        "elapsed_ms": 7209
+      },
+      "observed_cooperative_close": {
+        "exit_code": 7,
+        "elapsed_ms": 963,
+        "process_closed": true,
+        "file_still_locked": true
+      },
+      "root_cause": "Kernel process termination not equivalent to target file release",
+      "fix": "Bounded 80x100ms exclusive non-writing probe only after observed exact process close; deterministic delayed lock worker; other locks remain fail closed",
+      "distribution_prs": [
+        53,
+        54,
+        55
+      ],
+      "distribution_merge": "4b28402af7bab6f1834c8bf463e4fc83b702c47a",
+      "merge": "1457323994304d04b535260cf47e4a66a2e8b9df",
+      "installed_jobs": {
+        "passed": 4,
+        "total": 4
+      },
+      "upgrade_artifact": 16625146516,
+      "visual_artifact": 16625590738,
+      "binary_artifact": 16624304536,
+      "observed_running_predecessor_ms": 6539,
+      "observed_running_candidate_delayed_ms": 8105,
+      "observed_closed_candidate_ms": 5285,
+      "observed_foreign_lock_ms": 734
+    },
+    "alarm_catalog_pr": {
+      "pr": 284,
+      "head": "8d479ec1e78ed2321bf25c00fd212cef53a07349",
+      "source_run": 48993568672,
+      "status": "independent; compact native test not run",
+      "scope": "Per-generation damaged/redirected alarm copies isolated; valid previous/archive export; no mutation or restore relaxation.",
+      "native_regression": "Compact actual alarm dialog with damaged latest, warning, verified previous export and live data unchanged; not yet run.",
+      "source_validation": "success",
+      "native_recovery_assertions": 369
     }
   },
   "active_release_staging": {
@@ -361,7 +425,7 @@
     "physical_owner_acceptance": false,
     "authenticode": "certificate not configured; optional signing skipped"
   },
-  "next_audit": "Check exact #283 3.0.242 source, real installed upgrade/native and resource pin; destination 242 version approval/evidence still required; physical owner review 241; actual CCleaner/live providers; master canonical receipt.",
+  "next_audit": "Exact main source installer/17 required workflows; independent destination actual artifacts, then final publish and public download verifier. #284 remains independent.",
   "active_candidate": {
     "candidate_version": "3.0.239",
     "head": "2aa0e3ebc4749ac8b8000b65a2ef8cbe2310687a",
@@ -7566,5 +7630,18 @@
     "new_release_published": false,
     "owner_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: local GitHub DNS unavailable; connected API exposes no workflow dispatch for canonical progress receipt."
+  },
+  "master_sync": {
+    "status": "verified",
+    "master_commit": "17c688a448ca778420fae60f7ed42a5dc218ebe7",
+    "pr": 244,
+    "canonical_validation_run": 48993183520,
+    "verified_rows": [
+      "michels-lab/michel-s-life",
+      "michels-lab/michel-s-life-releases"
+    ],
+    "latest_public_release": "v3.0.241",
+    "app_progress": 53,
+    "distribution_progress": 62
   }
 }

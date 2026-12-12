@@ -254,6 +254,9 @@
     finally{personalExporting=false;}
   }
   let classicalSource=null,previewingId=null,ambientRecording=null,ambientVolume=.35,volumeDraft=null;
+  // A play() Promise may settle after a deliberate pause, resume, or track switch.
+  // Only the current transport intent may report failure or dispose the player.
+  let recordingIntent=0,recordingWantsPlay=false;
   let playbackError='';
   const classicalIds=['mozart_k545','tchaikovsky_op39'];
   let effectContext=null,ambientContext=null,ambientBus=null,ambientInterval=null,ambientScene=null,ambientStep=0;
@@ -350,6 +353,7 @@
   function stopAmbient(){
     personalGeneration++;personalPending=false;pauseOnReady=false;
     const player=ambientRecording;ambientRecording=null;
+    ++recordingIntent;recordingWantsPlay=false;
     releaseAudio(player);
     if(personalUrl){try{URL.revokeObjectURL(personalUrl);}catch(_){}personalUrl=null;}
     if(ambientInterval){window.clearInterval(ambientInterval);ambientInterval=null;}
@@ -452,18 +456,48 @@
     return true;
   }
   function setAmbientMode(mode){if(!['repeat','playlist','shuffle'].includes(mode))return false;const previous=ambientMode();if(api()?.setAudioPreference?.('ambientMode',mode)!==true)return false;if(mode!==previous)resetShuffle();if(ambientRecording)ambientRecording.loop=ambientMode()==='repeat';return true;}
-  function moveAmbient(delta,automatic=false){const ids=collectionIds();if(!ids.length)return false;const current=sceneId(),index=ids.indexOf(current);let next;if(ambientMode()==='shuffle'){
-    shuffleHistory=shuffleHistory.filter(id=>ids.includes(id));if(delta<0&&shuffleHistory.length)next=shuffleHistory.pop();
-    else{shuffleBag=shuffleBag.filter(id=>ids.includes(id)&&id!==current);if(!shuffleBag.length){shuffleBag=ids.filter(id=>id!==current);for(let i=shuffleBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffleBag[i],shuffleBag[j]]=[shuffleBag[j],shuffleBag[i]];}}next=shuffleBag.pop()||ids[0];if(next!==current&&ids.includes(current))shuffleHistory.push(current);if(shuffleHistory.length>100)shuffleHistory.shift();}
-    }else next=ids[(index<0?(delta<0?ids.length-1:0):(index+delta+ids.length)%ids.length)];const wasPaused=!automatic&&(!!ambientRecording?.paused||pauseOnReady);return selectScene(next,true,wasPaused)===next;}
+  function moveAmbient(delta,automatic=false){
+    const ids=collectionIds();if(!ids.length)return false;
+    const current=sceneId(),index=ids.indexOf(current),shuffle=ambientMode()==='shuffle';
+    let next,history=shuffleHistory,bag=shuffleBag;
+    // Derive a proposed shuffle state without consuming history or queue
+    // until canonical preference persistence confirms the selected track.
+    if(shuffle){
+      history=shuffleHistory.filter(id=>ids.includes(id));
+      if(delta<0&&history.length)next=history.pop();
+      else{
+        bag=shuffleBag.filter(id=>ids.includes(id)&&id!==current);
+        if(!bag.length){
+          bag=ids.filter(id=>id!==current);
+          for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
+        }
+        next=bag.pop()||ids[0];
+        if(next!==current&&ids.includes(current))history.push(current);
+        if(history.length>100)history.shift();
+      }
+    }else next=ids[(index<0?(delta<0?ids.length-1:0):(index+delta+ids.length)%ids.length)];
+    const wasPaused=!automatic&&(!!ambientRecording?.paused||pauseOnReady);
+    const selection=commitSceneSelection(next,true,wasPaused);
+    if(!selection.saved||selection.selected!==next)return false;
+    if(shuffle){shuffleHistory=history;shuffleBag=bag;}
+    return true;
+  }
+  function requestRecordingPlay(player,onFailure){
+    const intent=++recordingIntent;recordingWantsPlay=true;
+    const failed=()=>{
+      if(ambientRecording!==player||recordingIntent!==intent||!recordingWantsPlay)return;
+      recordingWantsPlay=false;onFailure();
+    };
+    try{Promise.resolve(player.play()).catch(failed);}catch(_){failed();}
+  }
   function startRecording(id,src,paused=false){
     try{
       const player=new Audio(src);
       player.loop=ambientMode()==='repeat';player.volume=getVolume()*bellDuck;ambientRecording=player;ambientScene=id;
       const clear=()=>{if(ambientRecording===player)stopAmbient();};
       const error=()=>{if(ambientRecording!==player)return;playbackError=lang('Cannot play: ','No se pudo reproducir: ')+(ambientScenes[id]?.[window.MichelsLifeI18n?.language==='es'?'es':'en']||id);clear();};
-      player.onerror=error;player.onended=()=>{if(ambientRecording!==player)return;if(ambientMode()!=='repeat'){if(!moveAmbient(1,true))clear();}else clear();};
-      if(!paused)player.play().catch(error);return true;
+      player.onerror=error;player.onended=()=>{if(ambientRecording!==player||!recordingWantsPlay||player.ended===false)return;if(ambientMode()!=='repeat'){if(!moveAmbient(1,true))clear();}else clear();};
+      if(!paused)requestRecordingPlay(player,error);return ambientRecording===player;
     }catch(_){playbackError=lang('Audio could not start.','No se pudo iniciar el audio.');stopAmbient();return false;}
   }
   function startAmbient(paused=false){
@@ -499,7 +533,22 @@
       return true;
     }catch(_){playbackError=lang('Could not start audio engine.','No se pudo iniciar el motor de audio.');stopAmbient();return false;}
   }
-  function toggleAmbientPlayback(){if(personalPending){pauseOnReady=!pauseOnReady;return true;}if(ambientRecording){const player=ambientRecording;if(player.paused){playbackError='';player.play().catch(()=>{if(ambientRecording===player){playbackError=lang('Could not resume audio.','No se pudo reanudar el audio.');}});}else player.pause();return true;}if(ambientContext)return startAmbient(true);return startAmbient();}
+  function toggleAmbientPlayback(){
+    if(personalPending){pauseOnReady=!pauseOnReady;return true;}
+    if(ambientRecording){
+      const player=ambientRecording;
+      if(!recordingWantsPlay||player.paused){
+        playbackError='';requestRecordingPlay(player,()=>{
+          try{player.pause();}catch(_){}
+          playbackError=lang('Could not resume audio.','No se pudo reanudar el audio.');
+        });
+      }else{
+        ++recordingIntent;recordingWantsPlay=false;player.pause();
+      }
+      return true;
+    }
+    if(ambientContext)return startAmbient(true);return startAmbient();
+  }
   function seekAmbient(seconds,expectedGeneration){
     const player=ambientRecording;
     if(!player||String(expectedGeneration)!==String(personalGeneration)||
@@ -511,24 +560,29 @@
       return true;
     }catch(_){playbackError=lang('Could not seek in this recording.','No se pudo cambiar la posición de esta grabación.');return false;}
   }
-  function selectScene(id,fromPlaylist=false,paused=!!ambientRecording?.paused||pauseOnReady){
-    if(!isAvailable(id))return sceneId();
+  function commitSceneSelection(id,fromPlaylist=false,paused=!!ambientRecording?.paused||pauseOnReady){
+    if(!isAvailable(id))return {selected:sceneId(),saved:false};
     const previous=ambientCollection(),save=api()?.setAudioPreference;
     const changeCollection=!fromPlaylist&&previous!=='all'&&ambientScenes[id]?.group!==previous;
     if(changeCollection&&save?.('ambientCollection','all')!==true){
-      playbackError=lang('Collection was not saved.','No se guardó la colección.');return sceneId();
+      playbackError=lang('Collection was not saved.','No se guardó la colección.');return {selected:sceneId(),saved:false};
     }
     const old=ambientScene;
     if(save?.(sceneKey,id)!==true){
       if(changeCollection)save?.('ambientCollection',previous);
       playbackError=lang('Track selection was not saved.','No se guardó la selección.');
       if(old&&!activeIds().includes(old))stopAmbient();
-      return sceneId();
+      return {selected:sceneId(),saved:false};
     }
     if(!fromPlaylist)resetShuffle();
     playbackError='';
     if(old&&(old!==sceneId()||fromPlaylist))startAmbient(paused);
-    return sceneId();
+    return {selected:sceneId(),saved:true};
+  }
+  // Preserve the public selected-ID contract; internal transport requires a
+  // separate persistence verdict even when requested ID equals current ID.
+  function selectScene(id,fromPlaylist=false,paused=!!ambientRecording?.paused||pauseOnReady){
+    return commitSceneSelection(id,fromPlaylist,paused).selected;
   }
   function toggleScene(id){
     // Every soundtrack shares one canonical persisted choice and scheduler.
@@ -536,7 +590,8 @@
     if(!isAvailable(id))return false;
     if(ambientScene===id){stopAmbient();return true;}
     const wasPlaying=!!ambientScene;
-    if(selectScene(id,false,false)!==id)return false;
+    const selection=commitSceneSelection(id,false,false);
+    if(!selection.saved||selection.selected!==id)return false;
     return wasPlaying?ambientScene===id:startAmbient();
   }
   function toggleClassical(id){
