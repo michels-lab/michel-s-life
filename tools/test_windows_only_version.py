@@ -54,6 +54,21 @@ class WindowsVersion(unittest.TestCase):
         upgrade=read("tools/windows_upgrade_smoke.ps1")
         self.assertIn("locked-target-rejected-before-copy",upgrade)
         self.assertIn("Invoke-SetupMeasured $newSetup 'locked-target' 7",upgrade)
+    def test_automatic_close_is_targeted_and_nonforced(self):
+        setup=read("installer/MichelsLife.iss")
+        self.assertIn("CompareText(Image, Target) = 0",setup)
+        self.assertIn("RegisterRmProcess(Session, 0, 0, 1, App, 0, 0)",setup)
+        self.assertIn("ShutdownRm(Session, 0, 0)",setup)
+        self.assertNotIn("TerminateProcess",setup)
+        self.assertIn("MLV_PREPARE_CLOSE_REQUESTED_VERIFIED",setup)
+        self.assertIn("MLV_PREPARE_CLOSE_REQUESTED_LEGACY",setup)
+        self.assertIn("if ((Code = SharingViolation) or (Code = LockViolation)) and TryCloseInstalledApp(Target)",setup)
+        shell=read("src/MichelsLife/DesktopShell.cs")
+        self.assertIn("WithVerifiedUpdateCheckpointAsync(()=>Task.CompletedTask,exit:true,authorizeExit:()=>Task.CompletedTask)",shell)
+        upgrade=read("tools/windows_upgrade_smoke.ps1")
+        self.assertIn("running-predecessor-closed-automatically-without-force",upgrade)
+        self.assertIn("running-candidate-verified-checkpoint-close",upgrade)
+        self.assertIn("MLV_PREPARE_CLOSE_COMPLETED",upgrade)
     def test_focus_repair_exact_bundle_scope(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
