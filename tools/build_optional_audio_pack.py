@@ -18,9 +18,25 @@ CATALOG = ROOT / "docs/audio/OPTIONAL_PACK_01.json"
 HOST = "www.scottbuckley.com.au"
 LIMIT = 40_000_000
 
-def official(url):
-    u = urlsplit(url)
-    return u.scheme == "https" and u.netloc == HOST and u.path.startswith("/library/") and not u.query and not u.fragment
+# Accept only the publisher's canonical source-page or dated MP3 path.
+# Reject URL aliases before acquisition (dot segments, percent escapes, query,
+# fragment, raw whitespace/control characters and host/port variations).
+PAGE_PATH = re.compile(r"/library/[a-z0-9]+(?:-[a-z0-9]+)*/")
+RECORDING_PATH = re.compile(r"/library/wp-content/uploads/[0-9]{4}/(?:0[1-9]|1[0-2])/[A-Za-z0-9_-]+\.mp3", re.ASCII)
+
+def official(url, *, recording=False):
+    if not isinstance(url, str) or not url.isascii():
+        return False
+    if any(ord(ch) <= 32 or ord(ch) == 127 for ch in url):
+        return False
+    try:
+        u = urlsplit(url)
+    except ValueError:
+        return False
+    pattern = RECORDING_PATH if recording else PAGE_PATH
+    return (u.scheme == "https" and u.netloc == HOST
+            and pattern.fullmatch(u.path) is not None
+            and url == f"https://{HOST}{u.path}")
 
 def archive_member(item):
     """Return the deterministic ZIP member path for a catalog entry."""
@@ -43,7 +59,7 @@ def validate_catalog(items):
             raise ValueError("Missing attribution or license")
         source_page = item.get("source_page")
         url = item.get("url")
-        if not isinstance(source_page, str) or not isinstance(url, str) or not official(source_page) or not official(url) or not url.lower().endswith(".mp3"):
+        if not isinstance(source_page, str) or not isinstance(url, str) or not official(source_page) or not official(url, recording=True):
             raise ValueError("Nonpublisher recording URL")
         url_key = urlsplit(url).geturl()
         if url_key in seen_urls:
@@ -51,7 +67,7 @@ def validate_catalog(items):
         seen_urls.add(url_key)
         group = item.get("group")
         title = item.get("title")
-        if group not in {"Ambient", "Cinematic"} or not isinstance(title, str) or not re.fullmatch(r"[A-Za-z0-9 ]+", title):
+        if group not in {"Ambient", "Cinematic"} or not isinstance(title, str) or not re.fullmatch(r"[A-Za-z0-9]+(?: [A-Za-z0-9]+)*", title):
             raise ValueError("Invalid collection or file title")
         member = archive_member(item)
         member_key = member.casefold()
@@ -62,15 +78,17 @@ def validate_catalog(items):
 
 class OfficialRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not official(newurl):
+        if not official(newurl, recording=True):
             raise ValueError("Nonpublisher redirect")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def download(url):
+    if not official(url, recording=True):
+        raise ValueError("Noncanonical recording URL")
     opener = urllib.request.build_opener(OfficialRedirect())
     req = urllib.request.Request(url, headers={"User-Agent": "MichelsLife optional licensed audio pack"})
     with opener.open(req, timeout=120) as response:
-        if not official(response.geturl()):
+        if not official(response.geturl(), recording=True):
             raise ValueError("Unexpected download origin")
         data = response.read(LIMIT + 1)
     if not 100_000 < len(data) <= LIMIT:
@@ -124,6 +142,15 @@ def build(items, output, acquire=download, probe=duration, pack="01"):
         candidate.replace(output)
     return records
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate catalog JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def load_catalogs(catalog_dir=None):
     """Load sibling OPTIONAL_PACK_*.json catalogs from a directory."""
     directory = CATALOG.parent if catalog_dir is None else pathlib.Path(catalog_dir)
@@ -133,7 +160,7 @@ def load_catalogs(catalog_dir=None):
     catalogs = {}
     for path in paths:
         try:
-            catalogs[path.name] = json.loads(path.read_text(encoding="utf-8"))
+            catalogs[path.name] = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_json_object)
         except json.JSONDecodeError as exc:
             raise ValueError(f"Invalid catalog JSON in {path.name}: {exc}") from exc
     return catalogs
@@ -145,6 +172,7 @@ def preflight_catalogs(catalogs):
         raise ValueError("No catalogs to validate")
     seen_ids = {}
     seen_urls = {}
+    seen_members = {}
     validated = {}
     for name, items in entries:
         validate_catalog(items)
@@ -157,6 +185,12 @@ def preflight_catalogs(catalogs):
             if url_key in seen_urls:
                 raise ValueError(f"Duplicate recording URL across catalogs ({seen_urls[url_key]} and {name}): {item['url']}")
             seen_urls[url_key] = name
+            # Users extract both packs into the same music library; an
+            # otherwise valid ZIP must not overwrite another pack's track.
+            member_key = archive_member(item).casefold()
+            if member_key in seen_members:
+                raise ValueError(f"Cross-catalog archive member collision ({seen_members[member_key]} and {name}): {archive_member(item)}")
+            seen_members[member_key] = name
         validated[name] = items
     return validated
 

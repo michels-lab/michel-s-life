@@ -7,7 +7,9 @@ import sys
 import tempfile
 import unittest
 import zipfile
-from build_optional_audio_pack import CATALOG, build, main, validate_catalog
+from build_optional_audio_pack import CATALOG, OfficialRedirect, build, download, main, validate_catalog
+from unittest.mock import patch
+from urllib.request import Request
 
 SCRIPT = pathlib.Path(__file__).resolve().with_name("build_optional_audio_pack.py")
 
@@ -169,6 +171,58 @@ class OptionalPackTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             with zipfile.ZipFile(archive_path) as archive:
                 self.assertIn("Optional music pack 02", archive.read("CREDITS.txt").decode())
+
+
+    def test_canonical_publisher_paths_before_any_network(self):
+        original = self.items[0]["url"]
+        bad = [
+            original.replace("/2023/", "/2023/../2023/"),
+            original.replace("/2023/", "/%32%30%32%33/"),
+            original.replace("/01/", "/13/"),
+            original + "?",
+            original + "#",
+            original + "\\n",
+            original.replace("/library/", "/library//"),
+            original.replace("/library/", "/library/../library/"),
+            original.replace("www.scottbuckley.com.au", "www.scottbuckley.com.au:443"),
+        ]
+        for url in bad:
+            with self.subTest(url=url):
+                items = copy.deepcopy(self.items)
+                items[0]["url"] = url
+                with self.assertRaises(ValueError):
+                    validate_catalog(items)
+                with patch("build_optional_audio_pack.urllib.request.build_opener") as opener:
+                    with self.assertRaises(ValueError):
+                        download(url)
+                    opener.assert_not_called()
+                with self.assertRaises(ValueError):
+                    OfficialRedirect().redirect_request(Request(original), None, 302, "", {}, url)
+        items = copy.deepcopy(self.items)
+        items[0]["source_page"] = original
+        with self.assertRaises(ValueError):
+            validate_catalog(items)
+
+    def test_cross_pack_extraction_collision_before_acquisition(self):
+        pack01 = copy.deepcopy(self.items)
+        pack02 = json.loads(CATALOG.with_name("OPTIONAL_PACK_02.json").read_text(encoding="utf-8"))
+        pack02[0]["group"] = pack01[0]["group"]
+        pack02[0]["title"] = pack01[0]["title"].upper()
+        self.assertEqual(len(validate_catalog(pack02)), 8)
+        self._assert_cli_preflight_rejects(pack01, pack02, expected_text="Cross-catalog archive member collision")
+
+    def test_duplicate_json_key_cannot_hide_invalid_catalog(self):
+        pack02 = json.loads(CATALOG.with_name("OPTIONAL_PACK_02.json").read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = pathlib.Path(tmp)
+            self._write_catalogs(directory, self.items, pack02)
+            p = directory / "OPTIONAL_PACK_02.json"
+            p.write_text(p.read_text().replace('"id": "sb_reverie"', '"id": "sb_the_long_dark", "id": "sb_reverie"', 1))
+            output = directory / "pack.zip"
+            output.write_bytes(b"previous")
+            with self.assertRaisesRegex(ValueError, "Duplicate catalog JSON key"):
+                main(["--catalog-dir", str(directory), "--output", str(output)], acquire=lambda url: self.fail("network called"))
+            self.assertEqual(output.read_bytes(), b"previous")
 
 if __name__ == "__main__":
     unittest.main()
