@@ -235,3 +235,22 @@ test('canonical board save emits a native hint only after changed bytes persist'
  assert.throws(()=>context.save(),/quota/);assert.equal(hints.length,3);
  assert.equal(JSON.parse(data.get(boardKey)).xp,1);
 });
+
+test('native Focus completion read consumes only the authorized local document',()=>{
+ const notice=fs.readFileSync('src/MichelsLife/NativeFocusCompletionNotice.cs','utf8');
+ const read=notice.split('ReadEventScript = """')[1].split('"""')[0];
+ for(const [origin,path,allowed] of [
+  ['https://michelslife.local','/index.html',true],
+  ['https://untrusted.example','/index.html',false],
+  ['https://michelslife.local','/other.html',false],
+  ['http://michelslife.local','/index.html',false]
+ ]){
+  let consumed=0;
+  const ctx={location:{origin,pathname:path},FocusStoryV30162:{takeWindowsNotification:()=>{consumed++;return {type:'completed',detail:'fixture'}}},MichelsLifeI18n:{language:'es'}};
+  ctx.window=ctx;
+  const result=vm.runInNewContext(read,ctx);
+  assert.equal(consumed,allowed?1:0);
+  if(allowed){assert.equal(result.type,'completed');assert.equal(result.spanish,true);}
+  else assert.equal(result,null);
+ }
+});

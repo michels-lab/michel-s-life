@@ -125,7 +125,7 @@ internal static class VerifiedBackupFile
         }
     }
     internal static string ContentDigest(string text)=>Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false,true).GetBytes(text))).ToLowerInvariant();
-    internal static async Task WriteAsync(string destination, string json,bool overwrite=true)
+    internal static async Task WriteAsync(string destination, string json,bool overwrite=true,bool retainVerifiedStageOnFailure=false)
     {
         Validate(json);
         var path = Path.GetFullPath(destination);
@@ -135,7 +135,7 @@ internal static class VerifiedBackupFile
         RejectRedirect(path);
         var partial = Path.Combine(parent,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
         var bytes = new UTF8Encoding(false,true).GetBytes(json);
-        bool created=false;
+        bool created=false,verified=false;
         try
         {
             await using (var output = new FileStream(partial,FileMode.CreateNew,FileAccess.Write,FileShare.None))
@@ -150,10 +150,14 @@ internal static class VerifiedBackupFile
             await using (var input=File.OpenRead(partial)) actual=await SHA256.HashDataAsync(input);
             if (!CryptographicOperations.FixedTimeEquals(actual,SHA256.HashData(bytes)))
                 throw new IOException("Backup readback verification failed.");
+            verified=true;
             RejectRedirect(partial);
             RejectRedirect(path);
             File.Move(partial,path,overwrite:overwrite);
         }
-        finally { if(created)try { RejectRedirect(partial);File.Delete(partial); } catch { } }
+        // Internal recoverable generations retain the flushed, verified bytes
+        // if promotion fails (sharing denial, collision, interruption). Ordinary
+        // external exports still clean up their temporary files on failure.
+        finally { if(created&&!(retainVerifiedStageOnFailure&&verified))try { RejectRedirect(partial);File.Delete(partial); } catch { } }
     }
 }

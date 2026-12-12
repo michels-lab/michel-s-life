@@ -2,6 +2,29 @@ from pathlib import Path
 import json,re,unittest
 ROOT=Path(__file__).resolve().parents[1]
 class RecoveryContract(unittest.TestCase):
+ def test_native_close_admission_and_checkpoint_hint_fence(self):
+  shell=(ROOT/'src/MichelsLife/DesktopShell.cs').read_text()
+  update=shell.split('internal static async Task WithVerifiedUpdateCheckpointAsync',1)[1].split('private static async Task<bool> JournalReadyAsync',1)[0]
+  close=shell.split('private static async void ExitApplication()',1)[1].split('private static void Dispose()',1)[0]
+  for body in (update,close):
+   self.assertLess(body.index('_operations.SuspendAndDrainAsync'),body.index('await VerifyCloseCheckpointAsync()'))
+   self.assertIn('_operations.Resume()',body)
+  for method in ('PollWindowsAlarmsAsync','PollWindowsFocusAsync','ExecuteDesktopScriptAsync'):
+   body=shell.split('private static async Task '+method+'(',1)[1].split('private static',1)[0]
+   self.assertLess(body.index('_operations.TryEnter()'),body.index('core.ExecuteScriptAsync'))
+   if method=='PollWindowsFocusAsync':
+    notice=(ROOT/'src/MichelsLife/NativeFocusCompletionNotice.cs').read_text()
+    self.assertIn('ExecuteScriptAsync(NativeFocusCompletionNotice.ReadEventScript)',body)
+    self.assertLess(notice.index('location.origin'),notice.index('takeWindowsNotification'))
+   else:self.assertIn('LocalScript(',body)
+  bridge=(ROOT/'src/MichelsLife/NativeDurableCheckpoint.cs').read_text()
+  hint=bridge.split('private async void OnHint(',1)[1].split('internal string LastOutgoingOutcome',1)[0]
+  self.assertLess(hint.index('if(_automaticSuspended)return;'),hint.index('_hintPending=true;'))
+  self.assertIn('if(!_automaticSuspended)ok=await PreserveCurrentAccountAsync(epoch)',hint)
+  flush=bridge.split('internal async Task<bool> FlushForExitAsync()',1)[1].split('internal void ResumeAfterExitCanceled()',1)[0]
+  self.assertLess(flush.index('_automaticSuspended=true'),flush.index('await FlushAsync()'))
+  self.assertIn('_timer.Tick+=async (_,_)=>{if(!_automaticSuspended)await CaptureAsync();}',bridge)
+
  def test_exact_shared_policy_and_boot_guard(self):
   html=(ROOT/'src/MichelsLife/frontend/index.html').read_text()
   allowed=set(json.loads(re.search(r'const MLV_SHARED_STORAGE_KEYS=new Set\((\[[^\]]+\])\);',html).group(1)))
@@ -29,7 +52,7 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('if(ReviewPending(owner))return false',native)
   self.assertIn('PreserveAndResumeAsync(string owner,string replacement,Func<Task<bool>>? stillConfirmed=null)',native)
   resume_store=native.split('internal async Task<string?> PreserveAndResumeAsync',1)[1]
-  self.assertLess(resume_store.index('Directory.Move(staging,archive)'),resume_store.index('await VerifiedBackupFile.WriteAsync(previous,validPrior??packed)'))
+  self.assertLess(resume_store.index('Directory.Move(staging,archive)'),resume_store.index('await VerifiedBackupFile.WriteAsync(previous,validPrior??packed,retainVerifiedStageOnFailure:true)'))
   self.assertLess(native.index('Unpack(scope,await File.ReadAllTextAsync(latest))'),native.index('File.Delete(marker)'))
   self.assertIn('PreserveAndResumeAsync(chosenScope,replacement,StillConfirmed)',bridge)
   self.assertIn('RequireReview(owner)',native)

@@ -16,7 +16,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private readonly Action<string> _warning;
     private readonly System.Windows.Forms.Timer _timer=new(){Interval=2000};
     private readonly System.Windows.Forms.Timer _hintTimer=new(){Interval=750};
-    private bool _hintPending;
+    private bool _hintPending,_automaticSuspended;
     private const string HintMessage="mlv-native-checkpoint-v1";
     private const string AccountCheckpointChannel="mlv-native-account-checkpoint-v1";
     private static string? AccountRequestNonce(string raw)
@@ -194,12 +194,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _web.CoreWebView2.WebMessageReceived+=OnHint;
         _hintTimer.Tick+=async (_,_)=>{
             _hintTimer.Stop();
-            if(_disposed||!_hintPending)return;
+            if(_disposed||_automaticSuspended||!_hintPending)return;
             if(_busy||_selecting||_navigationId.HasValue){_hintTimer.Start();return;}
             _hintPending=false;
             await CaptureAsync();
         };
-        _timer.Tick+=async (_,_)=>await CaptureAsync();
+        _timer.Tick+=async (_,_)=>{if(!_automaticSuspended)await CaptureAsync();};
         _timer.Start();
     }
     private async void OnHint(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
@@ -210,11 +210,12 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         {
             long epoch=_documentEpoch;
             bool ok=false;
-            try{ok=await PreserveCurrentAccountAsync(epoch);}catch{Warn("failed");}
+            try{if(!_automaticSuspended)ok=await PreserveCurrentAccountAsync(epoch);}catch{Warn("failed");}
             if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local())
                 try{_web.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new {channel=AccountCheckpointChannel,nonce,ok}));}catch{}
             return;
         }
+        if(_automaticSuspended)return;
         _hintPending=true;
         // Do not reset an already running timer: sustained writes must not
         // postpone capture indefinitely. One fixed coalesced hint per interval.
@@ -228,7 +229,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         long epoch=confirmedEpoch??_documentEpoch;
         LastOutgoingOutcome="not-ready";LastOutgoingChangeKind="none";LastOutgoingVerifiedDigest=null;
         bool Current()=>!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local();
-        if(!Current()||_selecting)return false;
+        if(!Current()||_selecting||_automaticSuspended)return false;
         // Own the selection boundary BEFORE awaiting the existing capture.
         // Timer/hint callbacks must not start another capture in the gap.
         _selecting=true;
@@ -293,12 +294,14 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     }
     internal async Task<bool> FlushForExitAsync()
     {
+        _automaticSuspended=true;
         await FlushAsync();
         return !_disposed&&RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome)&&LastVaultCaptureOutcome=="verified";
     }
     internal void ResumeAfterExitCanceled()
     {
         if(_disposed)return;
+        _automaticSuspended=false;
         _timer.Start();
         _hintPending=true;
         if(!_hintTimer.Enabled)_hintTimer.Start();

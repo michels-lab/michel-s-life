@@ -287,8 +287,8 @@ internal sealed class WindowsRecoveryStore
         // Keep review through both verified writes. Existing archives remain
         // immutable and available even if activation is interrupted.
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
-        await VerifiedBackupFile.WriteAsync(previous,validPrior??packed);
-        await VerifiedBackupFile.WriteAsync(latest,packed);
+        await VerifiedBackupFile.WriteAsync(previous,validPrior??packed,retainVerifiedStageOnFailure:true);
+        await VerifiedBackupFile.WriteAsync(latest,packed,retainVerifiedStageOnFailure:true);
         if(Unpack(scope,await File.ReadAllTextAsync(previous))!=Unpack(scope,validPrior??packed)||
            Unpack(scope,await File.ReadAllTextAsync(latest))!=replacement)
             throw new IOException("Confirmed recovery generation readback failed.");
@@ -627,7 +627,7 @@ internal sealed class WindowsRecoveryStore
                 if(string.Equals(payload,json,StringComparison.Ordinal))
                 {
                     if(File.Exists(previous))return false;
-                    await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false);
+                    await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false,retainVerifiedStageOnFailure:true);
                     if(Unpack(scope,await File.ReadAllTextAsync(previous))!=json)throw new IOException("Seeded recovery copy readback failed");
                     return true;
                 }
@@ -643,11 +643,11 @@ internal sealed class WindowsRecoveryStore
         if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,packed,old);
         else
         {
-            await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false);
+            await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false,retainVerifiedStageOnFailure:true);
             // Seed both generations on first write, retaining a valid sole previous.
             if(!File.Exists(previous))
             {
-                await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false);
+                await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false,retainVerifiedStageOnFailure:true);
                 if(Unpack(scope,await File.ReadAllTextAsync(previous))!=json)throw new IOException("Initial recovery copy readback failed");
             }
         }

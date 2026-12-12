@@ -181,7 +181,7 @@ internal sealed class DeviceAlarmRecoveryStore
                 {
                     if(!File.Exists(previous))
                     {
-                        await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false);
+                        await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false,retainVerifiedStageOnFailure:true);
                         if(await ReadAsync(true)!=raw)throw new IOException("Seeded alarm copy readback failed");
                     }
                     return;
@@ -194,10 +194,10 @@ internal sealed class DeviceAlarmRecoveryStore
         else
         {
             string packed=Pack(raw);
-            await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false);
+            await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false,retainVerifiedStageOnFailure:true);
             if(!File.Exists(previous))
             {
-                await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false);
+                await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false,retainVerifiedStageOnFailure:true);
                 if(await ReadAsync(true)!=raw)throw new IOException("Initial alarm copy readback failed");
             }
         }
@@ -332,9 +332,9 @@ internal sealed class DeviceAlarmRecoveryStore
                 throw new InvalidOperationException("Alarm merge confirmation changed");
         }
         await RequireConfirmation();
-        await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),Pack(selected));
+        await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),Pack(selected),retainVerifiedStageOnFailure:true);
         await RequireConfirmation();
-        await VerifiedBackupFile.WriteAsync(PathFor("latest.json"),Pack(merged));
+        await VerifiedBackupFile.WriteAsync(PathFor("latest.json"),Pack(merged),retainVerifiedStageOnFailure:true);
         if(await ReadAsync()!=merged||await ReadAsync(true)!=selected)throw new IOException("Alarm merge verification failed");
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root))
             throw new IOException("A new interrupted alarm write requires review.");
