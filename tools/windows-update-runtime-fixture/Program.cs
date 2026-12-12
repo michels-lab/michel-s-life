@@ -31,7 +31,7 @@ if(args.Length==0)
         string transaction=File.ReadAllText(Path.Combine(folder,"job.txt"));
         Publish(Path.Combine(transaction,"startup-ready.json"),"{\"TransactionId\":\"wrong\",\"Pid\":1,\"StartUtcTicks\":1,\"Sha256\":\"wrong\"}");
     }
-    else if(scenario=="success")
+    else if(scenario is "success" or "delayed-release")
     {
         if(Environment.GetEnvironmentVariable(WindowsUpdateTransaction.StartupTicketVariable) is not null)return 94;
         if(!await WindowsUpdateTransaction.ConfirmStartupAsync())return 93;
@@ -44,7 +44,7 @@ if(args.Length==0)
     while(!File.Exists(result)&&deadline.Elapsed<TimeSpan.FromSeconds(30))await Task.Delay(100);
     return File.Exists(result)?0:91;
 }
-if(args.Length!=3||args[0]!="--fixture-parent"||args[2] is not ("success" or "cancel" or "tamper" or "rollback" or "early-exit" or "wrong-receipt"))return 96;
+if(args.Length!=3||args[0]!="--fixture-parent"||args[2] is not ("success" or "cancel" or "tamper" or "rollback" or "early-exit" or "wrong-receipt" or "delayed-release" or "permanent-lock" or "oversized-commit"))return 96;
 string source=Path.GetFullPath(args[1]);
 if(!source.StartsWith(temp+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))return 95;
 string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"MichelsLife","Updates");
@@ -57,7 +57,9 @@ await WindowsUpdateTransaction.CopyVerifiedAsync(source,payload,hash);
 var plan=await WindowsUpdateTransaction.PreparePortableAsync(job,exe,hash);
 int helper=await WindowsUpdateTransaction.StartHelperAsync(job,plan);
 if(args[2]=="tamper")File.WriteAllText(payload,"synthetic changed payload");
-if(args[2]!="cancel")WindowsUpdateTransaction.AuthorizeHelper(job,helper);
+if(args[2]=="oversized-commit")
+    Publish(Path.Combine(job,"commit"),new string('7',4096));
+else if(args[2]!="cancel")WindowsUpdateTransaction.AuthorizeHelper(job,helper);
 return 0;
 
 static void Publish(string path,string value)

@@ -169,6 +169,24 @@ try
     string oldHash=UpdateDigest(original),newHash=UpdateDigest(replacement);
     string target=Path.Combine(atomicRoot,"app.exe"),source=Path.Combine(atomicRoot,"payload.exe");
     File.WriteAllBytes(target,original);
+    string smallReceipt=Path.Combine(atomicRoot,"receipt");
+    File.WriteAllText(smallReceipt,"123");
+    Require(WindowsUpdateTransaction.ReadSmall(smallReceipt,32)=="123","bounded receipt exact bytes");
+    File.WriteAllText(smallReceipt,new string('1',33));
+    await RejectUpdate(()=>Task.Run(()=>WindowsUpdateTransaction.ReadSmall(smallReceipt,32)),"oversized receipt rejected at actual open");
+    await WindowsUpdateTransaction.WaitForPortableTargetReleaseAsync(target);
+    Require(File.ReadAllBytes(target).SequenceEqual(original),"exclusive release probe never changes bytes");
+    if(OperatingSystem.IsWindows())
+    {
+        using var held=new FileStream(target,FileMode.Open,FileAccess.Read,FileShare.Read);
+        var observed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probe=WindowsUpdateTransaction.WaitForPortableTargetReleaseAsync(target,()=>observed.TrySetResult(true));
+        await observed.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Require(!probe.IsCompleted,"real sharing restriction delays portable replacement");
+        held.Dispose();
+        await probe;
+        Require(File.ReadAllBytes(target).SequenceEqual(original),"released target remains byte-identical");
+    }
     await WindowsUpdateTransaction.StageAsync(new MemoryStream(replacement),source,newHash,128,expectedLength:replacement.Length);
     Require(File.ReadAllBytes(source).SequenceEqual(replacement),"verified stage readback");
     await RejectUpdate(()=>WindowsUpdateTransaction.StageAsync(new MemoryStream(original),source,oldHash,128),"existing stage never overwritten");

@@ -28,7 +28,7 @@ internal static class WindowsUpdateTransaction
         }
         catch{_startupTicket=null;}
     }
-    private static string ReadSmall(string path,int maximum)
+    internal static string ReadSmall(string path,int maximum)
     {
         VerifiedBackupFile.RejectRedirect(path);
         using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
@@ -199,14 +199,13 @@ internal static class WindowsUpdateTransaction
         var info=new ProcessStartInfo{FileName=Path.Combine(job,"helper.exe"),UseShellExecute=false,WorkingDirectory=job};
         info.ArgumentList.Add(HelperArg);info.ArgumentList.Add(id);
         using var process=Process.Start(info)??throw new InvalidOperationException("Could not start verified updater.");
-        var deadline=DateTime.UtcNow.AddSeconds(25);
-        while(DateTime.UtcNow<deadline&&!process.HasExited)
+        var deadline=Stopwatch.StartNew();
+        while(deadline.Elapsed<TimeSpan.FromSeconds(25)&&!process.HasExited)
         {
             string ready=Path.Combine(job,"ready");
             if(File.Exists(ready))
             {
-                VerifiedBackupFile.RejectRedirect(ready);
-                if(File.ReadAllText(ready)==process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)&&!process.HasExited)return process.Id;
+                if(ReadSmall(ready,32)==process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)&&!process.HasExited)return process.Id;
                 throw new InvalidDataException("Portable helper readiness identity mismatch.");
             }
             await Task.Delay(100);
@@ -221,7 +220,7 @@ internal static class WindowsUpdateTransaction
         string identity=pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string ready=Path.Combine(job,"ready");VerifiedBackupFile.RejectRedirect(ready);
         if(process.HasExited||!Same(process.MainModule?.FileName??"",Path.Combine(job,"helper.exe"))||
-            File.ReadAllText(ready)!=identity)throw new InvalidDataException("Updater readiness expired.");
+            ReadSmall(ready,32)!=identity)throw new InvalidDataException("Updater readiness expired.");
         Receipt(Path.Combine(job,"commit"),identity);
     }
     private static void Receipt(string path,string value)
@@ -231,6 +230,36 @@ internal static class WindowsUpdateTransaction
         {byte[] data=System.Text.Encoding.UTF8.GetBytes(value);file.Write(data);file.Flush(true);}
         File.Move(staged,path,overwrite:false);
     }
+    // Exact parent exit and image release are separate Windows boundaries.
+    // Called after verified termination and mutex acquisition; never write,
+    // truncate, forcibly close, or retry an ambiguous atomic replacement.
+    internal static bool IsTransientTargetLock(Exception error) =>
+        OperatingSystem.IsWindows() &&
+        ((error is IOException && (error.HResult & 0xffff) is 32 or 33) ||
+         (error is UnauthorizedAccessException && (error.HResult & 0xffff)==5));
+
+    internal static async Task WaitForPortableTargetReleaseAsync(string target,Action? onWait=null)
+    {
+        var deadline=Stopwatch.StartNew();
+        bool notified=false;
+        while(true)
+        {
+            VerifiedBackupFile.RejectRedirect(target);
+            try
+            {
+                using var probe=new FileStream(target,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+                return;
+            }
+            catch(Exception error) when(IsTransientTargetLock(error))
+            {
+                if(!notified){onWait?.Invoke();notified=true;}
+                if(deadline.Elapsed>=TimeSpan.FromSeconds(8))
+                    throw new IOException("Portable executable remains locked; no replacement attempted.",error);
+                await Task.Delay(100);
+            }
+        }
+    }
+
     // Stage on the target volume and replace atomically. Original bytes are
     // retained beside the target; no fallback that truncates the running app.
     internal static async Task<string> ReplacePortableAsync(string source,string target,string id,string oldHash,string newHash)
@@ -277,9 +306,7 @@ internal static class WindowsUpdateTransaction
             string id=args[1];job=Job(Root,id);
             string helper=Path.Combine(job,"helper.exe"),payload=Path.Combine(job,"payload.exe"),planPath=Path.Combine(job,"plan.json");
             if(!Same(Environment.ProcessPath??"",helper))return false;
-            VerifiedBackupFile.RejectRedirect(planPath);
-            if(new FileInfo(planPath).Length>8192)return false;
-            plan=JsonSerializer.Deserialize<Plan>(File.ReadAllText(planPath))??throw new InvalidDataException("Missing update plan.");
+            plan=JsonSerializer.Deserialize<Plan>(ReadSmall(planPath,8192))??throw new InvalidDataException("Missing update plan.");
             if(plan.ParentPid<=0||plan.ParentPid==Environment.ProcessId||!Digest(plan.OldHash)||!Digest(plan.NewHash)||
                WindowsReleaseCatalog.IsInstalledCopy(plan.Target)||HashFile(helper)!=plan.OldHash||HashFile(payload)!=plan.NewHash)
                 throw new InvalidDataException("Invalid portable update plan.");
@@ -294,7 +321,7 @@ internal static class WindowsUpdateTransaction
             if(!parent.WaitForExit(90000))throw new TimeoutException("Application did not exit; no replacement performed.");
             string authorization=Path.Combine(job,"commit");
             VerifiedBackupFile.RejectRedirect(authorization);
-            if(!File.Exists(authorization)||File.ReadAllText(authorization)!=Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            if(!File.Exists(authorization)||ReadSmall(authorization,32)!=Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 throw new InvalidOperationException("Update was not committed by the original application.");
             authorizedExit=true;reportFailure=true;
             // Never replace while a second application instance is active.
@@ -307,6 +334,10 @@ internal static class WindowsUpdateTransaction
                 {
                     try{held=guard.WaitOne(TimeSpan.FromSeconds(10));}catch(AbandonedMutexException){held=true;}
                     if(!held)throw new InvalidOperationException("Another application instance is active.");
+                    WaitForPortableTargetReleaseAsync(plan.Target,()=>{
+                        // Evidence of actual lock observation, not authorization.
+                        try{Receipt(Path.Combine(job,"target-release-wait"),"observed");}catch{}
+                    }).GetAwaiter().GetResult();
                     previous=ReplacePortableAsync(payload,plan.Target,id,plan.OldHash,plan.NewHash).GetAwaiter().GetResult();
                 }
                 finally{if(held)guard.ReleaseMutex();}
