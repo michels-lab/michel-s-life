@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "206efcf173dfae21989b28734e855aa792f819fa638e266358b3be8540ae1333",
-  "evidence_fingerprint": "955295395d309fdc07d9f16258afe5f7a2763575547f5240ed3ac72acde9c456",
+  "finding_total": 8,
+  "inventory_fingerprint": "bf827e4cc725a96519d893d5f4eb954236346ee953337920ac672dd574e5b0e7",
+  "evidence_fingerprint": "33e8e6b5fd28cf90c8df2b738305eae0bbfc88879b03d600a28db105e7f2135a",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -360,7 +360,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "2f41615bc6ef6c6eb26140f93f3b0a6f88699c3c"
+      "blob": "4dbbb9be8a1d33fa84ae8f5b80d63d53caa619d8"
     },
     {
       "path": ".github/workflows/privacy-pages.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "9749d87cbdfcd28f2ef8e10cce99dcbdc538e8bd"
+      "blob": "92d6eee91c6e9486d594419341da229b7a7600ed"
     },
     {
       "path": ".michelslab/project.yml",
@@ -899,7 +899,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "bcb56f628b6566689e68ed6ed75852cf5566c9bd"
+      "blob": "8ab37887cf20ae6fa0c30269e2344699b166563a"
     },
     {
       "path": "LICENSE.txt",
@@ -1851,7 +1851,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "10b62df9131cd2e773c7d1d51bfeabf711b71548"
+      "blob": "8c89d8c926acb576886787c01d37c526f7b87693"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1893,7 +1893,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b02386b521edfa055492d0124a443235a5429882"
+      "blob": "180e60959c8e30da75663856014b44c6ee708495"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -3055,7 +3055,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d7398b1f53925d2337d6d04af32b29bf849f9b9e"
+      "blob": "ecaafc40bdc2aff04ecdc0f4be94b0da12b260e6"
     },
     {
       "path": "tools/build_windows_local.ps1",
@@ -3678,7 +3678,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3c6bc4d86c858ce38661b8f1990cb0fb8534921c"
+      "blob": "b1666d7cd202a43cd574ba1bbbddb9f493b611a4"
     },
     {
       "path": "tools/test_palette_render_authority.mjs",
@@ -4417,6 +4417,15 @@
     }
   ],
   "findings": [
+    {
+      "id": "8808339701fbfc44",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "3 implementation/config paths changed since this log's last commit; examples: .github/workflows/optional-audio-pack.yml, tools/build_optional_audio_pack.py, tools/test_optional_audio_pack.py",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
     {
       "id": "d721e6947102d48e",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
