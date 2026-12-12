@@ -26,7 +26,7 @@ try {
   [IO.File]::WriteAllText($invalid,'not a Windows executable; synthetic rollback fixture')
   $oldHash=Hash $old;$newHash=Hash $new
   Check ($oldHash -ne $newHash) 'distinct executable generations'
-  foreach($scenario in @('success','cancel','tamper','rollback','early-exit','wrong-receipt','delayed-release','permanent-lock','oversized-commit','prestage-tamper')){
+  foreach($scenario in @('success','cancel','tamper','rollback','early-exit','wrong-receipt','delayed-release','permanent-lock','oversized-commit','prestage-tamper','cancel-live','revoke-commit-live')){
     $folder=Join-Path $env:RUNNER_TEMP ('mlv-update-runtime-'+[guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $folder | Out-Null;$ownedFolders.Add($folder)
     $target=Join-Path $folder 'fixture.exe';Copy-Item -LiteralPath $old -Destination $target
@@ -76,6 +76,11 @@ try {
       Check ($proof.TransactionId -eq $id -and $proof.Sha256 -eq $newHash.ToLowerInvariant() -and $proof.Pid -gt 0 -and $proof.StartUtcTicks -gt 0) 'startup evidence bound to transaction digest and process identity'
       Check ((Hash $target) -eq $newHash -and (Hash $previous) -eq $oldHash) 'actual EXE atomically replaced and previous bytes retained'
       Check ([IO.File]::ReadAllText($launched) -eq '2.0.0.0') 'new process relaunched after product mutex was released'
+    }elseif($scenario -in @('cancel-live','revoke-commit-live')){
+      Check ([IO.File]::ReadAllText((Join-Path $folder 'cancel-while-parent-live.txt')) -eq 'verified') "$scenario helper terminated while original was still alive"
+      Check ($receipt -eq 'cancelled-before-exit' -and (Hash $target) -eq $oldHash -and -not (Test-Path -LiteralPath $previous)) "$scenario cancellation prevents replacement"
+      Check (-not (Test-Path -LiteralPath $launched)) "$scenario no unexpected relaunch"
+      Check ((Test-Path -LiteralPath (Join-Path $job 'commit')) -eq ($scenario -eq 'revoke-commit-live')) "$scenario commit boundary exercised"
     }elseif($scenario -in @('cancel','oversized-commit')){
       Check ($receipt -eq 'update-not-completed' -and (Hash $target) -eq $oldHash -and -not (Test-Path -LiteralPath $previous)) "$scenario uncommitted exit cannot replace original"
       Check (-not (Test-Path -LiteralPath $launched)) "$scenario uncommitted transaction does not relaunch"

@@ -194,7 +194,13 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
                 }
                 catch(Exception ex)
                 {
-                    MessageBox.Show(this,"No se pudo completar la actualización. Se conservaron los archivos. / Update could not complete; files were preserved.\n\n"+ex.Message,
+                    // A failed final checkpoint or launch must revoke this
+                    // exact helper while the original application is alive.
+                    // Even if commit was written, cancellation wins before exit.
+                    string cancellationWarning="";
+                    try{WindowsUpdateTransaction.CancelPreparedJob(job,plan);}
+                    catch{cancellationWarning="\n\nNo se pudo confirmar la revocación del actualizador. / Updater cancellation could not be confirmed.";}
+                    MessageBox.Show(this,"No se pudo completar la actualización. Se conservaron los archivos. / Update could not complete; files were preserved.\n\n"+ex.Message+cancellationWarning,
                         "Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
                 }
                 finally{lease.Dispose();}

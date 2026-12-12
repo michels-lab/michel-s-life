@@ -55,6 +55,7 @@ internal static class WindowsUpdateTransaction
                 string? exe=Environment.ProcessPath;
                 if(plan is null||exe is null||!Same(exe,plan.Target)||!Digest(plan.NewHash)||
                    !Digest(plan.OldHash)||plan.NewHash==plan.OldHash||plan.ParentPid==Environment.ProcessId)return false;
+                if(CancellationRequested(job))return false;
                 string ready=ReadSmall(Path.Combine(job,"ready"),32);
                 if(!int.TryParse(ready,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int helperPid)||
                    helperPid<=0||helperPid==Environment.ProcessId||ReadSmall(Path.Combine(job,"commit"),32)!=ready)return false;
@@ -217,10 +218,48 @@ internal static class WindowsUpdateTransaction
         }
         throw new InvalidOperationException("Portable updater did not confirm readiness; the current app remains open.");
     }
+    // Only this exact, still-running original can revoke its transaction.
+    // A cancellation is terminal, including after commit but before parent
+    // exit. No process is killed and no existing file is deleted.
+    private static bool CancellationRequested(string job)
+    {
+        string path=Path.Combine(job,"cancel");
+        VerifiedBackupFile.RejectRedirect(path);
+        try{_=File.GetAttributes(path);}
+        catch(FileNotFoundException){return false;}
+        catch(DirectoryNotFoundException){return false;}
+        if(ReadSmall(path,32)!="cancelled")
+            throw new InvalidDataException("Invalid update cancellation receipt.");
+        return true;
+    }
+    internal static void CancelPreparedJob(string job,Plan plan)
+    {
+        string id=Path.GetFileName(job).Replace("transaction-","",StringComparison.Ordinal);
+        using var current=Process.GetCurrentProcess();
+        if(!Same(job,Job(Root,id))||plan.ParentPid!=current.Id||
+           plan.ParentStartUtcTicks!=current.StartTime.ToUniversalTime().Ticks||
+           !Same(plan.Target,Environment.ProcessPath??""))
+            throw new InvalidDataException("Update cancellation identity rejected.");
+        var stored=JsonSerializer.Deserialize<Plan>(ReadSmall(Path.Combine(job,"plan.json"),8192));
+        if(stored!=plan)throw new InvalidDataException("Update cancellation plan changed.");
+        if(!CancellationRequested(job))Receipt(Path.Combine(job,"cancel"),"cancelled");
+    }
+    private static bool WaitForParentExitOrCancellation(Process parent,string job)
+    {
+        var deadline=Stopwatch.StartNew();
+        while(deadline.Elapsed<TimeSpan.FromSeconds(90))
+        {
+            if(CancellationRequested(job))return false;
+            if(parent.WaitForExit(100))
+                // The parent may publish its final decision immediately before exit.
+                return !CancellationRequested(job);
+        }
+        throw new TimeoutException("Application did not exit; no replacement performed.");
+    }
     internal static void AuthorizeHelper(string job,int pid)
     {
         string id=Path.GetFileName(job).Replace("transaction-","",StringComparison.Ordinal);
-        if(!Same(job,Job(Root,id))||pid<=0)throw new InvalidDataException("Invalid update authorization.");
+        if(!Same(job,Job(Root,id))||pid<=0||CancellationRequested(job))throw new InvalidDataException("Invalid or cancelled update authorization.");
         using var process=Process.GetProcessById(pid);
         string identity=pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string ready=Path.Combine(job,"ready");VerifiedBackupFile.RejectRedirect(ready);
@@ -357,7 +396,11 @@ internal static class WindowsUpdateTransaction
             // the target-volume stage is missing, changed or ambiguous.
             VerifyPreparedPortable(payload,plan.Target,id,plan.OldHash,plan.NewHash);
             Receipt(Path.Combine(job,"ready"),Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            if(!parent.WaitForExit(90000))throw new TimeoutException("Application did not exit; no replacement performed.");
+            if(!WaitForParentExitOrCancellation(parent,job))
+            {
+                Receipt(Path.Combine(job,"result"),"cancelled-before-exit");
+                return false;
+            }
             string authorization=Path.Combine(job,"commit");
             VerifiedBackupFile.RejectRedirect(authorization);
             if(!File.Exists(authorization)||ReadSmall(authorization,32)!=Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))
