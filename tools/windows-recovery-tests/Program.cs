@@ -170,8 +170,8 @@ try{
    Check(await RevisionCheck(new[]{closeRevision,changed,changed},new[]{closeRevision,changed}),"changed close domain requires own verified capture");
    Check(!await RevisionCheck(new[]{closeRevision,changed,changed,changed},new[]{closeRevision,closeRevision,closeRevision}),"persistent stale close capture rejected");
  }
- foreach(var foreign in new[]{closeRevision with {Scope="foreign"},closeRevision with {Lineage="foreign"}})
-   Check(!await RevisionCheck(new[]{closeRevision,foreign},new[]{closeRevision}),"close identity change rejected");
+ foreach(var closeForeignRevision in new[]{closeRevision with {Scope="foreign"},closeRevision with {Lineage="foreign"}})
+   Check(!await RevisionCheck(new[]{closeRevision,closeForeignRevision},new[]{closeRevision}),"close identity change rejected");
  Check(!await RevisionCheck(new[]{closeRevision},new RecoveryExitPolicy.Revision?[]{null}),"missing durable close proof rejected");
  var out1=new RecoveryOutgoingCheckpoint.Snapshot(a,OutgoingPayload(10),true);
  var out2=out1 with {Json=OutgoingPayload(11)};
