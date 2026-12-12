@@ -292,6 +292,78 @@ internal static class NativeVisualProbe
         throw new InvalidOperationException(label);
     }
 
+    // Unlike the general navigation helper, this never scrolls a control
+    // into view. Its verdict is the actual current native viewport/hit test.
+    private static async Task ClickAlarmWithoutScroll(CoreWebView2 core,string selector)
+    {
+        if(!Local(core.Source))throw new InvalidOperationException("Alarm layout probe origin changed");
+        string script="""
+            (()=>{const b=document.querySelector(__SELECTOR__),r=b?.getBoundingClientRect();
+              if(!b||b.disabled||!r||r.width<1||r.height<1||r.left<0||r.top<0||
+                 r.right>innerWidth+1||r.bottom>innerHeight+1)return null;
+              const x=r.left+r.width/2,y=r.top+r.height/2;
+              return b.contains(document.elementFromPoint(x,y))?{x,y}:null;})()
+            """.Replace("__SELECTOR__",JsonSerializer.Serialize(selector),StringComparison.Ordinal);
+        using var point=JsonDocument.Parse(await core.ExecuteScriptAsync(script));
+        if(point.RootElement.ValueKind!=JsonValueKind.Object)
+            throw new InvalidOperationException("Alarm control outside current viewport: "+selector);
+        double x=point.RootElement.GetProperty("x").GetDouble(),y=point.RootElement.GetProperty("y").GetDouble();
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new {type="mousePressed",x,y,button="left",buttons=1,clickCount=1}));
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new {type="mouseReleased",x,y,button="left",buttons=0,clickCount=1}));
+    }
+    private static async Task ExerciseAlarmNoScrollAsync(CoreWebView2 core,string viewport,List<string> checks)
+    {
+        // Only the disposable synthetic native profile is used. Restore the
+        // exact pre-probe schedule, and never change production user data.
+        const string key="michelsLife.alarms.v1";
+        string originalRaw=await core.ExecuteScriptAsync("localStorage.getItem('"+key+"')");
+        using var original=JsonDocument.Parse(originalRaw);
+        string? saved=original.RootElement.ValueKind==JsonValueKind.Null?null:original.RootElement.GetString();
+        async Task Fits(string host,string[] selectors,string reason)
+        {
+            string script="""
+                (()=>{const host=document.querySelector(__HOST__),panel=host?.querySelector('.mlv-alarm-panel,.scene');
+                  if(!host||host.hidden||!panel||host.scrollHeight>host.clientHeight+1||host.scrollWidth>host.clientWidth+1||
+                     panel.scrollHeight>panel.clientHeight+1)return false;
+                  return __SELECTORS__.every(sel=>{const e=document.querySelector(sel),r=e?.getBoundingClientRect();
+                    return !!r&&r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
+                       getComputedStyle(e).visibility==='visible'&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));});
+                })()
+                """.Replace("__HOST__",JsonSerializer.Serialize(host),StringComparison.Ordinal)
+                    .Replace("__SELECTORS__",JsonSerializer.Serialize(selectors),StringComparison.Ordinal);
+            await Require(core,script,reason,8);
+        }
+        try
+        {
+            if(!await Eval(core,"""
+                (()=>{const api=window.MichelsLifeAlarms;if(!api)return false;
+                  localStorage.setItem('michelsLife.alarms.v1',JSON.stringify([{id:'synthetic_alarm_layout',label:'Synthetic alarm layout',time:'23:59',repeat:'daily',date:'',days:[],sound:'soft',enabled:false}]));
+                  api.read();return api.open()===true;})()
+                """))throw new InvalidOperationException("Native alarm layout fixture unavailable");
+            await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-close","#mlv-alarm-name","#mlv-alarm-time","#mlv-alarm-repeat","#mlv-alarm-date","#mlv-alarm-sound","#mlv-alarm-preview","#mlv-alarm-save","[data-quick-minutes='120']"},"Native alarm schedule needs scrolling");
+            if(!await Eval(core,"(()=>{const s=document.querySelector('#mlv-alarm-repeat');s.value='weekly';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"))
+                throw new InvalidOperationException("Native weekly alarm fixture unavailable");
+            await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-days-wrap .mlv-alarm-days input:last-of-type","#mlv-alarm-save"},"Native weekly alarm needs scrolling");
+            await ClickAlarmWithoutScroll(core,"[data-alarm-page=audio]");
+            await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-custom-file","#mlv-alarm-preview","#mlv-alarm-audio-return"},"Native personal audio needs scrolling");
+            await ClickAlarmWithoutScroll(core,"#mlv-alarm-audio-return");
+            await ClickAlarmWithoutScroll(core,"[data-alarm-page=list]");
+            await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-list .edit","#mlv-alarm-list .remove","#mlv-alarm-close"},"Native saved alarm list needs scrolling");
+            if(!await Eval(core,"window.MichelsLifeAlarms.ringAlarm('synthetic_alarm_layout',{notify:false})===true"))
+                throw new InvalidOperationException("Native ringing fixture unavailable");
+            await Fits("#mlv-alarm-ring",new[]{"#mlv-alarm-ring-clock","#mlv-alarm-ring-label","[data-ring-dismiss]","[data-ring-snooze]"},"Native active alarm needs scrolling");
+            await ClickAlarmWithoutScroll(core,"[data-ring-dismiss]");
+            await Require(core,"document.getElementById('mlv-alarm-ring').hidden===true","Native stop alarm did not dismiss",8);
+            checks.Add("native-alarm-schedule-list-audio-stop-without-scroll-"+viewport);
+        }
+        finally
+        {
+            await core.ExecuteScriptAsync("(()=>{const a=window.MichelsLifeAlarms;a.dismissRing(false);a.close();"+
+                (saved is null?"localStorage.removeItem('"+key+"');":"localStorage.setItem('"+key+"',"+JsonSerializer.Serialize(saved)+");")+
+                "a.read();return true;})()");
+        }
+    }
+
     // Real installed WebView2 data removal, not a mock, performed only in the
     // explicitly generated disposable native-probe profile. The ordinary
     // production host bridge remains disabled here; the confirmed import UI is
@@ -2079,6 +2151,8 @@ internal static class NativeVisualProbe
                 checks.Add("native-chapter-decoded-art-retained-"+size.Id);
                 await core.ExecuteScriptAsync("window.scrollTo(0,0)");
                 await Capture("home",size.Id);
+                SetStage(size.Id+"-alarm-no-scroll");
+                await ExerciseAlarmNoScrollAsync(core,size.Id,checks);
                 SetStage(size.Id+"-about-header");
                 // The fixed header must remain outside the scrollable workspace
                 // and clickable after scrolling, not merely visible in Settings.
