@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Linq;
 
 namespace MichelsLife;
 
@@ -340,10 +341,30 @@ internal static class NativeVisualProbe
                   localStorage.setItem('michelsLife.alarms.v1',JSON.stringify([{id:'synthetic_alarm_layout',label:'Synthetic alarm layout',time:'23:59',repeat:'daily',date:'',days:[],sound:'soft',enabled:false}]));
                   api.read();return api.open()===true;})()
                 """))throw new InvalidOperationException("Native alarm layout fixture unavailable");
-            await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-close","#mlv-alarm-name","#mlv-alarm-time","#mlv-alarm-repeat","#mlv-alarm-date","#mlv-alarm-sound","#mlv-alarm-preview","#mlv-alarm-save","[data-quick-minutes='120']"},"Native alarm schedule needs scrolling");
-            if(!await Eval(core,"(()=>{const s=document.querySelector('#mlv-alarm-repeat');s.value='weekly';s.dispatchEvent(new Event('change',{bubbles:true}));return true;})()"))
-                throw new InvalidOperationException("Native weekly alarm fixture unavailable");
-            await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-days-wrap .mlv-alarm-days input:last-of-type","#mlv-alarm-save"},"Native weekly alarm needs scrolling");
+            // open() preserves the draft; the wide pass leaves Weekly selected.
+            // Explicitly exercise each recurrence rather than expecting a hidden
+            // Once-only field in the next viewport.
+            async Task SelectRepeat(string mode)
+            {
+                string script="(()=>{const s=document.querySelector('#mlv-alarm-repeat');s.value="+
+                    JsonSerializer.Serialize(mode)+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+
+                    JsonSerializer.Serialize(mode)+";})()";
+                if(!await Eval(core,script))throw new InvalidOperationException("Native alarm recurrence fixture unavailable: "+mode);
+            }
+            string[] common={"#mlv-alarm-close","#mlv-alarm-name","#mlv-alarm-time","#mlv-alarm-repeat","#mlv-alarm-sound","#mlv-alarm-preview","#mlv-alarm-save","[data-quick-minutes='120']"};
+            await SelectRepeat("once");
+            await Require(core,"!document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native once recurrence visibility incorrect",8);
+            await Fits("#mlv-alarm-screen",common.Concat(new[]{"#mlv-alarm-date"}).ToArray(),"Native once schedule needs scrolling: "+viewport);
+            await SelectRepeat("daily");
+            await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native daily recurrence visibility incorrect",8);
+            await Fits("#mlv-alarm-screen",common,"Native daily schedule needs scrolling: "+viewport);
+            await SelectRepeat("weekly");
+            await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&!document.getElementById('mlv-alarm-days-wrap').hidden","Native weekly recurrence visibility incorrect",8);
+            string[] weekly=common.Concat(Enumerable.Range(1,7).Select(i=>"#mlv-alarm-days-wrap .mlv-alarm-days label:nth-child("+i+") input")).ToArray();
+            await Fits("#mlv-alarm-screen",weekly,"Native weekly alarm needs scrolling: "+viewport);
+            await ClickAlarmWithoutScroll(core,"#mlv-alarm-close");
+            await Require(core,"window.MichelsLifeAlarms.open()===true&&document.getElementById('mlv-alarm-repeat').value==='weekly'&&document.getElementById('mlv-alarm-date-wrap').hidden","Native reopen lost weekly draft",8);
+            await Fits("#mlv-alarm-screen",weekly,"Native reopened weekly alarm needs scrolling: "+viewport);
             await ClickAlarmWithoutScroll(core,"[data-alarm-page=audio]");
             await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-custom-file","#mlv-alarm-preview","#mlv-alarm-audio-return"},"Native personal audio needs scrolling");
             await ClickAlarmWithoutScroll(core,"#mlv-alarm-audio-return");

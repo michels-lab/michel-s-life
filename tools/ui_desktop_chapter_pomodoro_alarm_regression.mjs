@@ -243,21 +243,35 @@ try{
  // Test weekly schedule, custom audio, paginated list and ringing controls
  // under the compact viewport and enlarged Windows-equivalent CSS sizes.
  const originalViewport=page.viewportSize();
- for(const size of [{width:1024,height:640},{width:800,height:520},{width:720,height:460}]){
+ for(const size of [{width:1484,height:911},{width:1184,height:761},{width:1024,height:640},{width:800,height:520},{width:720,height:460}]){
    await page.setViewportSize(size);
    await page.evaluate(()=>window.MichelsLifeAlarms.open());
    await page.locator('.mlv-alarm-desktop-tabs [data-alarm-page=schedule]').click();
-   await page.locator('#mlv-alarm-repeat').selectOption('weekly');
    const visible=async(selectors,root)=>page.evaluate(({selectors,root})=>{
      const host=document.querySelector(root),box=host.getBoundingClientRect();
-     return {scroll:host.scrollHeight-host.clientHeight,all:selectors.every(sel=>{
+     const panel=host.querySelector('.mlv-alarm-panel,.scene');
+     return {scroll:Math.max(host.scrollHeight-host.clientHeight,host.scrollWidth-host.clientWidth,panel.scrollHeight-panel.clientHeight),all:selectors.every(sel=>{
        const el=document.querySelector(sel),r=el?.getBoundingClientRect();
        return !!r&&r.width>0&&r.height>0&&r.top>=box.top-1&&r.left>=box.left-1&&r.right<=box.right+1&&r.bottom<=box.bottom+1&&
-         r.top>=0&&r.bottom<=innerHeight&&getComputedStyle(el).visibility!=='hidden'&&el.getClientRects().length>0;
+         r.top>=0&&r.bottom<=innerHeight&&getComputedStyle(el).visibility!=='hidden'&&el.getClientRects().length>0&&
+         el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
      })};
    },{selectors,root});
-   const schedule=await visible(['#mlv-alarm-close','#mlv-alarm-name','#mlv-alarm-time','#mlv-alarm-repeat','#mlv-alarm-days-wrap','#mlv-alarm-sound','#mlv-alarm-save','[data-quick-minutes="120"]'],'#mlv-alarm-screen');
-   assert(schedule.all&&schedule.scroll<=1,'Weekly schedule requires scrolling at '+JSON.stringify({size,schedule}));
+   const common=['#mlv-alarm-close','#mlv-alarm-name','#mlv-alarm-time','#mlv-alarm-repeat','#mlv-alarm-sound','#mlv-alarm-preview','#mlv-alarm-save','[data-quick-minutes="120"]'];
+   const weekdays=Array.from({length:7},(_,i)=>'#mlv-alarm-days-wrap .mlv-alarm-days label:nth-child('+(i+1)+') input');
+   for(const mode of ['once','daily','weekly']){
+     await page.locator('#mlv-alarm-repeat').selectOption(mode);
+     assert(await page.locator('#mlv-alarm-date-wrap').isVisible()===(mode==='once'),'Incorrect date visibility: '+mode);
+     assert(await page.locator('#mlv-alarm-days-wrap').isVisible()===(mode==='weekly'),'Incorrect weekday visibility: '+mode);
+     const schedule=await visible([...common,...(mode==='once'?['#mlv-alarm-date']:mode==='weekly'?weekdays:[])],'#mlv-alarm-screen');
+     assert(schedule.all&&schedule.scroll<=1,'Schedule requires scrolling at '+JSON.stringify({size,mode,schedule}));
+   }
+   await page.locator('#mlv-alarm-close').click();
+   await page.evaluate(()=>window.MichelsLifeAlarms.open());
+   assert(await page.locator('#mlv-alarm-repeat').inputValue()==='weekly','Reopening must retain the weekly draft');
+   assert(await page.locator('#mlv-alarm-date-wrap').isHidden(),'Reopened weekly draft must not expose once-only date');
+   const reopened=await visible([...common,...weekdays],'#mlv-alarm-screen');
+   assert(reopened.all&&reopened.scroll<=1,'Reopened weekly schedule requires scrolling '+JSON.stringify({size,reopened}));
    await page.locator('[data-alarm-page=audio]').click();
    const audio=await visible(['#mlv-alarm-custom-file','#mlv-alarm-preview','#mlv-alarm-audio-return'],'#mlv-alarm-screen');
    assert(audio.all&&audio.scroll<=1,'Audio controls require scrolling '+JSON.stringify({size,audio}));
