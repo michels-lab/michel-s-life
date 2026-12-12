@@ -1944,7 +1944,8 @@ internal static class NativeVisualProbe
             await core.ExecuteScriptAsync($"{api}.applyPreset('QA',25,5);{api}.focusState().v30165AutoBreak=false;{api}.startFocus()");
             await Require(core,$"{api}.focusState().status==='running'","Completion fixture did not start");
             form.Hide();
-            using(var notice=new NativeFocusCompletionNotice(form,()=>{form.Show();form.WindowState=FormWindowState.Normal;}))
+            Rectangle? occupiedMini=null;
+            using(var notice=new NativeFocusCompletionNotice(form,()=>{form.Show();form.WindowState=FormWindowState.Normal;},()=>occupiedMini))
             {
                 await core.ExecuteScriptAsync($"{api}.focusState().deadlineAt=Date.now()-1");
                 async Task<JsonElement> TakeCompletion()
@@ -1981,6 +1982,18 @@ internal static class NativeVisualProbe
                 var noticeWork=Screen.FromControl(form).WorkingArea;
                 if(!noticeWork.Contains(notice.ProbeWindow.Bounds))
                     throw new InvalidOperationException("Completion notice outside work area");
+                // The real visible card and the running mini timer would
+                // share the bottom-right anchor. Exercise that occupied area
+                // and move it while visible; never cover timer controls.
+                occupiedMini=new Rectangle(noticeWork.Right-380,noticeWork.Bottom-240,362,222);
+                notice.RefreshPlacement();
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds)||notice.ProbeWindow.Bounds.IntersectsWith(occupiedMini.Value))
+                    throw new InvalidOperationException("Completion notice overlays running mini");
+                occupiedMini=new Rectangle(noticeWork.Right-380,noticeWork.Top+10,362,222);
+                notice.RefreshPlacement();
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds)||notice.ProbeWindow.Bounds.IntersectsWith(occupiedMini.Value))
+                    throw new InvalidOperationException("Completion notice failed to avoid moved mini");
+                occupiedMini=null;notice.RefreshPlacement();
                 await Task.Delay(300);
                 var noticeBounds=notice.ProbeWindow.Bounds;
                 using(var bitmap=new System.Drawing.Bitmap(noticeBounds.Width,noticeBounds.Height))
@@ -2011,6 +2024,7 @@ internal static class NativeVisualProbe
             checks.Add("native-focus-completion-visible-while-hidden");
             checks.Add("native-focus-completion-single-event-and-break-distinction");
             checks.Add("native-focus-completion-bilingual-dpi-text-and-control-fit");
+            checks.Add("native-focus-completion-does-not-cover-active-mini");
 
 
             form.WindowState = FormWindowState.Normal;

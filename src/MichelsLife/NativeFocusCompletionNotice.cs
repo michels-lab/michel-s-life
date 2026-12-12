@@ -23,14 +23,16 @@ internal sealed class NativeFocusCompletionNotice : IDisposable
 
     private readonly Form _main;
     private readonly Action _restore;
+    private readonly Func<Rectangle?>? _occupied;
     private readonly NoticeWindow _window;
     private readonly System.Windows.Forms.Timer _dismissTimer = new() { Interval = 20000 };
     private bool _disposed;
 
-    internal NativeFocusCompletionNotice(Form main, Action restore)
+    internal NativeFocusCompletionNotice(Form main, Action restore, Func<Rectangle?>? occupied=null)
     {
         _main = main;
         _restore = restore;
+        _occupied=occupied;
         _window = new NoticeWindow(main.Icon);
         _window.Dismiss.Click += (_, _) => Hide();
         _window.OpenApp.Click += (_, _) => { Hide(); _restore(); };
@@ -64,7 +66,7 @@ internal sealed class NativeFocusCompletionNotice : IDisposable
         try
         {
             _window.Render(copy.Title, copy.Body, spanish, detail == "Descanso terminado: nuevo bloque listo");
-            _window.Place(Screen.FromControl(_main).WorkingArea);
+            PlaceNotice();
             if (!_window.Visible) _window.Show();
             _dismissTimer.Stop();
             _dismissTimer.Start();
@@ -73,6 +75,36 @@ internal sealed class NativeFocusCompletionNotice : IDisposable
         catch { Hide(); return false; }
     }
 
+    private void PlaceNotice()
+    {
+        var occupied=_occupied?.Invoke();
+        var work=occupied is Rectangle mini?Screen.FromRectangle(mini).WorkingArea:Screen.FromControl(_main).WorkingArea;
+        _window.Place(work,occupied);
+    }
+    internal void RefreshPlacement()
+    {
+        if(_disposed||!_window.Visible||_main.IsDisposed)return;
+        try{PlaceNotice();}catch{/* retain the currently visible notice */}
+    }
+    // Keep the active break timer usable when automatic breaks begin while
+    // the completion card is visible. Prefer above the timer, then beside it.
+    internal static Point NoticeLocation(Rectangle work,Size size,int gap,Rectangle? occupied)
+    {
+        var anchor=NativeFocusMini.ClampToWorkArea(new Point(work.Right-size.Width-gap,work.Bottom-size.Height-gap),size,work);
+        if(occupied is not Rectangle other||!new Rectangle(anchor,size).IntersectsWith(other))return anchor;
+        var options=new[]{new Point(other.Right-size.Width,other.Top-size.Height-gap),
+            new Point(other.Left-size.Width-gap,other.Bottom-size.Height),
+            new Point(other.Right+gap,other.Bottom-size.Height),
+            new Point(other.Right-size.Width,other.Bottom+gap)}
+            .Select(p=>NativeFocusMini.ClampToWorkArea(p,size,work)).Distinct().ToArray();
+        foreach(var option in options)if(!new Rectangle(option,size).IntersectsWith(other))return option;
+        // On a truly tiny display there may be no non-overlapping position.
+        // Keep both on screen and choose the smallest overlap.
+        return options.Append(anchor).OrderBy(p=>{
+            var overlap=Rectangle.Intersect(new Rectangle(p,size),other);
+            return (long)overlap.Width*overlap.Height;
+        }).First();
+    }
     private void Hide()
     {
         if (_disposed) return;
@@ -118,7 +150,7 @@ internal sealed class NativeFocusCompletionNotice : IDisposable
         private Color _accent=Cyan;
         private int _dpi=96;
         private bool _ready;
-        private Rectangle? _work;
+        private Rectangle? _work,_avoid;
         protected override bool ShowWithoutActivation => true;
 
         internal NoticeWindow(Icon? icon)
@@ -147,10 +179,10 @@ internal sealed class NativeFocusCompletionNotice : IDisposable
             Controls.AddRange(new Control[] { _brand, Headline, _body, Dismiss, OpenApp });
             _ready=true;
             ApplyLayout(DeviceDpi);
-            Shown+=(_,_)=>{ApplyLayout(DeviceDpi);if(_work is Rectangle work)Place(work);};
+            Shown+=(_,_)=>{ApplyLayout(DeviceDpi);if(_work is Rectangle work)Place(work,_avoid);};
             DpiChanged+=(_,_)=>{
                 if(IsHandleCreated&&!IsDisposed)BeginInvoke((Action)(()=>{
-                    if(!IsDisposed){ApplyLayout(DeviceDpi);if(Visible)Place(Screen.FromRectangle(Bounds).WorkingArea);}
+                    if(!IsDisposed){ApplyLayout(DeviceDpi);if(Visible)Place(Screen.FromRectangle(Bounds).WorkingArea,_avoid);}
                 }));
             };
         }
@@ -206,10 +238,11 @@ internal sealed class NativeFocusCompletionNotice : IDisposable
             path.AddArc(w-d,h-d,d,d,0,90);path.AddArc(0,h-d,d,d,90,90);path.CloseFigure();
             var old=Region;Region=new Region(path);old?.Dispose();Invalidate();
         }
-        internal void Place(Rectangle work)
+        internal void Place(Rectangle work,Rectangle? avoid)
         {
-            _work=work;
-            Location=NativeFocusMini.ClampToWorkArea(new Point(work.Right-Width-Px(18),work.Bottom-Height-Px(18)),Size,work);
+            _work=work;_avoid=avoid;
+            var desired=NoticeLocation(work,Size,Px(18),avoid);
+            if(Location!=desired)Location=desired;
         }
         internal bool TextFits()
         {
