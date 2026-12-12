@@ -1,6 +1,6 @@
 {
   "schema": "michels-lab-product-progress-v1",
-  "as_of": "2026-12-11",
+  "as_of": "2026-12-12",
   "repository": "michels-lab/michel-s-life",
   "scope": "Cierre funcional y aceptación de la siguiente estable unificada Windows/Android Michel's Life; pruebas de fuente y CI separadas de aceptación física",
   "state": "measured",
@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.240 corrective source integrated after exact 6/6 and 4/4 installed jobs; final main validation triggered; 3.0.239 published but owner rejected; Android suspended.",
+  "current_phase": "Windows 3.0.240 P0 typed runtime-repair receipt #280 merged; exact main revalidation requested; #275 independent, 3.0.239 owner-rejected; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -57,7 +57,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/273",
     "https://github.com/michels-lab/michel-s-life/pull/274",
     "https://github.com/michels-lab/michel-s-life/pull/276",
-    "https://github.com/michels-lab/michel-s-life/pull/278"
+    "https://github.com/michels-lab/michel-s-life/pull/278",
+    "https://github.com/michels-lab/michel-s-life/pull/280"
   ],
   "latest_public_release": "v3.0.239",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.239",
@@ -104,21 +105,30 @@
   "latest_public_release_utc": "2026-12-12T03:43:30Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_240_integrated_exact_main_validation",
+    "status": "windows_240_typed_receipt_integrated_revalidation_requested",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
-      "https://github.com/michels-lab/michel-s-life/pull/278"
+      "https://github.com/michels-lab/michel-s-life/pull/278",
+      "https://github.com/michels-lab/michel-s-life/pull/280"
     ],
     "open_prs": [
-      166,
+      275,
       244,
-      275
+      166
     ],
     "milestones_verified": 8,
     "total_milestones": 15,
     "new_release_published": false,
     "owner_acceptance": "rejected_3.0.239",
-    "head": "50dc73eee45aef0cec69e1798c410ce988219d2c"
+    "head": "bd6f5d4e2c13443c480d1a5a7ebfb3e58ac65b70",
+    "receipt_pr_head": "7354181159b6ba3018006b7a88128ea29d8ab9a7",
+    "receipt_pr_run": 48940888246,
+    "receipt_pr_workflows": {
+      "passed": 4,
+      "total": 4
+    },
+    "receipt_upgrade_artifact": 16602233390,
+    "prior_invalid_main_run": 48938962777
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
