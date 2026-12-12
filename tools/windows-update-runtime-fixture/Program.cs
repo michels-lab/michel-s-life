@@ -68,6 +68,10 @@ if(args[2] is "cancel-live" or "revoke-commit-live")
 {
     if(args[2]=="revoke-commit-live")WindowsUpdateTransaction.AuthorizeHelper(job,helper);
     using var liveHelper=System.Diagnostics.Process.GetProcessById(helper);
+    // Retain the actual process handle before it exits. GetProcessById alone
+    // is not an owned handle and cannot supply ExitCode after termination.
+    _=liveHelper.Handle;
+    if(!string.Equals(liveHelper.MainModule?.FileName,Path.Combine(job,"helper.exe"),StringComparison.OrdinalIgnoreCase))return 85;
     WindowsUpdateTransaction.CancelPreparedJob(job,plan);
     WindowsUpdateTransaction.CancelPreparedJob(job,plan); // idempotent
     // Regression: old helper waited 90 seconds or until this parent exited.
