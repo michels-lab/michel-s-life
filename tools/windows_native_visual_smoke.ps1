@@ -207,6 +207,30 @@ try {
         try{Remove-Item -LiteralPath $profile -Recurse -Force -ErrorAction Stop}catch{Start-Sleep -Milliseconds 500}
     }
     if(Test-Path -LiteralPath $profile){throw 'Full synthetic WebView2 profile removal failed.'}
+    # New native-only candidate: simulate loss of just the previous language
+    # generation after the exact synthetic process stopped. Move, never delete,
+    # the fixture bytes. Production profiles and existing real data are excluded.
+    $installedVersion=(Get-Item -LiteralPath $exe).VersionInfo
+    $verifyLanguageRedundancy=$installedVersion.FileMajorPart -eq 3 -and $installedVersion.FileMinorPart -eq 0 -and $installedVersion.FileBuildPart -ge 244
+    function Get-SyntheticLanguageHash([string]$Path){
+        $item=Get-Item -LiteralPath $Path -Force
+        if($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $item.Length -lt 1 -or $item.Length -gt 1024){throw 'Synthetic language generation invalid.'}
+        return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    if($verifyLanguageRedundancy){
+        if(-not $p.HasExited){throw 'Language cleaner fixture requires terminated original process.'}
+        $languageDir=Join-Path $probe 'synthetic-device-preferences'
+        $languageDirItem=Get-Item -LiteralPath $languageDir -Force
+        if(-not $languageDirItem.PSIsContainer -or ($languageDirItem.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Synthetic language directory redirected.'}
+        $languageActive=Join-Path $languageDir 'language.json'
+        $languagePrevious=Join-Path $languageDir 'language.previous.json'
+        $languageHeld=Join-Path $languageDir 'language.previous.fixture-held.json'
+        if(Test-Path -LiteralPath $languageHeld){throw 'Synthetic held copy already exists.'}
+        $languageActiveHash=Get-SyntheticLanguageHash $languageActive
+        $languagePreviousHash=Get-SyntheticLanguageHash $languagePrevious
+        [IO.File]::Move($languagePrevious,$languageHeld)
+        if((Test-Path -LiteralPath $languagePrevious) -or (Get-SyntheticLanguageHash $languageHeld) -cne $languagePreviousHash){throw 'Synthetic language redundancy loss not established.'}
+    }
     $firstPid=$p.Id;$p.Dispose();$p=$null
     $p=Start-Process -FilePath $exe -ArgumentList @('--native-recovery-restart-probe',('"' + $probe + '"')) -PassThru
     if(-not $p.WaitForExit(240000)){throw 'Native profile restart timed out.'}
@@ -218,6 +242,14 @@ try {
     $restartChecks=@('native-inactive-account-vaults-survive-full-profile-restart','native-full-profile-restart-preserves-generations','native-full-profile-restart-restores-and-reloads','native-device-audio-full-profile-restart','native-device-language-full-profile-restart','native-interrupted-write-recovery-after-forced-process-stop')
     if(@($restart.checks).Count -ne $restartChecks.Count -or @($restartChecks|Where-Object {$restart.checks -notcontains $_}).Count -ne 0){throw 'Native restart checkpoint evidence missing.'}
     if(-not (Test-Path -LiteralPath $profile)){throw 'Restart did not recreate synthetic WebView2 profile.'}
+    if($verifyLanguageRedundancy){
+        $activeAfter=Get-SyntheticLanguageHash $languageActive
+        $previousAfter=Get-SyntheticLanguageHash $languagePrevious
+        $heldAfter=Get-SyntheticLanguageHash $languageHeld
+        if($activeAfter -cne $languageActiveHash -or $previousAfter -cne $languageActiveHash -or $heldAfter -cne $languagePreviousHash){throw 'Actual restarted app failed verified language redundancy reseed.'}
+        $report.language_redundancy=[ordered]@{missing_before_restart=$true;active_before_sha256=$languageActiveHash;active_after_sha256=$activeAfter;reseeded_sha256=$previousAfter;held_before_sha256=$languagePreviousHash;held_after_sha256=$heldAfter}
+        Write-Host 'NATIVE_LANGUAGE_REDUNDANCY_PASS: missing previous recreated by installed restart; active and held copies unchanged.'
+    }
     $report.recovery_restart=[ordered]@{first_pid=$firstPid;second_pid=$p.Id;profile_removed_before_restart=$true;profile_recreated=$true;checks=$restartChecks}
     $checks+=@($restartChecks)
     $report.checks=$checks
