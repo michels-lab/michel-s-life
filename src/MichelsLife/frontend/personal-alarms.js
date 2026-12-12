@@ -540,7 +540,7 @@ function migrateLegacyQuick(){
  try{parsed=JSON.parse(localStorage.getItem(KEY)||'[]');}catch(_){return;}
  if(!Array.isArray(parsed)||parsed.length>80)return;
  const rows=parsed.map(normal);
- if(rows.some(x=>!x)||new Set(rows.map(x=>x.id)).size!==rows.length)return;
+ if(rows.some((x,i)=>!x||JSON.stringify(x)!==JSON.stringify(parsed[i]))||new Set(rows.map(x=>x.id)).size!==rows.length)return;
  const old=rows.filter(legacyQuick);if(!old.length)return;
  records=rows.filter(x=>!legacyQuick(x));
  if(!store())return;
@@ -868,7 +868,7 @@ function create(){
  <h2 id="mlv-alarm-title">Alarms</h2><p id="mlv-alarm-subtitle"></p></div>
  <button type="button" id="mlv-alarm-close" data-alarm-close>×</button></header>
  <nav class="mlv-alarm-desktop-tabs" aria-label="Alarm views"><button type="button" data-alarm-page="schedule" aria-pressed="true">Schedule</button><button type="button" data-alarm-page="list" aria-pressed="false">My alarms</button><button type="button" data-alarm-page="audio" aria-pressed="false">Personal audio</button></nav>
- <div class="mlv-alarm-quick" id="mlv-alarm-quick"><strong id="mlv-alarm-quick-title">Quick Alarm · ring in</strong>
+ <div class="mlv-alarm-quick" id="mlv-alarm-quick"><strong id="mlv-alarm-quick-title" aria-live="polite">Quick Alarm · ring in</strong>
   <button type="button" data-quick-minutes="5">5 min</button><button type="button" data-quick-minutes="10">10 min</button>
   <button type="button" data-quick-minutes="15">15 min</button><button type="button" data-quick-minutes="30">30 min</button>
   <button type="button" data-quick-minutes="60">1 h</button><button type="button" data-quick-minutes="120">2 h</button></div>
@@ -1025,6 +1025,10 @@ function updateForm(){
  q('#mlv-alarm-date-wrap',screen).hidden=repeat!=='once';
  q('#mlv-alarm-date',screen).required=repeat==='once';
  q('#mlv-alarm-days-wrap',screen).hidden=repeat!=='weekly';
+ if(repeat==='weekdays'||repeat==='weekends'){
+  const selected=repeat==='weekdays'?[1,2,3,4,5]:[0,6];
+  screen.querySelectorAll('.mlv-alarm-days input').forEach(c=>c.checked=selected.includes(Number(c.value)));
+ }
 }
 function resetForm(){
  if(!screen)return;
@@ -1131,6 +1135,8 @@ function renderList(){
   q('strong',card).title=q('strong',card).textContent;
   q('span',card).textContent=item.repeat==='once'?tr('One time','Una vez'):
     item.repeat==='daily'?tr('Every day','Todos los días'):
+    !android()&&item.days.join(',')==='1,2,3,4,5'?tr('Monday–Friday','Lunes a viernes'):
+    !android()&&item.days.join(',')==='0,6'?tr('Saturday–Sunday','Sábado y domingo'):
     tr('Weekly','Semanal')+' · '+item.days.map(d=>tr(days[d],['Do','Lu','Ma','Mi','Ju','Vi','Sá'][d])).join(' ');
   const due=next(item);
   q('small',card).textContent=(!item.enabled?tr('Off','Desactivada'):

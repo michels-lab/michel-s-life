@@ -623,6 +623,13 @@ try{
  DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,validMerge);
  Check(true,"merge keeps conflicting existing ID unchanged and appends missing disabled alarm");
   Check(DeviceAlarmRecoveryStore.CountMissing(before,selectedAlarm)==1,"merge preflight counts only new identities");
+  string quickLegacy=JsonSerializer.Serialize(new[]{new{id="qabcdefghi123",label="Quick alarm · 5min",time="09:00",repeat="once",date="2026-12-12",days=Array.Empty<int>(),sound="gentle",dueAt=1797066000000L,enabled=false}});
+  string normalOnce=JsonSerializer.Serialize(new[]{new{id="a-normal-once",label="Quick alarm · 5min",time="09:00",repeat="once",date="2026-12-12",days=Array.Empty<int>(),sound="gentle",dueAt=0L,enabled=false}});
+  string legacyMixed=Union(quickLegacy,normalOnce);
+  Check(DeviceAlarmRecoveryStore.CountMissing(before,legacyMixed)==1,"legacy quick excluded but identically named normal alarm preserved");
+  DeviceAlarmRecoveryStore.ValidateMerge(before,legacyMixed,Union(before,normalOnce));
+  Check(true,"native merge independently excludes legacy quick");
+  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,legacyMixed,Union(Union(before,quickLegacy),normalOnce))),"native merge rejects reintroduced legacy quick");
   string legacyAlarm=Alarm("legacy").Replace("\"repeat\":\"daily\"","\"repeat\":\"weekly\"")
       .Replace("\"days\":[]","\"days\":[6,1]").Replace("\"label\":\"Synthetic alarm\"","\"label\":null").Replace("\"date\":\"\"","\"date\":null");
   string canonicalLegacy=Alarm("legacy",false).Replace("\"repeat\":\"daily\"","\"repeat\":\"weekly\"")

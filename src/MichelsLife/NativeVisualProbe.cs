@@ -358,6 +358,12 @@ internal static class NativeVisualProbe
             await SelectRepeat("daily");
             await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native daily recurrence visibility incorrect",8);
             await Fits("#mlv-alarm-screen",common,"Native daily schedule needs scrolling: "+viewport);
+            foreach(string mode in new[]{"weekdays","weekends"})
+            {
+                await SelectRepeat(mode);
+                await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native preset recurrence visibility incorrect",8);
+                await Fits("#mlv-alarm-screen",common,"Native "+mode+" schedule needs scrolling: "+viewport);
+            }
             await SelectRepeat("weekly");
             await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&!document.getElementById('mlv-alarm-days-wrap').hidden","Native weekly recurrence visibility incorrect",8);
             string[] weekly=common.Concat(Enumerable.Range(1,7).Select(i=>"#mlv-alarm-days-wrap .mlv-alarm-days label:nth-child("+i+") input")).ToArray();

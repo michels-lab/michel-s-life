@@ -176,7 +176,10 @@ try{
    quick.dueAt-beforeQuick>=5*60000&&quick.dueAt-beforeQuick<5*60000+5000,
    'Quick Alarm did not schedule accurate five minute reminder and selected tone: '+JSON.stringify(quick));
  assert(!quick.persisted,'Quick alarm leaked into durable schedule');
- assert(await page.evaluate(id=>window.MichelsLifeAlarms.ringAlarm(id,{notify:false}),quick.id),'Quick alarm did not ring');
+ const quickEvent=await page.evaluate(deadline=>{
+   const original=Date.now;try{Date.now=()=>deadline;return window.MichelsLifeAlarms.takeWindowsNotification();}finally{Date.now=original;}
+ },quick.dueAt);
+ assert(quickEvent?.id===quick.id&&await page.locator('#mlv-alarm-ring').isVisible(),'Quick alarm did not dispatch at its precise deadline');
  await page.locator('[data-ring-snooze]').click();
  const snoozeQuick=await page.evaluate(()=>{const api=window.MichelsLifeAlarms;return {temp:api.quickRecords(),saved:api.records()};});
  assert(snoozeQuick.temp.length===1&&snoozeQuick.temp[0].id.startsWith('s')&&!snoozeQuick.saved.some(x=>x.id===snoozeQuick.temp[0].id),'Quick snooze leaked into saved schedule');
@@ -282,7 +285,7 @@ try{
    },{selectors,root});
    const common=['#mlv-alarm-close','#mlv-alarm-name','#mlv-alarm-time','#mlv-alarm-repeat','#mlv-alarm-sound','#mlv-alarm-preview','#mlv-alarm-save','[data-quick-minutes="120"]'];
    const weekdays=Array.from({length:7},(_,i)=>'#mlv-alarm-days-wrap .mlv-alarm-days label:nth-child('+(i+1)+') input');
-   for(const mode of ['once','daily','weekly']){
+   for(const mode of ['once','daily','weekdays','weekends','weekly']){
      await page.locator('#mlv-alarm-repeat').selectOption(mode);
      assert(await page.locator('#mlv-alarm-date-wrap').isVisible()===(mode==='once'),'Incorrect date visibility: '+mode);
      assert(await page.locator('#mlv-alarm-days-wrap').isVisible()===(mode==='weekly'),'Incorrect weekday visibility: '+mode);
