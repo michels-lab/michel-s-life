@@ -122,7 +122,18 @@ jobs:
             if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.242/AppBundle.zip') { throw 'Windows 3.0.243 must use the published 3.0.242 baseline.' }
             $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.242/AppBundle.zip'
           }
+          if ('${{ steps.ver.outputs.version }}' -eq '3.0.244') {
+            if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.243/AppBundle.zip') { throw 'Windows 3.0.244 must use the published 3.0.243 baseline.' }
+            $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.243/AppBundle.zip'
+          }
           python tools/download_latest_michels_life_bundle.py --repo "$env:RELEASES_REPO" --output src/MichelsLife/AppBundle.zip --url "$env:INPUT_BUNDLE_URL"
+      - name: Pin exact published 3.0.243 native-only baseline
+        if: ${{ steps.ver.outputs.version == '3.0.244' }}
+        shell: pwsh
+        run: |
+          $baseline='src/MichelsLife/AppBundle.zip'
+          if((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'd9c24fd33e92a13db2235b6ba262c038ff2ce3fd5609b5c7c501b86da04ee694'){throw 'Published 3.0.243 bundle SHA-256 mismatch.'}
+          Copy-Item $baseline (Join-Path $env:RUNNER_TEMP 'native-243-AppBundle.zip')
       - name: Pin published artwork before scroll-free alarm layout
         if: ${{ steps.ver.outputs.version == '3.0.243' }}
         shell: pwsh
@@ -214,6 +225,13 @@ jobs:
         run: |
           python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'alarms-242-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.243' --alarm-source src/MichelsLife/frontend/personal-alarms.js
           if($LASTEXITCODE -ne 0){throw 'Alarm layout changed unrelated resources.'}
+
+      - name: Verify native-only repair preserves the entire packaged interior
+        if: ${{ steps.ver.outputs.version == '3.0.244' }}
+        shell: pwsh
+        run: |
+          python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'native-243-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.244' --native-only
+          if($LASTEXITCODE -ne 0){throw 'Native-only repair changed the approved interior.'}
 
       - name: Inject Google OAuth build credential
         shell: pwsh

@@ -3,26 +3,54 @@
   "request": "operacion-granada-stable-release",
   "product": "Michel's Life",
   "windows_version": "3.0.243",
-  "source_base_sha": "78ced51bc982d0c739d15eb2bf974f2008563317",
-  "source_merge_sha": "ce2f02ebecc4df670aa9b5a16bca7685c558f97b",
-  "integrated_pr": 286,
-  "validated_pr_sha": "e1fa5d7c47d061e87b1aeb912b7c471554ff0cab",
-  "validated_pr_run": 49012661532,
+  "source_base_sha": "21d9a0b4930e26a611b37dd25d0cd460a349306e",
+  "source_merge_sha": "adfe6d829a144daf1edec746c9a8d5dd9e3c84c6",
+  "integrated_pr": 288,
+  "validated_pr_sha": "225770c83b936fc70189ca821d3497b82b676311",
+  "validated_pr_run": 49023068443,
   "preserve_android_latest": "v3.0.235-android-v0.2.24",
   "stable_only": true,
   "publication": "none in source; destination-owned only after exact main gates and applicable holds satisfied",
   "native_visual": true,
   "require_installed_upgrade": true,
-  "validated_visual_artifact": 16632878170,
-  "validated_upgrade_artifact": 16633398746,
-  "validated_binary_artifact": 16632913212,
+  "validated_visual_artifact": 16637667594,
+  "validated_upgrade_artifact": 16638186663,
+  "validated_binary_artifact": 16637489657,
   "validated_pr_workflows": {
-    "passed": 12,
-    "total": 12
+    "passed": 9,
+    "total": 9
   },
   "validated_installed_jobs": {
     "passed": 4,
     "total": 4
   },
-  "reason": "Converged #284/#285/#286: native alarm layout, temporary quick alarms and selected weekdays, cancellation and resume after suspension, floating completion and damaged neighbor recovery; exact consent and activation fences. Final main same-run artifact validation required. Only file governance changed after merge."
+  "reason": "Final exact main revalidation after #287/#288: 56/56 alarm tests, 9/9 workflows (shared Android browser retry passed), installed Windows 4/4, unique artifacts. Concurrent File Steward only. #289 separate and excluded; publication only via verified destination, owner review post-release.",
+  "prior_intent": {
+    "schema": "michelslab.windows-only-source-validation-intent.v1",
+    "request": "operacion-granada-stable-release",
+    "product": "Michel's Life",
+    "windows_version": "3.0.243",
+    "source_base_sha": "78ced51bc982d0c739d15eb2bf974f2008563317",
+    "source_merge_sha": "ce2f02ebecc4df670aa9b5a16bca7685c558f97b",
+    "integrated_pr": 286,
+    "validated_pr_sha": "e1fa5d7c47d061e87b1aeb912b7c471554ff0cab",
+    "validated_pr_run": 49012661532,
+    "preserve_android_latest": "v3.0.235-android-v0.2.24",
+    "stable_only": true,
+    "publication": "none in source; destination-owned only after exact main gates and applicable holds satisfied",
+    "native_visual": true,
+    "require_installed_upgrade": true,
+    "validated_visual_artifact": 16632878170,
+    "validated_upgrade_artifact": 16633398746,
+    "validated_binary_artifact": 16632913212,
+    "validated_pr_workflows": {
+      "passed": 12,
+      "total": 12
+    },
+    "validated_installed_jobs": {
+      "passed": 4,
+      "total": 4
+    },
+    "reason": "Converged #284/#285/#286: native alarm layout, temporary quick alarms and selected weekdays, cancellation and resume after suspension, floating completion and damaged neighbor recovery; exact consent and activation fences. Final main same-run artifact validation required. Only file governance changed after merge."
+  }
 }

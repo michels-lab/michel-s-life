@@ -84,7 +84,7 @@ function mountAudioCredits(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountAudioCredits,{once:true});else mountAudioCredits();
 document.addEventListener('click',()=>setTimeout(mountAudioCredits,100),true);
 let customAudio=null,previewAudio=null,customAudioUrl=null,previewAudioUrl=null;
-let previewGeneration=0;
+let previewGeneration=0,liveAlarmGeneration=0;
 function localDateTime(at){
  const d=new Date(at);
  return {date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
@@ -469,10 +469,10 @@ function stopCustomAudio(isPreview=false){
  try{audio?.pause();}catch(_){}
  if(url)URL.revokeObjectURL(url);
 }
-async function playCustom(isPreview,requestGeneration=null){
+async function playCustom(isPreview,requestGeneration=isPreview?previewGeneration:liveAlarmGeneration){
  const saved=await storedCustomBlob().catch(()=>null);if(!saved?.blob)return false;
  if(isPreview&&requestGeneration!==null&&requestGeneration!==previewGeneration)return false;
- if(!isPreview&&(!ring||ring.hidden))return false;
+ if(!isPreview&&(requestGeneration!==liveAlarmGeneration||!ring||ring.hidden||ringingId===null))return false;
  const url=URL.createObjectURL(saved.blob),audio=new Audio(url);audio.loop=!isPreview;
  stopCustomAudio(isPreview);
  if(isPreview){previewAudio=audio;previewAudioUrl=url;}
@@ -481,8 +481,8 @@ async function playCustom(isPreview,requestGeneration=null){
  catch(_){if((isPreview?previewAudio:customAudio)===audio)stopCustomAudio(isPreview);return false;}
  // Playback may settle after a preview is replaced or an alarm dismissed.
  if((isPreview?previewAudio:customAudio)!==audio)return false;
- if(!isPreview&&(!ring||ring.hidden||ringingId===null)){stopCustomAudio(false);return false;}
- if(isPreview)window.setTimeout(()=>{if(previewAudio===audio)stopCustomAudio(true);stopRecording(true);},5000);
+ if(!isPreview&&(requestGeneration!==liveAlarmGeneration||!ring||ring.hidden||ringingId===null)){stopCustomAudio(false);return false;}
+ if(isPreview)window.setTimeout(()=>{if(previewAudio===audio&&requestGeneration===previewGeneration)stopCustomAudio(true);},5000);
  return true;
 }
 async function previewSound(id){
@@ -508,7 +508,7 @@ function createQuickAlarm(minutes){
  temporaryAlarms.push(item);renderList();return true;
 }
 
-let records=[],screen=null,ring=null,launcher=null,editing=null,lastTick=Date.now(),shown=new Set(),pendingDueRings=[],nativeError='',nativeCache='',ready=false;
+let records=[],screen=null,ring=null,launcher=null,editing=null,lastTick=Date.now(),shown=new Map(),pendingDueRings=[],nativeError='',nativeCache='',ready=false;
 // Windows quick alarms live only in this document; never enter the durable schedule.
 let temporaryAlarms=[];
 const findAlarm=id=>records.find(x=>x.id===id)||temporaryAlarms.find(x=>x.id===id);
@@ -577,6 +577,8 @@ function store(){
       window.alert?.(tr('Alarm change could not be saved. Check storage and retry.','No se pudo guardar la alarma. Revisa el almacenamiento y vuelve a intentarlo.'));
       return false;
     }
+    // Invalidate pending deliveries only after the durable schedule is confirmed.
+    invalidateChangedWindowsDeliveries(lastConfirmedWindows,records);
     lastConfirmedWindows=records.map(item=>({...item,days:[...item.days]}));
     window.__MLVRequestNativeCheckpoint?.();
     renderList();return true;
@@ -620,6 +622,12 @@ function localAt(item){
   const due=item.dueAt||new Date(item.date+'T'+item.time+':00').getTime();
   return Number.isFinite(due)?due:0;
 }
+// Construct the calendar date and wall-clock time together. Moving an
+// already-normalized DST gap time to a different day shifts its deadline.
+function calendarOccurrence(at,offset,hour,minute){
+ const day=new Date(at);
+ return new Date(day.getFullYear(),day.getMonth(),day.getDate()+offset,hour,minute,0,0);
+}
 function next(item,at=Date.now()){
   if(!item.enabled)return 0;
   if(item.repeat==='once'){
@@ -627,7 +635,7 @@ function next(item,at=Date.now()){
   }
   const [hour,min]=item.time.split(':').map(Number);
   for(let i=0;i<=7;i++){
-    const day=new Date(at);day.setHours(hour,min,0,0);day.setDate(day.getDate()+i);
+    const day=calendarOccurrence(at,i,hour,min);
     if(day.getTime()<=at)continue;
     if(item.repeat==='daily'||item.days.includes(day.getDay()))return day.getTime();
   }
@@ -1196,6 +1204,7 @@ function ringAlarm(id,{notify=true}={}){
  const item=findAlarm(id);
  if(!item)return false;
  ringingId=id;
+ const generation=++liveAlarmGeneration;
  if(!android()&&notify)windowsNotifications.push({id:item.id,label:item.label||tr('Alarm','Alarma'),time:item.time,sound:item.sound});
  if(item.repeat==='once'&&item.enabled){item.enabled=false;if(temporaryAlarms.includes(item))renderList();else store();}
  screen.hidden=true;ring.hidden=false;useWallpaper(ring);
@@ -1223,8 +1232,8 @@ function ringAlarm(id,{notify=true}={}){
    stopCustomAudio(false);
    const selectedSound=item.sound||'system';
    let useSystemFallback=false;
-   if(selectedSound==='custom')playCustom(false).then(ok=>{
-     if(!ok&&ringingId===id&&!ring.hidden){
+   if(selectedSound==='custom')playCustom(false,generation).then(ok=>{
+     if(!ok&&generation===liveAlarmGeneration&&ringingId===id&&!ring.hidden){
        useSystemFallback=true;
        playPresetSound('system');
      }
@@ -1259,6 +1268,8 @@ function dismissRing(snooze){
    }
   }
  }
+ // Invalidate pending asynchronous reads only once dismissal is committed.
+ liveAlarmGeneration++;
  if(windowsRingtone){window.clearInterval(windowsRingtone);windowsRingtone=null;}
  stopPresetAudio();
  stopCustomAudio(false);
@@ -1269,31 +1280,55 @@ function dismissRing(snooze){
  // Present any simultaneous alarm after this one is dismissed without dropping it.
  ringNextDue();
 }
+// Queue identity is the committed schedule, not just an ID reused by edits.
+function invalidateChangedWindowsDeliveries(previous,current){
+ const byId=new Map(current.map(item=>[item.id,item]));
+ const schedule=item=>item&&JSON.stringify([item.time,item.repeat,item.date,item.days,item.dueAt]);
+ const invalid=new Set();
+ for(const item of previous){
+  const after=byId.get(item.id),rescheduled=schedule(item)!==schedule(after);
+  if(rescheduled)shown.delete(item.id);
+  if(rescheduled||!after?.enabled)invalid.add(item.id);
+ }
+ pendingDueRings=pendingDueRings.filter(id=>!invalid.has(id));
+ for(let i=windowsNotifications.length-1;i>=0;i--){
+  const notice=windowsNotifications[i],id=notice.id;
+  // A one-time alarm disables itself as it starts ringing. Its earned
+  // native notification belongs to the active ring, not its saved schedule.
+  if(id===ringingId)continue;
+  if(invalid.has(id)){windowsNotifications.splice(i,1);continue;}
+  // A name/sound edit is not a reschedule. Keep the due occurrence and
+  // update its queued metadata rather than silently dropping the reminder.
+  const after=byId.get(id);
+  if(after){notice.label=after.label||tr('Alarm','Alarma');notice.time=after.time;notice.sound=after.sound;}
+ }
+}
 function collectDueAlarms(start,now){
- const dueAlarms=[];
+ const dueAlarms=[],deadlines=new Map();
  for(const item of [...records,...temporaryAlarms]){
   if(!item.enabled)continue;
   let due=0;
   if(item.repeat==='once')due=localAt(item);
   else{
    const [hour,minute]=item.time.split(':').map(Number);
-   const occurrence=new Date(now);occurrence.setHours(hour,minute,0,0);
-   if(occurrence.getTime()>now)occurrence.setDate(occurrence.getDate()-1);
+   let occurrence=calendarOccurrence(now,0,hour,minute);
+   if(occurrence.getTime()>now)occurrence=calendarOccurrence(now,-1,hour,minute);
    due=occurrence.getTime();
    if(item.repeat==='weekly'&&!item.days.includes(occurrence.getDay()))continue;
   }
   // Temporary timers have a known in-session origin. A long suspension must
   // not leave them pending forever; the queue itself fences duplicate delivery.
   if(temporaryAlarms.includes(item)){
-   if(due>0&&due<=now&&ringingId!==item.id&&!pendingDueRings.includes(item.id))dueAlarms.push(item);
+   if(due>0&&due<=now&&ringingId!==item.id&&!pendingDueRings.includes(item.id)){deadlines.set(item.id,due);dueAlarms.push(item);}
    continue;
   }
-  const key=item.id+':'+due;
-  if(due>start&&due<=now&&!shown.has(key)){
-   shown.add(key);dueAlarms.push(item);
+  // Bound de-duplication by saved alarm count, not historical occurrences.
+  // Clearing a global set can replay deliveries after a clock rollback.
+  if(due>start&&due<=now&&due>(shown.get(item.id)||0)){
+   shown.set(item.id,due);deadlines.set(item.id,due);dueAlarms.push(item);
   }
  }
- return dueAlarms;
+ return dueAlarms.sort((a,b)=>deadlines.get(a.id)-deadlines.get(b.id));
 }
 function ringNextDue(){
  if(ringingId||android())return;
@@ -1315,7 +1350,6 @@ function tick(){
   pendingDueRings.push(item.id);
  }
  lastTick=now;
- if(shown.size>256)shown.clear();
  ringNextDue();
 }
 function takeWindowsNotification(){
