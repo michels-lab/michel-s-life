@@ -149,15 +149,34 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
             await WriteRestorePointAsync(initial.Json,reason);
             if(installed)
             {
-                await DesktopShell.WithVerifiedUpdateCheckpointAsync(async()=>{
-                    await VerifyFinalUpdateSnapshotAsync(initial,reason);
-                    if(await Task.Run(()=>WindowsUpdateTransaction.HashFile(package))!=hash)
-                        throw new InvalidDataException("Verified Setup changed before launch.");
-                    using var installer=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo{
-                        FileName=package,UseShellExecute=true
-                    })??throw new InvalidOperationException("Could not open verified Windows Setup.");
-                },exit:false);
-                return new {toVersion=candidate.Version.ToString(3),installerLaunched=true};
+                // Interactive Setup must not depend on Restart Manager closing
+                // our tray-resident app. Deliver the bridge response first, then
+                // verify both checkpoints; launch only at the final safe-exit
+                // boundary. A refused checkpoint leaves this app open.
+                BeginInvoke(new Action(async()=>{
+                    try
+                    {
+                        await Task.Delay(900);
+                        await DesktopShell.WithVerifiedUpdateCheckpointAsync(
+                            async()=>await VerifyFinalUpdateSnapshotAsync(initial,reason),
+                            exit:true,authorizeExit:async()=>{
+                                await VerifyFinalUpdateSnapshotAsync(initial,reason);
+                                if(await Task.Run(()=>WindowsUpdateTransaction.HashFile(package))!=hash)
+                                    throw new InvalidDataException("Verified Setup changed before launch.");
+                                using var installer=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo{
+                                    FileName=package,UseShellExecute=true
+                                })??throw new InvalidOperationException("Could not open verified Windows Setup.");
+                            });
+                    }
+                    catch(Exception ex)
+                    {
+                        MessageBox.Show(this,"No se pudo abrir el instalador de forma segura. / Could not safely launch Setup.\n\n"+ex.Message,
+                            "Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    }
+                    finally{lease.Dispose();}
+                }));
+                deferred=true;
+                return new {ready=true,toVersion=candidate.Version.ToString(3),restorePointCreated=true};
             }
             var plan=await WindowsUpdateTransaction.PreparePortableAsync(job,Application.ExecutablePath,hash);
             BeginInvoke(new Action(async()=>{

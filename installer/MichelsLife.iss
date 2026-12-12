@@ -95,7 +95,7 @@ begin
   Result := '';
   NeedsRestart := False;
   Log('MLV_PREPARE_BEGIN');
-  Target := ExpandConstant('{app}\\MichelsLife.exe');
+  Target := ExpandConstant('{app}\MichelsLife.exe');
   Attr := TargetAttributes(Target);
   if Attr = InvalidFileAttributes then
   begin
