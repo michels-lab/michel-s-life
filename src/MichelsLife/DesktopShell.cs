@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Web.WebView2.Core;
 
 namespace MichelsLife;
 
@@ -16,6 +17,7 @@ internal static class DesktopShell
 
     private static Form? _form;
     private static WebView2? _webView;
+    private static CoreWebView2? _observedCore;
     private static NotifyIcon? _trayIcon;
     private static TrayHotKeyWindow? _hotKeyWindow;
     private static System.Windows.Forms.Timer? _taskbarTimer;
@@ -28,6 +30,7 @@ internal static class DesktopShell
     private static bool _focusNotificationPollBusy;
     private static bool _exitRequested,_exitInProgress;
     private static bool _attached;
+    private static readonly DesktopOperationGate _operations=new();
     private static System.Threading.EventWaitHandle? _activationEvent;
 
     public static void RunSingleInstance(Func<Form> createForm)
@@ -47,6 +50,9 @@ internal static class DesktopShell
         _attached = true;
         _form = form;
         _webView = webView;
+        _observedCore=webView.CoreWebView2;
+        _observedCore.NavigationStarting += OnDocumentStarting;
+        _observedCore.NavigationCompleted += OnDocumentCompleted;
         // This release opts into opening with Windows on first native launch;
         // subsequent manual opt-out persists. Never re-enable after opt-out.
         EnsureStartupPreferenceOnce();
@@ -68,14 +74,17 @@ internal static class DesktopShell
         },new DeviceAlarmRecoveryStore(DeviceAlarmRecoveryStore.DefaultRoot));
         var recoveryItem=menu.Items.Add(spanish?"Copias de recuperación":"Recovery copies",null,async (_,_)=>{
             if(_exitInProgress||_exitRequested)return;
+            using var operation=_operations.TryEnter();if(operation is null)return;
             RestoreWindow();if(_recovery is not null)await _recovery.OpenCopiesAsync(form);
         });
         var resumeRecoveryItem=menu.Items.Add(spanish?"Reanudar copias automáticas":"Resume automatic copies",null,async (_,_)=>{
             if(_exitInProgress||_exitRequested)return;
+            using var operation=_operations.TryEnter();if(operation is null)return;
             RestoreWindow();if(_recovery is not null)await _recovery.ResumeCopiesAsync(form);
         });
         var alarmRecoveryItem=menu.Items.Add(spanish?"Recuperar alarmas locales":"Recover local alarms",null,async (_,_)=>{
             if(_exitInProgress||_exitRequested)return;
+            using var operation=_operations.TryEnter();if(operation is null)return;
             RestoreWindow();if(_recovery is not null)await _recovery.OpenAlarmCopiesAsync(form);
         });
         var startupItem = new ToolStripMenuItem(spanish ? "Iniciar con Windows" : "Start with Windows")
@@ -160,7 +169,7 @@ internal static class DesktopShell
 
         _taskbarProgress = new TaskbarProgress(form.Handle);
         _taskbarTimer = new System.Windows.Forms.Timer { Interval = 1500 };
-        _taskbarTimer.Tick += (_, _) => { if (_activationEvent?.WaitOne(0) == true) RestoreWindow(); };
+        _taskbarTimer.Tick += (_, _) => { if (!_exitInProgress&&!_exitRequested&&_activationEvent?.WaitOne(0) == true) RestoreWindow(); };
         _taskbarTimer.Tick += async (_, _) => await RefreshTaskbarMissionAsync();
         _taskbarTimer.Tick += async (_, _) => await PollWindowsAlarmsAsync();
         _taskbarTimer.Tick += async (_, _) => await PollWindowsFocusAsync();
@@ -229,12 +238,21 @@ internal static class DesktopShell
         );
     }
 
+    private static void OnDocumentStarting(object? sender,CoreWebView2NavigationStartingEventArgs e)=>_operations.NavigationStarting(e.NavigationId);
+    private static void OnDocumentCompleted(object? sender,CoreWebView2NavigationCompletedEventArgs e)=>_operations.NavigationCompleted(e.NavigationId);
+    private static CoreWebView2? LocalCore()=>_operations.DocumentReady&&_webView?.CoreWebView2 is { } core&&NativeFocusCompletionNotice.IsLocal(core.Source)?core:null;
+    private static bool CurrentDocument(CoreWebView2 core,long epoch)=>_operations.IsCurrent(epoch)&&ReferenceEquals(LocalCore(),core);
+    // Guard inside the script too: a navigation can begin after the native
+    // preflight but before WebView2 evaluates an operation.
+    private static string LocalScript(string script)=>"(()=>{if(location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return null;return "+script+";})()";
+
     private static async Task ExecuteDesktopScriptAsync(string script)
     {
-        if (_webView?.CoreWebView2 is null) return;
+        using var operation=_operations.TryEnter();
+        if(operation is null||LocalCore() is not { } core)return;
         try
         {
-            await _webView.CoreWebView2.ExecuteScriptAsync(script);
+            await core.ExecuteScriptAsync(LocalScript(script));
         }
         catch
         {
@@ -245,17 +263,19 @@ internal static class DesktopShell
 
     private static async Task RefreshTaskbarMissionAsync()
     {
-        if (_taskbarPollBusy || _form is null || _form.IsDisposed || _webView?.CoreWebView2 is null) return;
+        if (_taskbarPollBusy || _form is null || _form.IsDisposed || LocalCore() is not { } core) return;
+        long epoch=_operations.Epoch;
         _taskbarPollBusy = true;
         try
         {
-            var raw = await _webView.CoreWebView2.ExecuteScriptAsync(
+            var raw = await core.ExecuteScriptAsync(LocalScript(
                 "(()=>{try{const api=window.CurrentMissionV131,c=api?.getState?.();" +
                 "if(!c)return null;let name='Current Mission';" +
                 "try{name=(state.missions||[]).find(m=>String(m?.id)===String(c.id))?.name||name}catch(_){}" +
                 "return {id:String(c.id||''),status:String(c.status||'running'),name:String(name),elapsedMs:Number(api?.elapsed?.(c)||c.elapsedMs||0)}" +
                 "}catch(_){return null}})()"
-            );
+            ));
+            if(!CurrentDocument(core,epoch)||_form is null||_form.IsDisposed)return;
             using var doc = System.Text.Json.JsonDocument.Parse(raw);
             if (doc.RootElement.ValueKind is System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined)
             {
@@ -294,18 +314,24 @@ internal static class DesktopShell
     // No second persistent alarm registry is created in the native shell.
     private static async Task PollWindowsAlarmsAsync()
     {
-        if (_alarmPollBusy || _form is null || _form.IsDisposed || _webView?.CoreWebView2 is null) return;
+        if (_alarmPollBusy || _form is null || _form.IsDisposed || LocalCore() is not { } core) return;
+        using var operation=_operations.TryEnter();if(operation is null)return;
+        long epoch=_operations.Epoch;
         _alarmPollBusy = true;
         try
         {
-            var raw = await _webView.CoreWebView2.ExecuteScriptAsync(
-                "(()=>{try{return window.MichelsLifeAlarms?.takeWindowsNotification?.()||null}catch(_){return null}})()"
-            );
+            var raw = await core.ExecuteScriptAsync(LocalScript(
+                "(()=>{try{const e=window.MichelsLifeAlarms?.takeWindowsNotification?.();return e?{...e,spanish:window.MichelsLifeI18n?.language==='es'}:null}catch(_){return null}})()"
+            ));
+            if(!CurrentDocument(core,epoch)||_form is null||_form.IsDisposed)return;
             using var json = System.Text.Json.JsonDocument.Parse(raw);
             var info = json.RootElement;
             if (info.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+            var spanish=info.TryGetProperty("spanish",out var language)&&language.ValueKind is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False
+                ?language.GetBoolean():IsInstalledLanguageSpanish();
+            var fallback=spanish?"Alarma":"Alarm";
             var label = info.TryGetProperty("label", out var l) && l.ValueKind == System.Text.Json.JsonValueKind.String
-                ? l.GetString() ?? "Alarma" : "Alarma";
+                ? l.GetString() ?? fallback : fallback;
             var time = info.TryGetProperty("time", out var t) && t.ValueKind == System.Text.Json.JsonValueKind.String
                 ? t.GetString() ?? string.Empty : string.Empty;
             if (label.Length > 140) label = label[..140];
@@ -316,20 +342,21 @@ internal static class DesktopShell
             var audibleRaw = "false";
             try
             {
-                audibleRaw = await _webView.CoreWebView2.ExecuteScriptAsync(
+                audibleRaw = await core.ExecuteScriptAsync(LocalScript(
                     "(()=>{try{return window.MichelsLifeAlarms?.isAudible?.()===true}catch(_){return false}})()"
-                );
+                ));
             }
             catch
             {
                 // Failed WebView/audio handshake still gets an OS audible cue.
             }
+            if(!CurrentDocument(core,epoch)||_form is null||_form.IsDisposed)return;
             if (!string.Equals(audibleRaw, "true", StringComparison.OrdinalIgnoreCase))
             {
                 try { System.Media.SystemSounds.Exclamation.Play(); } catch { }
             }
             _trayIcon?.ShowBalloonTip(
-                12000, "Michel's Life · Alarma",
+                12000, "Michel's Life · "+fallback,
                 string.IsNullOrWhiteSpace(time) ? label : $"{time} · {label}",
                 ToolTipIcon.Info
             );
@@ -351,15 +378,14 @@ internal static class DesktopShell
     // and asks the JS clock to reconcile expiry after WebView2 throttling.
     private static async Task PollWindowsFocusAsync()
     {
-        if (_focusNotificationPollBusy || _form is null || _form.IsDisposed ||
-            _webView?.CoreWebView2 is null) return;
+        if (_focusNotificationPollBusy || _form is null || _form.IsDisposed || LocalCore() is not { } core) return;
+        using var operation=_operations.TryEnter();if(operation is null)return;
+        long epoch=_operations.Epoch;
         _focusNotificationPollBusy = true;
         try
         {
-            var core = _webView.CoreWebView2;
-            if (!NativeFocusCompletionNotice.IsLocal(core.Source)) return;
             var raw = await core.ExecuteScriptAsync(NativeFocusCompletionNotice.ReadEventScript);
-            if (_form is null || _form.IsDisposed || !NativeFocusCompletionNotice.IsLocal(core.Source)) return;
+            if (_form is null || _form.IsDisposed || !CurrentDocument(core,epoch)) return;
             using var json = System.Text.Json.JsonDocument.Parse(raw);
             var root = json.RootElement;
             if (root.ValueKind != System.Text.Json.JsonValueKind.Object) return;
@@ -565,6 +591,8 @@ internal static class DesktopShell
         try
         {
             if(form is not null)form.Enabled=false;
+            if(!await _operations.SuspendAndDrainAsync(TimeSpan.FromSeconds(5)))
+                throw new InvalidOperationException("Native operations are still completing; update cancelled.");
             if(_focusMini is not null&&!await _focusMini.SuspendInteractionAsync())
                 throw new InvalidOperationException("Focus controls are still completing an operation; update cancelled.");
             if(!await VerifyCloseCheckpointAsync())
@@ -585,19 +613,20 @@ internal static class DesktopShell
         }
         finally
         {
-            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();_focusMini?.ResumeInteraction();}
+            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();_focusMini?.ResumeInteraction();_operations.Resume();}
             _exitInProgress=false;
         }
     }
 
     private static async Task<bool> JournalReadyAsync(bool flush)
     {
-        if(_webView?.CoreWebView2 is not { } core||!NativeFocusCompletionNotice.IsLocal(core.Source))return false;
+        if(LocalCore() is not { } core)return false;
+        long epoch=_operations.Epoch;
         string script=flush?
             "(()=>{const journal=window.JournalV30189;if(typeof journal?.flush!=='function'||typeof journal?.hasPending!=='function')return false;journal.flush();return !journal.hasPending()})()":
             "(()=>{const journal=window.JournalV30189;return typeof journal?.hasPending==='function'&&!journal.hasPending()})()";
-        return await core.ExecuteScriptAsync(script).WaitAsync(TimeSpan.FromSeconds(5))=="true"&&
-            NativeFocusCompletionNotice.IsLocal(core.Source);
+        return await core.ExecuteScriptAsync(LocalScript(script)).WaitAsync(TimeSpan.FromSeconds(5))=="true"&&
+            CurrentDocument(core,epoch);
     }
     private static Task<bool> VerifyCloseCheckpointAsync()=>RecoveryExitPolicy.VerifyCloseAsync(
         ()=>JournalReadyAsync(true),
@@ -612,6 +641,12 @@ internal static class DesktopShell
         try
         {
             if(form is not null)form.Enabled=false;
+            if(!await _operations.SuspendAndDrainAsync(TimeSpan.FromSeconds(5)))
+            {
+                RestoreWindow();
+                MessageBox.Show(form,IsInstalledLanguageSpanish()?"Hay una operación de Windows en curso. Termínala antes de salir.":"A Windows operation is still in progress. Finish it before exiting.","Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                return;
+            }
             bool miniReady=_focusMini is null||await _focusMini.SuspendInteractionAsync();
             bool verified=miniReady&&await VerifyCloseCheckpointAsync();
             if(!verified)
@@ -628,13 +663,19 @@ internal static class DesktopShell
         }
         finally
         {
-            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();_focusMini?.ResumeInteraction();}
+            if(!closing){if(form is {IsDisposed:false})form.Enabled=enabled;_recovery?.ResumeAfterExitCanceled();_focusMini?.ResumeInteraction();_operations.Resume();}
             _exitInProgress=false;
         }
     }
 
     private static void Dispose()
     {
+        if(_observedCore is { } core)
+        {
+            _observedCore=null;
+            core.NavigationStarting-=OnDocumentStarting;
+            core.NavigationCompleted-=OnDocumentCompleted;
+        }
         _recovery?.Dispose();_recovery=null;
         _focusCompletionNotice?.Dispose();
         _focusCompletionNotice = null;

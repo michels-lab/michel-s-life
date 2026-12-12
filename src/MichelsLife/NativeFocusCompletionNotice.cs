@@ -9,6 +9,7 @@ internal sealed class NativeFocusCompletionNotice : IDisposable
 {
     internal const string ReadEventScript = """
         (()=>{try{
+          if(location.origin!=='https://michelslife.local'||location.pathname!=='/index.html')return null;
           const e=window.FocusStoryV30162?.takeWindowsNotification?.();
           if(!e)return null;
           return {...e,spanish:window.MichelsLifeI18n?.language==='es'};

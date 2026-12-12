@@ -287,8 +287,8 @@ internal sealed class WindowsRecoveryStore
         // Keep review through both verified writes. Existing archives remain
         // immutable and available even if activation is interrupted.
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
-        await VerifiedBackupFile.WriteAsync(previous,validPrior??packed);
-        await VerifiedBackupFile.WriteAsync(latest,packed);
+        await VerifiedBackupFile.WriteAsync(previous,validPrior??packed,retainVerifiedStageOnFailure:true);
+        await VerifiedBackupFile.WriteAsync(latest,packed,retainVerifiedStageOnFailure:true);
         if(Unpack(scope,await File.ReadAllTextAsync(previous))!=Unpack(scope,validPrior??packed)||
            Unpack(scope,await File.ReadAllTextAsync(latest))!=replacement)
             throw new IOException("Confirmed recovery generation readback failed.");
@@ -627,7 +627,7 @@ internal sealed class WindowsRecoveryStore
                 if(string.Equals(payload,json,StringComparison.Ordinal))
                 {
                     if(File.Exists(previous))return false;
-                    await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false);
+                    await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false,retainVerifiedStageOnFailure:true);
                     if(Unpack(scope,await File.ReadAllTextAsync(previous))!=json)throw new IOException("Seeded recovery copy readback failed");
                     return true;
                 }
@@ -643,11 +643,11 @@ internal sealed class WindowsRecoveryStore
         if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,packed,old);
         else
         {
-            await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false);
+            await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false,retainVerifiedStageOnFailure:true);
             // Seed both generations on first write, retaining a valid sole previous.
             if(!File.Exists(previous))
             {
-                await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false);
+                await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false,retainVerifiedStageOnFailure:true);
                 if(Unpack(scope,await File.ReadAllTextAsync(previous))!=json)throw new IOException("Initial recovery copy readback failed");
             }
         }
@@ -659,6 +659,37 @@ internal static class RecoveryExitPolicy
 {
     internal static bool Verified(string board,string alarm)=>
         (board is "saved" or "unchanged" or "empty-board")&&(alarm is "verified" or "not-configured");
+
+    // Verify the exact revision observed after all three durable stores have
+    // finished. A green capture of older bytes is not authorization to exit.
+    internal sealed record Revision(string Scope,string? Lineage,string Board,string Alarms,string Vaults)
+    {
+        internal bool SameIdentity(Revision other)=>Scope==other.Scope&&Lineage==other.Lineage;
+        internal static Revision From(string scope,string board,string alarms,string vaults)
+        {
+            using var doc=JsonDocument.Parse(board);
+            var state=doc.RootElement.GetProperty("state");
+            string? lineage=state.TryGetProperty("createdAt",out var id)&&id.ValueKind==JsonValueKind.String?id.GetString():null;
+            return new(scope,lineage,VerifiedBackupFile.ContentDigest(board),
+                VerifiedBackupFile.ContentDigest(alarms),VerifiedBackupFile.ContentDigest(vaults));
+        }
+    }
+    internal static async Task<bool> VerifyLatestAsync(Func<Task<Revision?>> read,Func<Task<Revision?>> capture)
+    {
+        var original=await read();
+        if(original is null)return false;
+        for(int attempt=0;attempt<3;attempt++)
+        {
+            var persisted=await capture();
+            if(persisted is null||!original.SameIdentity(persisted))return false;
+            var current=await read();
+            if(current is null||!original.SameIdentity(current))return false;
+            if(current==persisted)return true;
+            // A changed but unknown lineage is not safe to retry.
+            if(string.IsNullOrWhiteSpace(original.Lineage))return false;
+        }
+        return false;
+    }
 
     // Both native Exit and update must drain the actual Journal editor
     // before capturing durable data, and verify it did not become dirty

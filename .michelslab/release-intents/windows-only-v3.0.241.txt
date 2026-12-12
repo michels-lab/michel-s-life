@@ -1,0 +1,23 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.241",
+  "source_base_sha": "cddf106825a7610992b179b760dcad3534ff725f",
+  "integrated_pr": 282,
+  "validated_pr_sha": "5d72c37d5154e1d47a1273838035cd0f9d0372e2",
+  "validated_pr_run": 48951522552,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned only after exact main gates and applicable holds satisfied",
+  "native_visual": true,
+  "require_installed_upgrade": true,
+  "validated_visual_artifact": 16607607821,
+  "validated_upgrade_artifact": 16607697085,
+  "validated_binary_artifact": 16607109784,
+  "validated_pr_workflows": {
+    "passed": 19,
+    "total": 19
+  },
+  "reason": "Owner reported Chapter black artwork and slow Preparing to Install. Integrated root-cause correction; validate exact main with approved previous artwork and measured installed upgrade."
+}

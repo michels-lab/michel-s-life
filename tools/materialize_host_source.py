@@ -3,8 +3,8 @@ from pathlib import Path
 import base64,gzip
 
 ROOT=Path(__file__).resolve().parents[1]/'src'/'MichelsLife'
-APP_VERSION='3.0.240'
-LEGACY_APP_VERSIONS=('3.0.239','3.0.238','3.0.237','3.0.236','3.0.235','3.0.234','3.0.233','3.0.232','3.0.231','3.0.230','3.0.229','3.0.228','3.0.227','3.0.226','3.0.225','3.0.224','3.0.223','3.0.222','3.0.221','3.0.220','3.0.219','3.0.218','3.0.217','3.0.216','3.0.202','3.0.203','3.0.204','3.0.205','3.0.206','3.0.207','3.0.208','3.0.209','3.0.210','3.0.211','3.0.212','3.0.213','3.0.214','3.0.215')
+APP_VERSION='3.0.242'
+LEGACY_APP_VERSIONS=('3.0.241','3.0.240','3.0.239','3.0.238','3.0.237','3.0.236','3.0.235','3.0.234','3.0.233','3.0.232','3.0.231','3.0.230','3.0.229','3.0.228','3.0.227','3.0.226','3.0.225','3.0.224','3.0.223','3.0.222','3.0.221','3.0.220','3.0.219','3.0.218','3.0.217','3.0.216','3.0.202','3.0.203','3.0.204','3.0.205','3.0.206','3.0.207','3.0.208','3.0.209','3.0.210','3.0.211','3.0.212','3.0.213','3.0.214','3.0.215')
 GOOGLE_CLIENT_ID='256320502181-fvfuhkbijecscl1p3g41f8n28cr2541i.apps.googleusercontent.com'
 LEGACY_GOOGLE_CLIENT_IDS=(
     '794181282949-v3ufh901g9rlec673qd0kho1karaqacj.apps.googleusercontent.com',
@@ -149,15 +149,34 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
             await WriteRestorePointAsync(initial.Json,reason);
             if(installed)
             {
-                await DesktopShell.WithVerifiedUpdateCheckpointAsync(async()=>{
-                    await VerifyFinalUpdateSnapshotAsync(initial,reason);
-                    if(await Task.Run(()=>WindowsUpdateTransaction.HashFile(package))!=hash)
-                        throw new InvalidDataException("Verified Setup changed before launch.");
-                    using var installer=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo{
-                        FileName=package,UseShellExecute=true
-                    })??throw new InvalidOperationException("Could not open verified Windows Setup.");
-                },exit:false);
-                return new {toVersion=candidate.Version.ToString(3),installerLaunched=true};
+                // Interactive Setup must not depend on Restart Manager closing
+                // our tray-resident app. Deliver the bridge response first, then
+                // verify both checkpoints; launch only at the final safe-exit
+                // boundary. A refused checkpoint leaves this app open.
+                BeginInvoke(new Action(async()=>{
+                    try
+                    {
+                        await Task.Delay(900);
+                        await DesktopShell.WithVerifiedUpdateCheckpointAsync(
+                            async()=>await VerifyFinalUpdateSnapshotAsync(initial,reason),
+                            exit:true,authorizeExit:async()=>{
+                                await VerifyFinalUpdateSnapshotAsync(initial,reason);
+                                if(await Task.Run(()=>WindowsUpdateTransaction.HashFile(package))!=hash)
+                                    throw new InvalidDataException("Verified Setup changed before launch.");
+                                using var installer=System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo{
+                                    FileName=package,UseShellExecute=true
+                                })??throw new InvalidOperationException("Could not open verified Windows Setup.");
+                            });
+                    }
+                    catch(Exception ex)
+                    {
+                        MessageBox.Show(this,"No se pudo abrir el instalador de forma segura. / Could not safely launch Setup.\n\n"+ex.Message,
+                            "Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    }
+                    finally{lease.Dispose();}
+                }));
+                deferred=true;
+                return new {ready=true,toVersion=candidate.Version.ToString(3),restorePointCreated=true};
             }
             var plan=await WindowsUpdateTransaction.PreparePortableAsync(job,Application.ExecutablePath,hash);
             BeginInvoke(new Action(async()=>{
