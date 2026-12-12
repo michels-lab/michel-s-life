@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.242 source integrated; exact main 16/17 plus installed upgrade passed, native recovery dialog intermittent failure rerun pending. Owner reported mini completion layout; independent #285 DPI and placement repair. #284 alarm catalog separate; Android suspended.",
+  "current_phase": "Windows 3.0.242 final published and independently verified; 3.0.243 converged scroll-free alarms, native Pomodoro notice and recovery catalog in exact CI; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -64,10 +64,11 @@
     "https://github.com/michels-lab/michel-s-life/pull/283",
     "https://github.com/michels-lab/michel-s-life/pull/275",
     "https://github.com/michels-lab/michel-s-life/pull/284",
-    "https://github.com/michels-lab/michel-s-life/pull/285"
+    "https://github.com/michels-lab/michel-s-life/pull/285",
+    "https://github.com/michels-lab/michel-s-life/pull/286"
   ],
-  "latest_public_release": "v3.0.241",
-  "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
+  "latest_public_release": "v3.0.242",
+  "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
   "source_report": "https://github.com/michels-lab/michel-s-life/blob/main/docs/PROJECT_PROGRESS.md",
   "owner_acceptance": false,
   "release_hold": false,
@@ -77,50 +78,25 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_sha": "8df419bb74e2ba7e2193e1f1fdf87ec6d8572cc0",
-    "source_run": 48954724756,
-    "publisher_run": 48989276694,
-    "independent_verifier_run": 48989508672,
-    "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
-    "new_release_published": false,
+    "source_sha": "6219b30b2351ab5855b110b871e4c8358f4f97c0",
+    "source_run": 48997189995,
+    "publisher_run": 48998361079,
+    "independent_verifier_run": 48998668498,
+    "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
+    "new_release_published": true,
     "owner_acceptance": false,
-    "master_sync": "previous verified master 17c688a4; final new state reconciliation pending",
-    "latest_public_release": "v3.0.241",
-    "source_pr": 283,
-    "candidate_sha": "cc359c5b9303c1723a6454ed0c37c16b9bb78b9f",
-    "candidate_run": 48992549095,
-    "failed_installer_run": 48991709970,
-    "distribution_prs": [
-      53,
-      54,
-      55
-    ],
-    "independent_pr": 284,
-    "master_pr": 244,
-    "master_validation": 48993183520,
-    "source_merge": "1457323994304d04b535260cf47e4a66a2e8b9df",
-    "exact_pr_workflows": {
-      "passed": 14,
-      "total": 14
-    },
-    "exact_pr_installed_jobs": {
-      "passed": 4,
-      "total": 4
-    },
-    "main_source": "ced94d2d76466cc25fcc73e7940b467a3072c518",
-    "main_installed_run": 48994276950,
-    "main_native_retry_job": 150698435566,
-    "mini_pr": 285,
-    "mini_head": "fe4c2a072f914ea4b61c386a5d53eb0ee21619ba"
+    "next_candidate": "a5261836467ae3a0b8eb78476bb4fc4e62a1f429",
+    "next_installer_run": 48998876074,
+    "master_sync": "pending current snapshot"
   },
-  "note": "53% (8/15) unchanged; master synchronized; 3.0.242 exact installed QA pending. Owner review and real CCleaner/provider gates pending.",
-  "latest_public_release_source_sha": "8df419bb74e2ba7e2193e1f1fdf87ec6d8572cc0",
-  "latest_public_release_source_run": 48954724756,
-  "latest_public_release_publisher_run": 48989276694,
-  "latest_public_release_utc": "2026-12-12T15:07:43Z",
+  "note": "53% (8/15) unchanged; public 242 verified; 243 candidate not published. Master snapshot reconciliation pending.",
+  "latest_public_release_source_sha": "6219b30b2351ab5855b110b871e4c8358f4f97c0",
+  "latest_public_release_source_run": 48997189995,
+  "latest_public_release_publisher_run": 48998361079,
+  "latest_public_release_utc": "2026-12-12T16:37:17Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_242_main_native_retry_and_independent_mini_repair",
+    "status": "windows_243_alarm_notice_recovery_converged_exact_ci",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
       "https://github.com/michels-lab/michel-s-life/pull/278",
@@ -129,14 +105,15 @@
     "open_prs": [
       284,
       285,
+      286,
       244,
       166
     ],
     "milestones_verified": 8,
     "total_milestones": 15,
     "new_release_published": true,
-    "owner_acceptance": "pending_3.0.241",
-    "head": "197d200f82b1bcabd579068a95817d1e08c2215b",
+    "owner_acceptance": "pending_3.0.242",
+    "head": "a5261836467ae3a0b8eb78476bb4fc4e62a1f429",
     "receipt_pr_head": "7354181159b6ba3018006b7a88128ea29d8ab9a7",
     "receipt_pr_run": 48940888246,
     "receipt_pr_workflows": {
@@ -191,16 +168,16 @@
       "merged": "e7d0cd3ae41a0e9f4fc85c903b1fe24a98644e7e"
     },
     "publication": {
-      "tag": "v3.0.241",
-      "release_id": 479569222,
-      "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
-      "published_utc": "2026-12-12T15:07:43Z",
-      "windows_version": "3.0.241",
+      "tag": "v3.0.242",
+      "release_id": 479637519,
+      "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
+      "published_utc": "2026-12-12T16:37:17Z",
+      "windows_version": "3.0.242",
       "android_version_preserved": "0.2.24",
       "android_tag_preserved": "v3.0.235-android-v0.2.24",
       "assets": 9,
-      "source_sha": "8df419bb74e2ba7e2193e1f1fdf87ec6d8572cc0",
-      "source_run": 48954724756,
+      "source_sha": "6219b30b2351ab5855b110b871e4c8358f4f97c0",
+      "source_run": 48997189995,
       "source_workflows": {
         "success": 17,
         "total": 17
@@ -209,29 +186,29 @@
         "success": 4,
         "total": 4
       },
-      "source_merge_sha": "cddf106825a7610992b179b760dcad3534ff725f",
-      "publisher_intent_sha": "74c31fb797fc266a1c7d6cea37a9dba44bcd8d3e",
-      "publisher_run": 48989276694,
+      "source_merge_sha": "1457323994304d04b535260cf47e4a66a2e8b9df",
+      "publisher_intent_sha": "2737f4b596e9921942032978785dd55957f6c098",
+      "publisher_run": 48998361079,
       "publisher_result": "success",
-      "independent_artifact_verifier_run": 48989086135,
-      "independent_verifier_run": 48989508672,
+      "independent_artifact_verifier_run": 48998090427,
+      "independent_verifier_run": 48998668498,
       "independent_verifier_result": "SUCCESS",
-      "setup_sha256": "c1ee028b50324899e1a7141ec5594d224bac353e9150cd3b85d039919efe0163",
-      "portable_sha256": "5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
+      "setup_sha256": "af14576d3994c4c2095c3d6b6a6b012144c4b9607545465a476ae42a4d90e18e",
+      "portable_sha256": "9ab887c69240147c8a856e22c586101bd4a26e0611aa747a276d6913671113e1",
       "asset_digests": {
-        "AppBundle.zip": "sha256:dad28a9869d0d87a0e8fa07fb6eed1fe1c98aee08f2b11f2f5c1f219ed185a5a",
-        "MichelsLife-Portable-v3.0.241.exe": "sha256:5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
-        "MichelsLife-Portable-v3.0.241.exe.sha256": "sha256:42e5320b5956b5f4a5a3c83d710b308ab8e3e4d3f5bba7b895bdaab4618cbd6c",
-        "MichelsLife-Setup-v3.0.241.exe": "sha256:c1ee028b50324899e1a7141ec5594d224bac353e9150cd3b85d039919efe0163",
-        "MichelsLife-Setup-v3.0.241.exe.sha256": "sha256:44f52122a366c05db98ee9c87d9bf96fab3fdf392fcc41e25a0447e9a5abcd99",
-        "MichelsLife-v3.0.241.exe": "sha256:5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
-        "MichelsLife-v3.0.241.exe.sha256": "sha256:c67b43807613694f2b7448da29ae5d9b01058e7fe880b12d713b1ae69fbb832e",
+        "AppBundle.zip": "sha256:5c83611868b237cc82ee4b7e353f3ed92e18448a5f482fe57e5ebbc13c4aac97",
+        "MichelsLife-Portable-v3.0.242.exe": "sha256:9ab887c69240147c8a856e22c586101bd4a26e0611aa747a276d6913671113e1",
+        "MichelsLife-Portable-v3.0.242.exe.sha256": "sha256:bc2e8b3e841ee37c216ea061227877601c585685eb9760e9a9d1707a784b505b",
+        "MichelsLife-Setup-v3.0.242.exe": "sha256:af14576d3994c4c2095c3d6b6a6b012144c4b9607545465a476ae42a4d90e18e",
+        "MichelsLife-Setup-v3.0.242.exe.sha256": "sha256:547ddb137178f2611cdb996725dfa717d99b11db3b584ce3568ded1569f08d01",
+        "MichelsLife-v3.0.242.exe": "sha256:9ab887c69240147c8a856e22c586101bd4a26e0611aa747a276d6913671113e1",
+        "MichelsLife-v3.0.242.exe.sha256": "sha256:91d7da217d027c6b7a773ea852d4da42f65bdc175d03617dfb404480b57a889a",
         "michels_life_icon.ico": "sha256:abf2f46212ee3e0e54bd0a59bd76bd5185d3d7162ed8e17460a73ee66f5c908e",
-        "release-provenance.json": "sha256:1050273a0c96bc05737bc07d1d2befa77ccc599840c2cc04ddbf99b664e32dd0"
+        "release-provenance.json": "sha256:31bc7ab743459ec6b3596d6d89bd16c71d097328745b794d483122f1ab4110dd"
       },
-      "binary_artifact": 16608478478,
-      "visual_artifact": 16609185773,
-      "upgrade_artifact": 16609041120,
+      "binary_artifact": 16627140143,
+      "visual_artifact": 16626906384,
+      "upgrade_artifact": 16626003461,
       "synthetic_backup_preserved": true,
       "physical_owner_acceptance": false,
       "authenticode": "certificate not configured; optional signing skipped"
@@ -296,7 +273,7 @@
       "first_failures": "three suspended Android-specific UI assertions",
       "current_run": 48954257625,
       "installed_run": 48992549095,
-      "status": "integrated; exact main native retry and independent main artifacts required",
+      "status": "published verified",
       "additional_regressions": 4,
       "prior_exact_workflows": {
         "passed": 12,
@@ -351,10 +328,10 @@
       "observed_running_candidate_delayed_ms": 8105,
       "observed_closed_candidate_ms": 5285,
       "observed_foreign_lock_ms": 734,
-      "main_source": "ced94d2d76466cc25fcc73e7940b467a3072c518",
-      "main_installed_run": 48994276950,
+      "main_source": "6219b30b2351ab5855b110b871e4c8358f4f97c0",
+      "main_installed_run": 48997189995,
       "main_exact_at_observation": {
-        "passed": 16,
+        "passed": 17,
         "total": 17
       },
       "main_upgrade": "success",
@@ -362,13 +339,15 @@
       "main_native_retry_job": 150698435566,
       "independent_candidate_preflight": 48994407066,
       "independent_candidate_provenance": 16624753491,
-      "distribution_preflight_pr": 56
+      "distribution_preflight_pr": 56,
+      "published": true,
+      "previous_duplicate_run": 48994276950
     },
     "alarm_catalog_pr": {
       "pr": 284,
       "head": "bc04458e69686317c32833bbaa5db7b3308888d8",
       "source_run": 48993568672,
-      "status": "converged independent candidate; installed pending",
+      "status": "installed 4/4, shared retry pass; converged into next candidate",
       "scope": "Per-generation damaged/redirected alarm copies isolated; valid previous/archive export; no mutation or restore relaxation.",
       "native_regression": "Compact actual alarm dialog with damaged latest, warning, verified previous export and live data unchanged; not yet run.",
       "source_validation": "success",
@@ -383,7 +362,32 @@
       "owner_report": "miniature when timer ends looks wrong; normal fine",
       "root": "Separate native notice fixed coordinates/automatic scaling and shared anchor with mini",
       "scope": "Measured bilingual wrapped card, explicit DPI 100/125/150/200%, avoids visible timer bounds, retains normal view/timer/audio/controls",
-      "status": "implemented, exact QA pending; excluded from pinned 242"
+      "status": "passed after native retry; converged into next candidate",
+      "exact_workflows": {
+        "passed": 7,
+        "total": 7
+      },
+      "installed_jobs": {
+        "passed": 4,
+        "total": 4
+      }
+    },
+    "alarm_layout_pr": {
+      "pr": 286,
+      "individual_head": "6056f445912ea2787dc3820d22bd6c5ddd185170",
+      "browser_run": 48997583944,
+      "native_probe_browser_run": 48998030502,
+      "source_run": 48998030534,
+      "viewport_tests": [
+        "1024x640",
+        "800x520",
+        "720x460"
+      ],
+      "pagination_records": 13,
+      "converged_head": "a5261836467ae3a0b8eb78476bb4fc4e62a1f429",
+      "target_version": "3.0.243",
+      "installed_run": 48998876074,
+      "status": "candidate exact QA pending; includes #284 and #285; no publication"
     }
   },
   "active_release_staging": {
@@ -410,16 +414,16 @@
     "source_pr_fix": "https://github.com/michels-lab/michel-s-life/pull/235"
   },
   "latest_granada_release": {
-    "tag": "v3.0.241",
-    "release_id": 479569222,
-    "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
-    "published_utc": "2026-12-12T15:07:43Z",
-    "windows_version": "3.0.241",
+    "tag": "v3.0.242",
+    "release_id": 479637519,
+    "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
+    "published_utc": "2026-12-12T16:37:17Z",
+    "windows_version": "3.0.242",
     "android_version_preserved": "0.2.24",
     "android_tag_preserved": "v3.0.235-android-v0.2.24",
     "assets": 9,
-    "source_sha": "8df419bb74e2ba7e2193e1f1fdf87ec6d8572cc0",
-    "source_run": 48954724756,
+    "source_sha": "6219b30b2351ab5855b110b871e4c8358f4f97c0",
+    "source_run": 48997189995,
     "source_workflows": {
       "success": 17,
       "total": 17
@@ -428,34 +432,34 @@
       "success": 4,
       "total": 4
     },
-    "source_merge_sha": "cddf106825a7610992b179b760dcad3534ff725f",
-    "publisher_intent_sha": "74c31fb797fc266a1c7d6cea37a9dba44bcd8d3e",
-    "publisher_run": 48989276694,
+    "source_merge_sha": "1457323994304d04b535260cf47e4a66a2e8b9df",
+    "publisher_intent_sha": "2737f4b596e9921942032978785dd55957f6c098",
+    "publisher_run": 48998361079,
     "publisher_result": "success",
-    "independent_artifact_verifier_run": 48989086135,
-    "independent_verifier_run": 48989508672,
+    "independent_artifact_verifier_run": 48998090427,
+    "independent_verifier_run": 48998668498,
     "independent_verifier_result": "SUCCESS",
-    "setup_sha256": "c1ee028b50324899e1a7141ec5594d224bac353e9150cd3b85d039919efe0163",
-    "portable_sha256": "5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
+    "setup_sha256": "af14576d3994c4c2095c3d6b6a6b012144c4b9607545465a476ae42a4d90e18e",
+    "portable_sha256": "9ab887c69240147c8a856e22c586101bd4a26e0611aa747a276d6913671113e1",
     "asset_digests": {
-      "AppBundle.zip": "sha256:dad28a9869d0d87a0e8fa07fb6eed1fe1c98aee08f2b11f2f5c1f219ed185a5a",
-      "MichelsLife-Portable-v3.0.241.exe": "sha256:5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
-      "MichelsLife-Portable-v3.0.241.exe.sha256": "sha256:42e5320b5956b5f4a5a3c83d710b308ab8e3e4d3f5bba7b895bdaab4618cbd6c",
-      "MichelsLife-Setup-v3.0.241.exe": "sha256:c1ee028b50324899e1a7141ec5594d224bac353e9150cd3b85d039919efe0163",
-      "MichelsLife-Setup-v3.0.241.exe.sha256": "sha256:44f52122a366c05db98ee9c87d9bf96fab3fdf392fcc41e25a0447e9a5abcd99",
-      "MichelsLife-v3.0.241.exe": "sha256:5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
-      "MichelsLife-v3.0.241.exe.sha256": "sha256:c67b43807613694f2b7448da29ae5d9b01058e7fe880b12d713b1ae69fbb832e",
+      "AppBundle.zip": "sha256:5c83611868b237cc82ee4b7e353f3ed92e18448a5f482fe57e5ebbc13c4aac97",
+      "MichelsLife-Portable-v3.0.242.exe": "sha256:9ab887c69240147c8a856e22c586101bd4a26e0611aa747a276d6913671113e1",
+      "MichelsLife-Portable-v3.0.242.exe.sha256": "sha256:bc2e8b3e841ee37c216ea061227877601c585685eb9760e9a9d1707a784b505b",
+      "MichelsLife-Setup-v3.0.242.exe": "sha256:af14576d3994c4c2095c3d6b6a6b012144c4b9607545465a476ae42a4d90e18e",
+      "MichelsLife-Setup-v3.0.242.exe.sha256": "sha256:547ddb137178f2611cdb996725dfa717d99b11db3b584ce3568ded1569f08d01",
+      "MichelsLife-v3.0.242.exe": "sha256:9ab887c69240147c8a856e22c586101bd4a26e0611aa747a276d6913671113e1",
+      "MichelsLife-v3.0.242.exe.sha256": "sha256:91d7da217d027c6b7a773ea852d4da42f65bdc175d03617dfb404480b57a889a",
       "michels_life_icon.ico": "sha256:abf2f46212ee3e0e54bd0a59bd76bd5185d3d7162ed8e17460a73ee66f5c908e",
-      "release-provenance.json": "sha256:1050273a0c96bc05737bc07d1d2befa77ccc599840c2cc04ddbf99b664e32dd0"
+      "release-provenance.json": "sha256:31bc7ab743459ec6b3596d6d89bd16c71d097328745b794d483122f1ab4110dd"
     },
-    "binary_artifact": 16608478478,
-    "visual_artifact": 16609185773,
-    "upgrade_artifact": 16609041120,
+    "binary_artifact": 16627140143,
+    "visual_artifact": 16626906384,
+    "upgrade_artifact": 16626003461,
     "synthetic_backup_preserved": true,
     "physical_owner_acceptance": false,
     "authenticode": "certificate not configured; optional signing skipped"
   },
-  "next_audit": "Await exact main native retry with retained first failure and independently verify actual main artifacts. #284/#285 installed exact tests; do not mix unverified changes into 242. Physical CCleaner/providers and owner review pending.",
+  "next_audit": "Exact converged 243 installed UI, predecessor cooperative-close and distribution gate; owner post-release review, actual CCleaner/live providers.",
   "active_candidate": {
     "candidate_version": "3.0.239",
     "head": "2aa0e3ebc4749ac8b8000b65a2ef8cbe2310687a",
@@ -7673,5 +7677,93 @@
     "latest_public_release": "v3.0.241",
     "app_progress": 53,
     "distribution_progress": 62
+  },
+  "previous_latest_granada_release_241": {
+    "tag": "v3.0.241",
+    "release_id": 479569222,
+    "url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
+    "published_utc": "2026-12-12T15:07:43Z",
+    "windows_version": "3.0.241",
+    "android_version_preserved": "0.2.24",
+    "android_tag_preserved": "v3.0.235-android-v0.2.24",
+    "assets": 9,
+    "source_sha": "8df419bb74e2ba7e2193e1f1fdf87ec6d8572cc0",
+    "source_run": 48954724756,
+    "source_workflows": {
+      "success": 17,
+      "total": 17
+    },
+    "installed_jobs": {
+      "success": 4,
+      "total": 4
+    },
+    "source_merge_sha": "cddf106825a7610992b179b760dcad3534ff725f",
+    "publisher_intent_sha": "74c31fb797fc266a1c7d6cea37a9dba44bcd8d3e",
+    "publisher_run": 48989276694,
+    "publisher_result": "success",
+    "independent_artifact_verifier_run": 48989086135,
+    "independent_verifier_run": 48989508672,
+    "independent_verifier_result": "SUCCESS",
+    "setup_sha256": "c1ee028b50324899e1a7141ec5594d224bac353e9150cd3b85d039919efe0163",
+    "portable_sha256": "5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
+    "asset_digests": {
+      "AppBundle.zip": "sha256:dad28a9869d0d87a0e8fa07fb6eed1fe1c98aee08f2b11f2f5c1f219ed185a5a",
+      "MichelsLife-Portable-v3.0.241.exe": "sha256:5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
+      "MichelsLife-Portable-v3.0.241.exe.sha256": "sha256:42e5320b5956b5f4a5a3c83d710b308ab8e3e4d3f5bba7b895bdaab4618cbd6c",
+      "MichelsLife-Setup-v3.0.241.exe": "sha256:c1ee028b50324899e1a7141ec5594d224bac353e9150cd3b85d039919efe0163",
+      "MichelsLife-Setup-v3.0.241.exe.sha256": "sha256:44f52122a366c05db98ee9c87d9bf96fab3fdf392fcc41e25a0447e9a5abcd99",
+      "MichelsLife-v3.0.241.exe": "sha256:5443682c9c4401dda984feeec6776cd29e2c6faebce76791a3e96d17124ea2e2",
+      "MichelsLife-v3.0.241.exe.sha256": "sha256:c67b43807613694f2b7448da29ae5d9b01058e7fe880b12d713b1ae69fbb832e",
+      "michels_life_icon.ico": "sha256:abf2f46212ee3e0e54bd0a59bd76bd5185d3d7162ed8e17460a73ee66f5c908e",
+      "release-provenance.json": "sha256:1050273a0c96bc05737bc07d1d2befa77ccc599840c2cc04ddbf99b664e32dd0"
+    },
+    "binary_artifact": 16608478478,
+    "visual_artifact": 16609185773,
+    "upgrade_artifact": 16609041120,
+    "synthetic_backup_preserved": true,
+    "physical_owner_acceptance": false,
+    "authenticode": "certificate not configured; optional signing skipped"
+  },
+  "previous_last_granada_before_242_publication": {
+    "date": "2026-12-12",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_sha": "8df419bb74e2ba7e2193e1f1fdf87ec6d8572cc0",
+    "source_run": 48954724756,
+    "publisher_run": 48989276694,
+    "independent_verifier_run": 48989508672,
+    "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "master_sync": "previous verified master 17c688a4; final new state reconciliation pending",
+    "latest_public_release": "v3.0.241",
+    "source_pr": 283,
+    "candidate_sha": "cc359c5b9303c1723a6454ed0c37c16b9bb78b9f",
+    "candidate_run": 48992549095,
+    "failed_installer_run": 48991709970,
+    "distribution_prs": [
+      53,
+      54,
+      55
+    ],
+    "independent_pr": 284,
+    "master_pr": 244,
+    "master_validation": 48993183520,
+    "source_merge": "1457323994304d04b535260cf47e4a66a2e8b9df",
+    "exact_pr_workflows": {
+      "passed": 14,
+      "total": 14
+    },
+    "exact_pr_installed_jobs": {
+      "passed": 4,
+      "total": 4
+    },
+    "main_source": "ced94d2d76466cc25fcc73e7940b467a3072c518",
+    "main_installed_run": 48994276950,
+    "main_native_retry_job": 150698435566,
+    "mini_pr": 285,
+    "mini_head": "fe4c2a072f914ea4b61c386a5d53eb0ee21619ba"
   }
 }
