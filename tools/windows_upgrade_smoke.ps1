@@ -223,6 +223,7 @@ try {
         # same actual setup in this disposable install; no test kills count as pass.
         function Assert-AutoCloseUpgrade([string]$ExpectedMarker,[string]$Label){
             $app=Start-Process -FilePath $exe -PassThru
+            $releaseJob=$null
             try{
                 $deadline=[DateTime]::UtcNow.AddSeconds(45)
                 do{
@@ -233,7 +234,31 @@ try {
                 if($app.MainWindowHandle -eq 0){throw 'Running upgrade fixture never opened a window.'}
                 Start-Sleep -Seconds 10
                 if($app.HasExited){throw 'Running upgrade fixture not alive before Setup.'}
+                if($ExpectedMarker -eq 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED'){
+                    # Reproduce the observed process-exited/file-still-locked
+                    # boundary deterministically, without real user data.
+                    $ready=Join-Path $root 'delayed-release-ready'
+                    $releaseJob=Start-Job -ArgumentList $exe,$app.Id,$ready -ScriptBlock {
+                        param($target,$targetPid,$readyPath)
+                        $process=[Diagnostics.Process]::GetProcessById($targetPid)
+                        $file=[IO.File]::Open($target,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+                        try{
+                            [IO.File]::WriteAllText($readyPath,'locked')
+                            if(-not $process.WaitForExit(60000)){throw 'Target did not exit while delayed lock was held.'}
+                            Start-Sleep -Milliseconds 1500
+                        }finally{$file.Dispose();$process.Dispose()}
+                    }
+                    $until=[DateTime]::UtcNow.AddSeconds(15)
+                    while(-not(Test-Path -LiteralPath $ready) -and [DateTime]::UtcNow -lt $until){Start-Sleep -Milliseconds 100}
+                    if(-not(Test-Path -LiteralPath $ready)){throw 'Delayed image release fixture did not acquire lock.'}
+                }
                 $sample=Invoke-SetupMeasured $newSetup $Label 0
+                if($null -ne $releaseJob){
+                    if($sample.prepare_markers -notcontains 'MLV_PREPARE_CLOSE_RELEASE_WAIT'){throw 'Candidate did not exercise the delayed image release boundary.'}
+                    $null=Wait-Job $releaseJob -Timeout 10
+                    if($releaseJob.State -ne 'Completed'){throw 'Delayed release worker did not finish normally.'}
+                    Receive-Job $releaseJob -ErrorAction Stop | Out-Null
+                }
                 if(-not $app.WaitForExit(10000) -or $app.ExitCode -ne 0 -or
                    $sample.prepare_markers -notcontains $ExpectedMarker -or
                    $sample.prepare_markers -notcontains 'MLV_PREPARE_CLOSE_COMPLETED' -or
@@ -245,6 +270,7 @@ try {
                    -not (Test-Path (Join-Path $profileRoot 'WebView2Profile'))){throw 'Auto-close upgrade lost existing data.'}
             }finally{
                 # Hosted-only teardown on failure, never counted as shutdown success.
+                if($null -ne $releaseJob){if($releaseJob.State -eq 'Running'){Stop-Job $releaseJob};Remove-Job $releaseJob -Force}
                 if(-not $app.HasExited){$app.Kill($true);[void]$app.WaitForExit(5000)}
                 $app.Dispose()
             }
@@ -256,7 +282,7 @@ try {
         $report.checks+=@('running-predecessor-closed-automatically-without-force')
         Set-UpgradeStage 'automatic-close-running-candidate'
         Assert-AutoCloseUpgrade 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED' 'running-candidate'
-        $report.checks+=@('running-candidate-verified-checkpoint-close')
+        $report.checks+=@('running-candidate-verified-checkpoint-close','delayed-image-release-waited-without-force')
     }
     }
     if($Phase -eq 'candidate-launch'){

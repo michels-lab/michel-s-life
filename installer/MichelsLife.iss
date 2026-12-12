@@ -84,6 +84,9 @@ const
   WaitObject0 = 0;
   SharingViolation = 32;
   LockViolation = 33;
+  AccessDenied = 5;
+  ReleaseProbeAttempts = 80;
+  ReleaseProbeIntervalMs = 100;
 
 type
   TMlvFileTime = record
@@ -233,6 +236,31 @@ begin
   end;
 end;
 
+{ Process termination and image/file-handle release are separate Windows
+  boundaries. Only AFTER exact-process shutdown has been observed, tolerate
+  transient sharing/lock/access-denied errors for at most eight seconds.
+  Never re-signal or kill another locker; require a real exclusive handle. }
+function OpenReleasedTarget(Target: String; var Code: Integer): Integer;
+var
+  Attempt: Integer;
+begin
+  Result := OpenTarget(Target, GenericWrite, 0, 0, OpenExisting, FileAttributeNormal, 0);
+  if Result <> InvalidHandleValue then Exit;
+  Code := DLLGetLastError;
+  if (Code <> SharingViolation) and (Code <> LockViolation) and (Code <> AccessDenied) then Exit;
+  Log('MLV_PREPARE_CLOSE_RELEASE_WAIT');
+  Log('MLV_RELEASE_FIRST_ERROR code=' + IntToStr(Code));
+  for Attempt := 1 to ReleaseProbeAttempts do
+  begin
+    Sleep(ReleaseProbeIntervalMs);
+    Result := OpenTarget(Target, GenericWrite, 0, 0, OpenExisting, FileAttributeNormal, 0);
+    if Result <> InvalidHandleValue then Exit;
+    Code := DLLGetLastError;
+    if (Code <> SharingViolation) and (Code <> LockViolation) and (Code <> AccessDenied) then Exit;
+  end;
+  Log('MLV_RELEASE_TIMEOUT code=' + IntToStr(Code));
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Target: String;
@@ -266,8 +294,7 @@ begin
     Code := DLLGetLastError;
     if ((Code = SharingViolation) or (Code = LockViolation)) and TryCloseInstalledApp(Target) then
     begin
-      Handle := OpenTarget(Target, GenericWrite, 0, 0, OpenExisting, FileAttributeNormal, 0);
-      if Handle = InvalidHandleValue then Code := DLLGetLastError;
+      Handle := OpenReleasedTarget(Target, Code);
     end;
     if Handle = InvalidHandleValue then
     begin

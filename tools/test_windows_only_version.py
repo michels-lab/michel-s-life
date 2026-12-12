@@ -69,6 +69,11 @@ class WindowsVersion(unittest.TestCase):
         self.assertIn("running-predecessor-closed-automatically-without-force",upgrade)
         self.assertIn("running-candidate-verified-checkpoint-close",upgrade)
         self.assertIn("MLV_PREPARE_CLOSE_COMPLETED",upgrade)
+        self.assertIn("OpenReleasedTarget(Target, Code)",setup)
+        self.assertIn("ReleaseProbeAttempts = 80",setup)
+        self.assertIn("ReleaseProbeIntervalMs = 100",setup)
+        self.assertIn("delayed-image-release-waited-without-force",upgrade)
+        self.assertIn("MLV_PREPARE_CLOSE_RELEASE_WAIT",upgrade)
     def test_focus_repair_exact_bundle_scope(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
