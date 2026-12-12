@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 633; classified: 629; readable documents: 143; above read cap: 1; findings: 7.
+Tracked: 634; classified: 630; readable documents: 144; above read cap: 1; findings: 8.
 
 ## File roles
 
@@ -17,7 +17,7 @@ Tracked: 633; classified: 629; readable documents: 143; above read cap: 1; findi
 | build_script | 10 |
 | config | 32 |
 | database_migration | 3 |
-| document | 135 |
+| document | 136 |
 | encoded_source | 2 |
 | index | 5 |
 | installer_metadata | 1 |
@@ -31,6 +31,7 @@ Tracked: 633; classified: 629; readable documents: 143; above read cap: 1; findi
 
 ## Findings (human review required)
 
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** GIT_AUDIT_LOG.md: 17 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-classical-focus.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, installer/MichelsLife.iss, src/MichelsLife/DesktopShell.cs, src/MichelsLife/MichelsLife.csproj. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID c433164cb89b504d)
 - **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 210 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID e7bcad9a8c9ff5cd)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_aurora.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID 5f24662c6e85f329)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_glass.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID a3f98f17133ad740)

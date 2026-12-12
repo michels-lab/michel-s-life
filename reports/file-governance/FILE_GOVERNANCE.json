@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 633,
-  "classified_files_total": 629,
-  "docs_content_inspected": 143,
+  "tracked_files_total": 634,
+  "classified_files_total": 630,
+  "docs_content_inspected": 144,
   "large_docs_skipped": 1,
   "excluded_reports": 4,
   "roles": {
@@ -13,7 +13,7 @@
     "build_script": 10,
     "config": 32,
     "database_migration": 3,
-    "document": 135,
+    "document": 136,
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "a617c4298652cbf2efeae31b648122e51af0b51780cb0c5612b8e3ecdb4a1e7d",
-  "evidence_fingerprint": "746341b3fd7de92335b7274e28fdf33dcd2200e5492137dfa8b335e31264eb43",
+  "finding_total": 8,
+  "inventory_fingerprint": "00e2c8104e3f05d9dffcac760c0641a0691e807244ff0519f6420924cd1a6fc3",
+  "evidence_fingerprint": "4f17c12a78a4a6aec9be6e64abce703655f29c65475c6cc2568b2a2879d3e66f",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -234,7 +234,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "4dd77b93fd44a26b6846eec20977fe19aecd2fb5"
+      "blob": "ca24249ce701c68de644281c80af2f25447d5e6c"
     },
     {
       "path": ".github/workflows/granada-daily-mission-ledger.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "ade3cdc200d7eb556d78555e4ebc0e5cacd9920f"
+      "blob": "97cb535d74b8460379ff75f69aac029054b565b9"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -521,7 +521,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "6791e41b7c82c7a588df55c87b12e868d88f60a9"
+      "blob": "e2b4f3085661e00da201efe09a6d9ecbe38357e3"
     },
     {
       "path": ".github/workflows/stage-life-android-direct-v023.yml",
@@ -2526,11 +2526,18 @@
       "blob": "bfb818700c5a0e7b69d46a77882651e8c1dedfdb"
     },
     {
+      "path": "docs/releases/v3.0.242.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "40875037f5b39a358bf90e5fea5ebcc94e2594b9"
+    },
+    {
       "path": "installer/MichelsLife.iss",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "fba162f29d3c1d2f9d950ac4a481d21122fb49fc"
+      "blob": "7439c6c83f714b38154ffb3e1884cd76eb164f4f"
     },
     {
       "path": "installer/TaskbarPinning.txt",
@@ -2565,7 +2572,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d6f97546cd6d366460f8d129a2db7e9b88f43b25"
+      "blob": "9d656967806c0a68d8d4453961855a7d60b4dd23"
     },
     {
       "path": "src/MichelsLife/DeviceAlarmRecoveryStore.cs",
@@ -2607,7 +2614,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "e2e93fc0e24ca3697b0c3e6e607dbc8afb0581b6"
+      "blob": "0a36047861bf2befd2ebe96b2eda3ad00ec4873f"
     },
     {
       "path": "src/MichelsLife/NativeAboutEvidence.cs",
@@ -2901,7 +2908,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4fb3cae18c6982045b3395a6395d13edd3e1d13c"
+      "blob": "34b9637b0029dda4a988aa0e49b96019ffe1629e"
     },
     {
       "path": "src/MichelsLife/frontend/i18n.js",
@@ -3097,7 +3104,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "82a085bcc946fbc984f9b1d7b64f7f732bb50848"
+      "blob": "9fd07e438aac1e479240bb1bce2dc9703678a00e"
     },
     {
       "path": "tools/ci_publish_file_steward.py",
@@ -3251,7 +3258,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "dc930b5494de9edcbcef0a4cf97001ceb087bb5d"
+      "blob": "c38d479e3339ff71dba4b939b0bac68a6aa8db82"
     },
     {
       "path": "tools/prepare_windows_upgrade_input.py",
@@ -3265,7 +3272,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "4c9b75f5bc4b865fbd39475b7f3ecbfc375b6cd6"
+      "blob": "58f5bca115789580b5cea11e3be90979bea9cedd"
     },
     {
       "path": "tools/render_store_manifest.py",
@@ -3517,7 +3524,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "120a8ce16667bce04eac4ddf7ec2d685125af500"
+      "blob": "1aa1e845f5a30ea8aa871a11f5e1923ae47956c0"
     },
     {
       "path": "tools/test_granada_cross_provider_restore_review.mjs",
@@ -3874,7 +3881,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "10fd4ba0eb34053ed1e8ef760bdb67d75642129b"
+      "blob": "d50296c1b4976abc11d4205d8a3fcc90e309bf05"
     },
     {
       "path": "tools/test_windows_portable_backup_entry.mjs",
@@ -4280,7 +4287,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "1b06767b733358e5b333fd6fb668e554c7decbef"
+      "blob": "f6fad7c0698665a71479d6d6d74b49f7963c09a8"
     },
     {
       "path": "tools/validate_external_ui_design.py",
@@ -4294,7 +4301,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "c09f6658721bb9601ad7d3159820f669a00d8a5d"
+      "blob": "6ca5f5caa30d1f2eceb0dcc86f8be1389d597d4a"
     },
     {
       "path": "tools/validate_granada_inline_scripts.mjs",
@@ -4315,7 +4322,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9b5e5108987e2b6e0307747e04589401475b1481"
+      "blob": "0b127867a8ff5d0d0344883875ae0c5c043ebc90"
     },
     {
       "path": "tools/visual_release_gate.py",
@@ -4427,17 +4434,26 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "40ded66a334acdf2c314f51c9d3d051a1fb83e07"
+      "blob": "150470508559a27c30af5375e22346b2e8b91bf2"
     },
     {
       "path": "tools/windows_upgrade_smoke.ps1",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "feb6d25c9a16b8096d199140d1a9efa8b3bb99ae"
+      "blob": "c4aec1f2945c849dbc2c8a164cc48d40cfe377e4"
     }
   ],
   "findings": [
+    {
+      "id": "c433164cb89b504d",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "17 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-classical-focus.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, installer/MichelsLife.iss, src/MichelsLife/DesktopShell.cs, src/MichelsLife/MichelsLife.csproj",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
     {
       "id": "e7bcad9a8c9ff5cd",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
