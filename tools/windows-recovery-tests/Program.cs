@@ -43,6 +43,29 @@ try{
   try{RuntimeBundleIntegrity.Prepare(runtimeFixture,"3.0.238",()=>new MemoryStream(duplicateZip,false),1);throw new Exception("Duplicate accepted");}
   catch(InvalidDataException){Check(true,"case-insensitive duplicate runtime rejected");}
  }
+ var operationOperations=new DesktopOperationGate();
+ var operationFirst=operationOperations.TryEnter();var operationSecond=operationOperations.TryEnter();
+ Check(operationFirst is not null&&operationSecond is not null,"native operations initially admitted");
+ var operationDrain=operationOperations.SuspendAndDrainAsync(TimeSpan.FromSeconds(2));
+ Check(!operationDrain.IsCompleted&&operationOperations.TryEnter() is null,"exit immediately fences new operations and waits for earlier ones");
+ operationFirst!.Dispose();operationFirst.Dispose();
+ Check(!operationDrain.IsCompleted,"one lease cannot release another or double-release");
+ operationSecond!.Dispose();
+ Check(await operationDrain&&operationOperations.TryEnter() is null,"drained gate stays suspended through checkpoint");
+ operationOperations.Resume();
+ var operationBlocked=operationOperations.TryEnter();
+ Check(operationBlocked is not null,"cancelled exit resumes native operations");
+ Check(!await operationOperations.SuspendAndDrainAsync(TimeSpan.Zero)&&operationOperations.TryEnter() is null,"timeout cannot authorize a save or reopen admission");
+ operationBlocked!.Dispose();
+ Check(await operationOperations.SuspendAndDrainAsync(TimeSpan.Zero),"completed operation permits a later verified attempt");
+ operationOperations.Resume();
+ long operationBefore=operationOperations.Epoch;
+ operationOperations.NavigationStarting(1);
+ Check(!operationOperations.DocumentReady&&!operationOperations.IsCurrent(operationBefore),"navigation invalidates an outstanding reply");
+ operationOperations.NavigationStarting(2);operationOperations.NavigationCompleted(1);
+ Check(!operationOperations.DocumentReady,"old navigation completion cannot reopen the current document");
+ operationOperations.NavigationCompleted(2);
+ Check(operationOperations.DocumentReady&&!operationOperations.IsCurrent(operationBefore)&&operationOperations.IsCurrent(operationOperations.Epoch),"same-address reload cannot reuse a previous reply");
  foreach(var (raw,expected) in new (string?,string)[]{("spanish","es"),("SPANISH ","es"),("es","es"),("es-MX","es"),("es_ES","es"),("english","en"),("en-US","en"),(null,"en"),("","en"),("established","en")})
     Check(WindowsInstallerLanguage.Normalize(raw)==expected,"installer language normalization: "+(raw??"missing"));
  nint Pick(params NativeFilenameControl.Candidate[] items)=>NativeFilenameControl.Select(items);
@@ -54,6 +77,45 @@ try{
  Check(Pick(new NativeFilenameControl.Candidate(1,0,true,false),new NativeFilenameControl.Candidate(2,1001,false,true))==2,"ineligible anchored field cannot be selected");
  Check(Pick(new NativeFilenameControl.Candidate(1,0,false,true))==0,"unrelated edit never selected");
  Check(Pick(new NativeFilenameControl.Candidate(1,1001,false,true),new NativeFilenameControl.Candidate(1,1001,false,true))==1,"duplicate enumeration cannot create false ambiguity");
+ // A verified first-write stage must remain recoverable when promotion
+ // loses a create-only race, while an ordinary external export must not
+ // leave a hidden copy of private data in an arbitrary user directory.
+ {
+  var promotionStore=new WindowsRecoveryStore(Path.Combine(root,"promotion-race"));
+  const string promotionOwner="33333333-3333-3333-3333-333333333333";
+  Check(await promotionStore.SaveAsync(promotionOwner,Snapshot(1)),"promotion fixture seeded");
+  string promotionFolder=promotionStore.Folder(promotionOwner);
+  string promotionDestination=Path.Combine(promotionFolder,"latest.checkpoint");
+  string promotionOriginal=File.ReadAllText(promotionDestination);
+  string promotionCandidate=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(promotionOwner),Snapshot(2));
+  try{await VerifiedBackupFile.WriteAsync(promotionDestination,promotionCandidate,overwrite:false,retainVerifiedStageOnFailure:true);throw new Exception("create-only promotion unexpectedly replaced a survivor");}
+  catch(IOException){Check(File.ReadAllText(promotionDestination)==promotionOriginal,"failed first-write promotion keeps the live generation");}
+  string promotionStage=Directory.EnumerateFiles(promotionFolder,".mlv-backup-*.part").Single();
+  Check(File.ReadAllText(promotionStage)==promotionCandidate,"failed promotion retains exact verified bytes");
+  Check((await promotionStore.ListVerifiedCopiesAsync(promotionOwner)).Any(x=>x.Interrupted==Path.GetFileName(promotionStage)),"failed promotion is offered as a verified interrupted copy");
+  Check(!await promotionStore.SaveAsync(promotionOwner,Snapshot(3))&&promotionStore.ReviewPending(promotionOwner),"unreviewed failed promotion fences later saves");
+  // Force a collision at the intermediate rotation-stage promotion,
+  // before File.Replace could run. The caller must retain both candidates.
+  var rotationCollisionStore=new WindowsRecoveryStore(Path.Combine(root,"rotation-stage-promotion-race"));
+  Check(await rotationCollisionStore.SaveAsync(promotionOwner,Snapshot(1)),"rotation promotion fixture seeded");
+  string collisionFolder=rotationCollisionStore.Folder(promotionOwner);
+  string collisionLatest=Path.Combine(collisionFolder,"latest.checkpoint");
+  Guid collisionId=Guid.Parse("8aeea53b-35b2-4904-bcc8-5e2a8aba7926");
+  string collisionStage=Path.Combine(collisionFolder,".mlv-rotate-"+collisionId.ToString("N")+".part");
+  string collisionPrior=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(promotionOwner),Snapshot(4));
+  File.WriteAllText(collisionStage,collisionPrior);
+  try{await VerifiedBackupFile.StageRotationAsync(collisionLatest,promotionCandidate,collisionId);throw new Exception("rotation stage collision overwritten");}
+  catch(IOException){Check(File.ReadAllText(collisionStage)==collisionPrior,"rotation promotion preserves competing stage");}
+  string retainedRotationStage=Directory.EnumerateFiles(collisionFolder,".mlv-backup-*.part").Single();
+  Check(File.ReadAllText(retainedRotationStage)==promotionCandidate,"intermediate rotation promotion retains newly verified bytes");
+  var collisionCopies=await rotationCollisionStore.ListVerifiedCopiesAsync(promotionOwner);
+  Check(collisionCopies.Any(x=>x.Interrupted==Path.GetFileName(collisionStage))&&collisionCopies.Any(x=>x.Interrupted==Path.GetFileName(retainedRotationStage)),"both rotation candidates offered as separate interrupted copies");
+  Check((await rotationCollisionStore.ReadAsync(promotionOwner,false)).Json==Snapshot(1)&&!await rotationCollisionStore.SaveAsync(promotionOwner,Snapshot(5))&&rotationCollisionStore.ReviewPending(promotionOwner),"rotation collision leaves live board untouched and fences automatic save");
+  string promotionExportFolder=Path.Combine(root,"external-export-race");Directory.CreateDirectory(promotionExportFolder);
+  string promotionExport=Path.Combine(promotionExportFolder,"export.json");File.WriteAllText(promotionExport,Snapshot(1));
+  try{await VerifiedBackupFile.WriteAsync(promotionExport,Snapshot(2),overwrite:false);throw new Exception("export conflict unexpectedly overwritten");}
+  catch(IOException){Check(File.ReadAllText(promotionExport)==Snapshot(1)&&!Directory.EnumerateFiles(promotionExportFolder,".mlv-backup-*.part").Any(),"ordinary export conflict retains original and cleans its temporary copy");}
+ }
  var store=new WindowsRecoveryStore(root);string a="11111111-1111-1111-1111-111111111111",b="22222222-2222-2222-2222-222222222222";
  Check(await store.SaveAsync(a,Snapshot(1)),"initial account checkpoint");
  Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"first board write seeds two verified generations");
@@ -112,6 +174,22 @@ try{
    return JsonSerializer.Serialize(new {app="Michel's Life",type="portable",cloudPayloadVersion=2,state=board,
        localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)}}});
  }
+ // Closing must certify the latest board, alarms AND inactive vaults.
+ var closeRevision=RecoveryExitPolicy.Revision.From(a,OutgoingPayload(10),"alarm-a","vault-a");
+ async Task<bool> RevisionCheck(RecoveryExitPolicy.Revision?[] reads,RecoveryExitPolicy.Revision?[] saves)
+ {
+   var r=new Queue<RecoveryExitPolicy.Revision?>(reads);var s=new Queue<RecoveryExitPolicy.Revision?>(saves);
+   return await RecoveryExitPolicy.VerifyLatestAsync(()=>Task.FromResult(r.Dequeue()),()=>Task.FromResult(s.Dequeue()));
+ }
+ Check(await RevisionCheck(new[]{closeRevision,closeRevision},new[]{closeRevision}),"close exact stable revision accepted");
+ foreach(var changed in new[]{closeRevision with {Board="changed"},closeRevision with {Alarms="changed"},closeRevision with {Vaults="changed"}})
+ {
+   Check(await RevisionCheck(new[]{closeRevision,changed,changed},new[]{closeRevision,changed}),"changed close domain requires own verified capture");
+   Check(!await RevisionCheck(new[]{closeRevision,changed,changed,changed},new[]{closeRevision,closeRevision,closeRevision}),"persistent stale close capture rejected");
+ }
+ foreach(var closeForeignRevision in new[]{closeRevision with {Scope="foreign"},closeRevision with {Lineage="foreign"}})
+   Check(!await RevisionCheck(new[]{closeRevision,closeForeignRevision},new[]{closeRevision}),"close identity change rejected");
+ Check(!await RevisionCheck(new[]{closeRevision},new RecoveryExitPolicy.Revision?[]{null}),"missing durable close proof rejected");
  var out1=new RecoveryOutgoingCheckpoint.Snapshot(a,OutgoingPayload(10),true);
  var out2=out1 with {Json=OutgoingPayload(11)};
  var out3=out1 with {Json=OutgoingPayload(12)};

@@ -65,14 +65,18 @@ internal static class VerifiedBackupFile
         }
         return false;
     }
-    internal static async Task<string> StageRotationAsync(string destination,string json)
+    internal static async Task<string> StageRotationAsync(string destination,string json,Guid? stageId=null)
     {
         Validate(json);
         string path=Path.GetFullPath(destination);
         RejectRedirect(path);
         string parent=Path.GetDirectoryName(path)??throw new InvalidDataException("Backup path invalid.");
-        string staged=Path.Combine(parent,".mlv-rotate-"+Guid.NewGuid().ToString("N")+".part");
-        await WriteAsync(staged,json,overwrite:false);
+        string staged=Path.Combine(parent,".mlv-rotate-"+(stageId??Guid.NewGuid()).ToString("N")+".part");
+        // A failed create-only promotion to the rotation stage is itself an
+        // interrupted internal checkpoint. Keep the flushed .mlv-backup
+        // stage so recovery can offer its exact bytes, just as for a failed
+        // final generation promotion. External exports keep their cleanup.
+        await WriteAsync(staged,json,overwrite:false,retainVerifiedStageOnFailure:true);
         return staged;
     }
     internal static async Task RotateAsync(string destination,string previous,string json,string expectedCurrent)
@@ -125,7 +129,7 @@ internal static class VerifiedBackupFile
         }
     }
     internal static string ContentDigest(string text)=>Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false,true).GetBytes(text))).ToLowerInvariant();
-    internal static async Task WriteAsync(string destination, string json,bool overwrite=true)
+    internal static async Task WriteAsync(string destination, string json,bool overwrite=true,bool retainVerifiedStageOnFailure=false)
     {
         Validate(json);
         var path = Path.GetFullPath(destination);
@@ -135,7 +139,7 @@ internal static class VerifiedBackupFile
         RejectRedirect(path);
         var partial = Path.Combine(parent,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
         var bytes = new UTF8Encoding(false,true).GetBytes(json);
-        bool created=false;
+        bool created=false,verified=false;
         try
         {
             await using (var output = new FileStream(partial,FileMode.CreateNew,FileAccess.Write,FileShare.None))
@@ -150,10 +154,14 @@ internal static class VerifiedBackupFile
             await using (var input=File.OpenRead(partial)) actual=await SHA256.HashDataAsync(input);
             if (!CryptographicOperations.FixedTimeEquals(actual,SHA256.HashData(bytes)))
                 throw new IOException("Backup readback verification failed.");
+            verified=true;
             RejectRedirect(partial);
             RejectRedirect(path);
             File.Move(partial,path,overwrite:overwrite);
         }
-        finally { if(created)try { RejectRedirect(partial);File.Delete(partial); } catch { } }
+        // Internal recoverable generations retain the flushed, verified bytes
+        // if promotion fails (sharing denial, collision, interruption). Ordinary
+        // external exports still clean up their temporary files on failure.
+        finally { if(created&&!(retainVerifiedStageOnFailure&&verified))try { RejectRedirect(partial);File.Delete(partial); } catch { } }
     }
 }
