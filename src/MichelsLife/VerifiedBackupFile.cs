@@ -65,14 +65,18 @@ internal static class VerifiedBackupFile
         }
         return false;
     }
-    internal static async Task<string> StageRotationAsync(string destination,string json)
+    internal static async Task<string> StageRotationAsync(string destination,string json,Guid? stageId=null)
     {
         Validate(json);
         string path=Path.GetFullPath(destination);
         RejectRedirect(path);
         string parent=Path.GetDirectoryName(path)??throw new InvalidDataException("Backup path invalid.");
-        string staged=Path.Combine(parent,".mlv-rotate-"+Guid.NewGuid().ToString("N")+".part");
-        await WriteAsync(staged,json,overwrite:false);
+        string staged=Path.Combine(parent,".mlv-rotate-"+(stageId??Guid.NewGuid()).ToString("N")+".part");
+        // A failed create-only promotion to the rotation stage is itself an
+        // interrupted internal checkpoint. Keep the flushed .mlv-backup
+        // stage so recovery can offer its exact bytes, just as for a failed
+        // final generation promotion. External exports keep their cleanup.
+        await WriteAsync(staged,json,overwrite:false,retainVerifiedStageOnFailure:true);
         return staged;
     }
     internal static async Task RotateAsync(string destination,string previous,string json,string expectedCurrent)

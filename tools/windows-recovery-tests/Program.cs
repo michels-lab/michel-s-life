@@ -94,6 +94,23 @@ try{
   Check(File.ReadAllText(promotionStage)==promotionCandidate,"failed promotion retains exact verified bytes");
   Check((await promotionStore.ListVerifiedCopiesAsync(promotionOwner)).Any(x=>x.Interrupted==Path.GetFileName(promotionStage)),"failed promotion is offered as a verified interrupted copy");
   Check(!await promotionStore.SaveAsync(promotionOwner,Snapshot(3))&&promotionStore.ReviewPending(promotionOwner),"unreviewed failed promotion fences later saves");
+  // Force a collision at the intermediate rotation-stage promotion,
+  // before File.Replace could run. The caller must retain both candidates.
+  var rotationCollisionStore=new WindowsRecoveryStore(Path.Combine(root,"rotation-stage-promotion-race"));
+  Check(await rotationCollisionStore.SaveAsync(promotionOwner,Snapshot(1)),"rotation promotion fixture seeded");
+  string collisionFolder=rotationCollisionStore.Folder(promotionOwner);
+  string collisionLatest=Path.Combine(collisionFolder,"latest.checkpoint");
+  Guid collisionId=Guid.Parse("8aeea53b-35b2-4904-bcc8-5e2a8aba7926");
+  string collisionStage=Path.Combine(collisionFolder,".mlv-rotate-"+collisionId.ToString("N")+".part");
+  string collisionPrior=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(promotionOwner),Snapshot(4));
+  File.WriteAllText(collisionStage,collisionPrior);
+  try{await VerifiedBackupFile.StageRotationAsync(collisionLatest,promotionCandidate,collisionId);throw new Exception("rotation stage collision overwritten");}
+  catch(IOException){Check(File.ReadAllText(collisionStage)==collisionPrior,"rotation promotion preserves competing stage");}
+  string retainedRotationStage=Directory.EnumerateFiles(collisionFolder,".mlv-backup-*.part").Single();
+  Check(File.ReadAllText(retainedRotationStage)==promotionCandidate,"intermediate rotation promotion retains newly verified bytes");
+  var collisionCopies=await rotationCollisionStore.ListVerifiedCopiesAsync(promotionOwner);
+  Check(collisionCopies.Any(x=>x.Interrupted==Path.GetFileName(collisionStage))&&collisionCopies.Any(x=>x.Interrupted==Path.GetFileName(retainedRotationStage)),"both rotation candidates offered as separate interrupted copies");
+  Check((await rotationCollisionStore.ReadAsync(promotionOwner)).Json==Snapshot(1)&&!await rotationCollisionStore.SaveAsync(promotionOwner,Snapshot(5))&&rotationCollisionStore.ReviewPending(promotionOwner),"rotation collision leaves live board untouched and fences automatic save");
   string promotionExportFolder=Path.Combine(root,"external-export-race");Directory.CreateDirectory(promotionExportFolder);
   string promotionExport=Path.Combine(promotionExportFolder,"export.json");File.WriteAllText(promotionExport,Snapshot(1));
   try{await VerifiedBackupFile.WriteAsync(promotionExport,Snapshot(2),overwrite:false);throw new Exception("export conflict unexpectedly overwritten");}
