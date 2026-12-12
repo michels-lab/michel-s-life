@@ -42,6 +42,13 @@ class StartupTests(unittest.TestCase):
         for marker in ("!visible(legacy)","visible(focus)","visible(chapter)","window.MichelsLifeFocusImmersive","document.readyState==='complete'"):
             self.assertIn(marker,self.surface)
         self.assertIn("_web.Visible=false",self.surface)
+    def test_installed_runtime_damage_fixture(self):
+        upgrade=read("tools/windows_upgrade_smoke.ps1")
+        for marker in ("repair-damaged-generated-runtime","$bytes[0]=$bytes[0] -bxor 1",
+                       "Remove-Item -LiteralPath $focus","Invoke-LaunchBounded $repairArgs",
+                       "exact_index_restored=true","exact_focus_restored=true",
+                       "damaged_generation_retained=true","synthetic_backup_preserved=true"):
+            self.assertIn(marker,upgrade)
     def test_update_receipt_after_real_reveal(self):
         capture=self.host.index("WindowsUpdateTransaction.CaptureStartupTicket();")
         configure=self.host.index("if (!NativeVisualProbe.Configure(args)) return;")

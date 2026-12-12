@@ -34,8 +34,16 @@ assert 'CurrentAppVersion = new("3.0.239")' in program
 assert 'PublicReleaseRepository = "michels-lab/michel-s-life-releases";' in program, 'Windows updater must use product-only Michel\'s Life release repository'
 for stale in ('3.0.238','3.0.237','3.0.225','3.0.224','3.0.223','3.0.222','3.0.221','3.0.220','3.0.219','3.0.218','3.0.217','3.0.216','3.0.202','3.0.203','3.0.204','3.0.205','3.0.206','3.0.207','3.0.208','3.0.209','3.0.210','3.0.211','3.0.212','3.0.213','3.0.214','3.0.215'):
     assert stale not in program, f'stale host version remains: {stale}'
-for marker in ('ComputeEmbeddedBundleFingerprint','SHA256.Create()','string.Equals(marker, bundleFingerprint','File.WriteAllText(markerPath, bundleFingerprint)'):
-    assert marker in program, f'missing runtime cache protection: {marker}'
+# The marker alone could accept a truncated index or missing script. The
+# replacement verifies every extracted member against the embedded ZIP.
+assert 'RuntimeBundleIntegrity.Prepare(_appDataDir,' in program
+runtime=read(ROOT/'src/MichelsLife/RuntimeBundleIntegrity.cs')
+for marker in ('SHA256.HashData(source)','SHA256.HashData(expected)','SHA256.HashData(actual)',
+               'CryptographicOperations.FixedTimeEquals','Directory.Move(staging,final)',
+               'if(!Matches(staging,members))','if(Matches(candidate,members))return candidate'):
+    assert marker in runtime, f'missing runtime content integrity: {marker}'
+assert 'Directory.Delete(runtimeRoot, recursive: true)' not in program
+assert 'Directory.Delete(' not in runtime, 'runtime repair must retain previous generations'
 update_host_sources=program+'\n'+read(GOOGLE)
 if 'MichelsLife-v' in update_host_sources:
     raise AssertionError('legacy ambiguous portable release asset name remains in updater host')
