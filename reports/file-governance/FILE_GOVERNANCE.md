@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 635; classified: 631; readable documents: 144; above read cap: 1; findings: 8.
+Tracked: 635; classified: 631; readable documents: 144; above read cap: 1; findings: 7.
 
 ## File roles
 
@@ -31,7 +31,6 @@ Tracked: 635; classified: 631; readable documents: 144; above read cap: 1; findi
 
 ## Findings (human review required)
 
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** GIT_AUDIT_LOG.md: 1 implementation/config paths changed since this log's last commit; examples: .michelslab/release-intents/windows-only-v3.0.242.txt. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID a8ef58dc6fa5f287)
 - **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 211 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 93cd9b77df940d78)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_aurora.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID 5f24662c6e85f329)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_glass.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID a3f98f17133ad740)
