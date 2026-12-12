@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Drawing
 . (Join-Path $PSScriptRoot 'windows_startup_brand_gate.ps1')
 $ref=Join-Path (Split-Path $PSScriptRoot -Parent) 'branding/michels_lab_mark.png'
 $source=[System.Drawing.Image]::FromFile($ref,$false)
-$icon=[System.Drawing.Icon]::new($ProductIconPath,256,256)
+$icon=[System.Drawing.Icon]::new((Resolve-Path -LiteralPath $ProductIconPath).Path,256,256)
 $bg=[System.Drawing.Color]::FromArgb(5,8,22)
 function Assert-Rejected($canvas,$dpi,$name){
     $rejected=$false

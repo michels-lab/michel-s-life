@@ -40,7 +40,7 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.host.count("WindowsUpdateTransaction.ConfirmStartupAsync()"),1)
         self.assertEqual(self.host.count("WindowsUpdateTransaction.CaptureStartupTicket()"),1)
     def test_official_branded_cover(self):
-        for marker in ("MichelsLife.michels_life_icon.ico","MichelsLife.StartupLab.png","Elaborado por Michel’s Lab","officialBrandPainted"):
+        for marker in ("MichelsLife.michels_life_icon.ico","MichelsLife.StartupLab.png","Michel’s Life","Michel’s Lab","Elaborado por","officialBrandPainted"):
             self.assertIn(marker,self.surface)
         self.assertNotIn("if (_form.Icon is Icon icon)",self.surface)
         self.assertIn("../../branding/michels_lab_mark.png",read("src/MichelsLife/MichelsLife.csproj"))

@@ -43,7 +43,7 @@ function Assert-MlvStartupStudioMark {
     $icon=$null;$expected=$null;$g=$null
     try {
         if($reference.Width -ne $reference.Height){throw 'Canonical studio mark must be square.'}
-        $icon=[System.Drawing.Icon]::new($ProductIconPath,256,256)
+        $icon=[System.Drawing.Icon]::new((Resolve-Path -LiteralPath $ProductIconPath).Path,256,256)
         $expected=[System.Drawing.Bitmap]::new($Capture.Width,$Capture.Height)
         $g=[System.Drawing.Graphics]::FromImage($expected)
         $g.Clear([System.Drawing.Color]::FromArgb(5,8,22))
