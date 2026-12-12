@@ -84,7 +84,7 @@ function mountAudioCredits(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountAudioCredits,{once:true});else mountAudioCredits();
 document.addEventListener('click',()=>setTimeout(mountAudioCredits,100),true);
 let customAudio=null,previewAudio=null,customAudioUrl=null,previewAudioUrl=null;
-let previewGeneration=0;
+let previewGeneration=0,liveAlarmGeneration=0;
 function localDateTime(at){
  const d=new Date(at);
  return {date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),
@@ -469,10 +469,10 @@ function stopCustomAudio(isPreview=false){
  try{audio?.pause();}catch(_){}
  if(url)URL.revokeObjectURL(url);
 }
-async function playCustom(isPreview,requestGeneration=null){
+async function playCustom(isPreview,requestGeneration=isPreview?previewGeneration:liveAlarmGeneration){
  const saved=await storedCustomBlob().catch(()=>null);if(!saved?.blob)return false;
  if(isPreview&&requestGeneration!==null&&requestGeneration!==previewGeneration)return false;
- if(!isPreview&&(!ring||ring.hidden))return false;
+ if(!isPreview&&(requestGeneration!==liveAlarmGeneration||!ring||ring.hidden||ringingId===null))return false;
  const url=URL.createObjectURL(saved.blob),audio=new Audio(url);audio.loop=!isPreview;
  stopCustomAudio(isPreview);
  if(isPreview){previewAudio=audio;previewAudioUrl=url;}
@@ -481,8 +481,8 @@ async function playCustom(isPreview,requestGeneration=null){
  catch(_){if((isPreview?previewAudio:customAudio)===audio)stopCustomAudio(isPreview);return false;}
  // Playback may settle after a preview is replaced or an alarm dismissed.
  if((isPreview?previewAudio:customAudio)!==audio)return false;
- if(!isPreview&&(!ring||ring.hidden||ringingId===null)){stopCustomAudio(false);return false;}
- if(isPreview)window.setTimeout(()=>{if(previewAudio===audio)stopCustomAudio(true);stopRecording(true);},5000);
+ if(!isPreview&&(requestGeneration!==liveAlarmGeneration||!ring||ring.hidden||ringingId===null)){stopCustomAudio(false);return false;}
+ if(isPreview)window.setTimeout(()=>{if(previewAudio===audio&&requestGeneration===previewGeneration)stopCustomAudio(true);},5000);
  return true;
 }
 async function previewSound(id){
@@ -1204,6 +1204,7 @@ function ringAlarm(id,{notify=true}={}){
  const item=findAlarm(id);
  if(!item)return false;
  ringingId=id;
+ const generation=++liveAlarmGeneration;
  if(!android()&&notify)windowsNotifications.push({id:item.id,label:item.label||tr('Alarm','Alarma'),time:item.time,sound:item.sound});
  if(item.repeat==='once'&&item.enabled){item.enabled=false;if(temporaryAlarms.includes(item))renderList();else store();}
  screen.hidden=true;ring.hidden=false;useWallpaper(ring);
@@ -1231,8 +1232,8 @@ function ringAlarm(id,{notify=true}={}){
    stopCustomAudio(false);
    const selectedSound=item.sound||'system';
    let useSystemFallback=false;
-   if(selectedSound==='custom')playCustom(false).then(ok=>{
-     if(!ok&&ringingId===id&&!ring.hidden){
+   if(selectedSound==='custom')playCustom(false,generation).then(ok=>{
+     if(!ok&&generation===liveAlarmGeneration&&ringingId===id&&!ring.hidden){
        useSystemFallback=true;
        playPresetSound('system');
      }
@@ -1267,6 +1268,8 @@ function dismissRing(snooze){
    }
   }
  }
+ // Invalidate pending asynchronous reads only once dismissal is committed.
+ liveAlarmGeneration++;
  if(windowsRingtone){window.clearInterval(windowsRingtone);windowsRingtone=null;}
  stopPresetAudio();
  stopCustomAudio(false);

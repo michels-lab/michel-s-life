@@ -609,3 +609,39 @@ test('daily and weekly calendar scheduling does not carry a daylight-saving gap 
   assert.deepEqual(ids(h.collectDueAlarms(expected-60000,expected)),['daily']);
  }finally{if(prior===undefined)delete process.env.TZ;else process.env.TZ=prior;}
 });
+
+
+function alarmAudioRaceFixture(source=alarms){
+ const start=source.indexOf('function stopCustomAudio('),end=source.indexOf('async function previewSound(',start);
+ assert.ok(start>=0&&end>start);
+ let resolveRead;
+ const calls={play:0,recordingStops:0,revoked:[],timers:[]};
+ const prefix='let previewGeneration=1,liveAlarmGeneration=1,ring={hidden:false},ringingId="A",previewAudio=null,customAudio=null,previewAudioUrl=null,customAudioUrl=null;\n';
+ const suffix='\nwindow.race={playCustom,stopCustomAudio,changeLive:()=>{liveAlarmGeneration++;ringingId="B";stopCustomAudio(false);},changePreview:()=>{previewGeneration++;stopCustomAudio(true);}};';
+ const window={setTimeout:fn=>calls.timers.push(fn)};
+ const context={window,storedCustomBlob:()=>new Promise(resolve=>{resolveRead=resolve;}),
+  URL:{createObjectURL:()=>'blob:fixture',revokeObjectURL:url=>calls.revoked.push(url)},
+  Audio:class{play(){calls.play++;return Promise.resolve();}pause(){}},
+  stopRecording:()=>calls.recordingStops++};
+ vm.runInNewContext(prefix+source.slice(start,end)+suffix,context);
+ return {race:window.race,resolve:()=>resolveRead({blob:{size:1}}),calls};
+}
+test('a slow custom ringtone read from alarm A cannot play over alarm B',async()=>{
+ const {race,resolve,calls}=alarmAudioRaceFixture();
+ const pending=race.playCustom(false,1);
+ race.changeLive();resolve();
+ assert.equal(await pending,false);assert.equal(calls.play,0);
+});
+test('an expired custom preview timer cannot stop the next recording preview',async()=>{
+ const {race,resolve,calls}=alarmAudioRaceFixture();
+ const pending=race.playCustom(true,1);resolve();assert.equal(await pending,true);
+ assert.equal(calls.timers.length,1);
+ race.changePreview();calls.timers[0]();
+ assert.equal(calls.recordingStops,0);assert.equal(calls.revoked.length,1);
+});
+test('ring fallback and successful dismissal share the exact live playback generation',()=>{
+ assert.match(alarms,/playCustom\(false,generation\)\.then\(ok=>\{\s*if\(!ok&&generation===liveAlarmGeneration/);
+ const dismiss=alarms.slice(alarms.indexOf('function dismissRing('),alarms.indexOf('function invalidateChangedWindowsDeliveries('));
+ assert.ok(dismiss.indexOf('if(!store()&&!android())return;')<dismiss.indexOf('liveAlarmGeneration++'));
+ assert.ok(dismiss.indexOf('liveAlarmGeneration++')<dismiss.indexOf('stopCustomAudio(false)'));
+});
