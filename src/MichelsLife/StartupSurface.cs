@@ -38,7 +38,7 @@ internal sealed class StartupSurface
     {
         _form = form;
         _web = web;
-        InstallLanguage=WindowsInstallerLanguage.Read();
+        InstallLanguage=WindowsInstallerLanguage.Current;
         using(var stream=typeof(StartupSurface).Assembly.GetManifestResourceStream("MichelsLife.StartupLab.png")
             ?? throw new InvalidOperationException("Official studio mark missing"))
         using(var decoded=Image.FromStream(stream,useEmbeddedColorManagement:false,validateImageData:true))

@@ -6,21 +6,25 @@ namespace MichelsLife;
 // The same value initializes the native splash and the WebView bridge.
 internal static class WindowsInstallerLanguage
 {
+    private static readonly Lazy<string?> InstalledValue=new(ReadRaw);
+    internal static bool HasInstallerChoice=>!string.IsNullOrWhiteSpace(InstalledValue.Value);
+    internal static string Current=>Normalize(InstalledValue.Value);
     internal static string Normalize(string? value)
     {
         string raw=(value??"").Trim().ToLowerInvariant();
         return raw=="spanish" || raw=="es" || raw.StartsWith("es-",StringComparison.Ordinal)
             || raw.StartsWith("es_",StringComparison.Ordinal) ? "es" : "en";
     }
-    internal static string Read()
+    private static string? ReadRaw()
     {
+        if(!OperatingSystem.IsWindows())return null;
         try
         {
             using var key=Registry.CurrentUser.OpenSubKey(@"Software\Michel's Life",writable:false);
-            return Normalize(key?.GetValue("Language") as string);
+            return key?.GetValue("Language") as string;
         }
-        catch(System.Security.SecurityException){return "en";}
-        catch(UnauthorizedAccessException){return "en";}
-        catch(System.IO.IOException){return "en";}
+        catch(System.Security.SecurityException){return null;}
+        catch(UnauthorizedAccessException){return null;}
+        catch(System.IO.IOException){return null;}
     }
 }

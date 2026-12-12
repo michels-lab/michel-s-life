@@ -58,7 +58,7 @@ class StartupTests(unittest.TestCase):
         for negative in ("Missing product","Missing studio","Old small vertical layout","Actual released purple-block fixture"):
             self.assertIn(negative,fixture)
     def test_installer_language_single_snapshot_and_bilingual_native_proof(self):
-        self.assertIn("InstallLanguage=WindowsInstallerLanguage.Read();",self.surface)
+        self.assertIn("InstallLanguage=WindowsInstallerLanguage.Current;",self.surface)
         self.assertIn("var installerLanguage = _startupSurface.InstallLanguage;",self.host)
         self.assertNotIn("var installerLanguageRaw",self.host)
         self.assertIn('InstallLanguage=="es" ? "Desarrollado por" : "Developed by"',self.surface)
@@ -66,6 +66,10 @@ class StartupTests(unittest.TestCase):
         self.assertIn("Registry.CurrentUser.OpenSubKey",authority)
         self.assertIn('GetValue("Language")',authority)
         self.assertIn("writable:false",authority)
+        self.assertIn("Lazy<string?> InstalledValue",authority)
+        bootstrap=read("src/MichelsLife/InstallerLanguageBootstrap.cs")
+        self.assertIn("WindowsInstallerLanguage.Current",bootstrap)
+        self.assertNotIn("Registry.CurrentUser",bootstrap)
         self.assertIn("--native-startup-brand-probe",self.probe)
         self.assertIn("Installer language bridge disagrees with native startup",self.probe)
         self.assertIn("/LANG=english",read(".github/workflows/release-windows.yml"))
