@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.240 corrective exact-main 17/17 and 4/4 installed jobs PASS; independent destination actual artifacts PASS and #50 integrated. Recorded next-release acceptance hold retained; #275 recovery fix verified in source, further exact CI pending.",
+  "current_phase": "Windows 3.0.240 corrective exact package validated; acceptance hold retained. #275 source/UI/native PASS, installed upgrade still running; #281 independent optional music integrity preflight 15/15 PASS, exact shared gates pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -113,6 +113,7 @@
     ],
     "open_prs": [
       275,
+      281,
       244,
       166
     ],
@@ -152,10 +153,25 @@
       "source_validation": "success",
       "installed_run": 48944513077,
       "exact_ci_at_observation": {
-        "passed": 3,
+        "passed": 5,
         "total": 6,
-        "pending": 3
+        "pending": 1
+      },
+      "installed_jobs": {
+        "passed": 3,
+        "total": 4,
+        "pending": 1
       }
+    },
+    "optional_audio_pr": {
+      "number": 281,
+      "head": "9a513e3e06d4e5cc56e032999c097328662e0cc0",
+      "preflight_run": 48945567282,
+      "tests_passed": 15,
+      "tracks_validated": 16,
+      "catalogs": 2,
+      "actual_download": false,
+      "exact_shared_ci": "pending"
     }
   },
   "active_release_staging": {
@@ -244,7 +260,7 @@
     "physical_owner_acceptance": false,
     "authenticode": "certificate not configured"
   },
-  "next_audit": "Resolve recorded next-release acceptance hold consistently with post-release owner-review policy; keep #277 open and #275 separate until current exact CI passes; reconcile master via canonical receipt.",
+  "next_audit": "Check #275 exact installed upgrade; merge only when exact required gates pass and keep corrective release separate. Check #281 exact shared CI and merge independently. Reconcile explicit next-release acceptance hold and canonical master receipt without overriding automated or physical gates.",
   "active_candidate": {
     "candidate_version": "3.0.239",
     "head": "2aa0e3ebc4749ac8b8000b65a2ef8cbe2310687a",
