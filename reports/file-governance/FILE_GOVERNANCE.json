@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "5d44da98bce627b56259eae57a3f60e8047fa0dfecb3027704602fe7b8f544c7",
-  "evidence_fingerprint": "5bdd0884aedc94b954aa1aefe0aa9c828393fd8d3f48ccefdc5cc530ed9655de",
+  "finding_total": 8,
+  "inventory_fingerprint": "1d1e82e371fec48fc28186ddbc912c08b9c7c3da1a8f36033d053c277dd69c8a",
+  "evidence_fingerprint": "fb4add91bddad932716b21a0f46af25d7f497f55dee2a5227fcf5fd60e8bda36",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -857,7 +857,7 @@
       "role": "release_intent",
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
-      "blob": "f488ec079b2cb0a991865bacf08984aec9d3a3cc"
+      "blob": "1bb68b53b23536bf4244cc05e3f1f38641c3b418"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -4452,6 +4452,15 @@
     }
   ],
   "findings": [
+    {
+      "id": "a8ef58dc6fa5f287",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "1 implementation/config paths changed since this log's last commit; examples: .michelslab/release-intents/windows-only-v3.0.242.txt",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
     {
       "id": "93cd9b77df940d78",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
