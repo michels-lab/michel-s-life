@@ -108,6 +108,9 @@ internal sealed class StartupSurface
         _matched = _web.DefaultBackgroundColor.ToArgb() == _form.BackColor.ToArgb();
         var navigation = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         EventHandler<CoreWebView2NavigationCompletedEventArgs> completed = (_, e) => navigation.TrySetResult(e.IsSuccess);
+        // Do not serve stale scripts across application generations. This only
+        // bypasses HTTP cache during startup; it does not clear WebView storage.
+        await core.CallDevToolsProtocolMethodAsync("Network.setCacheDisabled","{\"cacheDisabled\":true}");
         core.NavigationCompleted += completed;
         try
         {
@@ -134,10 +137,15 @@ internal sealed class StartupSurface
                   const onboarding=document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]');
                   const visible=e=>!!e && e.getBoundingClientRect().width>0 && e.getBoundingClientRect().height>0 &&
                     getComputedStyle(e).visibility!=='hidden' && getComputedStyle(e).display!=='none';
-                  return !!(body && document.readyState!=='loading' && window.LeftNavV30171 &&
+                  const legacy=document.querySelector('#tabs');
+                  const focus=document.querySelector('#mlv-desktop-focus-launcher:not([hidden]),#mlv-desktop-mini-focus:not([hidden]),#mlv-desktop-focus-immersive:not([hidden])');
+                  const dashboard=document.querySelector('#tab-dashboard.active');
+                  const chapter=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
+                  const desktop=visible(nav)&&!visible(legacy)&&!!window.FocusStoryV30162&&!!window.MichelsLifeFocusImmersive&&visible(focus)&&(!dashboard||visible(chapter));
+                  return !!(body && document.readyState==='complete' && window.LeftNavV30171 &&
                     !root.classList.contains('v3084-start-cover') && !root.classList.contains('v3083-clean-boot') &&
                     getComputedStyle(body).visibility!=='hidden' && Number(getComputedStyle(body).opacity)>0 &&
-                    (visible(nav)||visible(onboarding)));
+                    (desktop||visible(onboarding)));
                 })()
                 """).WaitAsync(TimeSpan.FromSeconds(5));
             if (result == "true")
@@ -145,6 +153,7 @@ internal sealed class StartupSurface
                 // Give the already-ready WebView a UI turn before removing
                 // the opaque native surface. No artificial minimum splash time.
                 await Task.Yield();
+                await core.CallDevToolsProtocolMethodAsync("Network.setCacheDisabled","{\"cacheDisabled\":false}");
                 _released = true;
                 RemoveCover();
                 _ready.TrySetResult(true);
@@ -171,6 +180,9 @@ internal sealed class StartupSurface
     // Never leave an indefinite loading cover on an initialization failure.
     internal void Fail()
     {
+        // Keep an explicit native error dialog, not the broken legacy HTML as
+        // an apparently usable dashboard. A relaunch revalidates the runtime.
+        _web.Visible=false;
         RemoveCover();
         _ready.TrySetResult(false);
     }

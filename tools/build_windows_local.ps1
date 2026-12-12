@@ -302,6 +302,8 @@ try {
             $iconPath
         )
 
+        & (Join-Path $WorkRoot "tools/build_windows_startup_mark.ps1") -MagickPath $Magick
+
         Write-Step "6/9  Packaging canonical bilingual frontend"
         Invoke-Native $Python @("tools/bump_frontend_version.py", "--index", "src/MichelsLife/frontend/index.html")
         Invoke-Native $Python @("tools/enable_i18n.py", "--index", "src/MichelsLife/frontend/index.html")

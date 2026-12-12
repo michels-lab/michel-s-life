@@ -218,6 +218,19 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
             text=text.replace(old,new)
         replace_once('private static void Main()', 'private static void Main(string[] args)')
         replace_once('        InstallCrashHandlers();', '        if (!NativeVisualProbe.Configure(args)) return;\n        StartupSurface.ConfigureProcessBackground();\n        InstallCrashHandlers();')
+        # The old bundle.ready check trusted file existence and artwork count.
+        # Keep the storage origin/profile unchanged; rebuild only generated
+        # runtime bytes if any extracted member differs from the embedded ZIP.
+        start='    private string PrepareBundledAppFolder()'
+        end='    private async Task HandleWebMessageAsync('
+        if text.count(start)!=1 or text.count(end)!=1 or text.index(start)>=text.index(end):
+            raise SystemExit('Runtime bundle integrity host anchors changed')
+        text=text[:text.index(start)]+f'''    private string PrepareBundledAppFolder() =>
+        RuntimeBundleIntegrity.Prepare(_appDataDir,"{APP_VERSION}",()=>typeof(MainForm).Assembly.GetManifestResourceStream("MichelsLife.AppBundle.zip")
+            ?? throw new InvalidOperationException("Embedded Michel's Life visual bundle missing"));
+
+
+'''+text[text.index(end):]
         # Keep the approved HTML loading cover; protect only the earlier native
         # window and WebView2 initialization interval (owner issue #251).
         replace_once('    private readonly WebView2 _webView = new();',

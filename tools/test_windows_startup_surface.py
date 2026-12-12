@@ -30,6 +30,18 @@ class StartupTests(unittest.TestCase):
     def check(self,host=None,surface=None,probe=None,wrapper=None):
         validate(host or self.host,surface or self.surface,probe or self.probe,wrapper or self.wrapper)
     def test_actual(self):self.check()
+    def test_runtime_verified_before_navigation_and_no_profile_clear(self):
+        self.assertIn("RuntimeBundleIntegrity.Prepare(_appDataDir",self.host)
+        self.assertNotIn("Directory.Delete(runtimeRoot, recursive: true)",self.host)
+        self.assertNotIn("ClearBrowsingData",self.surface)
+        self.assertLess(self.surface.index("Network.setCacheDisabled"),self.surface.index("core.Navigate(url)"))
+        runtime=read("src/MichelsLife/RuntimeBundleIntegrity.cs")
+        self.assertIn("CryptographicOperations.FixedTimeEquals",runtime)
+        self.assertLess(runtime.index("if(!Matches(staging,members))"),runtime.index("Directory.Move(staging,final)"))
+    def test_partial_legacy_dashboard_cannot_release_cover(self):
+        for marker in ("!visible(legacy)","visible(focus)","visible(chapter)","window.MichelsLifeFocusImmersive","document.readyState==='complete'"):
+            self.assertIn(marker,self.surface)
+        self.assertIn("_web.Visible=false",self.surface)
     def test_update_receipt_after_real_reveal(self):
         capture=self.host.index("WindowsUpdateTransaction.CaptureStartupTicket();")
         configure=self.host.index("if (!NativeVisualProbe.Configure(args)) return;")
