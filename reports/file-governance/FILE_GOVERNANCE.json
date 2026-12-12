@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "21d887a4e916acb84d36890b811934379ac022e5758534f48461bbb68f261ba4",
-  "evidence_fingerprint": "9c1cf1a8f5ca464cd43ec52f6a2a50de64e908c980e2139d194afa0f6f7d39a1",
+  "finding_total": 7,
+  "inventory_fingerprint": "e15d791370e57c68a2c03c27f9619e8baf8a32947a680dfa0d4303bea4c834f3",
+  "evidence_fingerprint": "746341b3fd7de92335b7274e28fdf33dcd2200e5492137dfa8b335e31264eb43",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "547dfb683c3fcfd37f127174e1bfa7fa193b13b0"
+      "blob": "1abdc5483cf91fba5c58a188edc5bd5b960bbad6"
     },
     {
       "path": ".michelslab/project.yml",
@@ -906,7 +906,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "501a05d418110de7367b00f496503af16ee9335a"
+      "blob": "9d5b737b66657ad67e01e16a636f90180fd06341"
     },
     {
       "path": "LICENSE.txt",
@@ -927,7 +927,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "c9ae963760bbaab74a9f18ac1f5b99a0081485d8"
+      "blob": "25d6ba89b5a40272304a0287a39c19925bc6b2ec"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1858,7 +1858,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4bdc3d23e6c38f609e615a2b55d0d10c63f14840"
+      "blob": "3710ce02ddcf5de5825bd7a3d8b4b437d33fec46"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1900,7 +1900,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "8a336f5ae9843ded19dc43e3fa9807d25c061002"
+      "blob": "9ee6bcfcecea5cfb1468eea561b9523129ba0d0f"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -4438,15 +4438,6 @@
     }
   ],
   "findings": [
-    {
-      "id": "ec91260a09e53de7",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "12 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, src/MichelsLife/DesktopOperationGate.cs, src/MichelsLife/DesktopShell.cs, src/MichelsLife/DeviceAlarmRecoveryStore.cs, src/MichelsLife/NativeDurableCheckpoint.cs, src/MichelsLife/NativeFocusCompletionNotice.cs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
     {
       "id": "e7bcad9a8c9ff5cd",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
