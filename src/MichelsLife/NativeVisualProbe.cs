@@ -14,6 +14,7 @@ internal static class NativeVisualProbe
     private static string? _root;
     private static bool _started;
     internal static bool RestartRecovery {get;private set;}
+    internal static bool StartupOnly {get;private set;}
     private static readonly NativeOnboardingConfirmation Onboarding = new();
     private static bool? _archiveAnswer;
     private static bool _archiveDialogObserved;
@@ -59,12 +60,13 @@ internal static class NativeVisualProbe
     {
         bool initial=args.Contains("--native-visual-probe",StringComparer.Ordinal);
         bool restart=args.Contains("--native-recovery-restart-probe",StringComparer.Ordinal);
-        if(!initial&&!restart)return true;
+        bool startupOnly=args.Contains("--native-startup-brand-probe",StringComparer.Ordinal);
+        if(!initial&&!restart&&!startupOnly)return true;
         Environment.ExitCode = 1;
         try
         {
-            if (args.Length != 2 || initial==restart ||
-                args[0]!=(restart?"--native-recovery-restart-probe":"--native-visual-probe") ||
+            if (args.Length != 2 || (initial?1:0)+(restart?1:0)+(startupOnly?1:0)!=1 ||
+                args[0]!=(restart?"--native-recovery-restart-probe":startupOnly?"--native-startup-brand-probe":"--native-visual-probe") ||
                 Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
                 Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
                 return false;
@@ -102,6 +104,7 @@ internal static class NativeVisualProbe
                 if(Directory.Exists(root)||File.Exists(root))return false;
                 Directory.CreateDirectory(root);
             }
+            StartupOnly=startupOnly;
             _root = root;
             WriteProbeStage(restart?"restart-configured":"configured");
             return true;
@@ -120,14 +123,57 @@ internal static class NativeVisualProbe
         File.Move(pending,published,overwrite:true);
     }
 
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmFlush();
+    internal static int StartupCompactDpi {get;private set;}
+
     internal static void CaptureStartupCover(Control cover)
     {
-        if(!Active||RestartRecovery||!cover.Visible||cover.ClientSize.Width<300||cover.ClientSize.Height<200)return;
-        var p=cover.PointToScreen(System.Drawing.Point.Empty);
-        using var bitmap=new System.Drawing.Bitmap(cover.ClientSize.Width,cover.ClientSize.Height);
-        using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
-            graphics.CopyFromScreen(p,System.Drawing.Point.Empty,bitmap.Size);
-        bitmap.Save(Path.Combine(_root!,"windows-startup-brand.png"),System.Drawing.Imaging.ImageFormat.Png);
+        if(!Active||RestartRecovery)return;
+        if(!cover.Visible||cover.ClientSize.Width<300||cover.ClientSize.Height<200)
+            throw new InvalidOperationException("Native startup cover is not visibly capturable");
+        var form=cover.FindForm()??throw new InvalidOperationException("Startup cover has no owning form");
+        var initialSize=cover.ClientSize;
+        var state=form.WindowState;
+        var bounds=state==FormWindowState.Normal?form.Bounds:form.RestoreBounds;
+        var work=Screen.FromControl(form).WorkingArea;
+
+        void Capture(string file)
+        {
+            cover.BringToFront();cover.Invalidate();cover.Update();
+            if(DwmFlush()!=0)throw new InvalidOperationException("Native startup compositor did not synchronize");
+            var point=cover.PointToScreen(System.Drawing.Point.Empty);
+            var area=new System.Drawing.Rectangle(point,cover.ClientSize);
+            if(!Screen.FromControl(form).Bounds.Contains(area))
+                throw new InvalidOperationException("Native startup capture outside actual display");
+            using var bitmap=new System.Drawing.Bitmap(cover.ClientSize.Width,cover.ClientSize.Height);
+            using(var graphics=System.Drawing.Graphics.FromImage(bitmap))
+                graphics.CopyFromScreen(point,System.Drawing.Point.Empty,bitmap.Size);
+            bitmap.Save(Path.Combine(_root!,file),System.Drawing.Imaging.ImageFormat.Png);
+        }
+        Capture("windows-startup-brand.png");
+        // Only the hosted isolated probe resizes. The actual production startup
+        // never changes its window size or delays readiness for a screenshot.
+        try
+        {
+            var min=form.MinimumSize;var max=form.MaximumSize;
+            var compact=NativeAboutEvidence.ChooseWindow(work.Width,work.Height,min.Width,min.Height,max.Width,max.Height,true);
+            form.WindowState=FormWindowState.Normal;
+            int w=Math.Min(compact.Width,Math.Max(min.Width,form.Width-100));
+            int h=Math.Min(compact.Height,Math.Max(min.Height,form.Height-100));
+            form.SetBounds(work.Left,work.Top,w,h);
+            form.PerformLayout();
+            if(!NativeAboutEvidence.DistinctViewports(initialSize.Width,initialSize.Height,cover.ClientSize.Width,cover.ClientSize.Height))
+                throw new InvalidOperationException("Startup probe did not reach a distinct compact native viewport");
+            StartupCompactDpi=cover.DeviceDpi;
+            Capture("windows-startup-brand-compact.png");
+        }
+        finally
+        {
+            form.WindowState=FormWindowState.Normal;
+            form.Bounds=bounds;form.WindowState=state;form.PerformLayout();
+            cover.Invalidate();cover.Update();
+        }
     }
 
     private static bool Local(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) &&
@@ -179,8 +225,31 @@ internal static class NativeVisualProbe
             if (_started) return;
             _started = true;
             if(RestartRecovery)await RunRestartRecoveryAsync(form,web,startup,e.IsSuccess);
+            else if(StartupOnly)await RunStartupOnlyAsync(form,web,startup,e.IsSuccess);
             else await RunAsync(form, web, startup, e.IsSuccess);
         };
+    }
+
+    private static async Task RunStartupOnlyAsync(Form form,WebView2 web,StartupSurface startup,bool navigationSucceeded)
+    {
+        string status="FAIL",error="";
+        try
+        {
+            var core=web.CoreWebView2;
+            if(!navigationSucceeded||!LocalIndex(core.Source)||
+                !string.Equals(Path.GetFullPath(core.Environment.UserDataFolder),Path.Combine(DataDirectory!,"WebView2Profile"),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Startup-only profile isolation failed");
+            if(!await startup.Ready.WaitAsync(TimeSpan.FromSeconds(85))||!startup.Passed)
+                throw new InvalidOperationException("Startup-only native readiness failed");
+            await Require(core,"window.__MICHELSLIFE_INSTALL_LANGUAGE__==="+JsonSerializer.Serialize(startup.InstallLanguage),"Installer language bridge disagrees with native startup");
+            status="PASS";Environment.ExitCode=0;
+        }
+        catch(Exception ex){error=ex.GetType().Name+": "+ex.Message;}
+        finally
+        {
+            File.WriteAllText(Path.Combine(_root!,"startup-only-result.json"),JsonSerializer.Serialize(new {status,error,pid=Environment.ProcessId,startup_metrics=startup.Evidence}));
+            form.BeginInvoke(new Action(form.Close));
+        }
     }
 
     private static async Task<bool> Eval(CoreWebView2 core, string script) =>
@@ -1663,6 +1732,7 @@ internal static class NativeVisualProbe
             // cover. The installed app must paint and release it itself.
             if (!await startup.Ready.WaitAsync(TimeSpan.FromSeconds(85)) || !startup.Passed)
                 throw new InvalidOperationException("Native startup surface was not painted and released after local UI readiness");
+            await Require(core,"window.__MICHELSLIFE_INSTALL_LANGUAGE__==="+JsonSerializer.Serialize(startup.InstallLanguage),"Installer language bridge disagrees with native startup");
             await Require(core, "!!(window.LeftNavV30171 && document.querySelector('#v30171Sidebar'))", "Desktop interface unavailable", 60);
             // Complete only the fresh synthetic profile's onboarding through its actual UI.
             await Require(core, "!!document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]')", "Fresh onboarding action unavailable", 60);

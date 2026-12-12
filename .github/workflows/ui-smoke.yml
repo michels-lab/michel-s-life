@@ -99,7 +99,15 @@ jobs:
       - name: Install Chromium test runtime
         run: |
           npm install --no-save --no-package-lock playwright@1.58.2
-          npx playwright install --with-deps chromium
+          # The hosted image usually already has the needed shared libraries.
+          # Avoid unrelated apt repository outages unless native dependencies
+          # are actually missing. Still require a real successful browser launch.
+          npx playwright install chromium
+          probe='const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.setContent("<title>probe</title>"); if(await p.title()!=="probe") throw Error("Chromium render failed");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)})'
+          if ! node -e "$probe"; then
+            npx playwright install-deps chromium
+            node -e "$probe"
+          fi
 
       - name: Render and test critical UI
         run: |

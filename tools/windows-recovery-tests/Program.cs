@@ -11,6 +11,8 @@ string Snapshot(int xp,string journal="fixture")
      localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)},{"michelsLife.journal.v30184",journal}}});
 }
 try{
+ foreach(var (raw,expected) in new (string?,string)[]{("spanish","es"),("SPANISH ","es"),("es","es"),("es-MX","es"),("es_ES","es"),("english","en"),("en-US","en"),(null,"en"),("","en"),("established","en")})
+    Check(WindowsInstallerLanguage.Normalize(raw)==expected,"installer language normalization: "+(raw??"missing"));
  nint Pick(params NativeFilenameControl.Candidate[] items)=>NativeFilenameControl.Select(items);
  Check(Pick(new NativeFilenameControl.Candidate(1,1001,false,true),new NativeFilenameControl.Candidate(2,1001,true,true))==2,"filename host distinguishes two reused modern IDs");
  Check(Pick(new NativeFilenameControl.Candidate(1,1001,false,true),new NativeFilenameControl.Candidate(2,0,true,true))==2,"filename combo supports edit with no assigned ID");
