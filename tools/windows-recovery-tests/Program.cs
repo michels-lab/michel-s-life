@@ -110,7 +110,7 @@ try{
   Check(File.ReadAllText(retainedRotationStage)==promotionCandidate,"intermediate rotation promotion retains newly verified bytes");
   var collisionCopies=await rotationCollisionStore.ListVerifiedCopiesAsync(promotionOwner);
   Check(collisionCopies.Any(x=>x.Interrupted==Path.GetFileName(collisionStage))&&collisionCopies.Any(x=>x.Interrupted==Path.GetFileName(retainedRotationStage)),"both rotation candidates offered as separate interrupted copies");
-  Check((await rotationCollisionStore.ReadAsync(promotionOwner)).Json==Snapshot(1)&&!await rotationCollisionStore.SaveAsync(promotionOwner,Snapshot(5))&&rotationCollisionStore.ReviewPending(promotionOwner),"rotation collision leaves live board untouched and fences automatic save");
+  Check((await rotationCollisionStore.ReadAsync(promotionOwner,false)).Json==Snapshot(1)&&!await rotationCollisionStore.SaveAsync(promotionOwner,Snapshot(5))&&rotationCollisionStore.ReviewPending(promotionOwner),"rotation collision leaves live board untouched and fences automatic save");
   string promotionExportFolder=Path.Combine(root,"external-export-race");Directory.CreateDirectory(promotionExportFolder);
   string promotionExport=Path.Combine(promotionExportFolder,"export.json");File.WriteAllText(promotionExport,Snapshot(1));
   try{await VerifiedBackupFile.WriteAsync(promotionExport,Snapshot(2),overwrite:false);throw new Exception("export conflict unexpectedly overwritten");}

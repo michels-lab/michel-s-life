@@ -69,7 +69,7 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('VerifiedBackupFile.RotateAsync(latest,previous,packed,old)',native)
   rotation=(ROOT/'src/MichelsLife/VerifiedBackupFile.cs').read_text()
   self.assertLess(rotation.index('staged=await StageRotationAsync(path,json)'),rotation.index('File.Replace(staged,path,prior'))
-  self.assertIn('await WriteAsync(staged,json,overwrite:false)',rotation)
+  self.assertIn('await WriteAsync(staged,json,overwrite:false,retainVerifiedStageOnFailure:true)',rotation)
   self.assertIn('VerifiedBackupFile.StageNames(folder)',native)
   self.assertIn('HasUnreviewedStagesAsync',rotation)
   self.assertNotIn('File.Delete(staged)',rotation)
