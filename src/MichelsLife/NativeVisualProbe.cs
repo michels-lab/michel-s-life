@@ -1965,6 +1965,22 @@ internal static class NativeVisualProbe
                     notice.ProbeTitle!=NativeFocusCompletionNotice.Copy("Sesión terminada: descanso listo",es).Title)
                     throw new InvalidOperationException("Completion notice not visible with hidden app");
                 await Require(core,$"{api}.focusState().mode==='break' && {api}.focusState().status==='ready'","Completion changed phase incorrectly");
+                // Validate both completion types and both languages at each
+                // scale using exactly the real layout path, then restore the
+                // canonical event's copy and actual monitor DPI for capture.
+                foreach(int dpi in new[]{96,120,144,192})
+                    foreach(bool spanish in new[]{false,true})
+                        foreach(string detail in new[]{"Sesión terminada: descanso listo","Descanso terminado: nuevo bloque listo"})
+                        {
+                            notice.ProbeRender(detail,spanish,dpi);
+                            if(!notice.ProbeTextFits||!notice.ProbeOpen.Enabled||!notice.ProbeDismiss.Enabled)
+                                throw new InvalidOperationException("Completion notice text/buttons clipped at "+dpi+" DPI");
+                        }
+                notice.ProbeRender("Sesión terminada: descanso listo",es,notice.ProbeWindow.DeviceDpi);
+                if(!notice.ProbeTextFits)throw new InvalidOperationException("Actual completion notice clipped");
+                var noticeWork=Screen.FromControl(form).WorkingArea;
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds))
+                    throw new InvalidOperationException("Completion notice outside work area");
                 await Task.Delay(300);
                 var noticeBounds=notice.ProbeWindow.Bounds;
                 using(var bitmap=new System.Drawing.Bitmap(noticeBounds.Width,noticeBounds.Height))
@@ -1984,6 +2000,7 @@ internal static class NativeVisualProbe
                 if(!notice.TryShow(rest,rest.GetProperty("spanish").GetBoolean())||
                     notice.ProbeTitle!=NativeFocusCompletionNotice.Copy("Descanso terminado: nuevo bloque listo",es).Title)
                     throw new InvalidOperationException("Break completion notice not distinct");
+                if(!notice.ProbeTextFits)throw new InvalidOperationException("Break completion notice clipped");
                 notice.ProbeOpen.PerformClick();
                 if(!form.Visible||notice.ProbeWindow.Visible||form.IsDisposed)
                     throw new InvalidOperationException("Completion open action failed");
@@ -1993,6 +2010,7 @@ internal static class NativeVisualProbe
             }
             checks.Add("native-focus-completion-visible-while-hidden");
             checks.Add("native-focus-completion-single-event-and-break-distinction");
+            checks.Add("native-focus-completion-bilingual-dpi-text-and-control-fit");
 
 
             form.WindowState = FormWindowState.Normal;
