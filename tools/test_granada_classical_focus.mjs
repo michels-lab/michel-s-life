@@ -467,3 +467,32 @@ test('externally paused audio resumes on the next Play and ignores a no-longer-e
  assert.equal(p.playCalls,2);p.pendingPlays[1].resolve();await settleRecording();p.ended=false;p.onended();
  assert.equal(f.api.playingScene(),library[0]);assert.equal(p.paused,false);assert.equal(f.recordings.length,1);f.api.stopAmbient();
 });
+
+
+test('rejected shuffle previous leaves history and native transport revision intact',()=>{
+ const f=harness();f.api.setAmbientCollection('Classical');f.api.setAmbientMode('shuffle');f.api.startAmbient();
+ const first=f.api.sceneId();assert.equal(f.api.moveAmbient(1),true);const second=f.api.sceneId();assert.notEqual(second,first);
+ const stamp=f.api.transportState().stamp;const save=f.window.FocusStoryV30162.setAudioPreference;
+ f.window.FocusStoryV30162.setAudioPreference=(kind,value)=>kind==='scene'?false:save(kind,value);
+ assert.equal(f.api.moveAmbient(-1),false);assert.equal(f.api.sceneId(),second);assert.equal(f.api.transportState().stamp,stamp);
+ f.window.FocusStoryV30162.setAudioPreference=save;assert.equal(f.api.moveAmbient(-1),true);assert.equal(f.api.sceneId(),first);f.api.stopAmbient();
+});
+test('rejected shuffle next does not consume the remaining queue or change transport revision',()=>{
+ const f=harness();f.api.setAmbientCollection('Classical');f.api.setAmbientMode('shuffle');f.api.startAmbient();f.api.moveAmbient(1);
+ const stamp=f.api.transportState().stamp,seen=new Set([f.api.sceneId()]);const save=f.window.FocusStoryV30162.setAudioPreference;
+ let refused=null;f.window.FocusStoryV30162.setAudioPreference=(kind,value)=>{if(kind==='scene'){refused=value;return false;}return save(kind,value);};
+ assert.equal(f.api.moveAmbient(1),false);assert.equal(f.api.transportState().stamp,stamp);
+ f.window.FocusStoryV30162.setAudioPreference=save;assert.equal(f.api.moveAmbient(1),true);assert.equal(f.api.sceneId(),refused);assert.ok(!seen.has(refused));f.api.stopAmbient();
+});
+test('same-track natural end cannot mistake rejected persistence for successful restart',()=>{
+ const f=harness();f.api.setAmbientCollection('Classical');for(const id of classicalCollection.slice(1))f.api.archiveScene(id);
+ f.api.setAmbientMode('playlist');f.api.startAmbient();const p=f.recordings[0];
+ const save=f.window.FocusStoryV30162.setAudioPreference;f.window.FocusStoryV30162.setAudioPreference=(kind,value)=>kind==='scene'?false:save(kind,value);
+ assert.equal(f.api.moveAmbient(1),false);assert.equal(f.api.playingScene(),piano[0]);p.onended();
+ assert.equal(f.api.playing(),false);assert.equal(f.recordings.length,1);assert.match(f.api.personalStatus(),/not saved/);
+});
+test('selecting the saved but stopped track cannot start playback after a rejected write',()=>{
+ const f=harness({v30165Soundscape:library[0]});const save=f.window.FocusStoryV30162.setAudioPreference;
+ f.window.FocusStoryV30162.setAudioPreference=(kind,value)=>kind==='scene'?false:save(kind,value);
+ assert.equal(f.api.toggleScene(library[0]),false);assert.equal(f.api.playing(),false);assert.equal(f.recordings.length,0);assert.match(f.api.personalStatus(),/not saved/);
+});

@@ -456,10 +456,32 @@
     return true;
   }
   function setAmbientMode(mode){if(!['repeat','playlist','shuffle'].includes(mode))return false;const previous=ambientMode();if(api()?.setAudioPreference?.('ambientMode',mode)!==true)return false;if(mode!==previous)resetShuffle();if(ambientRecording)ambientRecording.loop=ambientMode()==='repeat';return true;}
-  function moveAmbient(delta,automatic=false){const ids=collectionIds();if(!ids.length)return false;const current=sceneId(),index=ids.indexOf(current);let next;if(ambientMode()==='shuffle'){
-    shuffleHistory=shuffleHistory.filter(id=>ids.includes(id));if(delta<0&&shuffleHistory.length)next=shuffleHistory.pop();
-    else{shuffleBag=shuffleBag.filter(id=>ids.includes(id)&&id!==current);if(!shuffleBag.length){shuffleBag=ids.filter(id=>id!==current);for(let i=shuffleBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffleBag[i],shuffleBag[j]]=[shuffleBag[j],shuffleBag[i]];}}next=shuffleBag.pop()||ids[0];if(next!==current&&ids.includes(current))shuffleHistory.push(current);if(shuffleHistory.length>100)shuffleHistory.shift();}
-    }else next=ids[(index<0?(delta<0?ids.length-1:0):(index+delta+ids.length)%ids.length)];const wasPaused=!automatic&&(!!ambientRecording?.paused||pauseOnReady);return selectScene(next,true,wasPaused)===next;}
+  function moveAmbient(delta,automatic=false){
+    const ids=collectionIds();if(!ids.length)return false;
+    const current=sceneId(),index=ids.indexOf(current),shuffle=ambientMode()==='shuffle';
+    let next,history=shuffleHistory,bag=shuffleBag;
+    // Derive a proposed shuffle state without consuming history or queue
+    // until canonical preference persistence confirms the selected track.
+    if(shuffle){
+      history=shuffleHistory.filter(id=>ids.includes(id));
+      if(delta<0&&history.length)next=history.pop();
+      else{
+        bag=shuffleBag.filter(id=>ids.includes(id)&&id!==current);
+        if(!bag.length){
+          bag=ids.filter(id=>id!==current);
+          for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];}
+        }
+        next=bag.pop()||ids[0];
+        if(next!==current&&ids.includes(current))history.push(current);
+        if(history.length>100)history.shift();
+      }
+    }else next=ids[(index<0?(delta<0?ids.length-1:0):(index+delta+ids.length)%ids.length)];
+    const wasPaused=!automatic&&(!!ambientRecording?.paused||pauseOnReady);
+    const selection=commitSceneSelection(next,true,wasPaused);
+    if(!selection.saved||selection.selected!==next)return false;
+    if(shuffle){shuffleHistory=history;shuffleBag=bag;}
+    return true;
+  }
   function requestRecordingPlay(player,onFailure){
     const intent=++recordingIntent;recordingWantsPlay=true;
     const failed=()=>{
@@ -538,24 +560,29 @@
       return true;
     }catch(_){playbackError=lang('Could not seek in this recording.','No se pudo cambiar la posición de esta grabación.');return false;}
   }
-  function selectScene(id,fromPlaylist=false,paused=!!ambientRecording?.paused||pauseOnReady){
-    if(!isAvailable(id))return sceneId();
+  function commitSceneSelection(id,fromPlaylist=false,paused=!!ambientRecording?.paused||pauseOnReady){
+    if(!isAvailable(id))return {selected:sceneId(),saved:false};
     const previous=ambientCollection(),save=api()?.setAudioPreference;
     const changeCollection=!fromPlaylist&&previous!=='all'&&ambientScenes[id]?.group!==previous;
     if(changeCollection&&save?.('ambientCollection','all')!==true){
-      playbackError=lang('Collection was not saved.','No se guardó la colección.');return sceneId();
+      playbackError=lang('Collection was not saved.','No se guardó la colección.');return {selected:sceneId(),saved:false};
     }
     const old=ambientScene;
     if(save?.(sceneKey,id)!==true){
       if(changeCollection)save?.('ambientCollection',previous);
       playbackError=lang('Track selection was not saved.','No se guardó la selección.');
       if(old&&!activeIds().includes(old))stopAmbient();
-      return sceneId();
+      return {selected:sceneId(),saved:false};
     }
     if(!fromPlaylist)resetShuffle();
     playbackError='';
     if(old&&(old!==sceneId()||fromPlaylist))startAmbient(paused);
-    return sceneId();
+    return {selected:sceneId(),saved:true};
+  }
+  // Preserve the public selected-ID contract; internal transport requires a
+  // separate persistence verdict even when requested ID equals current ID.
+  function selectScene(id,fromPlaylist=false,paused=!!ambientRecording?.paused||pauseOnReady){
+    return commitSceneSelection(id,fromPlaylist,paused).selected;
   }
   function toggleScene(id){
     // Every soundtrack shares one canonical persisted choice and scheduler.
@@ -563,7 +590,8 @@
     if(!isAvailable(id))return false;
     if(ambientScene===id){stopAmbient();return true;}
     const wasPlaying=!!ambientScene;
-    if(selectScene(id,false,false)!==id)return false;
+    const selection=commitSceneSelection(id,false,false);
+    if(!selection.saved||selection.selected!==id)return false;
     return wasPlaying?ambientScene===id:startAmbient();
   }
   function toggleClassical(id){
