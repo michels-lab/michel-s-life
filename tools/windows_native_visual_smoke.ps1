@@ -106,9 +106,22 @@ try {
         $reference=Join-Path (Split-Path $PSScriptRoot -Parent) 'branding/michels_lab_mark.png'
         $productIcon=Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts/michels_life_icon.ico'
         Assert-MlvStartupStudioMark -Capture $brand -ReferencePath $reference -Dpi ([int]$startup.startupBrandDpi) -ProductIconPath $productIcon
-        $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen'}
+        $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen';layout='horizontal-v2';dpi=[int]$startup.startupBrandDpi}
     }finally{$brand.Dispose()}
     Copy-Item $brandPath (Join-Path $out 'windows-startup-brand.png')
+    $compactBrandPath=Join-Path $probe 'windows-startup-brand-compact.png'
+    if(-not(Test-Path -LiteralPath $compactBrandPath)){throw 'Actual compact native startup capture missing.'}
+    $compactBrand=[System.Drawing.Bitmap]::new($compactBrandPath)
+    try{
+        if(($report.startup_brand_capture.width-$compactBrand.Width) -lt 24 -or ($report.startup_brand_capture.height-$compactBrand.Height) -lt 24){
+            throw 'Startup capture is not a distinct compact native viewport.'
+        }
+        Assert-MlvStartupStudioMark -Capture $compactBrand -ReferencePath $reference -Dpi ([int]$startup.startupCompactBrandDpi) -ProductIconPath $productIcon
+        $compactHash=(Get-FileHash $compactBrandPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if($compactHash -eq $report.startup_brand_capture.sha256){throw 'Duplicate startup render.'}
+        $report.startup_brand_compact_capture=[ordered]@{path='windows-startup-brand-compact.png';sha256=$compactHash;width=$compactBrand.Width;height=$compactBrand.Height;capture_method='native-composited-screen';layout='horizontal-v2';dpi=[int]$startup.startupCompactBrandDpi}
+    }finally{$compactBrand.Dispose()}
+    Copy-Item $compactBrandPath (Join-Path $out 'windows-startup-brand-compact.png')
     if($checks -notcontains 'visible-focus-music-transport-with-advanced-closed' -or $checks -notcontains 'native-floating-focus-text-fit-and-music-control'){throw 'Owner music control checks missing.'}
     if($checks -notcontains 'native-mini-distinct-transport-and-stale-command-rejected'){throw 'Native mini transport/command safety evidence missing.'}
     if($checks -notcontains 'native-mini-close-checkpoint-suspension-preserves-session'){throw 'Native mini close checkpoint interaction evidence missing.'}

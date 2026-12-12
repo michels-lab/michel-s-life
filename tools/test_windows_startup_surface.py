@@ -55,6 +55,15 @@ class StartupTests(unittest.TestCase):
         fixture=read("tools/test_windows_startup_brand.ps1")
         for negative in ("Missing product","Missing studio","Old small vertical layout","Actual released purple-block fixture"):
             self.assertIn(negative,fixture)
+    def test_compact_startup_capture_uses_actual_window(self):
+        self.assertIn("Capture(\"windows-startup-brand-compact.png\")",self.probe)
+        self.assertIn("graphics.CopyFromScreen(point",self.probe)
+        self.assertIn("NativeAboutEvidence.DistinctViewports(initialSize.Width",self.probe)
+        self.assertIn("if(!Active||RestartRecovery)return;",self.probe)
+        self.assertIn("form.Bounds=bounds;form.WindowState=state",self.probe)
+        self.assertIn("startupCompactBrandDpi",self.surface)
+        self.assertIn("Assert-MlvStartupStudioMark -Capture $compactBrand",self.wrapper)
+        self.assertIn("Duplicate startup render",self.wrapper)
     def test_studio_png_full_decode_and_truncation(self):
         data=(ROOT/"branding/michels_lab_mark.png").read_bytes()
         self.assertEqual(validate_png(data),(1254,1254))

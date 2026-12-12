@@ -84,7 +84,7 @@ internal sealed class StartupSurface
     internal Task<bool> Ready => _ready.Task;
     internal bool Passed => _painted && _brandPainted && _frontmost && _matched && _released && _cover.IsDisposed;
     internal object Evidence => new { coverPainted = _painted, coverFrontmostBeforeNavigation = _frontmost,
-        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, startupBrandDpi = _brandDpi, elapsedMs = _elapsed };
+        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, startupBrandDpi = _brandDpi, startupCompactBrandDpi = NativeVisualProbe.StartupCompactDpi, elapsedMs = _elapsed };
 
     internal void Begin()
     {
