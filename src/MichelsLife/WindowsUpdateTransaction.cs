@@ -184,6 +184,11 @@ internal static class WindowsUpdateTransaction
             throw new InvalidDataException("Prepared update payload changed.");
         string oldHash=await Task.Run(()=>HashFile(target));
         await CopyVerifiedAsync(target,Path.Combine(job,"helper.exe"),oldHash);
+        // Prepare the verified replacement on the target volume while the
+        // application is still running. Disk/permission failure here cannot
+        // strand the user after the durable exit has been authorized.
+        string id=Path.GetFileName(job).Replace("transaction-","",StringComparison.Ordinal);
+        await PreparePortableReplacementAsync(Path.Combine(job,"payload.exe"),target,id,oldHash,newHash);
         using var parent=Process.GetCurrentProcess();
         var plan=new Plan(parent.Id,parent.StartTime.ToUniversalTime().Ticks,Path.GetFullPath(target),oldHash,newHash);
         await using var file=new FileStream(Path.Combine(job,"plan.json"),FileMode.CreateNew,FileAccess.Write,FileShare.None);
@@ -260,26 +265,57 @@ internal static class WindowsUpdateTransaction
         }
     }
 
-    // Stage on the target volume and replace atomically. Original bytes are
-    // retained beside the target; no fallback that truncates the running app.
-    internal static async Task<string> ReplacePortableAsync(string source,string target,string id,string oldHash,string newHash)
+    private static (string Next,string Previous) PortablePaths(string target,string id,string oldHash,string newHash)
     {
-        if(!Id(id)||!Digest(oldHash)||!Digest(newHash)||oldHash==newHash||Same(source,target))
+        if(!Id(id)||!Digest(oldHash)||!Digest(newHash)||oldHash==newHash)
             throw new InvalidDataException("Invalid portable replacement identity.");
         string folder=Path.GetDirectoryName(Path.GetFullPath(target))??throw new InvalidDataException("Invalid target.");
-        string next=Path.Combine(folder,".mlv-update-"+id+".new");
-        string previous=Path.Combine(folder,".mlv-update-"+id+".previous.exe");
-        VerifiedBackupFile.RejectRedirect(target);VerifiedBackupFile.RejectRedirect(previous);
+        return (Path.Combine(folder,".mlv-update-"+id+".new"),
+            Path.Combine(folder,".mlv-update-"+id+".previous.exe"));
+    }
+    private static void VerifyOriginalTarget(string target,string previous,string oldHash)
+    {
+        VerifiedBackupFile.RejectRedirect(target);
+        VerifiedBackupFile.RejectRedirect(previous);
         if(File.Exists(previous)||Directory.Exists(previous)||HashFile(target)!=oldHash)
             throw new InvalidDataException("Current executable changed or rollback name occupied.");
+    }
+    // This stage is create-only and verified by the shared streaming
+    // implementation. Retain transaction-owned verified files on ambiguity.
+    internal static async Task PreparePortableReplacementAsync(string source,string target,string id,string oldHash,string newHash)
+    {
+        if(Same(source,target))throw new InvalidDataException("Portable source equals target.");
+        var (next,previous)=PortablePaths(target,id,oldHash,newHash);
+        VerifyOriginalTarget(target,previous,oldHash);
         await CopyVerifiedAsync(source,next,newHash);
-        VerifiedBackupFile.RejectRedirect(next);VerifiedBackupFile.RejectRedirect(target);VerifiedBackupFile.RejectRedirect(previous);
-        if(HashFile(target)!=oldHash||File.Exists(previous)||Directory.Exists(previous))
-            throw new InvalidDataException("Current executable changed before replacement.");
+    }
+    private static void VerifyPreparedPortable(string source,string target,string id,string oldHash,string newHash)
+    {
+        if(Same(source,target))throw new InvalidDataException("Portable source equals target.");
+        var (next,previous)=PortablePaths(target,id,oldHash,newHash);
+        VerifyOriginalTarget(target,previous,oldHash);
+        if(HashFile(source)!=newHash||HashFile(next)!=newHash)
+            throw new InvalidDataException("Prepared portable bytes changed.");
+    }
+    // No payload copy or flush after exit. Both independently verified
+    // inputs are fenced again, then the same-volume replacement is atomic.
+    internal static string CommitPreparedPortable(string source,string target,string id,string oldHash,string newHash)
+    {
+        var (next,previous)=PortablePaths(target,id,oldHash,newHash);
+        VerifyPreparedPortable(source,target,id,oldHash,newHash);
+        VerifiedBackupFile.RejectRedirect(next);
+        VerifyOriginalTarget(target,previous,oldHash);
         File.Replace(next,target,previous,ignoreMetadataErrors:false);
         if(HashFile(previous)!=oldHash||HashFile(target)!=newHash)
             throw new IOException("Atomic replacement readback failed; all remaining copies retained.");
         return previous;
+    }
+    // Shared convenience for direct transaction tests; the real helper uses
+    // the two phases separately across the durable exit boundary.
+    internal static async Task<string> ReplacePortableAsync(string source,string target,string id,string oldHash,string newHash)
+    {
+        await PreparePortableReplacementAsync(source,target,id,oldHash,newHash);
+        return CommitPreparedPortable(source,target,id,oldHash,newHash);
     }
     internal static async Task RollbackPortableAsync(string previous,string target,string id,string oldHash,string newHash)
     {
@@ -317,6 +353,9 @@ internal static class WindowsUpdateTransaction
             if(parent.StartTime.ToUniversalTime().Ticks!=plan.ParentStartUtcTicks||
                !Same(parent.MainModule?.FileName??"",plan.Target)||HashFile(plan.Target)!=plan.OldHash)
                 throw new InvalidDataException("Portable parent identity changed.");
+            // Refuse readiness while the original process is still alive if
+            // the target-volume stage is missing, changed or ambiguous.
+            VerifyPreparedPortable(payload,plan.Target,id,plan.OldHash,plan.NewHash);
             Receipt(Path.Combine(job,"ready"),Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if(!parent.WaitForExit(90000))throw new TimeoutException("Application did not exit; no replacement performed.");
             string authorization=Path.Combine(job,"commit");
@@ -338,7 +377,7 @@ internal static class WindowsUpdateTransaction
                         // Evidence of actual lock observation, not authorization.
                         try{Receipt(Path.Combine(job,"target-release-wait"),"observed");}catch{}
                     }).GetAwaiter().GetResult();
-                    previous=ReplacePortableAsync(payload,plan.Target,id,plan.OldHash,plan.NewHash).GetAwaiter().GetResult();
+                    previous=CommitPreparedPortable(payload,plan.Target,id,plan.OldHash,plan.NewHash);
                 }
                 finally{if(held)guard.ReleaseMutex();}
             }

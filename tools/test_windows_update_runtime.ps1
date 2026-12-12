@@ -26,7 +26,7 @@ try {
   [IO.File]::WriteAllText($invalid,'not a Windows executable; synthetic rollback fixture')
   $oldHash=Hash $old;$newHash=Hash $new
   Check ($oldHash -ne $newHash) 'distinct executable generations'
-  foreach($scenario in @('success','cancel','tamper','rollback','early-exit','wrong-receipt','delayed-release','permanent-lock','oversized-commit')){
+  foreach($scenario in @('success','cancel','tamper','rollback','early-exit','wrong-receipt','delayed-release','permanent-lock','oversized-commit','prestage-tamper')){
     $folder=Join-Path $env:RUNNER_TEMP ('mlv-update-runtime-'+[guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $folder | Out-Null;$ownedFolders.Add($folder)
     $target=Join-Path $folder 'fixture.exe';Copy-Item -LiteralPath $old -Destination $target
@@ -64,6 +64,8 @@ try {
       Wait-File $result
     }finally{if($locker){$locker.Dispose()}}
     $receipt=[IO.File]::ReadAllText($result)
+    $expectedStageHash=if($scenario -eq 'rollback'){Hash $invalid}else{$newHash}
+    Check ([IO.File]::ReadAllText((Join-Path $folder 'pre-exit-staged.txt')) -eq $expectedStageHash.ToLowerInvariant()) "$scenario verified same-volume stage existed before original exit"
     $id=[IO.Path]::GetFileName($job).Substring('transaction-'.Length)
     $previous=Join-Path $folder ('.mlv-update-'+$id+'.previous.exe')
     $launched=Join-Path $folder 'launched.txt'
@@ -81,10 +83,10 @@ try {
       Wait-File $launched
       Check ($receipt -eq 'update-not-completed' -and (Hash $target) -eq $oldHash -and -not (Test-Path -LiteralPath $previous)) 'permanent lock leaves original bytes and no replacement'
       Check ([IO.File]::ReadAllText($launched) -eq '1.0.0.0') 'permanent lock recovers original process'
-    }elseif($scenario -eq 'tamper'){
+    }elseif($scenario -in @('tamper','prestage-tamper')){
       Wait-File $launched
-      Check ($receipt -eq 'update-not-completed' -and (Hash $target) -eq $oldHash -and -not (Test-Path -LiteralPath $previous)) 'changed staged bytes rejected after parent exit'
-      Check ([IO.File]::ReadAllText($launched) -eq '1.0.0.0') 'original process recovered after staged mismatch'
+      Check ($receipt -eq 'update-not-completed' -and (Hash $target) -eq $oldHash -and -not (Test-Path -LiteralPath $previous)) "$scenario changed bytes rejected after parent exit"
+      Check ([IO.File]::ReadAllText($launched) -eq '1.0.0.0') "$scenario original process recovered after staged mismatch"
     }elseif($scenario -in @('early-exit','wrong-receipt')){
       Wait-File $launched
       Check ($receipt -eq 'replacement-startup-unconfirmed') "$scenario cannot certify startup"

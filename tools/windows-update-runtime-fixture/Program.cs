@@ -44,7 +44,7 @@ if(args.Length==0)
     while(!File.Exists(result)&&deadline.Elapsed<TimeSpan.FromSeconds(30))await Task.Delay(100);
     return File.Exists(result)?0:91;
 }
-if(args.Length!=3||args[0]!="--fixture-parent"||args[2] is not ("success" or "cancel" or "tamper" or "rollback" or "early-exit" or "wrong-receipt" or "delayed-release" or "permanent-lock" or "oversized-commit"))return 96;
+if(args.Length!=3||args[0]!="--fixture-parent"||args[2] is not ("success" or "cancel" or "tamper" or "rollback" or "early-exit" or "wrong-receipt" or "delayed-release" or "permanent-lock" or "oversized-commit" or "prestage-tamper"))return 96;
 string source=Path.GetFullPath(args[1]);
 if(!source.StartsWith(temp+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))return 95;
 string root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"MichelsLife","Updates");
@@ -55,8 +55,15 @@ string hash=WindowsUpdateTransaction.HashFile(source);
 string payload=Path.Combine(job,"payload.exe");
 await WindowsUpdateTransaction.CopyVerifiedAsync(source,payload,hash);
 var plan=await WindowsUpdateTransaction.PreparePortableAsync(job,exe,hash);
+string transactionId=Path.GetFileName(job).Substring("transaction-".Length);
+string staged=Path.Combine(folder,".mlv-update-"+transactionId+".new");
+// Real production preparation must already have created a verified stage
+// before the helper starts and before the original process authorizes exit.
+if(!File.Exists(staged)||WindowsUpdateTransaction.HashFile(staged)!=hash)return 89;
+Publish(Path.Combine(folder,"pre-exit-staged.txt"),hash);
 int helper=await WindowsUpdateTransaction.StartHelperAsync(job,plan);
 if(args[2]=="tamper")File.WriteAllText(payload,"synthetic changed payload");
+if(args[2]=="prestage-tamper")File.WriteAllText(staged,"synthetic changed target-volume stage");
 if(args[2]=="oversized-commit")
     Publish(Path.Combine(job,"commit"),new string('7',4096));
 else if(args[2]!="cancel")WindowsUpdateTransaction.AuthorizeHelper(job,helper);
