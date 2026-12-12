@@ -321,8 +321,19 @@ class RecoveryContract(unittest.TestCase):
   resume_core=bridge.split('internal async Task<bool> ResumeConfirmedCopiesAsync',1)[1].split('internal async Task ResumeCopiesAsync',1)[0]
   self.assertLess(resume_core.index('replacement!=expected'),resume_core.index('_store.PreserveAndResumeAsync(chosenScope,replacement,StillConfirmed)'))
   self.assertIn('archive is null||_store.ReviewPending(chosenScope)',resume_core)
-  self.assertIn('live.GetProperty("backupJson").GetString()==expected',resume_core)
-  self.assertEqual(resume_store.count('stillConfirmed is not null&&!await stillConfirmed()'),2)
+  self.assertIn('string observed=live.GetProperty("backupJson").GetString()??"";',resume_core)
+  self.assertLess(resume_core.index('if(observed!=expected)'),resume_core.index('LastResumeOutcome="activation-fence-verified"'))
+  self.assertIn('LastResumeOutcome="confirmed-snapshot-changed"',resume_core)
+  self.assertIn('MessageBoxDefaultButton.Button2',resume)
+  self.assertLess(resume.index('ReadResumeSnapshotAsync(chosenScope,confirmedEpoch)',resume.index('if(attempt==0&&LastResumeOutcome=="confirmed-snapshot-changed")')),resume.index('expected=fresh;continue;'))
+  fence='stillConfirmed is not null&&!await stillConfirmed()'
+  fences=[m.start() for m in re.finditer(re.escape(fence),resume_store)]
+  self.assertEqual(len(fences),3)
+  self.assertLess(fences[0],resume_store.index('WriteAsync(previous,'))
+  self.assertLess(resume_store.index('WriteAsync(previous,'),fences[1])
+  self.assertLess(fences[1],resume_store.index('WriteAsync(latest,'))
+  self.assertLess(resume_store.index('WriteAsync(latest,'),fences[2])
+  self.assertLess(fences[2],resume_store.index('File.Delete(marker)'))
   self.assertIn('_alarms.ReadCopyAsync(copy)',alarm_restore)
   self.assertIn('_alarms.ReadCopyAsync(copies[list.SelectedIndex])',bridge)
   self.assertIn('Directory.Move(dir,archive)',(ROOT/'src/MichelsLife/DeviceAlarmRecoveryStore.cs').read_text())
