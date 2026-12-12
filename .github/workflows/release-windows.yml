@@ -110,7 +110,19 @@ jobs:
             if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.238/AppBundle.zip') { throw 'Windows 3.0.240 must use the owner-approved 3.0.238 baseline.' }
             $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.238/AppBundle.zip'
           }
+          if ('${{ steps.ver.outputs.version }}' -eq '3.0.241') {
+            if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.240/AppBundle.zip') { throw 'Windows 3.0.241 must use the published 3.0.240 artwork baseline.' }
+            $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.240/AppBundle.zip'
+          }
           python tools/download_latest_michels_life_bundle.py --repo "$env:RELEASES_REPO" --output src/MichelsLife/AppBundle.zip --url "$env:INPUT_BUNDLE_URL"
+      - name: Pin existing artwork before the Chapter-only frontend repair
+        if: ${{ steps.ver.outputs.version == '3.0.241' }}
+        shell: pwsh
+        run: |
+          $baseline='src/MichelsLife/AppBundle.zip'
+          if((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -cne '57680539424726381f595dcdb1d263d5d628cc67dfb5d45e659c1eeace1f486f'){throw 'Published 3.0.240 artwork bundle SHA-256 mismatch.'}
+          Copy-Item $baseline (Join-Path $env:RUNNER_TEMP 'chapter-240-AppBundle.zip')
+
 
       - name: Preserve approved 3.0.238 bundle for startup-only regression
         if: ${{ steps.ver.outputs.version == '3.0.240' || inputs.bundle_url == 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.238/AppBundle.zip' }}
@@ -159,6 +171,13 @@ jobs:
         run: |
           python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'approved-238-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '${{ steps.ver.outputs.version }}'
           if($LASTEXITCODE -ne 0){throw 'Interior differs from the owner-approved 3.0.238 baseline.'}
+
+      - name: Verify Chapter repair preserves every packaged artwork and asset
+        if: ${{ steps.ver.outputs.version == '3.0.241' }}
+        shell: pwsh
+        run: |
+          python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'chapter-240-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.241' --chapter-fix
+          if($LASTEXITCODE -ne 0){throw 'Chapter repair changed existing artwork or other assets.'}
 
       - name: Inject Google OAuth build credential
         shell: pwsh
