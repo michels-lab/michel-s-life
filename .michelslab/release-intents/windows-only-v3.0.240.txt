@@ -1,0 +1,22 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.240",
+  "source_base_sha": "50dc73eee45aef0cec69e1798c410ce988219d2c",
+  "integrated_pr": 278,
+  "validated_pr_sha": "0ebd87285dbd6cf8e67c1ca1d39fe1b76c969438",
+  "validated_pr_run": 48936676215,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned only after exact main gates and applicable holds satisfied",
+  "native_visual": true,
+  "require_installed_upgrade": true,
+  "validated_visual_artifact": 16600442351,
+  "validated_upgrade_artifact": 16600207363,
+  "validated_pr_workflows": {
+    "passed": 6,
+    "total": 6
+  },
+  "reason": "Corrective Windows 3.0.240. Approved 3.0.238 interior mandatory; upgrade from actual 3.0.239, runtime corruption repair and native visual tests passed. Exact main QA only; owner rejection recorded, no release publication authorized by this source intent alone."
+}

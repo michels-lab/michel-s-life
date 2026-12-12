@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Owner rejects Windows 3.0.239; P0 repair #276 integrated after exact 7/7 CI; 3.0.240 approved-interior and distribution gates in progress; Android suspended.",
+  "current_phase": "Windows 3.0.240 corrective source integrated after exact 6/6 and 4/4 installed jobs; final main validation triggered; 3.0.239 published but owner rejected; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -104,7 +104,7 @@
   "latest_public_release_utc": "2026-12-12T03:43:30Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "p0_integrated_windows_240_exact_qa",
+    "status": "windows_240_integrated_exact_main_validation",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
       "https://github.com/michels-lab/michel-s-life/pull/278"
@@ -112,14 +112,13 @@
     "open_prs": [
       166,
       244,
-      275,
-      278
+      275
     ],
     "milestones_verified": 8,
     "total_milestones": 15,
     "new_release_published": false,
     "owner_acceptance": "rejected_3.0.239",
-    "head": "dd4edc26b87074619ffd8d25819940b925bf808f"
+    "head": "50dc73eee45aef0cec69e1798c410ce988219d2c"
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
@@ -7176,6 +7175,22 @@
     "destination_pr": 48,
     "destination_sha": "bfe5fe236ed3c34b5fb3fcabfedd744d0cbb14f9",
     "new_release_published": false,
-    "physical_acceptance": false
+    "physical_acceptance": false,
+    "next_pr_merged": true,
+    "next_merge_sha": "9e0cf4ccc0c83c8af6a77a4f4053e2a419d4bd6b",
+    "next_workflows": {
+      "success": 6,
+      "total": 6
+    },
+    "next_installed_jobs": {
+      "success": 4,
+      "total": 4
+    },
+    "destination_merge_sha": "ded6f5dd2c7ea19cca87a8ccaddf1f22ce206d44",
+    "destination_workflows": {
+      "success": 2,
+      "total": 2
+    },
+    "owning_records_merge": "e06a82de0125057c5bf52757f65a693aab89f6a9"
   }
 }
