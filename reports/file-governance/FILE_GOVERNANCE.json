@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 636,
-  "classified_files_total": 632,
+  "tracked_files_total": 637,
+  "classified_files_total": 633,
   "docs_content_inspected": 144,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
@@ -17,7 +17,7 @@
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
-    "release_intent": 32,
+    "release_intent": 33,
     "source": 177,
     "test": 90,
     "text_metadata": 1,
@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "3d78def54127ab530015b941603bdbe35d53f61d8a04a8d5d352cc94a74a2cfa",
-  "evidence_fingerprint": "da570194d05932d60136ab3a4c03009f72565e5dc57c5d0383cb8a0c393cdb44",
+  "inventory_fingerprint": "f1db41e9896c6ed2d0152a0734374589baf9e92d1a74b69ab2593a557fa7c39a",
+  "evidence_fingerprint": "3811b010a42851ccb419e943aa1614c2aeb7ee1acab434c4441bbab6da63df5c",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -858,6 +858,13 @@
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
       "blob": "1bb68b53b23536bf4244cc05e3f1f38641c3b418"
+    },
+    {
+      "path": ".michelslab/release-intents/windows-only-v3.0.243.txt",
+      "role": "release_intent",
+      "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
+      "certainty": "rule",
+      "blob": "d485197f7fc402949b4b90dda48cede3e758fa4b"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -2544,7 +2551,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "d7d9e8d08045c6b6b36f2fe8a8aa504098dd24d2"
+      "blob": "94f47bc7e3a34c98fe8063018f800963c6a290c1"
     },
     {
       "path": "installer/MichelsLife.iss",
@@ -4460,20 +4467,20 @@
   ],
   "findings": [
     {
-      "id": "800c4143542221c2",
+      "id": "09cf143111f6d95e",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "24 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/DesktopShell.cs, src/MichelsLife/DeviceAlarmRecoveryStore.cs, src/MichelsLife/MichelsLife.csproj, src/MichelsLife/NativeDurableCheckpoint.cs",
+      "observation": "25 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/release-intents/windows-only-v3.0.243.txt, src/MichelsLife/DesktopShell.cs, src/MichelsLife/DeviceAlarmRecoveryStore.cs, src/MichelsLife/MichelsLife.csproj",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "93cd9b77df940d78",
+      "id": "ebcc335dcc05ecbf",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "211 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
+      "observation": "212 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
