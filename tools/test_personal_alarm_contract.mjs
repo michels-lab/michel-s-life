@@ -509,3 +509,15 @@ test('archive import promotes the exact generation without uploading its bytes a
   assert.equal(ui.mergeWindowsRecovery([legacy],current,fresh.snapshot).snapshot,fresh.snapshot);
   assert.equal(writes,beforeWrites+1);assert.equal(hints,2);
  });
+
+
+test('desktop alarms separate draft views and paginate instead of scrolling; Android remains unchanged',()=>{
+ assert.match(alarms,/if\(!android\(\)\)\{screen.classList.add\('mlv-desktop-alarm'\)/);
+ assert.match(alarms,/data-alarm-page="schedule"/);
+ assert.match(alarms,/data-alarm-page="list"/);
+ assert.match(alarms,/data-alarm-page="audio"/);
+ assert.match(alarms,/desktopAlarmListPage=Math.max\(0,Math.min\(pageCount-1,desktopAlarmListPage\)\)/);
+ assert.match(alarms,/sorted.slice\(desktopAlarmListPage\*pageSize,\(desktopAlarmListPage\+1\)\*pageSize\)/);
+ assert.match(alarms,/updateForm\(\);localize\(\);desktopPage\('schedule'\)/);
+ assert.match(alarms,/android\(\)\?tr\('Dismiss','Descartar'\):tr\('Stop alarm','Detener alarma'\)/);
+});

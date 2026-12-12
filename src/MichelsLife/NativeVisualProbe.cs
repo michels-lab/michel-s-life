@@ -648,6 +648,7 @@ internal static class NativeVisualProbe
         string before=await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()");
         if(before=="null")throw new InvalidOperationException("Alarm picker fixture missing schedule");
         if(!await Eval(core,"window.MichelsLifeAlarms.open()===true"))throw new InvalidOperationException("Alarm picker open failed");
+        await ClickVisible(core,"[data-alarm-page=audio]","Personal audio view not visible");
         await ClickVisible(core,"#mlv-alarm-audio-recovery-title","Archive picker not visible");
         await Require(core,"document.querySelector('#mlv-alarm-audio-recovery')?.open===true&&document.querySelector('#mlv-alarm-audio-copies')?.options.length===2","Archive picker list missing");
         async Task Choose(DeviceAudioRecoveryStore.AlarmCopy copy,bool accept)

@@ -184,6 +184,7 @@ try{
  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);
  wav.write('data',36);wav.writeUInt32LE(frames*2,40);
  for(let i=0;i<frames;i++)wav.writeInt16LE(Math.round(Math.sin(2*Math.PI*440*i/rate)*5000),44+i*2);
+ await page.locator('[data-alarm-page=audio]').click();
  await page.locator('#mlv-alarm-custom-file').setInputFiles({name:'granada-sound.wav',mimeType:'audio/wav',buffer:wav});
  await page.waitForFunction(()=>document.querySelector('#mlv-alarm-sound')?.value==='custom');
  assert(await page.locator('#mlv-alarm-custom-name').innerText()==='granada-sound.wav',
@@ -207,6 +208,7 @@ try{
    return created.every(url=>revoked.includes(url));
  }), 'Replacing custom preview leaked its object URL');
  await page.locator('#mlv-alarm-sound').selectOption('custom');
+ await page.locator('[data-alarm-page=schedule]').click();
  await page.locator('#mlv-alarm-name').fill('Granada: prueba de alarma');
  await page.locator('#mlv-alarm-repeat').selectOption('daily');
  await page.locator('#mlv-alarm-time').fill('22:15');
@@ -220,6 +222,7 @@ try{
  await page.screenshot({path:'artifacts/ui-smoke/alarms-saved-granada.png'});
  await page.locator('#mlv-alarm-close').click();
  await page.locator('#mlv-alarm-launcher').click();
+ await page.locator('[data-alarm-page=list]').click();
  assert(await page.locator('#mlv-alarm-list').innerText().then(x=>x.includes('Granada: prueba de alarma')),
   'Alarm disappeared after closing and reopening.');
 
@@ -236,6 +239,37 @@ try{
  assert(await page.evaluate(()=>document.getElementById('mlv-alarm-ring').hidden),
   'Dismiss failed to close ringing alarm.');
 
+ // Actual geometry, not just presence or a Playwright auto-scroll click.
+ // Test weekly schedule, custom audio, paginated list and ringing controls
+ // under the compact viewport and enlarged Windows-equivalent CSS sizes.
+ const originalViewport=page.viewportSize();
+ for(const size of [{width:1024,height:640},{width:800,height:520},{width:720,height:460}]){
+   await page.setViewportSize(size);
+   await page.evaluate(()=>window.MichelsLifeAlarms.open());
+   await page.locator('[data-alarm-page=schedule]').click();
+   await page.locator('#mlv-alarm-repeat').selectOption('weekly');
+   const visible=async(selectors,root)=>page.evaluate(({selectors,root})=>{
+     const host=document.querySelector(root),box=host.getBoundingClientRect();
+     return {scroll:host.scrollHeight-host.clientHeight,all:selectors.every(sel=>{
+       const el=document.querySelector(sel),r=el?.getBoundingClientRect();
+       return !!r&&r.width>0&&r.height>0&&r.top>=box.top-1&&r.left>=box.left-1&&r.right<=box.right+1&&r.bottom<=box.bottom+1&&
+         r.top>=0&&r.bottom<=innerHeight&&getComputedStyle(el).visibility!=='hidden'&&el.getClientRects().length>0;
+     })};
+   },{selectors,root});
+   const schedule=await visible(['#mlv-alarm-close','#mlv-alarm-name','#mlv-alarm-time','#mlv-alarm-repeat','#mlv-alarm-days-wrap','#mlv-alarm-sound','#mlv-alarm-save','[data-quick-minutes="120"]'],'#mlv-alarm-screen');
+   assert(schedule.all&&schedule.scroll<=1,'Weekly schedule requires scrolling at '+JSON.stringify({size,schedule}));
+   await page.locator('[data-alarm-page=audio]').click();
+   const audio=await visible(['#mlv-alarm-custom-file','#mlv-alarm-preview','#mlv-alarm-save'],'#mlv-alarm-screen');
+   assert(audio.all&&audio.scroll<=1,'Audio controls require scrolling '+JSON.stringify({size,audio}));
+   await page.locator('[data-alarm-page=list]').click();
+   const list=await visible(['#mlv-alarm-close','#mlv-alarm-list .edit','#mlv-alarm-list .remove'],'#mlv-alarm-screen');
+   assert(list.all&&list.scroll<=1,'Saved alarms require scrolling '+JSON.stringify({size,list}));
+   await page.evaluate(()=>window.MichelsLifeAlarms.ringAlarm(window.MichelsLifeAlarms.records().find(a=>a.label==='Granada: prueba de alarma').id,{notify:false}));
+   const ring=await visible(['#mlv-alarm-ring-clock','#mlv-alarm-ring-label','[data-ring-dismiss]','[data-ring-snooze]'],'#mlv-alarm-ring');
+   assert(ring.all&&ring.scroll<=1,'Active alarm stop/snooze outside viewport '+JSON.stringify({size,ring}));
+   await page.locator('[data-ring-dismiss]').click();
+ }
+ await page.setViewportSize(originalViewport);
  // Regression: old tick() used break after the first alarm, then advanced
  // lastTick, irretrievably losing the second alarm due in the same second.
  const paired=await page.evaluate(()=>{
