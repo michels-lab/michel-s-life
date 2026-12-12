@@ -86,7 +86,7 @@ function Invoke-SetupMeasured([string]$Setup,[string]$Label,[int]$ExpectedExit){
         $proc.Dispose()
     }
     if(-not (Test-Path -LiteralPath $log)){throw 'Setup timing log absent.'}
-    $markers=@(Get-Content -LiteralPath $log | Where-Object {$_ -match 'MLV_PREPARE_(BEGIN|CLEAR_ABSENT|CLEAR_EXISTING|BLOCKED_[A-Z]+)'})
+    $markers=@(Get-Content -LiteralPath $log | Where-Object {$_ -match 'MLV_PREPARE_(BEGIN|CLEAR_ABSENT|CLEAR_EXISTING|BLOCKED_[A-Z]+|CLOSE_[A-Z_]+)'})
     $labels=@($markers | ForEach-Object {if($_ -match '(MLV_PREPARE_[A-Z_]+)'){$Matches[1]}})
     $sample=[ordered]@{label=$Label;elapsed_ms=[long]$timer.ElapsedMilliseconds;exit_code=$exitCode;prepare_markers=$labels}
     if(-not $report.Contains('setup_timings')){$report['setup_timings']=@()}
@@ -196,7 +196,7 @@ try {
         $locked=[IO.File]::Open($exe,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
         try{
             $blocked=Invoke-SetupMeasured $newSetup 'locked-target' 7
-            if($blocked.prepare_markers -notcontains 'MLV_PREPARE_BLOCKED_LOCK' -or $blocked.elapsed_ms -gt 30000){
+            if($blocked.prepare_markers -notcontains 'MLV_PREPARE_BLOCKED_LOCK' -or $blocked.elapsed_ms -gt 30000 -or @($blocked.prepare_markers | Where-Object {$_ -like 'MLV_PREPARE_CLOSE_REQUESTED*'}).Count -ne 0){
                 throw 'Locked target did not fail promptly in preparation.'
             }
         }finally{$locked.Dispose()}
@@ -217,6 +217,73 @@ try {
     if((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.synthetic_backup_sha256){throw 'Setup modified synthetic backup.'}
     $report.checks+=@('in-place-upgrade-preserves-prior-profile-bytes','synthetic-backup-preserved')
     if((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.candidate_portable_sha256){throw 'Upgraded executable differs from verified Portable payload.'}
+    if([version]$Version -ge [version]'3.0.242'){
+        # Keep the closed-profile byte-for-byte test above unchanged. Exercise
+        # both real running predecessor and cooperative candidate with the
+        # same actual setup in this disposable install; no test kills count as pass.
+        function Assert-AutoCloseUpgrade([string]$ExpectedMarker,[string]$Label){
+            $app=Start-Process -FilePath $exe -PassThru
+            $releaseJob=$null
+            try{
+                $deadline=[DateTime]::UtcNow.AddSeconds(45)
+                do{
+                    Start-Sleep -Milliseconds 500
+                    $app.Refresh()
+                    if($app.HasExited){throw 'Running upgrade fixture exited before Setup.'}
+                }while($app.MainWindowHandle -eq 0 -and [DateTime]::UtcNow -lt $deadline)
+                if($app.MainWindowHandle -eq 0){throw 'Running upgrade fixture never opened a window.'}
+                Start-Sleep -Seconds 10
+                if($app.HasExited){throw 'Running upgrade fixture not alive before Setup.'}
+                if($ExpectedMarker -eq 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED'){
+                    # Reproduce the observed process-exited/file-still-locked
+                    # boundary deterministically, without real user data.
+                    $ready=Join-Path $root 'delayed-release-ready'
+                    $releaseJob=Start-Job -ArgumentList $exe,$app.Id,$ready -ScriptBlock {
+                        param($target,$targetPid,$readyPath)
+                        $process=[Diagnostics.Process]::GetProcessById($targetPid)
+                        $file=[IO.File]::Open($target,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+                        try{
+                            [IO.File]::WriteAllText($readyPath,'locked')
+                            if(-not $process.WaitForExit(60000)){throw 'Target did not exit while delayed lock was held.'}
+                            Start-Sleep -Milliseconds 1500
+                        }finally{$file.Dispose();$process.Dispose()}
+                    }
+                    $until=[DateTime]::UtcNow.AddSeconds(15)
+                    while(-not(Test-Path -LiteralPath $ready) -and [DateTime]::UtcNow -lt $until){Start-Sleep -Milliseconds 100}
+                    if(-not(Test-Path -LiteralPath $ready)){throw 'Delayed image release fixture did not acquire lock.'}
+                }
+                $sample=Invoke-SetupMeasured $newSetup $Label 0
+                if($null -ne $releaseJob){
+                    if($sample.prepare_markers -notcontains 'MLV_PREPARE_CLOSE_RELEASE_WAIT'){throw 'Candidate did not exercise the delayed image release boundary.'}
+                    $null=Wait-Job $releaseJob -Timeout 10
+                    if($releaseJob.State -ne 'Completed'){throw 'Delayed release worker did not finish normally.'}
+                    Receive-Job $releaseJob -ErrorAction Stop | Out-Null
+                }
+                if(-not $app.WaitForExit(10000) -or $app.ExitCode -ne 0 -or
+                   $sample.prepare_markers -notcontains $ExpectedMarker -or
+                   $sample.prepare_markers -notcontains 'MLV_PREPARE_CLOSE_COMPLETED' -or
+                   $sample.prepare_markers -notcontains 'MLV_PREPARE_CLEAR_EXISTING'){
+                    throw 'Setup did not close the running app and replace it gracefully.'
+                }
+                if((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.candidate_portable_sha256){throw 'Auto-close upgrade payload mismatch.'}
+                if((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.synthetic_backup_sha256 -or
+                   -not (Test-Path (Join-Path $profileRoot 'WebView2Profile'))){throw 'Auto-close upgrade lost existing data.'}
+            }finally{
+                # Hosted-only teardown on failure, never counted as shutdown success.
+                if($null -ne $releaseJob){if($releaseJob.State -eq 'Running'){Stop-Job $releaseJob};Remove-Job $releaseJob -Force}
+                if(-not $app.HasExited){$app.Kill($true);[void]$app.WaitForExit(5000)}
+                $app.Dispose()
+            }
+        }
+        Set-UpgradeStage 'automatic-close-running-predecessor'
+        $null=Invoke-SetupMeasured $oldSetup 'legacy-reinstall' 0
+        if((Get-Item $exe).VersionInfo.ProductVersion -notmatch ('^'+[regex]::Escape($prior.version)+'(?:[.+-]|$)')){throw 'Legacy automatic-close fixture version mismatch.'}
+        Assert-AutoCloseUpgrade 'MLV_PREPARE_CLOSE_REQUESTED_LEGACY' 'running-predecessor'
+        $report.checks+=@('running-predecessor-closed-automatically-without-force')
+        Set-UpgradeStage 'automatic-close-running-candidate'
+        Assert-AutoCloseUpgrade 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED' 'running-candidate'
+        $report.checks+=@('running-candidate-verified-checkpoint-close','delayed-image-release-waited-without-force')
+    }
     }
     if($Phase -eq 'candidate-launch'){
     if((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.candidate_portable_sha256){throw 'Installed payload changed between phases.'}

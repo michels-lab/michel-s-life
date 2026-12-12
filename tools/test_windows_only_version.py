@@ -1,8 +1,9 @@
-import re,unittest,subprocess,tempfile,sys,json
+import re,unittest,subprocess,tempfile,sys,json,zipfile
+from verify_startup_only_bundle import validate_focus_repair
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
-VERSION="3.0.241"
+VERSION="3.0.242"
 class WindowsVersion(unittest.TestCase):
     def test_exact_desktop_identity_and_predecessor(self):
         cs=read("src/MichelsLife/MichelsLife.csproj")
@@ -10,30 +11,30 @@ class WindowsVersion(unittest.TestCase):
             self.assertIn(f"<{field}>{value}</{field}>",cs)
         for name in ("bump_frontend_version.py","materialize_host_source.py","validate_generated_index.py","validate_brand_identity.py","release_smoke_test.py"):
             self.assertIn(VERSION,read("tools/"+name),name)
-        self.assertIn('PREVIOUS_VERSIONS = ("3.0.240"',read("tools/bump_frontend_version.py"))
-        self.assertIn("LEGACY_APP_VERSIONS=('3.0.240'",read("tools/materialize_host_source.py"))
+        self.assertIn('PREVIOUS_VERSIONS = ("3.0.241"',read("tools/bump_frontend_version.py"))
+        self.assertIn("LEGACY_APP_VERSIONS=('3.0.241'",read("tools/materialize_host_source.py"))
         upgrade=read("tools/windows_upgrade_smoke.ps1")
         pins=json.loads(read("tools/windows_upgrade_predecessors.json"))
-        self.assertEqual(pins[VERSION],{"version":"3.0.240","tag":"v3.0.240","setup":"3dc4e2a7bb107c558eca0e4c007e3d22a57a6c2348745d5130c882e005c75e8e","sidecar":"f5cf1007de83e8bfb41661974b145346494c7b9f2cf26dcafb8bd25fc56407b2"})
+        self.assertEqual(pins[VERSION],{"version":"3.0.241","tag":"v3.0.241","setup":"c1ee028b50324899e1a7141ec5594d224bac353e9150cd3b85d039919efe0163","sidecar":"44f52122a366c05db98ee9c87d9bf96fab3fdf392fcc41e25a0447e9a5abcd99"})
         self.assertIn("windows_upgrade_predecessors.json",upgrade)
         self.assertIn("if(-not $priorPins.ContainsKey($Version)){throw",upgrade)
     def test_previous_frontend_transforms_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"index.html"
-            p.write_text("const VERSION='3.0.240'\nwindow.__MICHELS_LIFE_BUILD__='3.0.240'\nshell.dataset.v30171Canonical='3.0.240';")
+            p.write_text("const VERSION='3.0.241'\nwindow.__MICHELS_LIFE_BUILD__='3.0.241'\nshell.dataset.v30171Canonical='3.0.241';")
             cmd=[sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)]
             subprocess.run(cmd,check=True,capture_output=True)
             result=p.read_text()
             self.assertEqual(result.count(VERSION),3)
-            self.assertNotIn("3.0.240",result)
+            self.assertNotIn("3.0.241",result)
             subprocess.run(cmd,check=True,capture_output=True)
             self.assertEqual(p.read_text(),result)
     def test_incomplete_frontend_identity_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.240'")
+            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.241'")
             res=subprocess.run([sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)],capture_output=True)
             self.assertNotEqual(res.returncode,0)
-            self.assertEqual(p.read_text(),"const VERSION='3.0.240'")
+            self.assertEqual(p.read_text(),"const VERSION='3.0.241'")
     def test_owner_approved_bundle_required_on_final_version(self):
         workflow=read(".github/workflows/release-windows.yml")
         self.assertIn("Windows 3.0.240 must use the owner-approved 3.0.238 baseline",workflow)
@@ -53,6 +54,50 @@ class WindowsVersion(unittest.TestCase):
         upgrade=read("tools/windows_upgrade_smoke.ps1")
         self.assertIn("locked-target-rejected-before-copy",upgrade)
         self.assertIn("Invoke-SetupMeasured $newSetup 'locked-target' 7",upgrade)
+    def test_automatic_close_is_targeted_and_nonforced(self):
+        setup=read("installer/MichelsLife.iss")
+        self.assertIn("CompareText(Image, Target) = 0",setup)
+        self.assertIn("RegisterRmProcess(Session, 0, 0, 1, App, 0, 0)",setup)
+        self.assertIn("ShutdownRm(Session, 0, 0)",setup)
+        self.assertNotIn("TerminateProcess",setup)
+        self.assertIn("MLV_PREPARE_CLOSE_REQUESTED_VERIFIED",setup)
+        self.assertIn("MLV_PREPARE_CLOSE_REQUESTED_LEGACY",setup)
+        self.assertIn("if ((Code = SharingViolation) or (Code = LockViolation)) and TryCloseInstalledApp(Target)",setup)
+        shell=read("src/MichelsLife/DesktopShell.cs")
+        self.assertIn("WithVerifiedUpdateCheckpointAsync(()=>Task.CompletedTask,exit:true,authorizeExit:()=>Task.CompletedTask)",shell)
+        upgrade=read("tools/windows_upgrade_smoke.ps1")
+        self.assertIn("running-predecessor-closed-automatically-without-force",upgrade)
+        self.assertIn("running-candidate-verified-checkpoint-close",upgrade)
+        self.assertIn("MLV_PREPARE_CLOSE_COMPLETED",upgrade)
+        self.assertIn("OpenReleasedTarget(Target, Code)",setup)
+        self.assertIn("ReleaseProbeAttempts = 80",setup)
+        self.assertIn("ReleaseProbeIntervalMs = 100",setup)
+        self.assertIn("delayed-image-release-waited-without-force",upgrade)
+        self.assertIn("MLV_PREPARE_CLOSE_RELEASE_WAIT",upgrade)
+    def test_focus_repair_exact_bundle_scope(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            old=root/"old.zip";new=root/"new.zip";source=root/"focus-immersive.js"
+            source.write_bytes(b"new transport")
+            def make(path,version,focus,art=b"original artwork",extra=False,duplicate=False):
+                with zipfile.ZipFile(path,"w") as z:
+                    z.writestr("index.html",("build "+version).encode())
+                    z.writestr("focus-immersive.js",focus)
+                    z.writestr("art.jpg",art)
+                    if extra:z.writestr("extra.js",b"x")
+                    if duplicate:z.writestr("index.html",b"duplicate")
+            make(old,"3.0.241",b"old transport")
+            make(new,"3.0.242",source.read_bytes())
+            validate_focus_repair(old,new,"3.0.242",source)
+            for kwargs in ({"art":b"changed artwork"},{"extra":True},{"duplicate":True}):
+                make(new,"3.0.242",source.read_bytes(),**kwargs)
+                with self.assertRaises(ValueError):validate_focus_repair(old,new,"3.0.242",source)
+            make(new,"3.0.242",b"unapproved transport")
+            with self.assertRaises(ValueError):validate_focus_repair(old,new,"3.0.242",source)
+            make(new,"3.0.243",source.read_bytes())
+            with self.assertRaises(ValueError):validate_focus_repair(old,new,"3.0.242",source)
+            make(new,"3.0.242",source.read_bytes())
+            with self.assertRaises(ValueError):validate_focus_repair(old,new,"3.0.241",source)
     def test_android_version_remains_published(self):
         self.assertIn('versionName = "0.2.24"',read("android/app/build.gradle.kts"))
         self.assertIn("versionCode = 26",read("android/app/build.gradle.kts"))

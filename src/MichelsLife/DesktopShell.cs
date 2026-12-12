@@ -31,7 +31,7 @@ internal static class DesktopShell
     private static bool _exitRequested,_exitInProgress;
     private static bool _attached;
     private static readonly DesktopOperationGate _operations=new();
-    private static System.Threading.EventWaitHandle? _activationEvent;
+    private static System.Threading.EventWaitHandle? _activationEvent,_installerCloseEvent;
 
     public static void RunSingleInstance(Func<Form> createForm)
     {
@@ -168,7 +168,16 @@ internal static class DesktopShell
             : spanish ? "Atajo ocupado; captura disponible aquí." : "Shortcut occupied; capture is available here.";
 
         _taskbarProgress = new TaskbarProgress(form.Handle);
+        // Only this process exposes an update-close signal; Setup independently
+        // verifies installed path and process identity before requesting it.
+        try{_installerCloseEvent=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset,
+            @"Local\MichelsLab.MichelsLife.UpdateClose."+Environment.ProcessId);}catch{_installerCloseEvent=null;}
         _taskbarTimer = new System.Windows.Forms.Timer { Interval = 1500 };
+        _taskbarTimer.Tick += async (_,_)=>{
+            if(_exitInProgress||_exitRequested||_installerCloseEvent?.WaitOne(0)!=true)return;
+            try{await WithVerifiedUpdateCheckpointAsync(()=>Task.CompletedTask,exit:true,authorizeExit:()=>Task.CompletedTask);}
+            catch{RestoreWindow();} // no unsafe exit override or fallback
+        };
         _taskbarTimer.Tick += (_, _) => { if (!_exitInProgress&&!_exitRequested&&_activationEvent?.WaitOne(0) == true) RestoreWindow(); };
         _taskbarTimer.Tick += async (_, _) => await RefreshTaskbarMissionAsync();
         _taskbarTimer.Tick += async (_, _) => await PollWindowsAlarmsAsync();
@@ -681,6 +690,7 @@ internal static class DesktopShell
         _focusCompletionNotice = null;
         _focusMini?.Dispose();
         _focusMini = null;
+        _installerCloseEvent?.Dispose();_installerCloseEvent=null;
         _taskbarTimer?.Stop();
         _taskbarTimer?.Dispose();
         _taskbarTimer = null;
