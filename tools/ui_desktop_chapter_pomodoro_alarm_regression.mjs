@@ -1,5 +1,5 @@
 import {chromium} from 'playwright';
-import {mkdir} from 'node:fs/promises';
+import {mkdir,writeFile} from 'node:fs/promises';
 
 const url=process.env.MLV_UI_URL||'http://127.0.0.1:4173';
 const assert=(condition,reason)=>{if(!condition)throw new Error(reason);};
@@ -77,30 +77,110 @@ try{
  });
  assert(stable.same&&stable.loaded>0&&stable.source&&stable.shade,
    'Chapter text refresh destroyed the decoded artwork: '+JSON.stringify(stable));
- // A genuine screenshot must contain the image contribution. Freeze movement
- // and compare identical regions with and without that one image layer.
+ // Render evidence must represent the actual revealed UI, not the
+ // document underneath the application's opaque startup pseudo-elements.
  const heroLocator=page.locator('#v176StatusPanel>.v30165-rpg-chapter-hero');
- await page.addStyleTag({content:'#mlv184ChapterArt,#mlv184FogA,#mlv184FogB,#mlv184Beam{animation:none!important;transition:none!important}'});
- await heroLocator.scrollIntoViewIfNeeded();
- const before=await heroLocator.screenshot();
- await page.addStyleTag({content:'#mlv184ChapterArt{opacity:0!important;visibility:hidden!important}'});
- const after=await heroLocator.screenshot();
- const difference=await page.evaluate(async([a,b])=>{
-   async function pixels(base64){const image=new Image();image.src='data:image/png;base64,'+base64;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);return {data:ctx.getImageData(0,0,image.width,image.height).data,w:image.width,h:image.height}}
-   const x=await pixels(a),y=await pixels(b);if(x.w!==y.w||x.h!==y.h)return 0;
-   let changed=0,total=0;
-   for(let row=12;row<x.h-12;row+=3)for(let col=12;col<x.w-12;col+=3){
-     if(col>x.w*.18&&col<x.w*.82)continue;
-     const i=4*(row*x.w+col);
-     const d=(Math.abs(x.data[i]-y.data[i])+Math.abs(x.data[i+1]-y.data[i+1])+Math.abs(x.data[i+2]-y.data[i+2]))/3;
-     if(d>=8)changed++;total++;
-   }
-   return changed/Math.max(1,total);
- },[before.toString('base64'),after.toString('base64')]);
- assert(difference>.10,'Decoded chapter art is visually obscured: changed edge pixel fraction '+difference);
- // Remove only the temporary opacity test style.
- await page.evaluate(()=>[...document.querySelectorAll('style')].find(s=>s.textContent==='#mlv184ChapterArt{opacity:0!important;visibility:hidden!important}')?.remove());
  await mkdir('artifacts/ui-smoke',{recursive:true});
+ const proofDir='artifacts/ui-smoke/chapter-phases';
+ await mkdir(proofDir,{recursive:true});
+ const revealed=()=>!document.documentElement.classList.contains('v3084-start-cover')&&
+   !document.documentElement.classList.contains('v3083-clean-boot')&&
+   document.querySelector('#tab-dashboard.active')!==null&&
+   getComputedStyle(document.body).visibility==='visible'&&Number(getComputedStyle(document.body).opacity)>0;
+ const initial=await page.evaluate(()=>({phase:window.CinematicChapterV30169.phase(),
+   cover:document.documentElement.classList.contains('v3084-start-cover'),
+   scene:document.getElementById('mlv184ChapterArt')?.currentSrc||''}));
+ console.log('CHAPTER_RENDER_INITIAL '+JSON.stringify(initial));
+ await page.waitForFunction(revealed,null,{timeout:25000});
+ // Negative: the app's own startup cover can leave the art's layout and
+ // decode state untouched. Its presence must invalidate render readiness.
+ const coverRejected=await page.evaluate(()=>{
+   const root=document.documentElement;
+   if(root.classList.contains('v3084-start-cover'))return false;
+   root.classList.add('v3084-start-cover');
+   try{return root.classList.contains('v3084-start-cover')&&
+      document.getElementById('mlv184ChapterArt')?.naturalWidth>0&&
+      getComputedStyle(root,'::before').position==='fixed';}
+   finally{root.classList.remove('v3084-start-cover');}
+ });
+ assert(coverRejected,'Startup cover negative fixture did not preserve decoded art under the actual overlay');
+ // Keep the production scene's colors/shade intact. Only freeze animation
+ // for comparing the same pixels, then restore the test-owned styles.
+ const freeze=await page.addStyleTag({content:'#mlv184ChapterArt,#mlv184FogA,#mlv184FogB,#mlv184Beam{animation:none!important;transition:none!important}'});
+ const previousPhase=await page.evaluate(()=>state.settings.manualStage);
+ const results=[];
+ const phases=['dawn','morning','noon','afternoon','night','late'];
+ try{
+   for(const phase of phases){
+     await page.evaluate(phase=>{
+       state.settings.manualStage=phase;
+       applyStage();
+       window.VisualSystemV30189.applyBackground(true);
+       window.VisualSystemV30189.applyChapter(true);
+     },phase);
+     const expected='/sky/chapter_scene_packs/celestial_citadel/'+phase+'.jpg';
+     // Exact phase image, not a stale decoded earlier phase or the preview.
+     let ready=true;
+     try{await page.waitForFunction(expected=>{
+       const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt');
+       return a?.complete&&a.naturalWidth>0&&new URL(a.currentSrc).pathname.endsWith(expected)&&
+         h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible'&&
+         !document.documentElement.classList.contains('v3084-start-cover');
+     },expected,{timeout:15000});}catch(_){ready=false;}
+     const metrics=await page.evaluate(()=>{
+       const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h.querySelector('#mlv184ChapterArt'),s=h.querySelector('#mlv184ChapterShade'),r=h.querySelector('#mlv184ChapterRecovery'),cs=getComputedStyle(a);
+       return {phase:window.CinematicChapterV30169.phase(),scene:a.currentSrc,
+         natural:[a.naturalWidth,a.naturalHeight],state:h.dataset.mlv189Art,
+         art:{visibility:cs.visibility,opacity:cs.opacity,zIndex:cs.zIndex,rect:a.getBoundingClientRect().toJSON()},
+         shade:{background:getComputedStyle(s).background,zIndex:getComputedStyle(s).zIndex},
+         recovery:{background:getComputedStyle(r).backgroundImage,zIndex:getComputedStyle(r).zIndex},
+         cover:document.documentElement.classList.contains('v3084-start-cover'),
+         ancestors:[h,h.parentElement,document.body].map(e=>({opacity:getComputedStyle(e).opacity,visibility:getComputedStyle(e).visibility})),
+         rect:h.getBoundingClientRect().toJSON()};
+     });
+     await heroLocator.scrollIntoViewIfNeeded();
+     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+     const before=await heroLocator.screenshot({path:proofDir+'/'+phase+'-art.png'});
+     // Assert that the actual image layer changes state, not just that a
+     // lower-specificity CSS rule was injected. Restore its exact inline style.
+     const prior=await page.evaluate(()=>{
+       const a=document.getElementById('mlv184ChapterArt'),props=['opacity','visibility'];
+       const saved=props.map(p=>[p,a.style.getPropertyValue(p),a.style.getPropertyPriority(p)]);
+       a.style.setProperty('opacity','0','important');a.style.setProperty('visibility','hidden','important');return saved;
+     });
+     let after,hidden;
+     try{
+       hidden=await page.evaluate(()=>{const cs=getComputedStyle(document.getElementById('mlv184ChapterArt'));return cs.opacity==='0'&&cs.visibility==='hidden';});
+       after=await heroLocator.screenshot({path:proofDir+'/'+phase+'-no-art.png'});
+     }finally{
+       await page.evaluate(prior=>{const a=document.getElementById('mlv184ChapterArt');for(const [p,v,priority] of prior){if(v)a.style.setProperty(p,v,priority);else a.style.removeProperty(p);}},prior);
+     }
+     const difference=await page.evaluate(async([a,b])=>{
+       async function pixels(base64){const image=new Image();image.src='data:image/png;base64,'+base64;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);return {data:ctx.getImageData(0,0,image.width,image.height).data,w:image.width,h:image.height}}
+       const x=await pixels(a),y=await pixels(b);if(x.w!==y.w||x.h!==y.h)return 0;
+       let changed=0,total=0;
+       for(let row=12;row<x.h-12;row+=3)for(let col=12;col<x.w-12;col+=3){
+         if(col>x.w*.18&&col<x.w*.82)continue;
+         const i=4*(row*x.w+col),d=(Math.abs(x.data[i]-y.data[i])+Math.abs(x.data[i+1]-y.data[i+1])+Math.abs(x.data[i+2]-y.data[i+2]))/3;
+         if(d>=8)changed++;total++;
+       }
+       return changed/Math.max(1,total);
+     },[before.toString('base64'),after.toString('base64')]);
+     const row={phase,ready,hidden,difference,metrics};
+     results.push(row);
+     console.log('CHAPTER_RENDER_PHASE '+JSON.stringify(row));
+     await writeFile(proofDir+'/metrics.json',JSON.stringify({initial,results},null,2));
+   }
+ }finally{
+   await page.evaluate(previousPhase=>{
+     state.settings.manualStage=previousPhase;applyStage();
+     window.VisualSystemV30189.applyBackground(true);window.VisualSystemV30189.applyChapter(true);
+   },previousPhase);
+   await freeze.evaluate(el=>el.remove());
+ }
+ // Same threshold as before, now applied to every actual time of day.
+ const failed=results.filter(r=>!r.ready||!r.hidden||r.metrics.cover||r.metrics.phase!==r.phase||r.difference<=.10);
+ assert(!failed.length,'Decoded chapter art is visually obscured or wrong phase: '+JSON.stringify(failed));
  await heroLocator.screenshot({path:'artifacts/ui-smoke/chapter-visible-granada.png'});
 
  // Reject real image requests during this failure scenario. Otherwise the

@@ -86,6 +86,8 @@ jobs:
           name: granada-chapter-focus-alarms-${{ github.sha }}
           path: |
             artifacts/ui-smoke/desktop-focus-immersive.png
+            artifacts/ui-smoke/chapter-visible-granada.png
+            artifacts/ui-smoke/chapter-phases/**
             artifacts/ui-smoke/chapter-recovery-granada.png
             artifacts/ui-smoke/alarms-saved-granada.png
             /tmp/granada-life.log
