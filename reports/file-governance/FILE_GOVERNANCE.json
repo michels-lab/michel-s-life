@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 630,
-  "classified_files_total": 626,
-  "docs_content_inspected": 142,
+  "tracked_files_total": 631,
+  "classified_files_total": 627,
+  "docs_content_inspected": 143,
   "large_docs_skipped": 1,
   "excluded_reports": 4,
   "roles": {
@@ -13,7 +13,7 @@
     "build_script": 10,
     "config": 32,
     "database_migration": 3,
-    "document": 134,
+    "document": 135,
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "bf827e4cc725a96519d893d5f4eb954236346ee953337920ac672dd574e5b0e7",
-  "evidence_fingerprint": "33e8e6b5fd28cf90c8df2b738305eae0bbfc88879b03d600a28db105e7f2135a",
+  "inventory_fingerprint": "0957fd7855ebda67b3603728e951a8509960c206c2481f05de748c7c0c0408d6",
+  "evidence_fingerprint": "a2250cb672dda526960fdd83527d5ad7826d049cf191a54cb5720d81e2a605f7",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -234,7 +234,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "2c0fa5477e014f0eb914aa2b3c2061ab8b68e94d"
+      "blob": "4dd77b93fd44a26b6846eec20977fe19aecd2fb5"
     },
     {
       "path": ".github/workflows/granada-daily-mission-ledger.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "65bc3f9099bd663adda5d3c4bd09eb0c9149650b"
+      "blob": "0e1dfb791faffc3b77123d7c774a928dbb9fec30"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -521,7 +521,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "73e043350b0448914afdce28bd79bdf5ae2646f6"
+      "blob": "6791e41b7c82c7a588df55c87b12e868d88f60a9"
     },
     {
       "path": ".github/workflows/stage-life-android-direct-v023.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "92d6eee91c6e9486d594419341da229b7a7600ed"
+      "blob": "9a1d38502d82eff9f353b9a58125496f10e69eeb"
     },
     {
       "path": ".michelslab/project.yml",
@@ -878,7 +878,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "7fb54f6ccfaddde79bd2ef08ccd97d343027ea20"
+      "blob": "cf11a9989e93799e279e04557f618a5ccc37486b"
     },
     {
       "path": "BUILD_MICHELS_LIFE_WINDOWS.bat",
@@ -899,7 +899,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "8ab37887cf20ae6fa0c30269e2344699b166563a"
+      "blob": "66e37b28202f9b169ce21601fa5da89ef0b45960"
     },
     {
       "path": "LICENSE.txt",
@@ -920,7 +920,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "1a0220ea101a4c452f59f789ca5955e6416ec245"
+      "blob": "c9ae963760bbaab74a9f18ac1f5b99a0081485d8"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1851,7 +1851,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "8c89d8c926acb576886787c01d37c526f7b87693"
+      "blob": "91818ddfefdce0ba960e3be571d2fcbe91e5cc2a"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1893,7 +1893,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "180e60959c8e30da75663856014b44c6ee708495"
+      "blob": "d076734a1a99253e52fc88d4def65a2e9985845a"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2512,11 +2512,18 @@
       "blob": "0a182468f1bcc64d7a4fd44ca063aba139b98ac7"
     },
     {
+      "path": "docs/releases/v3.0.241.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "bfb818700c5a0e7b69d46a77882651e8c1dedfdb"
+    },
+    {
       "path": "installer/MichelsLife.iss",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "aa23b06eea8071c08462909d6452dc1db4f52146"
+      "blob": "fba162f29d3c1d2f9d950ac4a481d21122fb49fc"
     },
     {
       "path": "installer/TaskbarPinning.txt",
@@ -2586,7 +2593,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "89f1c8c762d4058db2f9cc9b0a44d908e79ebe13"
+      "blob": "e2e93fc0e24ca3697b0c3e6e607dbc8afb0581b6"
     },
     {
       "path": "src/MichelsLife/NativeAboutEvidence.cs",
@@ -2649,7 +2656,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d12bebae80cd177c6b5d6f61bd6c4964b83b0829"
+      "blob": "aed271351c1ca93ae91451ed877e2c67d08c3282"
     },
     {
       "path": "src/MichelsLife/Program.cs.gz.b64",
@@ -2894,7 +2901,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "985488b2c2c405c3e17e0ee3511ed3c7a984fc6e"
+      "blob": "c52625a978f4758c0fcefeab17934891ec349a6e"
     },
     {
       "path": "src/MichelsLife/frontend/motivation-immersive.js",
@@ -3076,7 +3083,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7810e78414c6b6e594863e0f6f7dc8e1507e0979"
+      "blob": "82a085bcc946fbc984f9b1d7b64f7f732bb50848"
     },
     {
       "path": "tools/ci_publish_file_steward.py",
@@ -3230,7 +3237,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "df2ab7696f152e2286a13d2dc3595761f8788ba4"
+      "blob": "dc930b5494de9edcbcef0a4cf97001ceb087bb5d"
     },
     {
       "path": "tools/prepare_windows_upgrade_input.py",
@@ -3244,7 +3251,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2757819a4cbf1f4427e84118a0e9557aa0b79218"
+      "blob": "4c9b75f5bc4b865fbd39475b7f3ecbfc375b6cd6"
     },
     {
       "path": "tools/render_store_manifest.py",
@@ -3391,7 +3398,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "45bdd8f8cd66e90c1f4b9f37acc4daf00c5311ad"
+      "blob": "a2f99cb05cc1eb00f7b9fe8f80e3b95baf25ac1b"
     },
     {
       "path": "tools/test_ci_publish_file_steward.py",
@@ -3853,7 +3860,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9a7ee6d13db6c7c46ec09165a6e973000603b126"
+      "blob": "10fd4ba0eb34053ed1e8ef760bdb67d75642129b"
     },
     {
       "path": "tools/test_windows_portable_backup_entry.mjs",
@@ -4049,7 +4056,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "94805cbaf5a4634cbdabb8413c9090da35778861"
+      "blob": "eb813ecb89ea6c5c1f060555fe2bd7fc207fcc43"
     },
     {
       "path": "tools/ui_desktop_experience_smoke.mjs",
@@ -4259,7 +4266,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2845cb1374b9a6d057703dea88177b0801032e53"
+      "blob": "1b06767b733358e5b333fd6fb668e554c7decbef"
     },
     {
       "path": "tools/validate_external_ui_design.py",
@@ -4273,7 +4280,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "58d459a175d6d39e3ac97773a609c4c5561a9325"
+      "blob": "c09f6658721bb9601ad7d3159820f669a00d8a5d"
     },
     {
       "path": "tools/validate_granada_inline_scripts.mjs",
@@ -4294,7 +4301,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "848909dafd68fc101014afb851c39072135264aa"
+      "blob": "9b5e5108987e2b6e0307747e04589401475b1481"
     },
     {
       "path": "tools/visual_release_gate.py",
@@ -4406,23 +4413,23 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "31deb9a4b1ae10daf700a292729b29a0c2a80712"
+      "blob": "40ded66a334acdf2c314f51c9d3d051a1fb83e07"
     },
     {
       "path": "tools/windows_upgrade_smoke.ps1",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "eee5e75da61863d71ddf7ab2d6b3243640441a7a"
+      "blob": "feb6d25c9a16b8096d199140d1a9efa8b3bb99ae"
     }
   ],
   "findings": [
     {
-      "id": "8808339701fbfc44",
+      "id": "1e094c6fc4b6d701",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "3 implementation/config paths changed since this log's last commit; examples: .github/workflows/optional-audio-pack.yml, tools/build_optional_audio_pack.py, tools/test_optional_audio_pack.py",
+      "observation": "18 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-classical-focus.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, installer/MichelsLife.iss, src/MichelsLife/MichelsLife.csproj, src/MichelsLife/NativeVisualProbe.cs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
