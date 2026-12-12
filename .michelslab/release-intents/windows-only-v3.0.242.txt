@@ -1,0 +1,27 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.242",
+  "source_base_sha": "1457323994304d04b535260cf47e4a66a2e8b9df",
+  "integrated_pr": 283,
+  "validated_pr_sha": "cc359c5b9303c1723a6454ed0c37c16b9bb78b9f",
+  "validated_pr_run": 48992549095,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned only after exact main gates and applicable holds satisfied",
+  "native_visual": true,
+  "require_installed_upgrade": true,
+  "validated_visual_artifact": 16625590738,
+  "validated_upgrade_artifact": 16625146516,
+  "validated_binary_artifact": 16624304536,
+  "validated_pr_workflows": {
+    "passed": 14,
+    "total": 14
+  },
+  "validated_installed_jobs": {
+    "passed": 4,
+    "total": 4
+  },
+  "reason": "Owner reported Setup no longer automatically closes running app. Actual 241 legacy and 242 cooperative close passed with deterministic delayed release, unrelated lock rejected, recovery and audio transport fixes, exact artifact preservation."
+}
