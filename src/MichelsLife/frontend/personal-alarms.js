@@ -508,7 +508,7 @@ function createQuickAlarm(minutes){
  temporaryAlarms.push(item);renderList();return true;
 }
 
-let records=[],screen=null,ring=null,launcher=null,editing=null,lastTick=Date.now(),shown=new Set(),pendingDueRings=[],nativeError='',nativeCache='',ready=false;
+let records=[],screen=null,ring=null,launcher=null,editing=null,lastTick=Date.now(),shown=new Map(),pendingDueRings=[],nativeError='',nativeCache='',ready=false;
 // Windows quick alarms live only in this document; never enter the durable schedule.
 let temporaryAlarms=[];
 const findAlarm=id=>records.find(x=>x.id===id)||temporaryAlarms.find(x=>x.id===id);
@@ -577,6 +577,8 @@ function store(){
       window.alert?.(tr('Alarm change could not be saved. Check storage and retry.','No se pudo guardar la alarma. Revisa el almacenamiento y vuelve a intentarlo.'));
       return false;
     }
+    // Invalidate pending deliveries only after the durable schedule is confirmed.
+    invalidateChangedWindowsDeliveries(lastConfirmedWindows,records);
     lastConfirmedWindows=records.map(item=>({...item,days:[...item.days]}));
     window.__MLVRequestNativeCheckpoint?.();
     renderList();return true;
@@ -620,6 +622,12 @@ function localAt(item){
   const due=item.dueAt||new Date(item.date+'T'+item.time+':00').getTime();
   return Number.isFinite(due)?due:0;
 }
+// Construct the calendar date and wall-clock time together. Moving an
+// already-normalized DST gap time to a different day shifts its deadline.
+function calendarOccurrence(at,offset,hour,minute){
+ const day=new Date(at);
+ return new Date(day.getFullYear(),day.getMonth(),day.getDate()+offset,hour,minute,0,0);
+}
 function next(item,at=Date.now()){
   if(!item.enabled)return 0;
   if(item.repeat==='once'){
@@ -627,7 +635,7 @@ function next(item,at=Date.now()){
   }
   const [hour,min]=item.time.split(':').map(Number);
   for(let i=0;i<=7;i++){
-    const day=new Date(at);day.setHours(hour,min,0,0);day.setDate(day.getDate()+i);
+    const day=calendarOccurrence(at,i,hour,min);
     if(day.getTime()<=at)continue;
     if(item.repeat==='daily'||item.days.includes(day.getDay()))return day.getTime();
   }
@@ -1269,31 +1277,47 @@ function dismissRing(snooze){
  // Present any simultaneous alarm after this one is dismissed without dropping it.
  ringNextDue();
 }
+// Queue identity is the committed schedule, not just an ID reused by edits.
+function invalidateChangedWindowsDeliveries(previous,current){
+ const byId=new Map(current.map(item=>[item.id,item]));
+ const changed=new Set(previous.filter(item=>JSON.stringify(item)!==JSON.stringify(byId.get(item.id))).map(item=>item.id));
+ if(!changed.size)return;
+ pendingDueRings=pendingDueRings.filter(id=>!changed.has(id));
+ for(let i=windowsNotifications.length-1;i>=0;i--){
+  const id=windowsNotifications[i].id;
+  // A one-time alarm disables itself as it starts ringing. Its earned
+  // native notification must remain until the active alarm is stopped.
+  if(id!==ringingId&&changed.has(id))windowsNotifications.splice(i,1);
+ }
+ const schedule=item=>item&&JSON.stringify([item.time,item.repeat,item.date,item.days,item.dueAt]);
+ for(const item of previous)if(schedule(item)!==schedule(byId.get(item.id)))shown.delete(item.id);
+}
 function collectDueAlarms(start,now){
- const dueAlarms=[];
+ const dueAlarms=[],deadlines=new Map();
  for(const item of [...records,...temporaryAlarms]){
   if(!item.enabled)continue;
   let due=0;
   if(item.repeat==='once')due=localAt(item);
   else{
    const [hour,minute]=item.time.split(':').map(Number);
-   const occurrence=new Date(now);occurrence.setHours(hour,minute,0,0);
-   if(occurrence.getTime()>now)occurrence.setDate(occurrence.getDate()-1);
+   let occurrence=calendarOccurrence(now,0,hour,minute);
+   if(occurrence.getTime()>now)occurrence=calendarOccurrence(now,-1,hour,minute);
    due=occurrence.getTime();
    if(item.repeat==='weekly'&&!item.days.includes(occurrence.getDay()))continue;
   }
   // Temporary timers have a known in-session origin. A long suspension must
   // not leave them pending forever; the queue itself fences duplicate delivery.
   if(temporaryAlarms.includes(item)){
-   if(due>0&&due<=now&&ringingId!==item.id&&!pendingDueRings.includes(item.id))dueAlarms.push(item);
+   if(due>0&&due<=now&&ringingId!==item.id&&!pendingDueRings.includes(item.id)){deadlines.set(item.id,due);dueAlarms.push(item);}
    continue;
   }
-  const key=item.id+':'+due;
-  if(due>start&&due<=now&&!shown.has(key)){
-   shown.add(key);dueAlarms.push(item);
+  // Bound de-duplication by saved alarm count, not historical occurrences.
+  // Clearing a global set can replay deliveries after a clock rollback.
+  if(due>start&&due<=now&&due>(shown.get(item.id)||0)){
+   shown.set(item.id,due);deadlines.set(item.id,due);dueAlarms.push(item);
   }
  }
- return dueAlarms;
+ return dueAlarms.sort((a,b)=>deadlines.get(a.id)-deadlines.get(b.id));
 }
 function ringNextDue(){
  if(ringingId||android())return;
@@ -1315,7 +1339,6 @@ function tick(){
   pendingDueRings.push(item.id);
  }
  lastTick=now;
- if(shown.size>256)shown.clear();
  ringNextDue();
 }
 function takeWindowsNotification(){
