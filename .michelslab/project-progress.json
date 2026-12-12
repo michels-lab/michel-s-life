@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.239 published and independently verified; owner physical acceptance pending; Android suspended.",
+  "current_phase": "Owner rejects Windows 3.0.239; P0 repair #276 integrated after exact 7/7 CI; 3.0.240 approved-interior and distribution gates in progress; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -55,7 +55,9 @@
     "https://github.com/michels-lab/michel-s-life/pull/271",
     "https://github.com/michels-lab/michel-s-life/pull/272",
     "https://github.com/michels-lab/michel-s-life/pull/273",
-    "https://github.com/michels-lab/michel-s-life/pull/274"
+    "https://github.com/michels-lab/michel-s-life/pull/274",
+    "https://github.com/michels-lab/michel-s-life/pull/276",
+    "https://github.com/michels-lab/michel-s-life/pull/278"
   ],
   "latest_public_release": "v3.0.239",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.239",
@@ -102,19 +104,22 @@
   "latest_public_release_utc": "2026-12-12T03:43:30Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_239_published_independently_verified_owner_acceptance_pending",
+    "status": "p0_integrated_windows_240_exact_qa",
     "source_prs": [
-      "https://github.com/michels-lab/michel-s-life/pull/274"
+      "https://github.com/michels-lab/michel-s-life/pull/276",
+      "https://github.com/michels-lab/michel-s-life/pull/278"
     ],
     "open_prs": [
+      166,
       244,
-      166
+      275,
+      278
     ],
     "milestones_verified": 8,
     "total_milestones": 15,
-    "new_release_published": true,
-    "owner_acceptance": "pending",
-    "head": "2aa0e3ebc4749ac8b8000b65a2ef8cbe2310687a"
+    "new_release_published": false,
+    "owner_acceptance": "rejected_3.0.239",
+    "head": "dd4edc26b87074619ffd8d25819940b925bf808f"
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
@@ -7148,5 +7153,29 @@
       "status": "2/2 PASS",
       "publication_intent": false
     }
+  },
+  "latest_p0_repair": {
+    "date": "2026-12-11",
+    "issue": 277,
+    "approved_visual_baseline": "v3.0.238",
+    "integrated_pr": 276,
+    "integrated_sha": "7de3f3de7b3b69bf3905569cdad63d7ea6582ccd",
+    "tested_sha": "0c86d43dbfbe4427438ec5946a9760ea8bdace23",
+    "workflows": {
+      "success": 7,
+      "total": 7
+    },
+    "installed_jobs": {
+      "success": 4,
+      "total": 4
+    },
+    "installed_run": 48930556051,
+    "next_pr": 278,
+    "next_sha": "0ebd87285dbd6cf8e67c1ca1d39fe1b76c969438",
+    "next_installer": 48936676215,
+    "destination_pr": 48,
+    "destination_sha": "bfe5fe236ed3c34b5fb3fcabfedd744d0cbb14f9",
+    "new_release_published": false,
+    "physical_acceptance": false
   }
 }
