@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "9126c869b52afb61752a436f7432d34e34eb03536835bbbeb93d699fe48c1c7f",
-  "evidence_fingerprint": "26d53a69e0b2dada2f5d5cb2c1971662b83b708fef37e2437c6a714c83eaaf57",
+  "finding_total": 7,
+  "inventory_fingerprint": "08d3dc29ccefdef86f3448d7a380606b5ab64d78550f2678ce078c7fbdc6993a",
+  "evidence_fingerprint": "ef27b5ed347d5b63fe9b421d0c1bba849c59f0bd733f0c532584ec32430262b3",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "946ba923170aa1b0c5828621b7b762fe4145d549"
+      "blob": "c6e79e0778f99d17be19e9a9f3d8cee969c12db8"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "b3516cad73a6141e71c1f57a67a2b7a7438ecd3d"
+      "blob": "81b9f230819551b199333ac4703d3626e74cf206"
     },
     {
       "path": ".michelslab/project.yml",
@@ -920,7 +920,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "7ae3f4b2703e270834baddcd2b027f5e3f39fa44"
+      "blob": "36801805b9056ff3ba6c62eb3f7bc790b96fe3b2"
     },
     {
       "path": "LICENSE.txt",
@@ -1872,7 +1872,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "9f11d0b631f9d4acd54e4c9dcd2f10c86bfdb73d"
+      "blob": "f1ff8ff69ca1f0b7f789ad9f8ba1bfedb0e5701f"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1914,7 +1914,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "21e41350d1bee9165ede301cd9461af913c2f087"
+      "blob": "94b09ac23df4fcda89e1becab213e4bf615aba27"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2957,7 +2957,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "15f7298d8e00aa4d0ceaae2f87214610775107dc"
+      "blob": "d50c806f670b8d75c8440a3a31cda0d4bd4b82eb"
     },
     {
       "path": "src/MichelsLife/frontend/settings-color-floating-preview.js",
@@ -3748,7 +3748,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9eb285c179ad643ef7f3b85138a8bbe2738b01f8"
+      "blob": "a15e3e877ba34047fa9023bbad9fe6dbc81b5712"
     },
     {
       "path": "tools/test_prepare_windows_upgrade_input.py",
@@ -4466,15 +4466,6 @@
     }
   ],
   "findings": [
-    {
-      "id": "a131e71f33b7b73b",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "26 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-chapter-focus-alarms-e2e.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/release-intents/windows-only-v3.0.243.txt, src/MichelsLife/DesktopShell.cs, src/MichelsLife/DeviceAlarmRecoveryStore.cs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
     {
       "id": "ebcc335dcc05ecbf",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
