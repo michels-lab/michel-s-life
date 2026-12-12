@@ -23,6 +23,13 @@ test('chapter is backed by artwork and a real recovery layer, not black empty su
  assert.doesNotMatch(html,/let chapterSig='';function applyChapter\(force\)\{[^\n]*v\.enabled\?v\.header\/100:\.74/);
  assert.match(html,/const left=Math\.max\(\.23,Math\.min\(\.51,requested\*\.58\)\)/);
 });
+test('chapter stats renderer preserves visual layers and synchronously mounts a new card',()=>{
+ assert.match(html,/function replaceChapterContent\(card,markup\)/);
+ assert.match(html,/if\(!sceneIds\.has\(child\.id\)\)child\.remove\(\)/);
+ assert.match(html,/replaceChapterContent\(card,markup\);card\.dataset\.v30165HeroSig=sig/);
+ assert.match(html,/window\.VisualSystemV30189\?\.applyChapter\?\.\(false\)/);
+ assert.doesNotMatch(html,/if\(card\.dataset\.v30165HeroSig!==sig\)\{card\.innerHTML=markup/);
+});
 test('focus/alarms own real window click, not early pointerdown that hides its button',()=>{
  assert.match(focus,/window\.addEventListener\?\.\('click',dispatchFocusInput,true\)/);
  assert.match(alarms,/window\.addEventListener\?\.\('click',captureAlarmLauncher,true\)/);
