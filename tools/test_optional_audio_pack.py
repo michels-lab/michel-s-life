@@ -224,5 +224,30 @@ class OptionalPackTests(unittest.TestCase):
                 main(["--catalog-dir", str(directory), "--output", str(output)], acquire=lambda url: self.fail("network called"))
             self.assertEqual(output.read_bytes(), b"previous")
 
+
+    def test_redirect_to_other_publisher_recording_rejected(self):
+        original = self.items[0]["url"]
+        other = self.items[1]["url"]
+        with self.assertRaisesRegex(ValueError, "Unexpected recording redirect"):
+            OfficialRedirect().redirect_request(Request(original), None, 302, "", {}, other)
+        with patch("build_optional_audio_pack.urllib.request.build_opener") as opener:
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.geturl.return_value = other
+            with self.assertRaisesRegex(ValueError, "Unexpected recording identity"):
+                download(original)
+            response.read.assert_not_called()
+
+    def test_missing_sibling_catalog_is_not_complete_preflight(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = pathlib.Path(tmp)
+            (directory / "OPTIONAL_PACK_01.json").write_text(json.dumps(self.items), encoding="utf-8")
+            output = directory / "pack.zip"
+            output.write_bytes(b"previous")
+            with self.assertRaisesRegex(ValueError, "Missing required optional pack catalogs"):
+                main(["--catalog-dir", str(directory), "--preflight-only"])
+            with self.assertRaisesRegex(ValueError, "Missing required optional pack catalogs"):
+                main(["--catalog-dir", str(directory), "--output", str(output)], acquire=lambda url: self.fail("network called"))
+            self.assertEqual(output.read_bytes(), b"previous")
+
 if __name__ == "__main__":
     unittest.main()

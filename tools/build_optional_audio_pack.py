@@ -78,8 +78,10 @@ def validate_catalog(items):
 
 class OfficialRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not official(newurl, recording=True):
-            raise ValueError("Nonpublisher redirect")
+        # A redirect to a different recording is not proof of the same work.
+        # Fail closed until the catalog is explicitly reconciled with publisher metadata.
+        if not official(newurl, recording=True) or newurl != req.full_url:
+            raise ValueError("Unexpected recording redirect")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def download(url):
@@ -88,8 +90,8 @@ def download(url):
     opener = urllib.request.build_opener(OfficialRedirect())
     req = urllib.request.Request(url, headers={"User-Agent": "MichelsLife optional licensed audio pack"})
     with opener.open(req, timeout=120) as response:
-        if not official(response.geturl(), recording=True):
-            raise ValueError("Unexpected download origin")
+        if not official(response.geturl(), recording=True) or response.geturl() != url:
+            raise ValueError("Unexpected recording identity")
         data = response.read(LIMIT + 1)
     if not 100_000 < len(data) <= LIMIT:
         raise ValueError("Unexpected recording size")
@@ -155,8 +157,10 @@ def load_catalogs(catalog_dir=None):
     """Load sibling OPTIONAL_PACK_*.json catalogs from a directory."""
     directory = CATALOG.parent if catalog_dir is None else pathlib.Path(catalog_dir)
     paths = sorted(directory.glob("OPTIONAL_PACK_*.json"))
-    if not paths:
-        raise ValueError(f"No optional pack catalogs found in {directory}")
+    required = {"OPTIONAL_PACK_01.json", "OPTIONAL_PACK_02.json"}
+    missing = required - {path.name for path in paths}
+    if missing:
+        raise ValueError("Missing required optional pack catalogs: " + ", ".join(sorted(missing)))
     catalogs = {}
     for path in paths:
         try:
