@@ -3,20 +3,20 @@
   "request": "operacion-granada-stable-release",
   "product": "Michel's Life",
   "windows_version": "3.0.240",
-  "source_base_sha": "50dc73eee45aef0cec69e1798c410ce988219d2c",
-  "integrated_pr": 278,
-  "validated_pr_sha": "0ebd87285dbd6cf8e67c1ca1d39fe1b76c969438",
-  "validated_pr_run": 48936676215,
+  "source_base_sha": "65dbf3ea11697d205542e35b5fd3ce112002800e",
+  "integrated_pr": 280,
+  "validated_pr_sha": "7354181159b6ba3018006b7a88128ea29d8ab9a7",
+  "validated_pr_run": 48940888246,
   "preserve_android_latest": "v3.0.235-android-v0.2.24",
   "stable_only": true,
   "publication": "none in source; destination-owned only after exact main gates and applicable holds satisfied",
   "native_visual": true,
   "require_installed_upgrade": true,
-  "validated_visual_artifact": 16600442351,
-  "validated_upgrade_artifact": 16600207363,
+  "validated_visual_artifact": 16602688813,
+  "validated_upgrade_artifact": 16602233390,
   "validated_pr_workflows": {
-    "passed": 6,
-    "total": 6
+    "passed": 4,
+    "total": 4
   },
-  "reason": "Corrective Windows 3.0.240. Approved 3.0.238 interior mandatory; upgrade from actual 3.0.239, runtime corruption repair and native visual tests passed. Exact main QA only; owner rejection recorded, no release publication authorized by this source intent alone."
+  "reason": "Repeat exact main validation after PR #280 fixed seven null runtime-repair proof flags. Previous main run 48938962777 attempt 2 had invalid receipt despite 17/17 workflow success. Exact PR #280 passed four workflows and four installed jobs. Preserve approved 3.0.238 interior and Android feed; validation only, no destination publication or release hold change."
 }

@@ -13,6 +13,7 @@ internal static class NativeVisualProbe
 {
     private static string? _root;
     private static bool _started;
+    private static string _lastProbeStage="configured";
     internal static bool RestartRecovery {get;private set;}
     internal static bool StartupOnly {get;private set;}
     private static readonly NativeOnboardingConfirmation Onboarding = new();
@@ -118,6 +119,7 @@ internal static class NativeVisualProbe
     {
         if(!Active||!System.Text.RegularExpressions.Regex.IsMatch(stage,@"\A[a-z0-9-]{1,64}\z"))
             throw new InvalidOperationException("Invalid synthetic probe stage");
+        _lastProbeStage=stage;
         string pending=Path.Combine(_root!,"probe-stage.pending"),published=Path.Combine(_root!,"probe-stage.json");
         File.WriteAllText(pending,JsonSerializer.Serialize(new {schema="michelslife-native-probe-stage-v1",pid=Environment.ProcessId,stage,updated_utc=DateTime.UtcNow}));
         File.Move(pending,published,overwrite:true);
@@ -1342,10 +1344,12 @@ internal static class NativeVisualProbe
             throw new InvalidOperationException("Storage cleaning did not preserve both recovery generations.");
         checks.Add("native-webview-storage-clean-freezes-recovery");
         if(await checkpoint.FlushForExitAsync())throw new InvalidOperationException("Review-held close checkpoint falsely accepted");
+        WriteProbeStage("recovery-exit-cancel");
         await DriveRecoveryWarningAsync("Michel’s Life","No se pudo confirmar una copia local",false,()=>{
             if(DesktopShell.ConfirmUnverifiedExit(alarmOwner,true))throw new InvalidOperationException("Default Exit warning accepted unsafe exit");
             return Task.CompletedTask;
         });
+        WriteProbeStage("recovery-exit-confirm");
         await DriveRecoveryWarningAsync("Michel’s Life","A current local board, saved-account or alarm backup could not be confirmed. Previous copies are retained.",true,()=>{
             if(!DesktopShell.ConfirmUnverifiedExit(alarmOwner,false))throw new InvalidOperationException("Explicit Exit warning choice was not accepted");
             return Task.CompletedTask;
@@ -1449,9 +1453,11 @@ internal static class NativeVisualProbe
         checks.Add("native-recovery-stale-confirmation-rejected");
         string current=await checkpoint.ReadResumeSnapshotAsync("guest")??throw new InvalidOperationException("Current resume snapshot unavailable");
         Verify(current,139);
+        WriteProbeStage("recovery-board-resume-cancel");
         await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",false,()=>checkpoint.ResumeCopiesAsync(alarmOwner));
         if(!store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||(await store.ReadAsync("guest",true)).Json!=previous)
             throw new InvalidOperationException("Default No changed held recovery generations");
+        WriteProbeStage("recovery-board-resume-confirm");
         await DriveRecoveryWarningAsync("Michel’s Life · Recuperación","Reanudar guardado automático",true,()=>checkpoint.ResumeCopiesAsync(alarmOwner));
         if(store.ReviewPending("guest"))throw new InvalidOperationException("Confirmed board resume failed");
         // Stop periodic capture again so the following fixture still proves the hint.
@@ -2086,7 +2092,7 @@ internal static class NativeVisualProbe
         {
             string stagedResult=Path.Combine(root,"probe-result.pending");
             File.WriteAllText(stagedResult,
-                JsonSerializer.Serialize(new {status,error,stage,checks,captures,pid=Environment.ProcessId,recovery_profile="synthetic-profile/WebView2Profile",resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected,startup_metrics=startup.Evidence}, new JsonSerializerOptions{WriteIndented=true}));
+                JsonSerializer.Serialize(new {status,error,stage,last_progress_stage=_lastProbeStage,checks,captures,pid=Environment.ProcessId,recovery_profile="synthetic-profile/WebView2Profile",resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected,startup_metrics=startup.Evidence}, new JsonSerializerOptions{WriteIndented=true}));
             File.Move(stagedResult,Path.Combine(root,"probe-result.json"),overwrite:false);
             if(status!="PASS")form.BeginInvoke(new Action(form.Close));
         }

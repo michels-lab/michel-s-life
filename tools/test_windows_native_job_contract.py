@@ -20,7 +20,13 @@ def validate(wf,display):
     offsets=[upgrade.index("-Phase "+phase) for phase in phases]
     assert offsets == sorted(offsets)
     assert upgrade.count("windows_upgrade_smoke.ps1")==5
-    assert upgrade.count("if ($LASTEXITCODE -ne 0)")==5
+    # Each installed phase must be immediately guarded; the separate typed
+    # receipt regression also has a fail-closed exit-code check.
+    for phase in phases:
+        assert re.search(r"windows_upgrade_smoke\.ps1 -Phase "+phase+r"[^\n]*\n\s+if \(\$LASTEXITCODE -ne 0\)",upgrade)
+    fixture=upgrade.index("tools/test_windows_runtime_repair_receipt.ps1")
+    assert fixture < offsets[0]
+    assert re.search(r"tools/test_windows_runtime_repair_receipt\.ps1\s*\n\s+if \(\$LASTEXITCODE -ne 0\)",upgrade)
     assert offsets[1] < upgrade.index("name: windows-upgrade-prior-checkpoint") < offsets[2]
     assert offsets[2] < upgrade.index("name: windows-upgrade-install-checkpoint") < offsets[3]
     assert offsets[4] < upgrade.index("name: windows-installed-upgrade-proof")
@@ -42,6 +48,8 @@ class Contract(unittest.TestCase):
         with self.assertRaises(AssertionError):validate(self.wf.replace("needs: [build, prepare-upgrade-predecessor]","needs: build"),self.ps)
     def test_reject_missing_upgrade_phase(self):
         with self.assertRaises((AssertionError,ValueError)):validate(self.wf.replace("-Phase candidate-install","-Phase prior-install"),self.ps)
+    def test_reject_unguarded_receipt_regression(self):
+        with self.assertRaises(AssertionError):validate(self.wf.replace("if ($LASTEXITCODE -ne 0) { throw 'Runtime repair receipt regression failed.' }","Write-Host 'ignored'"),self.ps)
     def test_reject_missing_intermediate_evidence(self):
         with self.assertRaises((AssertionError,ValueError)):validate(self.wf.replace("name: windows-upgrade-prior-checkpoint","name: discarded-checkpoint"),self.ps)
     def test_reject_tolerated_visual_failure(self):
