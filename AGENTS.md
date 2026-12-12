@@ -1,6 +1,6 @@
 ## Owner-approved Windows interior — 2026-12-11
 
-Michel confirms Windows [3.0.238](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.238) interior was perfect; only the native startup window was authorized to change. Windows 3.0.239 remains published but was visually **rejected**: pixelated startup mark and missing Current Chapter, sidebar and Pomodoro ([P0 #277](https://github.com/michels-lab/michel-s-life/issues/277)). Preserve approved interior, assets and personal data. [Repair #276](https://github.com/michels-lab/michel-s-life/pull/276) integrated after exact QA; no new public release yet. Android remains suspended. Do not equate automated pass with owner acceptance.
+Michel confirms Windows [3.0.238](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.238) interior was perfect; only the native startup window was authorized to change. Windows 3.0.239 remains published but was visually **rejected**: pixelated startup mark and missing Current Chapter, sidebar and Pomodoro ([P0 #277](https://github.com/michels-lab/michel-s-life/issues/277)). Preserve approved interior, assets and personal data. [Repair #276](https://github.com/michels-lab/michel-s-life/pull/276) integrated after exact QA; corrective [Windows 3.0.240](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.240) is now published and independently verified; physical owner review remains pending. Android remains suspended. Do not equate automated pass with owner acceptance.
 
 ## Owner-approved Windows baseline — 2026-12-08
 
