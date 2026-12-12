@@ -23,5 +23,14 @@
     "passed": 4,
     "total": 4
   },
-  "reason": "Owner reported Setup no longer automatically closes running app. Actual 241 legacy and 242 cooperative close passed with deterministic delayed release, unrelated lock rejected, recovery and audio transport fixes, exact artifact preservation."
+  "reason": "Owner reported Setup no longer automatically closes running app. Actual 241 legacy and 242 cooperative close passed with deterministic delayed release, unrelated lock rejected, recovery and audio transport fixes, exact artifact preservation. Fresh exact main run required to obtain one unambiguous artifact per required name. No artifact deleted, no verifier weakened.",
+  "prior_exact_main": {
+    "sha": "ced94d2d76466cc25fcc73e7940b467a3072c518",
+    "run": 48994276950,
+    "passed_workflows": 17,
+    "total_workflows": 17,
+    "installed_jobs": 4,
+    "attempt": 2,
+    "publication_blocker": "Duplicate same-name native visual artifact retained after rerun; unique inventory required."
+  }
 }
