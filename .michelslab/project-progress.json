@@ -83,7 +83,7 @@
     "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.241",
     "new_release_published": false,
     "owner_acceptance": false,
-    "master_sync": "MASTER_SYNC_BLOCKED until rebased PR #244 exact check/merge; old base validation succeeded, concurrent FoamLens update reconciled.",
+    "master_sync": "verified main 17c688a448ca778420fae60f7ed42a5dc218ebe7",
     "latest_public_release": "v3.0.241",
     "source_pr": 283,
     "candidate_sha": "cc359c5b9303c1723a6454ed0c37c16b9bb78b9f",
@@ -93,9 +93,11 @@
       53,
       54
     ],
-    "independent_pr": 284
+    "independent_pr": 284,
+    "master_pr": 244,
+    "master_validation": 48993183520
   },
-  "note": "53% (8/15) unchanged; public release corrected, physical owner review pending. Recovery merge not in public 3.0.241. MASTER_SYNC_BLOCKED (DNS and no workflow dispatch).",
+  "note": "53% (8/15) unchanged; master synchronized; 3.0.242 exact installed QA pending. Owner review and real CCleaner/provider gates pending.",
   "latest_public_release_source_sha": "8df419bb74e2ba7e2193e1f1fdf87ec6d8572cc0",
   "latest_public_release_source_run": 48954724756,
   "latest_public_release_publisher_run": 48989276694,
@@ -297,9 +299,9 @@
         "total": 5
       },
       "exact_ci_at_observation": {
-        "passed": 4,
+        "passed": 13,
         "total": 14,
-        "pending": 10
+        "pending": 1
       },
       "resource_guard": "Only exact Focus module and index version metadata may differ from pinned 3.0.241 bundle; other resources immutable.",
       "previous_failed_head": "f656daa3f86933d523b42d934c13443ea42facf2",
@@ -324,10 +326,11 @@
     },
     "alarm_catalog_pr": {
       "pr": 284,
-      "head": "d0e5edf68b1c86a6d2f787cc7f0bd5d4781a5cc4",
-      "source_run": 48993045034,
+      "head": "8d479ec1e78ed2321bf25c00fd212cef53a07349",
+      "source_run": 48993568672,
       "status": "independent read-only catalog repair; not in 242; exact native test pending",
-      "scope": "Per-generation damaged/redirected alarm copies isolated; valid previous/archive export; no mutation or restore relaxation."
+      "scope": "Per-generation damaged/redirected alarm copies isolated; valid previous/archive export; no mutation or restore relaxation.",
+      "native_regression": "Compact actual alarm dialog with damaged latest, warning, verified previous export and live data unchanged; not yet run."
     }
   },
   "active_release_staging": {
@@ -7604,5 +7607,18 @@
     "new_release_published": false,
     "owner_acceptance": false,
     "master_sync": "MASTER_SYNC_BLOCKED: local GitHub DNS unavailable; connected API exposes no workflow dispatch for canonical progress receipt."
+  },
+  "master_sync": {
+    "status": "verified",
+    "master_commit": "17c688a448ca778420fae60f7ed42a5dc218ebe7",
+    "pr": 244,
+    "canonical_validation_run": 48993183520,
+    "verified_rows": [
+      "michels-lab/michel-s-life",
+      "michels-lab/michel-s-life-releases"
+    ],
+    "latest_public_release": "v3.0.241",
+    "app_progress": 53,
+    "distribution_progress": 62
   }
 }
