@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "46ab8815aa4cebf664c16f53fed84f33c2abc810ae6c606d8670c6f289d54283",
-  "evidence_fingerprint": "e00de3260ce0ad2153b6a776c2d0089b20f927f05345c5bc3a3264d39e1c2715",
+  "finding_total": 7,
+  "inventory_fingerprint": "206efcf173dfae21989b28734e855aa792f819fa638e266358b3be8540ae1333",
+  "evidence_fingerprint": "955295395d309fdc07d9f16258afe5f7a2763575547f5240ed3ac72acde9c456",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "bafdbf0a68843f683d48f41d9b07be3c9c974d87"
+      "blob": "9749d87cbdfcd28f2ef8e10cce99dcbdc538e8bd"
     },
     {
       "path": ".michelslab/project.yml",
@@ -843,7 +843,7 @@
       "role": "release_intent",
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
-      "blob": "8ca71af3b18a90b42ba7957a552eb47e77363ecd"
+      "blob": "3d79609864737e3ecc6d2e4ecadc40e6a20ab71c"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -899,7 +899,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "8e7eb91aee53bfb01e65e817e957260a1bf57c3f"
+      "blob": "bcb56f628b6566689e68ed6ed75852cf5566c9bd"
     },
     {
       "path": "LICENSE.txt",
@@ -1851,7 +1851,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "72c43b9525dc4de0a9316fdfda9115238b078875"
+      "blob": "10b62df9131cd2e773c7d1d51bfeabf711b71548"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1893,7 +1893,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "78192aa78a71d1f43c12d5dc442f3f914725d409"
+      "blob": "b02386b521edfa055492d0124a443235a5429882"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -4417,15 +4417,6 @@
     }
   ],
   "findings": [
-    {
-      "id": "f067a812d0dc12d6",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "9 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/NativeVisualProbe.cs, tools/test_windows_native_job_contract.py, tools/test_windows_runtime_repair_receipt.ps1, tools/test_windows_startup_surface.py",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
     {
       "id": "d721e6947102d48e",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
