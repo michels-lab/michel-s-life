@@ -27832,6 +27832,18 @@ function pinTopTabs(){
   if(more){if(story)wrap.insertBefore(story,more);if(settings)wrap.insertBefore(settings,more)}
   wrap.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===state.activeTab));
 }
+function replaceChapterContent(card,markup){
+  // The RPG renderer owns text/actions, not the canonical scene layers.
+  // Preserve decoded images and running animation across XP/time/mission updates.
+  const sceneIds=new Set(['mlv184ChapterRecovery','mlv184ChapterArt','mlv184ChapterShade','mlv184ChapterAtmosphere']);
+  for(const child of [...card.children])if(!sceneIds.has(child.id))child.remove();
+  card.insertAdjacentHTML('beforeend',markup);
+}
+function syncChapterScene(){
+  // The old debounce can be postponed indefinitely by ongoing DOM changes.
+  // Mount immediately when the home renderer creates a new card.
+  window.VisualSystemV30189?.applyChapter?.(false);
+}
 function renderChapterCard(){
   const panel=document.getElementById('v176StatusPanel');if(!panel)return false;
   const cards=panel.querySelectorAll(':scope > .v176-card');if(cards.length<2)return false;
@@ -27839,8 +27851,8 @@ function renderChapterCard(){
   const ch=activeChapter();
   if(!ch){
     const markup='<div class="v30165-hero-empty"><div class="v30165-hero-eyebrow">◈ YOUR STORY</div><div class="v30165-hero-empty-title">NO ACTIVE CHAPTER</div><p>Name the era you are living and make it part of the run.</p><button type="button" class="btn primary" data-tab="story">Start Chapter I</button></div>';
-    if(card.dataset.v30165HeroSig!=='empty'){card.innerHTML=markup;card.dataset.v30165HeroSig='empty'}
-    return true;
+    if(card.dataset.v30165HeroSig!=='empty'){replaceChapterContent(card,markup);card.dataset.v30165HeroSig='empty'}
+    syncChapterScene();return true;
   }
   const n=chapterNumber(ch),st=chapterStats(ch)||{},api=window.RPGSystemsV30165;
   let snap=null;try{snap=api&&api.homeSnapshot?api.homeSnapshot():null}catch(_){}
@@ -27860,8 +27872,8 @@ function renderChapterCard(){
     bossHtml+
     '<div class="v30165-hero-actions"><button type="button" class="primary" data-tab="story">Open Story</button><button type="button" data-v30165-action="life-build">Life Build</button><button type="button" data-v30165-action="open-projects">Bosses & Quest Chains</button></div>'+
     '</div>';
-  if(card.dataset.v30165HeroSig!==sig){card.innerHTML=markup;card.dataset.v30165HeroSig=sig}
-  return true;
+  if(card.dataset.v30165HeroSig!==sig){replaceChapterContent(card,markup);card.dataset.v30165HeroSig=sig}
+  syncChapterScene();return true;
 }
 function maintain(){pinTopTabs();renderChapterCard()}
 const prevTabs=window.renderTabs;
@@ -29494,6 +29506,7 @@ function transparency(){let raw={};try{raw=JSON.parse(localStorage.getItem(TR_KE
 function setTransparency(v){v=Object.assign({},DEFAULT_TR,v||{});for(const k of ['header','panel','card','sidebar','settingsnav','dock'])v[k]=clamp(v[k]);v.enabled=!!v.enabled;S().panelTransparencyV3060={...v};try{localStorage.setItem(TR_KEY,JSON.stringify(v))}catch(_){}saveSafe();applyTransparency(v);return v}
 let chapterSig='';function applyChapter(force){
   const L=heroLayers();if(!L)return false;
+  if(L.hero.dataset.mlv184Surface)clearSurface(L.hero);
   const id=chapter(),st=phase(),src=assetUrl(chapterAsset(id,st)),fallback=assetUrl(chapterPreviewAsset(id)),v=transparency();
   // Chapter scene opacity is independent of panel transparency: previously a
   // flat 74-100% opaque dark panel completely hid the chapter illustration.
@@ -29502,9 +29515,9 @@ let chapterSig='';function applyChapter(force){
   const right=Math.max(.09,Math.min(.26,requested*.23));
   const sig=[id,st,left,right].join('|');
   const sceneChanged=L.art.dataset.mlv189Scene!==src||!L.art.getAttribute('src');
-  if(force||sig!==chapterSig||sceneChanged){
+  if(force||sig!==chapterSig||sceneChanged||!L.shade.style.background){
     L.art.dataset.mlv189Fallback=fallback;
-    if(sceneChanged){delete L.art.dataset.mlv189TriedPreview;delete L.art.dataset.mlv189Error;L.art.style.removeProperty('visibility');L.hero.dataset.mlv189Art='loading'}
+    if(sceneChanged){delete L.art.dataset.mlv189TriedPreview;delete L.art.dataset.mlv189Error;delete L.art.dataset.mlv189Loaded;L.art.style.removeProperty('visibility');L.hero.dataset.mlv189Art='loading'}
     L.art.dataset.mlv189Scene=src;
     if(sceneChanged&&L.art.src!==src)L.art.src=src;
     L.art.style.setProperty('object-position',CHAPTERS[id].pos,'important');
@@ -29522,7 +29535,7 @@ function applyTransparency(v=transparency()){
  const candidates=visibleSurfaceCandidates();const fixed=[document.getElementById('v30171Sidebar'),document.querySelector('.v30171-settings-nav'),document.getElementById('v3099NextUpDock'),].filter(Boolean);const current=new Set([...candidates,...fixed]);
  document.querySelectorAll('[data-mlv184-surface]').forEach(el=>{if(!current.has(el))clearSurface(el)});
  if(!v.enabled){current.forEach(clearSurface);syncTransparencyUI(v);syncTransparencyPreview(v);return}
- const set=new Set(candidates);for(const el of candidates){if(el===L?.hero)continue;let parent=el.parentElement,inner=false;while(parent&&parent!==document.body){if(set.has(parent)){inner=true;break}parent=parent.parentElement}const header=el.matches('.banner,.stat-hero,.v131-hero')||/current chapter|overview|summary/i.test(el.querySelector(':scope>h2,:scope>.section-title h2')?.textContent||'');paint(el,header?v.header:(inner?v.card:v.panel),header?'header':(inner?'card':'main'))}
+ const set=new Set(candidates);for(const el of candidates){if(el===L?.hero){clearSurface(el);continue}let parent=el.parentElement,inner=false;while(parent&&parent!==document.body){if(set.has(parent)){inner=true;break}parent=parent.parentElement}const header=el.matches('.banner,.stat-hero,.v131-hero')||/current chapter|overview|summary/i.test(el.querySelector(':scope>h2,:scope>.section-title h2')?.textContent||'');paint(el,header?v.header:(inner?v.card:v.panel),header?'header':(inner?'card':'main'))}
  paint(document.getElementById('v30171Sidebar'),v.sidebar,'sidebar');
  paint(document.querySelector('.v30171-settings-nav'),v.settingsnav,'settingsnav');
  paint(document.getElementById('v3099NextUpDock'),v.dock,'dock');syncTransparencyUI(v);syncTransparencyPreview(v)

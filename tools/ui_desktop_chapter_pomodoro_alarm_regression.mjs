@@ -55,6 +55,54 @@ try{
  });
  assert(layout.active&&layout.auraPosition==='absolute','Chapter decoration occupies the layout: '+JSON.stringify(layout));
 
+ // Check actual decoded original chapter art, not merely presence of a CSS gradient.
+ await page.evaluate(()=>{
+   const visual=window.VisualSystemV30189;
+   if(!visual.setChapter('celestial_citadel'))throw Error('Chapter scene selection failed');
+   visual.applyChapter(true);
+ });
+ await page.waitForFunction(()=>{
+   const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt');
+   return a?.complete&&a.naturalWidth>0&&h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible';
+ },null,{timeout:25000});
+ const stable=await page.evaluate(()=>{
+   const hero=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
+   const art=hero.querySelector('#mlv184ChapterArt'),src=art.currentSrc;
+   // Force canonical text refresh without relying on a later MutationObserver.
+   hero.dataset.v30165HeroSig='regression-force-content-update';
+   window.ChapterHomeNavV30163.renderChapterCard();
+   const current=hero.querySelector('#mlv184ChapterArt');
+   return {same:current===art,loaded:current?.naturalWidth||0,source:current?.currentSrc===src,
+     shade:hero.querySelector('#mlv184ChapterShade')?.style.background||''};
+ });
+ assert(stable.same&&stable.loaded>0&&stable.source&&stable.shade,
+   'Chapter text refresh destroyed the decoded artwork: '+JSON.stringify(stable));
+ // A genuine screenshot must contain the image contribution. Freeze movement
+ // and compare identical regions with and without that one image layer.
+ const heroLocator=page.locator('#v176StatusPanel>.v30165-rpg-chapter-hero');
+ await page.addStyleTag({content:'#mlv184ChapterArt,#mlv184FogA,#mlv184FogB,#mlv184Beam{animation:none!important;transition:none!important}'});
+ await heroLocator.scrollIntoViewIfNeeded();
+ const before=await heroLocator.screenshot();
+ await page.addStyleTag({content:'#mlv184ChapterArt{opacity:0!important;visibility:hidden!important}'});
+ const after=await heroLocator.screenshot();
+ const difference=await page.evaluate(async([a,b])=>{
+   async function pixels(base64){const image=new Image();image.src='data:image/png;base64,'+base64;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);return {data:ctx.getImageData(0,0,image.width,image.height).data,w:image.width,h:image.height}}
+   const x=await pixels(a),y=await pixels(b);if(x.w!==y.w||x.h!==y.h)return 0;
+   let changed=0,total=0;
+   for(let row=12;row<x.h-12;row+=3)for(let col=12;col<x.w-12;col+=3){
+     if(col>x.w*.18&&col<x.w*.82)continue;
+     const i=4*(row*x.w+col);
+     const d=(Math.abs(x.data[i]-y.data[i])+Math.abs(x.data[i+1]-y.data[i+1])+Math.abs(x.data[i+2]-y.data[i+2]))/3;
+     if(d>=8)changed++;total++;
+   }
+   return changed/Math.max(1,total);
+ },[before.toString('base64'),after.toString('base64')]);
+ assert(difference>.10,'Decoded chapter art is visually obscured: changed edge pixel fraction '+difference);
+ // Remove only the temporary opacity test style.
+ await page.evaluate(()=>[...document.querySelectorAll('style')].find(s=>s.textContent==='#mlv184ChapterArt{opacity:0!important;visibility:hidden!important}')?.remove());
+ await mkdir('artifacts/ui-smoke',{recursive:true});
+ await heroLocator.screenshot({path:'artifacts/ui-smoke/chapter-visible-granada.png'});
+
  // Reject real image requests during this failure scenario. Otherwise the
  // normal chapter refresh can replace the deliberately broken preview with
  // a previously cached successful image, making the test nondeterministic.
