@@ -1,9 +1,9 @@
 import re,unittest,subprocess,tempfile,sys,json,zipfile
-from verify_startup_only_bundle import validate_focus_repair
+from verify_startup_only_bundle import validate_focus_repair, validate_alarm_repair
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
-VERSION="3.0.242"
+VERSION="3.0.243"
 class WindowsVersion(unittest.TestCase):
     def test_exact_desktop_identity_and_predecessor(self):
         cs=read("src/MichelsLife/MichelsLife.csproj")
@@ -11,30 +11,30 @@ class WindowsVersion(unittest.TestCase):
             self.assertIn(f"<{field}>{value}</{field}>",cs)
         for name in ("bump_frontend_version.py","materialize_host_source.py","validate_generated_index.py","validate_brand_identity.py","release_smoke_test.py"):
             self.assertIn(VERSION,read("tools/"+name),name)
-        self.assertIn('PREVIOUS_VERSIONS = ("3.0.241"',read("tools/bump_frontend_version.py"))
-        self.assertIn("LEGACY_APP_VERSIONS=('3.0.241'",read("tools/materialize_host_source.py"))
+        self.assertIn('PREVIOUS_VERSIONS = ("3.0.242"',read("tools/bump_frontend_version.py"))
+        self.assertIn("LEGACY_APP_VERSIONS=('3.0.242'",read("tools/materialize_host_source.py"))
         upgrade=read("tools/windows_upgrade_smoke.ps1")
         pins=json.loads(read("tools/windows_upgrade_predecessors.json"))
-        self.assertEqual(pins[VERSION],{"version":"3.0.241","tag":"v3.0.241","setup":"c1ee028b50324899e1a7141ec5594d224bac353e9150cd3b85d039919efe0163","sidecar":"44f52122a366c05db98ee9c87d9bf96fab3fdf392fcc41e25a0447e9a5abcd99"})
+        self.assertEqual(pins[VERSION],{"version":"3.0.242","tag":"v3.0.242","setup":"af14576d3994c4c2095c3d6b6a6b012144c4b9607545465a476ae42a4d90e18e","sidecar":"547ddb137178f2611cdb996725dfa717d99b11db3b584ce3568ded1569f08d01"})
         self.assertIn("windows_upgrade_predecessors.json",upgrade)
         self.assertIn("if(-not $priorPins.ContainsKey($Version)){throw",upgrade)
     def test_previous_frontend_transforms_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"index.html"
-            p.write_text("const VERSION='3.0.241'\nwindow.__MICHELS_LIFE_BUILD__='3.0.241'\nshell.dataset.v30171Canonical='3.0.241';")
+            p.write_text("const VERSION='3.0.242'\nwindow.__MICHELS_LIFE_BUILD__='3.0.242'\nshell.dataset.v30171Canonical='3.0.242';")
             cmd=[sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)]
             subprocess.run(cmd,check=True,capture_output=True)
             result=p.read_text()
             self.assertEqual(result.count(VERSION),3)
-            self.assertNotIn("3.0.241",result)
+            self.assertNotIn("3.0.242",result)
             subprocess.run(cmd,check=True,capture_output=True)
             self.assertEqual(p.read_text(),result)
     def test_incomplete_frontend_identity_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.241'")
+            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.242'")
             res=subprocess.run([sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)],capture_output=True)
             self.assertNotEqual(res.returncode,0)
-            self.assertEqual(p.read_text(),"const VERSION='3.0.241'")
+            self.assertEqual(p.read_text(),"const VERSION='3.0.242'")
     def test_owner_approved_bundle_required_on_final_version(self):
         workflow=read(".github/workflows/release-windows.yml")
         self.assertIn("Windows 3.0.240 must use the owner-approved 3.0.238 baseline",workflow)
@@ -98,6 +98,32 @@ class WindowsVersion(unittest.TestCase):
             with self.assertRaises(ValueError):validate_focus_repair(old,new,"3.0.242",source)
             make(new,"3.0.242",source.read_bytes())
             with self.assertRaises(ValueError):validate_focus_repair(old,new,"3.0.241",source)
+    def test_alarm_layout_preserves_exact_focus_and_artwork(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);old=root/"old.zip";new=root/"new.zip";source=root/"personal-alarms.js"
+            source.write_bytes(b"new alarm UI")
+            def make(path,version,alarms,focus=b"approved focus",art=b"approved art",extra=False):
+                with zipfile.ZipFile(path,"w") as z:
+                    z.writestr("index.html",("build "+version).encode())
+                    z.writestr("personal-alarms.js",alarms)
+                    z.writestr("focus-immersive.js",focus);z.writestr("art.jpg",art)
+                    if extra:z.writestr("extra.js",b"x")
+            make(old,"3.0.242",b"old alarms")
+            make(new,"3.0.243",source.read_bytes())
+            validate_alarm_repair(old,new,"3.0.243",source)
+            for kwargs in ({"focus":b"wrong focus"},{"art":b"wrong art"},{"extra":True}):
+                make(new,"3.0.243",source.read_bytes(),**kwargs)
+                with self.assertRaises(ValueError):validate_alarm_repair(old,new,"3.0.243",source)
+            make(new,"3.0.243",b"unapproved alarms")
+            with self.assertRaises(ValueError):validate_alarm_repair(old,new,"3.0.243",source)
+            make(new,"3.0.244",source.read_bytes())
+            with self.assertRaises(ValueError):validate_alarm_repair(old,new,"3.0.243",source)
+    def test_243_requires_cooperative_running_predecessor(self):
+        upgrade=read("tools/windows_upgrade_smoke.ps1")
+        self.assertIn("running-predecessor-verified-checkpoint-close",upgrade)
+        self.assertIn("$prior.version -ge [version]'3.0.242'",upgrade)
+        self.assertIn("Assert-AutoCloseUpgrade $priorMarker 'running-predecessor' $false",upgrade)
+        self.assertIn("Assert-AutoCloseUpgrade 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED' 'running-candidate' $true",upgrade)
     def test_android_version_remains_published(self):
         self.assertIn('versionName = "0.2.24"',read("android/app/build.gradle.kts"))
         self.assertIn("versionCode = 26",read("android/app/build.gradle.kts"))
