@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.242 final verified; 3.0.243 installed alarm probe recurrence-state defect corrected on #286; exact candidate CI queued, distribution evidence contract merged; Android suspended.",
+  "current_phase": "Windows 3.0.242 public; 3.0.243 #286 installed scroll-free predecessor passed 4/4, temporary quick alarm and weekly presets prior source 11/12 green; successor adds individual cancellation and sleep catch-up, exact CI pending; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -85,9 +85,9 @@
     "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
     "new_release_published": true,
     "owner_acceptance": false,
-    "next_candidate": "06e10c46e8b5920b043b7a2fddab8ecaf01b98f3",
-    "next_installer_run": 49006266908,
-    "master_sync": "MASTER_SYNC_BLOCKED: master #254 diverged 8 commits; current-base reconciliation pending",
+    "next_candidate": "36c8420644fe00066f975545f5a5e27f64acbe39",
+    "next_installer_run": 49009095653,
+    "master_sync": "MASTER_SYNC_BLOCKED: existing master #254 diverged, reconciliation required",
     "current_invocation_new_release_published": false
   },
   "note": "53% (8/15) unchanged; 3.0.242 public; 3.0.243 candidate not published. MASTER_SYNC_BLOCKED: existing master #254 diverged from main; reconcile current rows without overwriting newer evidence.",
@@ -97,7 +97,7 @@
   "latest_public_release_utc": "2026-12-12T16:37:17Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_243_recurrence_probe_corrected_exact_ci_queued",
+    "status": "windows_243_quick_cancel_and_suspend_resume_converged_exact_ci_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
       "https://github.com/michels-lab/michel-s-life/pull/278",
@@ -114,7 +114,7 @@
     "total_milestones": 15,
     "new_release_published": true,
     "owner_acceptance": "pending_3.0.242",
-    "head": "06e10c46e8b5920b043b7a2fddab8ecaf01b98f3",
+    "head": "36c8420644fe00066f975545f5a5e27f64acbe39",
     "receipt_pr_head": "7354181159b6ba3018006b7a88128ea29d8ab9a7",
     "receipt_pr_run": 48940888246,
     "receipt_pr_workflows": {
@@ -406,7 +406,16 @@
         48999288570
       ],
       "distribution_status": "merged evidence contract only; no release intent"
-    }
+    },
+    "previous_head": "5c5fdacf9472902f392e6eeebd2b67ac49ceab62",
+    "previous_source_workflows": "11/12 success; installed runtime pending",
+    "previous_installer_run": 49007409142,
+    "prior_layout_run": 49006266908,
+    "prior_layout_result": "4/4 success; wide and compact markers present; bounded initial native failure then final pass",
+    "quick_cancel_commit": "c358ba87f8d2b71bfc6ebcbdd55e3f2dc5b31d05",
+    "candidate_native_run": 49009095653,
+    "candidate_browser_run": 49009095755,
+    "candidate_contract_run": 49009095642
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
