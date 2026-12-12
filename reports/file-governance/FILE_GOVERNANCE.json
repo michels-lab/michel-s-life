@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "f1db41e9896c6ed2d0152a0734374589baf9e92d1a74b69ab2593a557fa7c39a",
-  "evidence_fingerprint": "3811b010a42851ccb419e943aa1614c2aeb7ee1acab434c4441bbab6da63df5c",
+  "inventory_fingerprint": "9126c869b52afb61752a436f7432d34e34eb03536835bbbeb93d699fe48c1c7f",
+  "evidence_fingerprint": "26d53a69e0b2dada2f5d5cb2c1971662b83b708fef37e2437c6a714c83eaaf57",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -227,7 +227,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "7bdc9e84bf5a83eaebb5899b894d6d7cce053f56"
+      "blob": "5a11a2fdf4001ba551e3cd8a314c6bdbaded1358"
     },
     {
       "path": ".github/workflows/granada-classical-focus.yml",
@@ -4098,7 +4098,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e14afd52c61c27f1a80f873f592d6201375421fa"
+      "blob": "79d81e6de6a44bcbc3b9360b3eb80adeb5cf5bc0"
     },
     {
       "path": "tools/ui_desktop_experience_smoke.mjs",
@@ -4467,11 +4467,11 @@
   ],
   "findings": [
     {
-      "id": "09cf143111f6d95e",
+      "id": "a131e71f33b7b73b",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "25 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/release-intents/windows-only-v3.0.243.txt, src/MichelsLife/DesktopShell.cs, src/MichelsLife/DeviceAlarmRecoveryStore.cs, src/MichelsLife/MichelsLife.csproj",
+      "observation": "26 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-chapter-focus-alarms-e2e.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/release-intents/windows-only-v3.0.243.txt, src/MichelsLife/DesktopShell.cs, src/MichelsLife/DeviceAlarmRecoveryStore.cs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
