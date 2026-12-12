@@ -131,7 +131,10 @@ test('Windows Quick Alarm has an exact deadline and never enters durable storage
   assert.equal(saved.size,0);assert.equal(ui.records().length,0);
   assert.equal(ui.quickRecords().length,2);
   assert.ok(ui.quickRecords()[1].dueAt-started>=3600000,'one-hour quick deadline');
-  ui.read();assert.equal(ui.quickRecords().length,2);
+  const cancelled=ui.quickRecords()[1].id;
+  assert.equal(ui.cancelQuickAlarm(cancelled),true);assert.equal(ui.cancelQuickAlarm(cancelled),false);
+  assert.equal(ui.quickRecords().length,1);assert.equal(saved.size,0);
+  ui.read();assert.equal(ui.quickRecords().length,1);
   const reopened={};vm.runInNewContext(alarms,{window:reopened,document,localStorage:storage,console});
   assert.equal(reopened.MichelsLifeAlarms.quickRecords().length,0);
 });

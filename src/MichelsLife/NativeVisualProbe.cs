@@ -355,6 +355,10 @@ internal static class NativeVisualProbe
             await SelectRepeat("once");
             await Require(core,"!document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native once recurrence visibility incorrect",8);
             await Fits("#mlv-alarm-screen",common.Concat(new[]{"#mlv-alarm-date"}).ToArray(),"Native once schedule needs scrolling: "+viewport);
+            await ClickAlarmWithoutScroll(core,"[data-quick-minutes='120']");
+            await Fits("#mlv-alarm-screen",common.Concat(new[]{"#mlv-alarm-date","#mlv-alarm-quick-pending","#mlv-alarm-quick-cancel"}).ToArray(),"Native active quick controls need scrolling: "+viewport);
+            await ClickAlarmWithoutScroll(core,"#mlv-alarm-quick-cancel");
+            await Require(core,"window.MichelsLifeAlarms.quickRecords().length===0","Native quick cancellation failed",8);
             await SelectRepeat("daily");
             await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native daily recurrence visibility incorrect",8);
             await Fits("#mlv-alarm-screen",common,"Native daily schedule needs scrolling: "+viewport);

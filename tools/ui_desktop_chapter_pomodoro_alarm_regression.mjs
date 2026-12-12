@@ -176,10 +176,16 @@ try{
    quick.dueAt-beforeQuick>=5*60000&&quick.dueAt-beforeQuick<5*60000+5000,
    'Quick Alarm did not schedule accurate five minute reminder and selected tone: '+JSON.stringify(quick));
  assert(!quick.persisted,'Quick alarm leaked into durable schedule');
+ await page.locator('[data-quick-minutes="10"]').click();
+ const secondQuick=await page.evaluate(()=>window.MichelsLifeAlarms.quickRecords()[1]);
+ await page.locator('#mlv-alarm-quick-pending').selectOption(secondQuick.id);
+ await page.locator('#mlv-alarm-quick-cancel').click();
+ assert(await page.evaluate(id=>!window.MichelsLifeAlarms.quickRecords().some(x=>x.id===id),secondQuick.id),'Selected quick alarm was not cancelled');
+ assert(await page.evaluate(id=>window.MichelsLifeAlarms.quickRecords().some(x=>x.id===id),quick.id),'Cancellation removed a different quick alarm');
  const quickEvent=await page.evaluate(deadline=>{
    const original=Date.now;try{Date.now=()=>deadline;return window.MichelsLifeAlarms.takeWindowsNotification();}finally{Date.now=original;}
- },quick.dueAt);
- assert(quickEvent?.id===quick.id&&await page.locator('#mlv-alarm-ring').isVisible(),'Quick alarm did not dispatch at its precise deadline');
+ },quick.dueAt+20*60000);
+ assert(quickEvent?.id===quick.id&&await page.locator('#mlv-alarm-ring').isVisible(),'Quick alarm lost after more than 15 minutes of suspension');
  await page.locator('[data-ring-snooze]').click();
  const snoozeQuick=await page.evaluate(()=>{const api=window.MichelsLifeAlarms;return {temp:api.quickRecords(),saved:api.records()};});
  assert(snoozeQuick.temp.length===1&&snoozeQuick.temp[0].id.startsWith('s')&&!snoozeQuick.saved.some(x=>x.id===snoozeQuick.temp[0].id),'Quick snooze leaked into saved schedule');
