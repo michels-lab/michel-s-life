@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 634,
-  "classified_files_total": 630,
+  "tracked_files_total": 635,
+  "classified_files_total": 631,
   "docs_content_inspected": 144,
   "large_docs_skipped": 1,
   "excluded_reports": 4,
@@ -17,7 +17,7 @@
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
-    "release_intent": 31,
+    "release_intent": 32,
     "source": 177,
     "test": 90,
     "text_metadata": 1,
@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "00e2c8104e3f05d9dffcac760c0641a0691e807244ff0519f6420924cd1a6fc3",
-  "evidence_fingerprint": "4f17c12a78a4a6aec9be6e64abce703655f29c65475c6cc2568b2a2879d3e66f",
+  "finding_total": 7,
+  "inventory_fingerprint": "1a47cc0bcdc8364705f3fdfa9158ce66e646c8def943cbd53e167ddd8412a63f",
+  "evidence_fingerprint": "5bdd0884aedc94b954aa1aefe0aa9c828393fd8d3f48ccefdc5cc530ed9655de",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "b963efef1a16b5c626b0f5189e23a324a5f628c5"
+      "blob": "52973ada9fa5790afbadd69ad30a78ab4fc39d5a"
     },
     {
       "path": ".michelslab/project.yml",
@@ -853,6 +853,13 @@
       "blob": "c2db644ae993d5dda850572d12ec29851d8dd89f"
     },
     {
+      "path": ".michelslab/release-intents/windows-only-v3.0.242.txt",
+      "role": "release_intent",
+      "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
+      "certainty": "rule",
+      "blob": "f488ec079b2cb0a991865bacf08984aec9d3a3cc"
+    },
+    {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
       "role": "release_intent",
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
@@ -906,7 +913,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "10c59b0ac140ed99b310dfb19ad1802526ad927f"
+      "blob": "bad43455612efc43ebebe3017c022b269d73e84b"
     },
     {
       "path": "LICENSE.txt",
@@ -1858,7 +1865,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b7ac4d8bd63aab27d7f2b0a018c370c66f6ed945"
+      "blob": "c221c1eeb8d0685aee0b6217dfc7dc69ea3b3ae1"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1900,7 +1907,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "cb31861a9c52e9db7014b5207105f9d6d6287b3a"
+      "blob": "6b189ce655ca91bb1ae0391068b9f3d1368acef8"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2530,7 +2537,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "40875037f5b39a358bf90e5fea5ebcc94e2594b9"
+      "blob": "126b6e455d6dee23f9bcae7dbf97feccfb30f1fb"
     },
     {
       "path": "installer/MichelsLife.iss",
@@ -4446,20 +4453,11 @@
   ],
   "findings": [
     {
-      "id": "c433164cb89b504d",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "17 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-classical-focus.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, installer/MichelsLife.iss, src/MichelsLife/DesktopShell.cs, src/MichelsLife/MichelsLife.csproj",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "e7bcad9a8c9ff5cd",
+      "id": "93cd9b77df940d78",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "210 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
+      "observation": "211 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },

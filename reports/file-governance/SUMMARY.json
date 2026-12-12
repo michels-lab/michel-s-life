@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 634,
-  "classified_files_total": 630,
+  "tracked_files_total": 635,
+  "classified_files_total": 631,
   "docs_content_inspected": 144,
   "large_docs_skipped": 1,
   "excluded_reports": 4,
@@ -17,7 +17,7 @@
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
-    "release_intent": 31,
+    "release_intent": 32,
     "source": 177,
     "test": 90,
     "text_metadata": 1,
@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "00e2c8104e3f05d9dffcac760c0641a0691e807244ff0519f6420924cd1a6fc3",
-  "evidence_fingerprint": "4f17c12a78a4a6aec9be6e64abce703655f29c65475c6cc2568b2a2879d3e66f",
+  "finding_total": 7,
+  "inventory_fingerprint": "1a47cc0bcdc8364705f3fdfa9158ce66e646c8def943cbd53e167ddd8412a63f",
+  "evidence_fingerprint": "5bdd0884aedc94b954aa1aefe0aa9c828393fd8d3f48ccefdc5cc530ed9655de",
   "untracked_audited": false,
   "ignored_audited": false,
   "binary_contents_audited": false,
