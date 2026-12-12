@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.242 final published and independently verified; 3.0.243 converged scroll-free alarms, native Pomodoro notice and recovery catalog in exact CI; Android suspended.",
+  "current_phase": "Windows 3.0.242 final verified; 3.0.243 installed alarm probe recurrence-state defect corrected on #286; exact candidate CI queued, distribution evidence contract merged; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -85,18 +85,19 @@
     "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
     "new_release_published": true,
     "owner_acceptance": false,
-    "next_candidate": "a5261836467ae3a0b8eb78476bb4fc4e62a1f429",
-    "next_installer_run": 48998876074,
-    "master_sync": "pending current snapshot"
+    "next_candidate": "06e10c46e8b5920b043b7a2fddab8ecaf01b98f3",
+    "next_installer_run": 49006266908,
+    "master_sync": "MASTER_SYNC_BLOCKED: master #254 diverged 8 commits; current-base reconciliation pending",
+    "current_invocation_new_release_published": false
   },
-  "note": "53% (8/15) unchanged; public 242 verified; 243 candidate not published. Master snapshot reconciliation pending.",
+  "note": "53% (8/15) unchanged; 3.0.242 public; 3.0.243 candidate not published. MASTER_SYNC_BLOCKED: existing master #254 diverged from main; reconcile current rows without overwriting newer evidence.",
   "latest_public_release_source_sha": "6219b30b2351ab5855b110b871e4c8358f4f97c0",
   "latest_public_release_source_run": 48997189995,
   "latest_public_release_publisher_run": 48998361079,
   "latest_public_release_utc": "2026-12-12T16:37:17Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_243_alarm_notice_recovery_converged_exact_ci",
+    "status": "windows_243_recurrence_probe_corrected_exact_ci_queued",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
       "https://github.com/michels-lab/michel-s-life/pull/278",
@@ -113,7 +114,7 @@
     "total_milestones": 15,
     "new_release_published": true,
     "owner_acceptance": "pending_3.0.242",
-    "head": "a5261836467ae3a0b8eb78476bb4fc4e62a1f429",
+    "head": "06e10c46e8b5920b043b7a2fddab8ecaf01b98f3",
     "receipt_pr_head": "7354181159b6ba3018006b7a88128ea29d8ab9a7",
     "receipt_pr_run": 48940888246,
     "receipt_pr_workflows": {
@@ -388,6 +389,23 @@
       "target_version": "3.0.243",
       "installed_run": 48998876074,
       "status": "candidate exact QA pending; includes #284 and #285; no publication"
+    },
+    "alarm_probe_recheck": {
+      "prior_head": "a5261836467ae3a0b8eb78476bb4fc4e62a1f429",
+      "prior_run": 48998876074,
+      "prior_native_job": 150711733788,
+      "prior_result": "failure at compact-alarm-no-scroll: date selector required while previous wide probe retained weekly draft",
+      "new_head": "06e10c46e8b5920b043b7a2fddab8ecaf01b98f3",
+      "native_run": 49006266908,
+      "browser_run": 49006266910,
+      "status": "queued",
+      "distribution_pr": 57,
+      "distribution_merge": "d1db5f5aa6f5b19eebb24dd2ea24c32e61560155",
+      "distribution_runs": [
+        48999288594,
+        48999288570
+      ],
+      "distribution_status": "merged evidence contract only; no release intent"
     }
   },
   "active_release_staging": {
