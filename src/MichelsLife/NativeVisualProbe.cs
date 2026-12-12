@@ -863,8 +863,9 @@ internal static class NativeVisualProbe
     }
     // Drive only this process's own explicitly named WinForms recovery form
     // and native file dialogs. No generic input or owner profile is accepted.
-    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false,bool archive=false)
+    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false,bool archive=false,bool unavailableLatest=false)
     {
+        if(unavailableLatest&&(!export||cancel||archive||cancelConfirmation))throw new InvalidOperationException("Invalid unavailable alarm catalog probe");
         string expected=Path.Combine(_root!,"synthetic-alarm-schedule-export.json");
         if(!Active||RestartRecovery||!string.Equals(Path.GetFullPath(target),expected,StringComparison.OrdinalIgnoreCase)||
            !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z")||
@@ -909,8 +910,17 @@ internal static class NativeVisualProbe
                     if(export||archive)
                     {
                         var list=dialog.Controls.OfType<ListBox>().Single();
-                        int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true,-1);
-                        if(index<0)throw new InvalidOperationException("Latest verified schedule missing from dialog");
+                        if(unavailableLatest)
+                        {
+                            var warning=dialog.Controls.OfType<Label>().Single();
+                            if(!warning.Visible||!warning.Text.Contains("copias no verificables se conservaron",StringComparison.Ordinal)||
+                               warning.Bottom>dialog.ClientSize.Height||list.Height<44||
+                               list.Items.Cast<object>().Any(x=>x.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true))
+                                throw new InvalidOperationException("Damaged alarm catalog warning or compact verified list missing");
+                        }
+                        string prefix=unavailableLatest?"Actual / Current · Anterior / Previous":"Actual / Current · Última / Latest";
+                        int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith(prefix,StringComparison.Ordinal)==true,-1);
+                        if(index<0)throw new InvalidOperationException("Requested verified schedule missing from dialog");
                         list.SelectedIndex=index;
                     }
                     Button action=buttons.Single(b=>b.DialogResult==(archive?DialogResult.OK:export?DialogResult.Retry:DialogResult.Yes));
@@ -1399,6 +1409,30 @@ internal static class NativeVisualProbe
         await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,false);
         if(await alarmStore.ReadExternalAsync(alarmExport)!=alarmsBefore)
             throw new InvalidOperationException("Alarm schedule export was not an exact roundtrip");
+        // A real compact native dialog must keep the verified previous copy
+        // exportable even when a neighboring active generation is corrupt.
+        string alarmLatestPath=Path.Combine(root,"synthetic-alarm-recovery","latest.json");
+        byte[] alarmLatestBytes=File.ReadAllBytes(alarmLatestPath);
+        string alarmPrevious=await alarmStore.ReadAsync(true);
+        string savedScheduleExport=Path.Combine(root,"synthetic-alarm-schedule-export-original.json");
+        string liveBeforeCatalog=await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()");
+        File.Move(alarmExport,savedScheduleExport,overwrite:false);
+        try
+        {
+            File.WriteAllText(alarmLatestPath,"{synthetic-damaged-catalog");
+            await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,false,unavailableLatest:true);
+            if(await alarmStore.ReadExternalAsync(alarmExport)!=alarmPrevious||
+               File.ReadAllText(alarmLatestPath)!="{synthetic-damaged-catalog"||
+               await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=liveBeforeCatalog)
+                throw new InvalidOperationException("Damaged-neighbor export changed live schedule or damaged copy");
+            checks.Add("native-alarm-catalog-damaged-neighbor-previous-export");
+        }
+        finally
+        {
+            File.WriteAllBytes(alarmLatestPath,alarmLatestBytes); // restore synthetic fixture only
+            if(File.Exists(alarmExport))File.Delete(alarmExport);
+            File.Move(savedScheduleExport,alarmExport,overwrite:false);
+        }
         string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
         // Unload the app first so no page timer can repopulate cleared storage.
         await Navigate("about:blank");
@@ -2017,7 +2051,8 @@ internal static class NativeVisualProbe
             await core.ExecuteScriptAsync($"{api}.applyPreset('QA',25,5);{api}.focusState().v30165AutoBreak=false;{api}.startFocus()");
             await Require(core,$"{api}.focusState().status==='running'","Completion fixture did not start");
             form.Hide();
-            using(var notice=new NativeFocusCompletionNotice(form,()=>{form.Show();form.WindowState=FormWindowState.Normal;}))
+            Rectangle? occupiedMini=null;
+            using(var notice=new NativeFocusCompletionNotice(form,()=>{form.Show();form.WindowState=FormWindowState.Normal;},()=>occupiedMini))
             {
                 await core.ExecuteScriptAsync($"{api}.focusState().deadlineAt=Date.now()-1");
                 async Task<JsonElement> TakeCompletion()
@@ -2038,6 +2073,34 @@ internal static class NativeVisualProbe
                     notice.ProbeTitle!=NativeFocusCompletionNotice.Copy("Sesión terminada: descanso listo",es).Title)
                     throw new InvalidOperationException("Completion notice not visible with hidden app");
                 await Require(core,$"{api}.focusState().mode==='break' && {api}.focusState().status==='ready'","Completion changed phase incorrectly");
+                // Validate both completion types and both languages at each
+                // scale using exactly the real layout path, then restore the
+                // canonical event's copy and actual monitor DPI for capture.
+                foreach(int dpi in new[]{96,120,144,192})
+                    foreach(bool spanish in new[]{false,true})
+                        foreach(string detail in new[]{"Sesión terminada: descanso listo","Descanso terminado: nuevo bloque listo"})
+                        {
+                            notice.ProbeRender(detail,spanish,dpi);
+                            if(!notice.ProbeTextFits||!notice.ProbeOpen.Enabled||!notice.ProbeDismiss.Enabled)
+                                throw new InvalidOperationException("Completion notice text/buttons clipped at "+dpi+" DPI");
+                        }
+                notice.ProbeRender("Sesión terminada: descanso listo",es,notice.ProbeWindow.DeviceDpi);
+                if(!notice.ProbeTextFits)throw new InvalidOperationException("Actual completion notice clipped");
+                var noticeWork=Screen.FromControl(form).WorkingArea;
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds))
+                    throw new InvalidOperationException("Completion notice outside work area");
+                // The real visible card and the running mini timer would
+                // share the bottom-right anchor. Exercise that occupied area
+                // and move it while visible; never cover timer controls.
+                occupiedMini=new Rectangle(noticeWork.Right-380,noticeWork.Bottom-240,362,222);
+                notice.RefreshPlacement();
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds)||notice.ProbeWindow.Bounds.IntersectsWith(occupiedMini.Value))
+                    throw new InvalidOperationException("Completion notice overlays running mini");
+                occupiedMini=new Rectangle(noticeWork.Right-380,noticeWork.Top+10,362,222);
+                notice.RefreshPlacement();
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds)||notice.ProbeWindow.Bounds.IntersectsWith(occupiedMini.Value))
+                    throw new InvalidOperationException("Completion notice failed to avoid moved mini");
+                occupiedMini=null;notice.RefreshPlacement();
                 await Task.Delay(300);
                 var noticeBounds=notice.ProbeWindow.Bounds;
                 using(var bitmap=new System.Drawing.Bitmap(noticeBounds.Width,noticeBounds.Height))
@@ -2057,6 +2120,7 @@ internal static class NativeVisualProbe
                 if(!notice.TryShow(rest,rest.GetProperty("spanish").GetBoolean())||
                     notice.ProbeTitle!=NativeFocusCompletionNotice.Copy("Descanso terminado: nuevo bloque listo",es).Title)
                     throw new InvalidOperationException("Break completion notice not distinct");
+                if(!notice.ProbeTextFits)throw new InvalidOperationException("Break completion notice clipped");
                 notice.ProbeOpen.PerformClick();
                 if(!form.Visible||notice.ProbeWindow.Visible||form.IsDisposed)
                     throw new InvalidOperationException("Completion open action failed");
@@ -2066,6 +2130,8 @@ internal static class NativeVisualProbe
             }
             checks.Add("native-focus-completion-visible-while-hidden");
             checks.Add("native-focus-completion-single-event-and-break-distinction");
+            checks.Add("native-focus-completion-bilingual-dpi-text-and-control-fit");
+            checks.Add("native-focus-completion-does-not-cover-active-mini");
 
 
             form.WindowState = FormWindowState.Normal;

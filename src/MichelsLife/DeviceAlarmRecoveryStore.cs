@@ -98,37 +98,70 @@ internal sealed class DeviceAlarmRecoveryStore
         VerifiedBackupFile.RejectRedirect(path);
         return path;
     }
-    internal IReadOnlyList<Copy> ListCopies()
+    internal sealed record CopyCatalog(IReadOnlyList<Copy> Copies,int Unavailable);
+    internal IReadOnlyList<Copy> ListCopies()=>InspectCopies().Copies;
+    // This is a read-only catalog, not permission to rotate or restore.
+    // Fail closed for a redirected store root, but isolate damaged individual
+    // generations so a valid previous/archived copy remains exportable.
+    internal CopyCatalog InspectCopies()
     {
+        VerifiedBackupFile.RejectRedirect(_root);
         var copies=new List<Copy>();
+        int unavailable=0;
+        static bool CatalogFailure(Exception ex)=>ex is InvalidDataException or JsonException or IOException or
+            UnauthorizedAccessException or InvalidOperationException or KeyNotFoundException or FormatException;
         void Add(string? archive,string name)
         {
-            string path=CopyPath(archive,name);
-            if(!File.Exists(path)||new FileInfo(path).Length>Limit*8)return;
             try
             {
+                string path=CopyPath(archive,name);
+                // Inspect the actual entry rather than File.Exists alone:
+                // a directory masquerading as a file is also unavailable.
+                FileAttributes attributes;
+                try{attributes=File.GetAttributes(path);}
+                catch(FileNotFoundException){return;}
+                catch(DirectoryNotFoundException){return;}
+                if(attributes.HasFlag(FileAttributes.Directory)||new FileInfo(path).Length>Limit*8)
+                {unavailable++;return;}
                 DateTime saved=File.GetLastWriteTimeUtc(path);
                 string packed=File.ReadAllText(path);
                 _=Unpack(packed);
-                if(File.GetLastWriteTimeUtc(path)==saved)copies.Add(new Copy(archive,name,saved,VerifiedBackupFile.ContentDigest(packed)));
+                VerifiedBackupFile.RejectRedirect(path);
+                if(File.GetLastWriteTimeUtc(path)!=saved){unavailable++;return;}
+                copies.Add(new Copy(archive,name,saved,VerifiedBackupFile.ContentDigest(packed)));
             }
-            catch(Exception ex) when(ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException or InvalidOperationException or KeyNotFoundException or FormatException){}
-
+            catch(Exception ex) when(CatalogFailure(ex)){unavailable++;}
         }
-        Add(null,"latest.json");Add(null,"previous.json");
-        foreach(string name in VerifiedBackupFile.StageNames(_root))Add(null,name);
+        void AddStages(string folder,string? archive)
+        {
+            // Enumerate stage names without letting an inaccessible neighbor
+            // suppress a valid active generation. Add independently validates
+            // the actual path, including broken/reparse entries.
+            try
+            {
+                if(!Directory.Exists(folder))return;
+                foreach(string path in Directory.EnumerateFileSystemEntries(folder,".mlv-*.part"))
+                {
+                    string name=Path.GetFileName(path);
+                    if(VerifiedBackupFile.IsStageName(name))Add(archive,name);
+                }
+            }
+            catch(Exception ex) when(CatalogFailure(ex)){unavailable++;}
+        }
+        Add(null,"latest.json");Add(null,"previous.json");AddStages(_root,null);
         if(Directory.Exists(_root))
+        {
             foreach(string directory in Directory.EnumerateDirectories(_root,"preserved-*").OrderByDescending(x=>x,StringComparer.Ordinal))
             {
                 string archive=Path.GetFileName(directory);
-                if(!Regex.IsMatch(archive,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z")||
-                    File.GetAttributes(directory).HasFlag(FileAttributes.ReparsePoint))continue;
-                foreach(string name in new[]{"latest.json","previous.json","before-merge.json"}.Concat(VerifiedBackupFile.StageNames(directory)))
-                {
-                    try{Add(archive,name);}catch(InvalidDataException){/* redirected entry is never offered */}
-                }
+                if(!Regex.IsMatch(archive,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z"))continue;
+                try{VerifiedBackupFile.RejectRedirect(directory);}
+                catch(Exception ex) when(CatalogFailure(ex)){unavailable++;continue;}
+                foreach(string name in new[]{"latest.json","previous.json","before-merge.json"})Add(archive,name);
+                AddStages(directory,archive);
             }
-        return copies;
+        }
+        return new CopyCatalog(copies,unavailable);
     }
     internal async Task<string> ReadCopyAsync(Copy copy)
     {

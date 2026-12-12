@@ -512,6 +512,47 @@ try{
  string alarmRoot=Path.Combine(root,"device-alarms");
  var device=new DeviceAlarmRecoveryStore(alarmRoot);
  string Alarm(string id,bool enabled=true)=>JsonSerializer.Serialize(new[]{new{id,label="Synthetic alarm",time="09:00",repeat="daily",date="",days=Array.Empty<int>(),sound="gentle",dueAt=0,enabled}});
+ // Read-only alarm catalog must isolate a damaged latest generation,
+ // not hide the valid previous/archived copies or authorize a write.
+ string catalogRoot=Path.Combine(root,"alarm-catalog-isolation");
+ var catalogStore=new DeviceAlarmRecoveryStore(catalogRoot);
+ await catalogStore.CaptureAsync(Alarm("catalog-one"),false);
+ await catalogStore.CaptureAsync(Alarm("catalog-two"),false);
+ string catalogLatest=Path.Combine(catalogRoot,"latest.json"),catalogPrevious=Path.Combine(catalogRoot,"previous.json");
+ string originalCatalogLatest=File.ReadAllText(catalogLatest),originalCatalogPrevious=File.ReadAllText(catalogPrevious);
+ string catalogArchive=Path.Combine(catalogRoot,"preserved-20261212000000-"+Guid.NewGuid().ToString("N"));
+ Directory.CreateDirectory(catalogArchive);
+ File.WriteAllText(Path.Combine(catalogArchive,"before-merge.json"),DeviceAlarmRecoveryStore.Pack(Alarm("catalog-archive")));
+ File.WriteAllText(catalogLatest,"{damaged-catalog-fixture");
+ var damagedCatalog=catalogStore.InspectCopies();
+ Check(damagedCatalog.Unavailable==1&&damagedCatalog.Copies.Count==2&&damagedCatalog.Copies.Any(x=>x.Generation=="previous.json"),"damaged active alarm catalog keeps verified previous and archive");
+ Check(File.ReadAllText(catalogLatest)=="{damaged-catalog-fixture"&&File.ReadAllText(catalogPrevious)==originalCatalogPrevious,"catalog never alters damaged or verified generation");
+ string catalogExport=Path.Combine(root,"catalog-valid-export.json");
+ await catalogStore.ExportCopyAsync(damagedCatalog.Copies.Single(x=>x.Generation=="previous.json"),catalogExport);
+ Check(await catalogStore.ReadExternalAsync(catalogExport)==Alarm("catalog-one"),"previous alarm remains exportable while latest damaged");
+ File.WriteAllText(catalogLatest,originalCatalogLatest);
+ // Same-path redirected entry is a real filesystem fixture. Root remains
+ // trusted and the link target must not be traversed or changed.
+ string catalogTarget=Path.Combine(root,"catalog-redirect-target");Directory.CreateDirectory(catalogTarget);
+ string catalogSentinel=Path.Combine(catalogTarget,"keep.txt");File.WriteAllText(catalogSentinel,"KEEP");
+ File.Delete(catalogLatest); // isolated synthetic generation only
+ if(OperatingSystem.IsWindows())
+ {
+  var catalogLinkInfo=new System.Diagnostics.ProcessStartInfo("cmd.exe",$"/d /c mklink /J \"{catalogLatest}\" \"{catalogTarget}\""){UseShellExecute=false,CreateNoWindow=true};
+  using var catalogLink=System.Diagnostics.Process.Start(catalogLinkInfo)??throw new Exception("Cannot create alarm junction fixture");
+  await catalogLink.WaitForExitAsync();Check(catalogLink.ExitCode==0&&File.GetAttributes(catalogLatest).HasFlag(FileAttributes.ReparsePoint),"real redirected latest alarm fixture");
+ }
+ else Directory.CreateSymbolicLink(catalogLatest,catalogTarget);
+ try{
+  var redirectedCatalog=catalogStore.InspectCopies();
+  Check(redirectedCatalog.Unavailable==1&&redirectedCatalog.Copies.Count==2&&redirectedCatalog.Copies.All(x=>x.Generation!="latest.json"),"redirected latest cannot suppress verified neighboring alarm copies");
+  Check(await catalogStore.ReadCopyAsync(redirectedCatalog.Copies.Single(x=>x.Generation=="previous.json"))==Alarm("catalog-one"),"redirected catalog never supplies invalid copy");
+  await Reject(()=>catalogStore.CaptureAsync(Alarm("catalog-three"),false),"redirected latest still blocks automatic alarm capture");
+  Check(File.ReadAllText(catalogSentinel)=="KEEP"&&File.ReadAllText(catalogPrevious)==originalCatalogPrevious,"redirected target and previous bytes preserved");
+ }finally{Directory.Delete(catalogLatest);}
+ File.WriteAllText(catalogLatest,originalCatalogLatest); // restore synthetic fixture
+ Check(catalogStore.InspectCopies().Unavailable==0&&catalogStore.ListCopies().Count==3,"catalog returns all healthy copies after fixture restoration");
+
  await device.CaptureAsync(Alarm("one"),false);
  Check(await device.ReadAsync(true)==Alarm("one"),"first alarm write seeds two verified generations");
  string alarmLatest=Path.Combine(alarmRoot,"latest.json");DateTime firstAlarmSaved=File.GetLastWriteTimeUtc(alarmLatest);

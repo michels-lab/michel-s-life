@@ -543,12 +543,16 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _selecting=true;long epoch=_documentEpoch;
         try
         {
-            var copies=_alarms.ListCopies();
+            var catalog=_alarms.InspectCopies();var copies=catalog.Copies;
             using var dialog=new Form {Text="Michel’s Life · Alarmas / Alarms",StartPosition=FormStartPosition.CenterParent,
                 ClientSize=new System.Drawing.Size(570,360),MinimumSize=new System.Drawing.Size(420,300),
                 AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
             var label=new Label {Text="Elige una copia verificada o importa un archivo. Las alarmas actuales se conservan; las recuperadas quedan desactivadas. / Choose a verified copy or import a file. Existing alarms stay unchanged; recovered alarms are disabled.",
                 Dock=DockStyle.Top,Height=65,Padding=new Padding(8)};
+            if(catalog.Unavailable>0){
+                label.Text+=$"\n{catalog.Unavailable} copias no verificables se conservaron; puedes exportar las válidas. / {catalog.Unavailable} unverifiable copies were retained; valid copies can be exported.";
+                label.Height=110;
+            }
             var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
             foreach(var copy in copies)
             {
