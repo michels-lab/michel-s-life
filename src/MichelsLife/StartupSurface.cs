@@ -20,7 +20,7 @@ internal sealed class StartupSurface
     private readonly Image _labMark;
     internal string InstallLanguage {get;}
     internal string DeveloperCredit => InstallLanguage=="es" ? "Desarrollado por" : "Developed by";
-    private Icon? _productIcon;
+    private readonly Image _productMark;
     private bool _brandPainted;
     private int _brandDpi;
     private readonly Stopwatch _clock = new();
@@ -43,18 +43,18 @@ internal sealed class StartupSurface
             ?? throw new InvalidOperationException("Official studio mark missing"))
         using(var decoded=Image.FromStream(stream,useEmbeddedColorManagement:false,validateImageData:true))
             _labMark=new Bitmap(decoded);
+        using(var stream=typeof(StartupSurface).Assembly.GetManifestResourceStream("MichelsLife.StartupProduct.png")
+            ?? throw new InvalidOperationException("High-resolution official product mark missing"))
+        using(var decoded=Image.FromStream(stream,useEmbeddedColorManagement:false,validateImageData:true))
+        {
+            if(decoded.Width<1024||decoded.Width!=decoded.Height)throw new InvalidOperationException("Startup product mark must be square and at least 1024 pixels.");
+            _productMark=new Bitmap(decoded);
+        }
         _cover = new Panel { Dock = DockStyle.Fill, BackColor = form.BackColor, TabStop = false, Name = "MlvStartupCover" };
         _cover.Paint += (_, e) =>
         {
             _painted = true;
-            // Load the embedded official product icon, not the WinForms
-            // default form icon (the owner reported overlapping gray squares).
-            if(_productIcon is null)
-            {
-                using var stream=typeof(StartupSurface).Assembly.GetManifestResourceStream("MichelsLife.michels_life_icon.ico");
-                if(stream is not null) { using var icon=new Icon(stream,256,256); _productIcon=(Icon)icon.Clone(); }
-            }
-            if(_productIcon is null)return;
+            // Use the full-resolution official vector-derived PNG, never a shell ICO frame.
             var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
             // The owner wants both official identities prominent in one centered row.
@@ -65,7 +65,7 @@ internal sealed class StartupSurface
             float cx=width/2f,top=(height-218*unit)/2f;
             float productX=cx-96*unit,studioX=cx+96*unit,logoY=top+80*unit;
             int side=Math.Max(1,(int)(160*unit));
-            g.DrawIcon(_productIcon,new Rectangle((int)(productX-side/2f),(int)(logoY-side/2f),side,side));
+            g.DrawImage(_productMark,new Rectangle((int)(productX-side/2f),(int)(logoY-side/2f),side,side));
             float labSize=side,ratio=(float)_labMark.Width/_labMark.Height;
             float lw=labSize*Math.Min(1,ratio),lh=labSize*Math.Min(1,1/ratio);
             g.DrawImage(_labMark,new RectangleF((int)(studioX-lw/2),(int)(logoY-lh/2),lw,lh));
@@ -162,7 +162,7 @@ internal sealed class StartupSurface
         {
             _form.Controls.Remove(_cover);
             _cover.Dispose();
-            _productIcon?.Dispose();_productIcon=null;_labMark.Dispose();
+            _productMark.Dispose();_labMark.Dispose();
             RemoveProp(_form.Handle,CoverProperty);
         }
     }

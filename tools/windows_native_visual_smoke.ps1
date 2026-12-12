@@ -105,8 +105,8 @@ try {
         # The prior color-count check passed the visibly corrupt purple block.
         # Compare the actual studio-mark pixels against the official RGBA source.
         $reference=Join-Path (Split-Path $PSScriptRoot -Parent) 'branding/michels_lab_mark.png'
-        $productIcon=Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts/michels_life_icon.ico'
-        Assert-MlvStartupStudioMark -Capture $brand -ReferencePath $reference -Dpi ([int]$startup.startupBrandDpi) -ProductIconPath $productIcon -Language en
+        $productMark=Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts/startup-reference/michels_life_startup.png'
+        Assert-MlvStartupStudioMark -Capture $brand -ReferencePath $reference -Dpi ([int]$startup.startupBrandDpi) -ProductMarkPath $productMark -Language en
         $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen';layout='horizontal-v3-equal';language='en';dpi=[int]$startup.startupBrandDpi}
     }finally{$brand.Dispose()}
     Copy-Item $brandPath (Join-Path $out 'windows-startup-brand.png')
@@ -117,7 +117,7 @@ try {
         if(($report.startup_brand_capture.width-$compactBrand.Width) -lt 24 -or ($report.startup_brand_capture.height-$compactBrand.Height) -lt 24){
             throw 'Startup capture is not a distinct compact native viewport.'
         }
-        Assert-MlvStartupStudioMark -Capture $compactBrand -ReferencePath $reference -Dpi ([int]$startup.startupCompactBrandDpi) -ProductIconPath $productIcon -Language en
+        Assert-MlvStartupStudioMark -Capture $compactBrand -ReferencePath $reference -Dpi ([int]$startup.startupCompactBrandDpi) -ProductMarkPath $productMark -Language en
         $compactHash=(Get-FileHash $compactBrandPath -Algorithm SHA256).Hash.ToLowerInvariant()
         if($compactHash -eq $report.startup_brand_capture.sha256){throw 'Duplicate startup render.'}
         $report.startup_brand_compact_capture=[ordered]@{path='windows-startup-brand-compact.png';sha256=$compactHash;width=$compactBrand.Width;height=$compactBrand.Height;capture_method='native-composited-screen';layout='horizontal-v3-equal';language='en';dpi=[int]$startup.startupCompactBrandDpi}
@@ -244,7 +244,7 @@ try {
         $path=Join-Path $spanishProbe $slot.source
         $bitmap=[System.Drawing.Bitmap]::new($path)
         try{
-            Assert-MlvStartupStudioMark -Capture $bitmap -ReferencePath $reference -Dpi $slot.dpi -ProductIconPath $productIcon -Language es
+            Assert-MlvStartupStudioMark -Capture $bitmap -ReferencePath $reference -Dpi $slot.dpi -ProductMarkPath $productMark -Language es
             $spanishRecords+=@([ordered]@{path=$slot.target;sha256=(Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant();width=$bitmap.Width;height=$bitmap.Height;capture_method='native-composited-screen';layout='horizontal-v3-equal';language='es';dpi=$slot.dpi})
         }finally{$bitmap.Dispose()}
         Copy-Item $path (Join-Path $out $slot.target)

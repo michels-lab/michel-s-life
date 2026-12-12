@@ -40,9 +40,12 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.host.count("WindowsUpdateTransaction.ConfirmStartupAsync()"),1)
         self.assertEqual(self.host.count("WindowsUpdateTransaction.CaptureStartupTicket()"),1)
     def test_official_branded_cover(self):
-        for marker in ("MichelsLife.michels_life_icon.ico","MichelsLife.StartupLab.png","Michel’s Life","Michel’s Lab","Desarrollado por","Developed by","officialBrandPainted"):
+        for marker in ("MichelsLife.StartupProduct.png","MichelsLife.StartupLab.png","Michel’s Life","Michel’s Lab","Desarrollado por","Developed by","officialBrandPainted"):
             self.assertIn(marker,self.surface)
         self.assertNotIn("if (_form.Icon is Icon icon)",self.surface)
+        self.assertNotIn("DrawIcon(",self.surface)
+        self.assertIn("decoded.Width<1024",self.surface)
+        self.assertIn("Pixelated enlarged product thumbnail",read("tools/test_windows_startup_brand.ps1"))
         self.assertIn("../../branding/michels_lab_mark.png",read("src/MichelsLife/MichelsLife.csproj"))
     def test_horizontal_startup_identity_contract(self):
         for marker in ("width/400f,height/240f", "productX=cx-96*unit,studioX=cx+96*unit",
