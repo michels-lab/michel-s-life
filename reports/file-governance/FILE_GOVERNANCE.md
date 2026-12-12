@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 616; classified: 612; readable documents: 139; above read cap: 1; findings: 7.
+Tracked: 621; classified: 617; readable documents: 140; above read cap: 1; findings: 8.
 
 ## File roles
 
@@ -17,13 +17,13 @@ Tracked: 616; classified: 612; readable documents: 139; above read cap: 1; findi
 | build_script | 10 |
 | config | 32 |
 | database_migration | 3 |
-| document | 131 |
+| document | 132 |
 | encoded_source | 2 |
 | index | 5 |
 | installer_metadata | 1 |
 | release_intent | 28 |
-| source | 169 |
-| test | 88 |
+| source | 172 |
+| test | 89 |
 | text_metadata | 1 |
 | unknown | 6 |
 | web_ui | 3 |
@@ -31,7 +31,8 @@ Tracked: 616; classified: 612; readable documents: 139; above read cap: 1; findi
 
 ## Findings (human review required)
 
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 195 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID adf67f6dbba39555)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** GIT_AUDIT_LOG.md: 12 implementation/config paths changed since this log's last commit; examples: .github/workflows/release-windows.yml, src/MichelsLife/InstallerLanguageBootstrap.cs, src/MichelsLife/NativeVisualProbe.cs, src/MichelsLife/StartupSurface.cs, src/MichelsLife/WindowsInstallerLanguage.cs, tools/materialize_host_source.py. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 6ccb627d63252849)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 200 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID a83658357601d6ae)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_aurora.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID 5f24662c6e85f329)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_glass.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID a3f98f17133ad740)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_midnight.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID f071b77e97a69cec)
