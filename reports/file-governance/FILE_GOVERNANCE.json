@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 623,
-  "classified_files_total": 619,
+  "tracked_files_total": 626,
+  "classified_files_total": 622,
   "docs_content_inspected": 141,
   "large_docs_skipped": 1,
   "excluded_reports": 4,
@@ -18,7 +18,7 @@
     "index": 5,
     "installer_metadata": 1,
     "release_intent": 29,
-    "source": 172,
+    "source": 175,
     "test": 89,
     "text_metadata": 1,
     "unknown": 6,
@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "055682a847ea6345a9145b00c1d3fd02c7402272f462fd7e1f48953b87856bdd",
-  "evidence_fingerprint": "82c2c54be0f9bb9195db682b028a4d0c94fc4be3168b6c035e684d828ff6d588",
+  "finding_total": 8,
+  "inventory_fingerprint": "35e4e875117442a31b65b307ae71f0a0c1e151ef744d055cd25d97ecbd467c6a",
+  "evidence_fingerprint": "ce8654651829169204f11e4ef05deb41db738936c76e65261e7e0b911164f8e6",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -108,21 +108,21 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "d4e919e046af06ec743525cc140beadd28486d7f"
+      "blob": "4e9c4459db6311942e72ea3392a68eed64ee9716"
     },
     {
       "path": ".github/workflows/build-test-windows.yml",
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "d2ecccfb4bef1301b8b0d821c583d726a3fc1024"
+      "blob": "225f3a2205d072f38bb8db27fb559610e9ed1464"
     },
     {
       "path": ".github/workflows/ci.yml",
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "bab0a80d9e877dc3420c1d255c512a4de2ee6996"
+      "blob": "524633e51427fb0c0ed9685eccac648e70071833"
     },
     {
       "path": ".github/workflows/external-ui-baseline-guard.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "b9d4f0e3361e58cb3fa53e665b7cce9d199d26ab"
+      "blob": "75f1a21232cc3e57482aba91ab412fcd3cc87f96"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -521,7 +521,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "9ad98209a595d6ff513db99176248cbd338251e9"
+      "blob": "357a6a85dd422120e2ea712b6cba31cd7aea87db"
     },
     {
       "path": ".github/workflows/stage-life-android-direct-v023.yml",
@@ -2572,7 +2572,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "2539bad11333e7eec3cf917d3055005e0690e91d"
+      "blob": "b9f6f9702340ed7f413ccb22e077bdf7de237cd5"
     },
     {
       "path": "src/MichelsLife/NativeAboutEvidence.cs",
@@ -2635,7 +2635,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "5f1dca4ea8ceadb9a2013f7b6846568eb160eccc"
+      "blob": "42e0cd9718339152703b37afddb403bce79467c4"
     },
     {
       "path": "src/MichelsLife/Program.cs.gz.b64",
@@ -2645,11 +2645,18 @@
       "blob": "fcc202bf8b73047a80587edf6c7ba184076ab7c1"
     },
     {
+      "path": "src/MichelsLife/RuntimeBundleIntegrity.cs",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "a6f36155c0e51cef9379c6b05798b15cd157251f"
+    },
+    {
       "path": "src/MichelsLife/StartupSurface.cs",
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d4dc3b408f8793e19f7c0b70a2966a8383f8b8e3"
+      "blob": "0e6ac634119c9868553d8569bf6c77222c77826b"
     },
     {
       "path": "src/MichelsLife/VerifiedBackupFile.cs",
@@ -3041,7 +3048,14 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3fb8bbdae62265c06c536ddcb76bc86e4cb1700d"
+      "blob": "2021372de93b87921404934a9e8960a657fdb5fc"
+    },
+    {
+      "path": "tools/build_windows_startup_mark.ps1",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "3bad8a2c102f99e5026784945d3fb87b8696edd2"
     },
     {
       "path": "tools/bump_frontend_version.py",
@@ -3202,7 +3216,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "934822663c6e40e74054fec5e45ed4e7266b5b92"
+      "blob": "72a66f1d0a22ca5cf3b3dddf02a211ec7c2ce023"
     },
     {
       "path": "tools/prepare_windows_upgrade_input.py",
@@ -3216,7 +3230,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "532532eca6218560ee899b0ccd0eeb66f8ebe97d"
+      "blob": "36c510d2cc201a95fd2492d50fcbc0e5f4bcfcab"
     },
     {
       "path": "tools/render_store_manifest.py",
@@ -3860,7 +3874,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "350795c6547c8682bb5091d3b7705c3ddad80864"
+      "blob": "a993c8aa68ecbe70fba8d41c6d6a380407485d1d"
     },
     {
       "path": "tools/test_windows_startup_evidence.ps1",
@@ -3874,7 +3888,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d3d819c7971a5b17a762d8eb142b2672c8fed9e6"
+      "blob": "e74cfff66f9e38925ead9e08fc72f4f0774467bb"
     },
     {
       "path": "tools/test_windows_update_runtime.ps1",
@@ -4255,6 +4269,13 @@
       "blob": "7cfaf8b1c993f297f083ce0415feb3d309c9957e"
     },
     {
+      "path": "tools/verify_startup_only_bundle.py",
+      "role": "source",
+      "purpose": "code/test implementation",
+      "certainty": "rule",
+      "blob": "848909dafd68fc101014afb851c39072135264aa"
+    },
+    {
       "path": "tools/visual_release_gate.py",
       "role": "source",
       "purpose": "code/test implementation",
@@ -4280,14 +4301,14 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "b597637c609b798880fc035d16a2e41c2a37f723"
+      "blob": "94c6c571ba6d67b7416ee923c65cae6e4959dac1"
     },
     {
       "path": "tools/windows-recovery-tests/WindowsRecovery.Tests.csproj",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "361f54a695e12e703cf74e46e49a160d0223c963"
+      "blob": "95e817e5ecc75b865530849fd98ccf41c09a494b"
     },
     {
       "path": "tools/windows-release-catalog-tests/Program.cs",
@@ -4336,7 +4357,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "342d283d513883e4cbf581b9038ee2ebbd8c06f7"
+      "blob": "1c835989b65a670528194e5f35cbc88b48797909"
     },
     {
       "path": "tools/windows_probe_process_tree.ps1",
@@ -4350,7 +4371,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "ec3354e14bbdac9aecc93a4dcdb6ef8eb29dd6fd"
+      "blob": "03d8ad1cfbeb801e97a10f1d2add5146ce70da4c"
     },
     {
       "path": "tools/windows_upgrade_predecessors.json",
@@ -4364,16 +4385,25 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "37ab9fa2b6093aae816ca582e736323273f804df"
+      "blob": "b8cdee5f15a0cb8cd04b565e8b4248bf4b7f9b7f"
     }
   ],
   "findings": [
     {
-      "id": "9e0b4e5ac2e21207",
+      "id": "2430c484b7b0823d",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "21 implementation/config paths changed since this log's last commit; examples: .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/MichelsLife.csproj",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
+    {
+      "id": "f4b299b8703d49a4",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "201 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/file-steward-pr-validation.yml",
+      "observation": "205 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
