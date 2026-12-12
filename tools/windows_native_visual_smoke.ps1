@@ -53,6 +53,7 @@ try {
     $report.onboarding_confirmed=$result.onboarding_confirmed
     $report.unexpected_dialog=$result.unexpected_dialog
     $report.stage=$result.stage
+    if($result.last_progress_stage -cmatch '^[a-z0-9-]{1,64}$'){$report.last_progress_stage=$result.last_progress_stage}
     $report.about_metrics=@($result.about_metrics)
     $report.resize_metrics=@($result.resize_metrics)
     $report.display_metrics=$result.display_metrics

@@ -436,6 +436,8 @@ jobs:
           EXPECTED_SOURCE: ${{ inputs.source_sha || github.sha }}
           CANDIDATE_VERSION: ${{ needs.build.outputs.version }}
         run: |
+          pwsh -NoProfile -File tools/test_windows_runtime_repair_receipt.ps1
+          if ($LASTEXITCODE -ne 0) { throw 'Runtime repair receipt regression failed.' }
           pwsh -NoProfile -File tools/windows_upgrade_smoke.ps1 -Phase prior-install -PackageDir candidate-package -Version "$env:CANDIDATE_VERSION" -SourceSha "$env:EXPECTED_SOURCE" -OutputDir artifacts/windows-upgrade -PriorInputDir prior-package
           if ($LASTEXITCODE -ne 0) { throw 'Actual installed upgrade validation failed: prior-install.' }
       - name: Retain independently completed predecessor installation checkpoint

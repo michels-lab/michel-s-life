@@ -8,6 +8,7 @@ param(
 )
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
+. (Join-Path $PSScriptRoot 'windows_runtime_repair_receipt.ps1')
 if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Disposable hosted Windows required.'}
 if($Version -notmatch '^3\.0\.[0-9]+$' -or [version]$Version -le [version]'3.0.234' -or $SourceSha -notmatch '^[0-9a-f]{40}$'){throw 'Invalid upgrade identity.'}
 if((git rev-parse HEAD).Trim() -cne $SourceSha){throw 'Upgrade source mismatch.'}
@@ -199,11 +200,14 @@ try {
     }
     $expectedIndex=(Get-FileHash -LiteralPath $index -Algorithm SHA256).Hash
     $expectedFocus=(Get-FileHash -LiteralPath $focus -Algorithm SHA256).Hash
-    $bytes=[IO.File]::ReadAllBytes($index);$bytes[0]=$bytes[0] -bxor 1
+    $bytes=[IO.File]::ReadAllBytes($index);$originalIndexLength=$bytes.Length;$bytes[0]=$bytes[0] -bxor 1
     [IO.File]::WriteAllBytes($index,$bytes)
     $damagedHash=(Get-FileHash -LiteralPath $index -Algorithm SHA256).Hash
-    if($expectedIndex -ceq $damagedHash){throw 'Runtime corruption fixture did not change bytes.'}
+    $sameLengthCorruption=($expectedIndex -cne $damagedHash -and (Get-Item -LiteralPath $index).Length -eq $originalIndexLength)
+    if(-not $sameLengthCorruption){throw 'Runtime corruption fixture did not change exact same-length bytes.'}
     Remove-Item -LiteralPath $focus -ErrorAction Stop
+    $missingFocus=-not(Test-Path -LiteralPath $focus)
+    if(-not $missingFocus){throw 'Focus removal fixture did not take effect.'}
     $repairArgs=@('-ExePath',$exe,'-MinimumAliveSeconds','18','-WindowTimeoutSeconds','40','-EvidencePath',(Join-Path $out 'runtime-repair-launch.txt'),'-StartupFrameEvidencePath',(Join-Path $out 'runtime-repair-startup-frames.json'),'-RequireCleanStartup')
     Invoke-LaunchBounded $repairArgs 'runtime-repair-launch'
     $repaired=@(Get-ChildItem -LiteralPath $versionRoot -Directory -Filter 'VerifiedApp-*' | Where-Object {$_.FullName -cne $damaged})
@@ -214,7 +218,17 @@ try {
        (Test-Path -LiteralPath $focus)){throw 'Generated runtime repair failed or altered damaged generation.'}
     if((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.synthetic_backup_sha256){throw 'Runtime repair modified synthetic backup.'}
     if(-not(Test-Path -LiteralPath (Join-Path $profileRoot 'WebView2Profile'))){throw 'Runtime repair lost the existing profile.'}
-    $report['runtime_repair']=[ordered]@{status='PASS';same_length_corruption=true;missing_focus_script=true;exact_index_restored=true;exact_focus_restored=true;damaged_generation_retained=true;existing_profile_directory_retained=true;synthetic_backup_preserved=true;frames_sha256=(Get-FileHash (Join-Path $out 'runtime-repair-startup-frames.json') -Algorithm SHA256).Hash.ToLowerInvariant()}
+    # Construct evidence from actual observations, never unbound bare true tokens.
+    $repairProof=[ordered]@{
+        same_length_corruption=$sameLengthCorruption
+        missing_focus_script=$missingFocus
+        exact_index_restored=((Get-FileHash -LiteralPath (Join-Path $repaired[0].FullName 'index.html') -Algorithm SHA256).Hash -ceq $expectedIndex)
+        exact_focus_restored=((Get-FileHash -LiteralPath (Join-Path $repaired[0].FullName 'focus-immersive.js') -Algorithm SHA256).Hash -ceq $expectedFocus)
+        damaged_generation_retained=((Get-FileHash -LiteralPath $index -Algorithm SHA256).Hash -ceq $damagedHash -and -not(Test-Path -LiteralPath $focus))
+        existing_profile_directory_retained=(Test-Path -LiteralPath (Join-Path $profileRoot 'WebView2Profile') -PathType Container)
+        synthetic_backup_preserved=((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -ceq $report.synthetic_backup_sha256)
+    }
+    $report['runtime_repair']=New-MlvRuntimeRepairReceipt $repairProof (Join-Path $out 'runtime-repair-startup-frames.json')
     $report.checks+=@('upgraded-executable-launched','synthetic-backup-survives-relaunch')
     if([version]$Version -ge [version]'3.0.237'){
         $report.prior_startup_frame_sha256=(Get-FileHash (Join-Path $out 'prior-startup-frames.json') -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -223,6 +237,7 @@ try {
     }
     }
     if($Phase -eq 'uninstall'){
+    Assert-MlvRuntimeRepairReceipt $report.runtime_repair (Join-Path $out 'runtime-repair-startup-frames.json')
     Set-UpgradeStage 'uninstall-and-verify-backup'
     $uninstaller=Join-Path $installDir 'unins000.exe'
     $proc=Start-Process -FilePath $uninstaller -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -PassThru
