@@ -254,6 +254,9 @@
     finally{personalExporting=false;}
   }
   let classicalSource=null,previewingId=null,ambientRecording=null,ambientVolume=.35,volumeDraft=null;
+  // A play() Promise may settle after a deliberate pause, resume, or track switch.
+  // Only the current transport intent may report failure or dispose the player.
+  let recordingIntent=0,recordingWantsPlay=false;
   let playbackError='';
   const classicalIds=['mozart_k545','tchaikovsky_op39'];
   let effectContext=null,ambientContext=null,ambientBus=null,ambientInterval=null,ambientScene=null,ambientStep=0;
@@ -350,6 +353,7 @@
   function stopAmbient(){
     personalGeneration++;personalPending=false;pauseOnReady=false;
     const player=ambientRecording;ambientRecording=null;
+    ++recordingIntent;recordingWantsPlay=false;
     releaseAudio(player);
     if(personalUrl){try{URL.revokeObjectURL(personalUrl);}catch(_){}personalUrl=null;}
     if(ambientInterval){window.clearInterval(ambientInterval);ambientInterval=null;}
@@ -456,14 +460,22 @@
     shuffleHistory=shuffleHistory.filter(id=>ids.includes(id));if(delta<0&&shuffleHistory.length)next=shuffleHistory.pop();
     else{shuffleBag=shuffleBag.filter(id=>ids.includes(id)&&id!==current);if(!shuffleBag.length){shuffleBag=ids.filter(id=>id!==current);for(let i=shuffleBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[shuffleBag[i],shuffleBag[j]]=[shuffleBag[j],shuffleBag[i]];}}next=shuffleBag.pop()||ids[0];if(next!==current&&ids.includes(current))shuffleHistory.push(current);if(shuffleHistory.length>100)shuffleHistory.shift();}
     }else next=ids[(index<0?(delta<0?ids.length-1:0):(index+delta+ids.length)%ids.length)];const wasPaused=!automatic&&(!!ambientRecording?.paused||pauseOnReady);return selectScene(next,true,wasPaused)===next;}
+  function requestRecordingPlay(player,onFailure){
+    const intent=++recordingIntent;recordingWantsPlay=true;
+    const failed=()=>{
+      if(ambientRecording!==player||recordingIntent!==intent||!recordingWantsPlay)return;
+      recordingWantsPlay=false;onFailure();
+    };
+    try{Promise.resolve(player.play()).catch(failed);}catch(_){failed();}
+  }
   function startRecording(id,src,paused=false){
     try{
       const player=new Audio(src);
       player.loop=ambientMode()==='repeat';player.volume=getVolume()*bellDuck;ambientRecording=player;ambientScene=id;
       const clear=()=>{if(ambientRecording===player)stopAmbient();};
       const error=()=>{if(ambientRecording!==player)return;playbackError=lang('Cannot play: ','No se pudo reproducir: ')+(ambientScenes[id]?.[window.MichelsLifeI18n?.language==='es'?'es':'en']||id);clear();};
-      player.onerror=error;player.onended=()=>{if(ambientRecording!==player)return;if(ambientMode()!=='repeat'){if(!moveAmbient(1,true))clear();}else clear();};
-      if(!paused)player.play().catch(error);return true;
+      player.onerror=error;player.onended=()=>{if(ambientRecording!==player||!recordingWantsPlay)return;if(ambientMode()!=='repeat'){if(!moveAmbient(1,true))clear();}else clear();};
+      if(!paused)requestRecordingPlay(player,error);return ambientRecording===player;
     }catch(_){playbackError=lang('Audio could not start.','No se pudo iniciar el audio.');stopAmbient();return false;}
   }
   function startAmbient(paused=false){
@@ -499,7 +511,22 @@
       return true;
     }catch(_){playbackError=lang('Could not start audio engine.','No se pudo iniciar el motor de audio.');stopAmbient();return false;}
   }
-  function toggleAmbientPlayback(){if(personalPending){pauseOnReady=!pauseOnReady;return true;}if(ambientRecording){const player=ambientRecording;if(player.paused){playbackError='';player.play().catch(()=>{if(ambientRecording===player){playbackError=lang('Could not resume audio.','No se pudo reanudar el audio.');}});}else player.pause();return true;}if(ambientContext)return startAmbient(true);return startAmbient();}
+  function toggleAmbientPlayback(){
+    if(personalPending){pauseOnReady=!pauseOnReady;return true;}
+    if(ambientRecording){
+      const player=ambientRecording;
+      if(!recordingWantsPlay){
+        playbackError='';requestRecordingPlay(player,()=>{
+          try{player.pause();}catch(_){}
+          playbackError=lang('Could not resume audio.','No se pudo reanudar el audio.');
+        });
+      }else{
+        ++recordingIntent;recordingWantsPlay=false;player.pause();
+      }
+      return true;
+    }
+    if(ambientContext)return startAmbient(true);return startAmbient();
+  }
   function seekAmbient(seconds,expectedGeneration){
     const player=ambientRecording;
     if(!player||String(expectedGeneration)!==String(personalGeneration)||
