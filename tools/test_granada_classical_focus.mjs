@@ -432,7 +432,7 @@ test('one damaged native Focus identity does not hide healthy tracks or permit o
 
 // Simulate HTMLMediaElement.play() settling after a later user action, as
 // happens when WebView2 interrupts a pending play request with pause().
-const settleRecording=async()=>{await Promise.resolve();await Promise.resolve();};
+const settleRecording=()=>new Promise(resolve=>setImmediate(resolve));
 test('late initial play rejection after deliberate pause preserves the recording and position',async()=>{
  const f=harness({v30165Soundscape:library[0]},true);assert.equal(f.api.startAmbient(),true);
  const p=f.recordings[0];p.currentTime=19;f.api.toggleAmbientPlayback();
@@ -459,4 +459,11 @@ test('a genuine current start or resume rejection is still visible and recoverab
  f.api.startAmbient();p=f.recordings[1];p.pendingPlays[0].resolve();await settleRecording();f.api.toggleAmbientPlayback();p.currentTime=22;f.api.toggleAmbientPlayback();p.pendingPlays[1].reject(new Error('actual resume failure'));await settleRecording();
  assert.equal(f.api.playingScene(),library[0]);assert.equal(f.api.ambientPlayback().paused,true);assert.equal(p.currentTime,22);assert.match(f.api.personalStatus(),/Could not resume/);
  f.api.toggleAmbientPlayback();p.pendingPlays[2].resolve();await settleRecording();assert.equal(f.api.personalStatus(),'');assert.equal(p.paused,false);f.api.stopAmbient();
+});
+
+test('externally paused audio resumes on the next Play and ignores a no-longer-ended event',async()=>{
+ const f=harness({v30165Soundscape:library[0]},true);f.api.setAmbientMode('playlist');f.api.startAmbient();const p=f.recordings[0];
+ p.pendingPlays[0].resolve();await settleRecording();p.pause();f.api.toggleAmbientPlayback();
+ assert.equal(p.playCalls,2);p.pendingPlays[1].resolve();await settleRecording();p.ended=false;p.onended();
+ assert.equal(f.api.playingScene(),library[0]);assert.equal(p.paused,false);assert.equal(f.recordings.length,1);f.api.stopAmbient();
 });
