@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Linq;
 
 namespace MichelsLife;
 
@@ -290,6 +291,108 @@ internal static class NativeVisualProbe
             await Task.Delay(300);
         }
         throw new InvalidOperationException(label);
+    }
+
+    // Unlike the general navigation helper, this never scrolls a control
+    // into view. Its verdict is the actual current native viewport/hit test.
+    private static async Task ClickAlarmWithoutScroll(CoreWebView2 core,string selector)
+    {
+        if(!Local(core.Source))throw new InvalidOperationException("Alarm layout probe origin changed");
+        string script="""
+            (()=>{const b=document.querySelector(__SELECTOR__),r=b?.getBoundingClientRect();
+              if(!b||b.disabled||!r||r.width<1||r.height<1||r.left<0||r.top<0||
+                 r.right>innerWidth+1||r.bottom>innerHeight+1)return null;
+              const x=r.left+r.width/2,y=r.top+r.height/2;
+              return b.contains(document.elementFromPoint(x,y))?{x,y}:null;})()
+            """.Replace("__SELECTOR__",JsonSerializer.Serialize(selector),StringComparison.Ordinal);
+        using var point=JsonDocument.Parse(await core.ExecuteScriptAsync(script));
+        if(point.RootElement.ValueKind!=JsonValueKind.Object)
+            throw new InvalidOperationException("Alarm control outside current viewport: "+selector);
+        double x=point.RootElement.GetProperty("x").GetDouble(),y=point.RootElement.GetProperty("y").GetDouble();
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new {type="mousePressed",x,y,button="left",buttons=1,clickCount=1}));
+        await core.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent",JsonSerializer.Serialize(new {type="mouseReleased",x,y,button="left",buttons=0,clickCount=1}));
+    }
+    private static async Task ExerciseAlarmNoScrollAsync(CoreWebView2 core,string viewport,List<string> checks)
+    {
+        // Only the disposable synthetic native profile is used. Restore the
+        // exact pre-probe schedule, and never change production user data.
+        const string key="michelsLife.alarms.v1";
+        string originalRaw=await core.ExecuteScriptAsync("localStorage.getItem('"+key+"')");
+        using var original=JsonDocument.Parse(originalRaw);
+        string? saved=original.RootElement.ValueKind==JsonValueKind.Null?null:original.RootElement.GetString();
+        async Task Fits(string host,string[] selectors,string reason)
+        {
+            string script="""
+                (()=>{const host=document.querySelector(__HOST__),panel=host?.querySelector('.mlv-alarm-panel,.scene');
+                  if(!host||host.hidden||!panel||host.scrollHeight>host.clientHeight+1||host.scrollWidth>host.clientWidth+1||
+                     panel.scrollHeight>panel.clientHeight+1)return false;
+                  return __SELECTORS__.every(sel=>{const e=document.querySelector(sel),r=e?.getBoundingClientRect();
+                    return !!r&&r.width>0&&r.height>0&&r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&
+                       getComputedStyle(e).visibility==='visible'&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));});
+                })()
+                """.Replace("__HOST__",JsonSerializer.Serialize(host),StringComparison.Ordinal)
+                    .Replace("__SELECTORS__",JsonSerializer.Serialize(selectors),StringComparison.Ordinal);
+            await Require(core,script,reason,8);
+        }
+        try
+        {
+            if(!await Eval(core,"""
+                (()=>{const api=window.MichelsLifeAlarms;if(!api)return false;
+                  localStorage.setItem('michelsLife.alarms.v1',JSON.stringify([{id:'synthetic_alarm_layout',label:'Synthetic alarm layout',time:'23:59',repeat:'daily',date:'',days:[],sound:'soft',enabled:false}]));
+                  api.read();return api.open()===true;})()
+                """))throw new InvalidOperationException("Native alarm layout fixture unavailable");
+            // open() preserves the draft; the wide pass leaves Weekly selected.
+            // Explicitly exercise each recurrence rather than expecting a hidden
+            // Once-only field in the next viewport.
+            async Task SelectRepeat(string mode)
+            {
+                string script="(()=>{const s=document.querySelector('#mlv-alarm-repeat');s.value="+
+                    JsonSerializer.Serialize(mode)+";s.dispatchEvent(new Event('change',{bubbles:true}));return s.value==="+
+                    JsonSerializer.Serialize(mode)+";})()";
+                if(!await Eval(core,script))throw new InvalidOperationException("Native alarm recurrence fixture unavailable: "+mode);
+            }
+            string[] common={"#mlv-alarm-close","#mlv-alarm-name","#mlv-alarm-time","#mlv-alarm-repeat","#mlv-alarm-sound","#mlv-alarm-preview","#mlv-alarm-save","[data-quick-minutes='120']"};
+            await SelectRepeat("once");
+            await Require(core,"!document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native once recurrence visibility incorrect",8);
+            await Fits("#mlv-alarm-screen",common.Concat(new[]{"#mlv-alarm-date"}).ToArray(),"Native once schedule needs scrolling: "+viewport);
+            await ClickAlarmWithoutScroll(core,"[data-quick-minutes='120']");
+            await Fits("#mlv-alarm-screen",common.Concat(new[]{"#mlv-alarm-date","#mlv-alarm-quick-pending","#mlv-alarm-quick-cancel"}).ToArray(),"Native active quick controls need scrolling: "+viewport);
+            await ClickAlarmWithoutScroll(core,"#mlv-alarm-quick-cancel");
+            await Require(core,"window.MichelsLifeAlarms.quickRecords().length===0","Native quick cancellation failed",8);
+            await SelectRepeat("daily");
+            await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native daily recurrence visibility incorrect",8);
+            await Fits("#mlv-alarm-screen",common,"Native daily schedule needs scrolling: "+viewport);
+            foreach(string mode in new[]{"weekdays","weekends"})
+            {
+                await SelectRepeat(mode);
+                await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&document.getElementById('mlv-alarm-days-wrap').hidden","Native preset recurrence visibility incorrect",8);
+                await Fits("#mlv-alarm-screen",common,"Native "+mode+" schedule needs scrolling: "+viewport);
+            }
+            await SelectRepeat("weekly");
+            await Require(core,"document.getElementById('mlv-alarm-date-wrap').hidden&&!document.getElementById('mlv-alarm-days-wrap').hidden","Native weekly recurrence visibility incorrect",8);
+            string[] weekly=common.Concat(Enumerable.Range(1,7).Select(i=>"#mlv-alarm-days-wrap .mlv-alarm-days label:nth-child("+i+") input")).ToArray();
+            await Fits("#mlv-alarm-screen",weekly,"Native weekly alarm needs scrolling: "+viewport);
+            await ClickAlarmWithoutScroll(core,"#mlv-alarm-close");
+            await Require(core,"window.MichelsLifeAlarms.open()===true&&document.getElementById('mlv-alarm-repeat').value==='weekly'&&document.getElementById('mlv-alarm-date-wrap').hidden","Native reopen lost weekly draft",8);
+            await Fits("#mlv-alarm-screen",weekly,"Native reopened weekly alarm needs scrolling: "+viewport);
+            await ClickAlarmWithoutScroll(core,"[data-alarm-page=audio]");
+            await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-custom-file","#mlv-alarm-preview","#mlv-alarm-audio-return"},"Native personal audio needs scrolling");
+            await ClickAlarmWithoutScroll(core,"#mlv-alarm-audio-return");
+            await ClickAlarmWithoutScroll(core,"[data-alarm-page=list]");
+            await Fits("#mlv-alarm-screen",new[]{"#mlv-alarm-list .edit","#mlv-alarm-list .remove","#mlv-alarm-close"},"Native saved alarm list needs scrolling");
+            if(!await Eval(core,"window.MichelsLifeAlarms.ringAlarm('synthetic_alarm_layout',{notify:false})===true"))
+                throw new InvalidOperationException("Native ringing fixture unavailable");
+            await Fits("#mlv-alarm-ring",new[]{"#mlv-alarm-ring-clock","#mlv-alarm-ring-label","[data-ring-dismiss]","[data-ring-snooze]"},"Native active alarm needs scrolling");
+            await ClickAlarmWithoutScroll(core,"[data-ring-dismiss]");
+            await Require(core,"document.getElementById('mlv-alarm-ring').hidden===true","Native stop alarm did not dismiss",8);
+            checks.Add("native-alarm-schedule-list-audio-stop-without-scroll-"+viewport);
+        }
+        finally
+        {
+            await core.ExecuteScriptAsync("(()=>{const a=window.MichelsLifeAlarms;a.dismissRing(false);a.close();"+
+                (saved is null?"localStorage.removeItem('"+key+"');":"localStorage.setItem('"+key+"',"+JsonSerializer.Serialize(saved)+");")+
+                "a.read();return true;})()");
+        }
     }
 
     // Real installed WebView2 data removal, not a mock, performed only in the
@@ -648,6 +751,7 @@ internal static class NativeVisualProbe
         string before=await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()");
         if(before=="null")throw new InvalidOperationException("Alarm picker fixture missing schedule");
         if(!await Eval(core,"window.MichelsLifeAlarms.open()===true"))throw new InvalidOperationException("Alarm picker open failed");
+        await ClickVisible(core,"[data-alarm-page=audio]","Personal audio view not visible");
         await ClickVisible(core,"#mlv-alarm-audio-recovery-title","Archive picker not visible");
         await Require(core,"document.querySelector('#mlv-alarm-audio-recovery')?.open===true&&document.querySelector('#mlv-alarm-audio-copies')?.options.length===2","Archive picker list missing");
         async Task Choose(DeviceAudioRecoveryStore.AlarmCopy copy,bool accept)
@@ -790,8 +894,9 @@ internal static class NativeVisualProbe
     }
     // Drive only this process's own explicitly named WinForms recovery form
     // and native file dialogs. No generic input or owner profile is accepted.
-    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false,bool archive=false)
+    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false,bool archive=false,bool unavailableLatest=false)
     {
+        if(unavailableLatest&&(!export||cancel||archive||cancelConfirmation))throw new InvalidOperationException("Invalid unavailable alarm catalog probe");
         string expected=Path.Combine(_root!,"synthetic-alarm-schedule-export.json");
         if(!Active||RestartRecovery||!string.Equals(Path.GetFullPath(target),expected,StringComparison.OrdinalIgnoreCase)||
            !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z")||
@@ -836,8 +941,17 @@ internal static class NativeVisualProbe
                     if(export||archive)
                     {
                         var list=dialog.Controls.OfType<ListBox>().Single();
-                        int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true,-1);
-                        if(index<0)throw new InvalidOperationException("Latest verified schedule missing from dialog");
+                        if(unavailableLatest)
+                        {
+                            var warning=dialog.Controls.OfType<Label>().Single();
+                            if(!warning.Visible||!warning.Text.Contains("copias no verificables se conservaron",StringComparison.Ordinal)||
+                               warning.Bottom>dialog.ClientSize.Height||list.Height<44||
+                               list.Items.Cast<object>().Any(x=>x.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true))
+                                throw new InvalidOperationException("Damaged alarm catalog warning or compact verified list missing");
+                        }
+                        string prefix=unavailableLatest?"Actual / Current · Anterior / Previous":"Actual / Current · Última / Latest";
+                        int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith(prefix,StringComparison.Ordinal)==true,-1);
+                        if(index<0)throw new InvalidOperationException("Requested verified schedule missing from dialog");
                         list.SelectedIndex=index;
                     }
                     Button action=buttons.Single(b=>b.DialogResult==(archive?DialogResult.OK:export?DialogResult.Retry:DialogResult.Yes));
@@ -1235,7 +1349,7 @@ internal static class NativeVisualProbe
             return true;})()
             """))throw new InvalidOperationException("Could not create synthetic recovery fixture.");
         await Require(core,"window.MichelsLifeAlarms?.recoveryReady?.()===true","Alarm recovery API not ready");
-        if(!await Eval(core,"window.MichelsLifeAlarms.quickAlarm(60)===true"))throw new InvalidOperationException("Could not create alarm recovery fixture");
+        if(!await Eval(core,"(()=>{const a=window.MichelsLifeAlarms;if(!a.open())return false;const set=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));};const count=a.records().length;set('mlv-alarm-name','Synthetic scheduled alarm');set('mlv-alarm-time','23:59');set('mlv-alarm-repeat','daily');document.getElementById('mlv-alarm-form').requestSubmit();a.close();return a.records().length===count+1;})()"))throw new InvalidOperationException("Could not create normal alarm recovery fixture");
         const string inactiveAId="11111111-1111-1111-1111-111111111111",inactiveBId="22222222-2222-2222-2222-222222222222";
         if(!await Eval(core,"""
             (()=>{for(const [id,mission] of [['11111111-1111-1111-1111-111111111111','synthetic-inactive-A'],['22222222-2222-2222-2222-222222222222','synthetic-inactive-B']]){
@@ -1326,6 +1440,30 @@ internal static class NativeVisualProbe
         await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,false);
         if(await alarmStore.ReadExternalAsync(alarmExport)!=alarmsBefore)
             throw new InvalidOperationException("Alarm schedule export was not an exact roundtrip");
+        // A real compact native dialog must keep the verified previous copy
+        // exportable even when a neighboring active generation is corrupt.
+        string alarmLatestPath=Path.Combine(root,"synthetic-alarm-recovery","latest.json");
+        byte[] alarmLatestBytes=File.ReadAllBytes(alarmLatestPath);
+        string alarmPrevious=await alarmStore.ReadAsync(true);
+        string savedScheduleExport=Path.Combine(root,"synthetic-alarm-schedule-export-original.json");
+        string liveBeforeCatalog=await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()");
+        File.Move(alarmExport,savedScheduleExport,overwrite:false);
+        try
+        {
+            File.WriteAllText(alarmLatestPath,"{synthetic-damaged-catalog");
+            await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,false,unavailableLatest:true);
+            if(await alarmStore.ReadExternalAsync(alarmExport)!=alarmPrevious||
+               File.ReadAllText(alarmLatestPath)!="{synthetic-damaged-catalog"||
+               await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=liveBeforeCatalog)
+                throw new InvalidOperationException("Damaged-neighbor export changed live schedule or damaged copy");
+            checks.Add("native-alarm-catalog-damaged-neighbor-previous-export");
+        }
+        finally
+        {
+            File.WriteAllBytes(alarmLatestPath,alarmLatestBytes); // restore synthetic fixture only
+            if(File.Exists(alarmExport))File.Delete(alarmExport);
+            File.Move(savedScheduleExport,alarmExport,overwrite:false);
+        }
         string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
         // Unload the app first so no page timer can repopulate cleared storage.
         await Navigate("about:blank");
@@ -1777,7 +1915,9 @@ internal static class NativeVisualProbe
             await Require(core, "localStorage.getItem('michelsLife.onboarding.v30200')==='done' && !document.querySelector('#mlv200Onboarding')", "Onboarding did not finish");
             checks.Add("fresh-onboarding-confirmed-and-persisted");
             await Require(core, "!!window.MichelsLifeAlarms && typeof window.MichelsLifeAlarms.quickAlarm==='function'", "Alarm API unavailable");
-            if (!await Eval(core, "window.MichelsLifeAlarms.quickAlarm(60)===true")) throw new InvalidOperationException("Synthetic alarm not saved");
+            if (!await Eval(core, "(()=>{const a=window.MichelsLifeAlarms;if(!a.open())return false;const set=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));};const count=a.records().length;set('mlv-alarm-name','Synthetic scheduled alarm');set('mlv-alarm-time','23:59');set('mlv-alarm-repeat','daily');document.getElementById('mlv-alarm-form').requestSubmit();a.close();return a.records().length===count+1;})()")) throw new InvalidOperationException("Synthetic scheduled alarm not saved");
+            if(!await Eval(core,"(()=>{const a=window.MichelsLifeAlarms,before=a.recoverySnapshot();return a.quickAlarm(60)&&a.quickRecords().length===1&&a.records().length===1&&a.recoverySnapshot()===before;})()"))
+                throw new InvalidOperationException("Temporary quick alarm entered durable schedule");
             var idJson = await core.ExecuteScriptAsync("JSON.stringify(window.MichelsLifeAlarms.records().map(a=>a.id))");
             // The fixed one-hour fixture is synthetic; do not write its content to the manifest.
             var ids = JsonSerializer.Deserialize<string>(idJson) ?? "[]";
@@ -1796,6 +1936,7 @@ internal static class NativeVisualProbe
             await Require(core, "!!window.MichelsLifeAlarms && typeof window.MichelsLifeAlarms.records==='function'", "Alarm API missing after reload", 60);
             // Initialization may be delayed; the persisted record must be the same ID.
             await Require(core, $"window.MichelsLifeAlarms.records().some(a=>a.id==={JsonSerializer.Serialize(expected[0])})", "Synthetic alarm missing after reload");
+            await Require(core,"window.MichelsLifeAlarms.quickRecords().length===0&&window.MichelsLifeAlarms.records().length===1","Temporary alarm survived reload");
             checks.Add("synthetic-alarm-persisted-after-reload");
             SetStage("language-navigation-palette-temporal");
             await ExercisePaletteTemporalAsync(core,root,checks);
@@ -1944,7 +2085,8 @@ internal static class NativeVisualProbe
             await core.ExecuteScriptAsync($"{api}.applyPreset('QA',25,5);{api}.focusState().v30165AutoBreak=false;{api}.startFocus()");
             await Require(core,$"{api}.focusState().status==='running'","Completion fixture did not start");
             form.Hide();
-            using(var notice=new NativeFocusCompletionNotice(form,()=>{form.Show();form.WindowState=FormWindowState.Normal;}))
+            Rectangle? occupiedMini=null;
+            using(var notice=new NativeFocusCompletionNotice(form,()=>{form.Show();form.WindowState=FormWindowState.Normal;},()=>occupiedMini))
             {
                 await core.ExecuteScriptAsync($"{api}.focusState().deadlineAt=Date.now()-1");
                 async Task<JsonElement> TakeCompletion()
@@ -1965,6 +2107,34 @@ internal static class NativeVisualProbe
                     notice.ProbeTitle!=NativeFocusCompletionNotice.Copy("Sesión terminada: descanso listo",es).Title)
                     throw new InvalidOperationException("Completion notice not visible with hidden app");
                 await Require(core,$"{api}.focusState().mode==='break' && {api}.focusState().status==='ready'","Completion changed phase incorrectly");
+                // Validate both completion types and both languages at each
+                // scale using exactly the real layout path, then restore the
+                // canonical event's copy and actual monitor DPI for capture.
+                foreach(int dpi in new[]{96,120,144,192})
+                    foreach(bool spanish in new[]{false,true})
+                        foreach(string detail in new[]{"Sesión terminada: descanso listo","Descanso terminado: nuevo bloque listo"})
+                        {
+                            notice.ProbeRender(detail,spanish,dpi);
+                            if(!notice.ProbeTextFits||!notice.ProbeOpen.Enabled||!notice.ProbeDismiss.Enabled)
+                                throw new InvalidOperationException("Completion notice text/buttons clipped at "+dpi+" DPI");
+                        }
+                notice.ProbeRender("Sesión terminada: descanso listo",es,notice.ProbeWindow.DeviceDpi);
+                if(!notice.ProbeTextFits)throw new InvalidOperationException("Actual completion notice clipped");
+                var noticeWork=Screen.FromControl(form).WorkingArea;
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds))
+                    throw new InvalidOperationException("Completion notice outside work area");
+                // The real visible card and the running mini timer would
+                // share the bottom-right anchor. Exercise that occupied area
+                // and move it while visible; never cover timer controls.
+                occupiedMini=new Rectangle(noticeWork.Right-380,noticeWork.Bottom-240,362,222);
+                notice.RefreshPlacement();
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds)||notice.ProbeWindow.Bounds.IntersectsWith(occupiedMini.Value))
+                    throw new InvalidOperationException("Completion notice overlays running mini");
+                occupiedMini=new Rectangle(noticeWork.Right-380,noticeWork.Top+10,362,222);
+                notice.RefreshPlacement();
+                if(!noticeWork.Contains(notice.ProbeWindow.Bounds)||notice.ProbeWindow.Bounds.IntersectsWith(occupiedMini.Value))
+                    throw new InvalidOperationException("Completion notice failed to avoid moved mini");
+                occupiedMini=null;notice.RefreshPlacement();
                 await Task.Delay(300);
                 var noticeBounds=notice.ProbeWindow.Bounds;
                 using(var bitmap=new System.Drawing.Bitmap(noticeBounds.Width,noticeBounds.Height))
@@ -1984,6 +2154,7 @@ internal static class NativeVisualProbe
                 if(!notice.TryShow(rest,rest.GetProperty("spanish").GetBoolean())||
                     notice.ProbeTitle!=NativeFocusCompletionNotice.Copy("Descanso terminado: nuevo bloque listo",es).Title)
                     throw new InvalidOperationException("Break completion notice not distinct");
+                if(!notice.ProbeTextFits)throw new InvalidOperationException("Break completion notice clipped");
                 notice.ProbeOpen.PerformClick();
                 if(!form.Visible||notice.ProbeWindow.Visible||form.IsDisposed)
                     throw new InvalidOperationException("Completion open action failed");
@@ -1993,6 +2164,8 @@ internal static class NativeVisualProbe
             }
             checks.Add("native-focus-completion-visible-while-hidden");
             checks.Add("native-focus-completion-single-event-and-break-distinction");
+            checks.Add("native-focus-completion-bilingual-dpi-text-and-control-fit");
+            checks.Add("native-focus-completion-does-not-cover-active-mini");
 
 
             form.WindowState = FormWindowState.Normal;
@@ -2078,6 +2251,8 @@ internal static class NativeVisualProbe
                 checks.Add("native-chapter-decoded-art-retained-"+size.Id);
                 await core.ExecuteScriptAsync("window.scrollTo(0,0)");
                 await Capture("home",size.Id);
+                SetStage(size.Id+"-alarm-no-scroll");
+                await ExerciseAlarmNoScrollAsync(core,size.Id,checks);
                 SetStage(size.Id+"-about-header");
                 // The fixed header must remain outside the scrollable workspace
                 // and clickable after scrolling, not merely visible in Settings.

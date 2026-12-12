@@ -168,12 +168,31 @@ try{
  const beforeQuick=Date.now();
  await page.locator('[data-quick-minutes="5"]').click();
  const quick=await page.evaluate(()=>{
-   const r=window.MichelsLifeAlarms.records();
-   return r.find(x=>x.id.startsWith('q'));
+   const api=window.MichelsLifeAlarms;
+   const quick=api.quickRecords()[0];
+   return {...quick,persisted:api.records().some(x=>x.id===quick?.id)||JSON.parse(localStorage.getItem('michelsLife.alarms.v1')||'[]').some(x=>x.id===quick?.id)};
  });
  assert(quick?.repeat==='once'&&quick?.sound==='soft'&&
    quick.dueAt-beforeQuick>=5*60000&&quick.dueAt-beforeQuick<5*60000+5000,
-   'Quick Alarm did not persist accurate five minute reminder and selected tone: '+JSON.stringify(quick));
+   'Quick Alarm did not schedule accurate five minute reminder and selected tone: '+JSON.stringify(quick));
+ assert(!quick.persisted,'Quick alarm leaked into durable schedule');
+ await page.locator('[data-quick-minutes="10"]').click();
+ const secondQuick=await page.evaluate(()=>window.MichelsLifeAlarms.quickRecords()[1]);
+ await page.locator('#mlv-alarm-quick-pending').selectOption(secondQuick.id);
+ await page.locator('#mlv-alarm-quick-cancel').click();
+ assert(await page.evaluate(id=>!window.MichelsLifeAlarms.quickRecords().some(x=>x.id===id),secondQuick.id),'Selected quick alarm was not cancelled');
+ assert(await page.evaluate(id=>window.MichelsLifeAlarms.quickRecords().some(x=>x.id===id),quick.id),'Cancellation removed a different quick alarm');
+ const quickEvent=await page.evaluate(deadline=>{
+   const original=Date.now;try{Date.now=()=>deadline;return window.MichelsLifeAlarms.takeWindowsNotification();}finally{Date.now=original;}
+ },quick.dueAt+20*60000);
+ assert(quickEvent?.id===quick.id&&await page.locator('#mlv-alarm-ring').isVisible(),'Quick alarm lost after more than 15 minutes of suspension');
+ await page.locator('[data-ring-snooze]').click();
+ const snoozeQuick=await page.evaluate(()=>{const api=window.MichelsLifeAlarms;return {temp:api.quickRecords(),saved:api.records()};});
+ assert(snoozeQuick.temp.length===1&&snoozeQuick.temp[0].id.startsWith('s')&&!snoozeQuick.saved.some(x=>x.id===snoozeQuick.temp[0].id),'Quick snooze leaked into saved schedule');
+ assert(await page.evaluate(id=>window.MichelsLifeAlarms.ringAlarm(id,{notify:false}),snoozeQuick.temp[0].id),'Temporary snooze did not ring');
+ await page.locator('[data-ring-dismiss]').click();
+ assert(await page.evaluate(()=>window.MichelsLifeAlarms.quickRecords().length===0),'Dismissed quick alarm was retained');
+ await page.evaluate(()=>window.MichelsLifeAlarms.open());
  // Real, original 1-second PCM WAV so playback/cleanup is exercised,
  // rather than accepting an invalid RIFF header with no audio frames.
  const rate=8000,frames=8000,wav=Buffer.alloc(44+frames*2);
@@ -184,6 +203,7 @@ try{
  wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);
  wav.write('data',36);wav.writeUInt32LE(frames*2,40);
  for(let i=0;i<frames;i++)wav.writeInt16LE(Math.round(Math.sin(2*Math.PI*440*i/rate)*5000),44+i*2);
+ await page.locator('[data-alarm-page=audio]').click();
  await page.locator('#mlv-alarm-custom-file').setInputFiles({name:'granada-sound.wav',mimeType:'audio/wav',buffer:wav});
  await page.waitForFunction(()=>document.querySelector('#mlv-alarm-sound')?.value==='custom');
  assert(await page.locator('#mlv-alarm-custom-name').innerText()==='granada-sound.wav',
@@ -207,6 +227,7 @@ try{
    return created.every(url=>revoked.includes(url));
  }), 'Replacing custom preview leaked its object URL');
  await page.locator('#mlv-alarm-sound').selectOption('custom');
+ await page.locator('.mlv-alarm-desktop-tabs [data-alarm-page=schedule]').click();
  await page.locator('#mlv-alarm-name').fill('Granada: prueba de alarma');
  await page.locator('#mlv-alarm-repeat').selectOption('daily');
  await page.locator('#mlv-alarm-time').fill('22:15');
@@ -217,9 +238,23 @@ try{
  });
  assert(saved.alarm?.repeat==='daily'&&saved.alarm.sound==='custom'&&saved.alarm.enabled,
   'Alarm button did not save a daily recurring alarm: '+JSON.stringify(saved));
+ // Presets serialize to the existing canonical weekly recurrence, not a new format.
+ for(const [mode,days] of [['weekdays',[1,2,3,4,5]],['weekends',[0,6]]]){
+   await page.locator('#mlv-alarm-name').fill('Preset '+mode);
+   await page.locator('#mlv-alarm-time').fill('21:30');
+   await page.locator('#mlv-alarm-repeat').selectOption(mode);
+   await page.locator('#mlv-alarm-save').click();
+   const row=await page.evaluate(mode=>window.MichelsLifeAlarms.records().find(x=>x.label==='Preset '+mode),mode);
+   assert(row?.repeat==='weekly'&&JSON.stringify(row.days)===JSON.stringify(days),'Wrong saved weekday preset: '+mode);
+   await page.locator('[data-alarm-page=list]').click();
+   await page.locator('#mlv-alarm-list [data-alarm-id="'+row.id+'"] .edit').click();
+   assert(await page.locator('#mlv-alarm-repeat').inputValue()===mode,'Preset not restored when editing');
+   await page.locator('#mlv-alarm-cancel-edit').click();
+ }
  await page.screenshot({path:'artifacts/ui-smoke/alarms-saved-granada.png'});
  await page.locator('#mlv-alarm-close').click();
  await page.locator('#mlv-alarm-launcher').click();
+ await page.locator('[data-alarm-page=list]').click();
  assert(await page.locator('#mlv-alarm-list').innerText().then(x=>x.includes('Granada: prueba de alarma')),
   'Alarm disappeared after closing and reopening.');
 
@@ -236,6 +271,76 @@ try{
  assert(await page.evaluate(()=>document.getElementById('mlv-alarm-ring').hidden),
   'Dismiss failed to close ringing alarm.');
 
+ // Actual geometry, not just presence or a Playwright auto-scroll click.
+ // Test weekly schedule, custom audio, paginated list and ringing controls
+ // under the compact viewport and enlarged Windows-equivalent CSS sizes.
+ const originalViewport=page.viewportSize();
+ for(const size of [{width:1484,height:911},{width:1184,height:761},{width:1024,height:640},{width:800,height:520},{width:720,height:460}]){
+   await page.setViewportSize(size);
+   await page.evaluate(()=>window.MichelsLifeAlarms.open());
+   await page.locator('.mlv-alarm-desktop-tabs [data-alarm-page=schedule]').click();
+   const visible=async(selectors,root)=>page.evaluate(({selectors,root})=>{
+     const host=document.querySelector(root),box=host.getBoundingClientRect();
+     const panel=host.querySelector('.mlv-alarm-panel,.scene');
+     return {scroll:Math.max(host.scrollHeight-host.clientHeight,host.scrollWidth-host.clientWidth,panel.scrollHeight-panel.clientHeight),all:selectors.every(sel=>{
+       const el=document.querySelector(sel),r=el?.getBoundingClientRect();
+       return !!r&&r.width>0&&r.height>0&&r.top>=box.top-1&&r.left>=box.left-1&&r.right<=box.right+1&&r.bottom<=box.bottom+1&&
+         r.top>=0&&r.bottom<=innerHeight&&getComputedStyle(el).visibility!=='hidden'&&el.getClientRects().length>0&&
+         el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+     })};
+   },{selectors,root});
+   const common=['#mlv-alarm-close','#mlv-alarm-name','#mlv-alarm-time','#mlv-alarm-repeat','#mlv-alarm-sound','#mlv-alarm-preview','#mlv-alarm-save','[data-quick-minutes="120"]'];
+   const weekdays=Array.from({length:7},(_,i)=>'#mlv-alarm-days-wrap .mlv-alarm-days label:nth-child('+(i+1)+') input');
+   for(const mode of ['once','daily','weekdays','weekends','weekly']){
+     await page.locator('#mlv-alarm-repeat').selectOption(mode);
+     assert(await page.locator('#mlv-alarm-date-wrap').isVisible()===(mode==='once'),'Incorrect date visibility: '+mode);
+     assert(await page.locator('#mlv-alarm-days-wrap').isVisible()===(mode==='weekly'),'Incorrect weekday visibility: '+mode);
+     const schedule=await visible([...common,...(mode==='once'?['#mlv-alarm-date']:mode==='weekly'?weekdays:[])],'#mlv-alarm-screen');
+     assert(schedule.all&&schedule.scroll<=1,'Schedule requires scrolling at '+JSON.stringify({size,mode,schedule}));
+   }
+   await page.locator('#mlv-alarm-close').click();
+   await page.evaluate(()=>window.MichelsLifeAlarms.open());
+   assert(await page.locator('#mlv-alarm-repeat').inputValue()==='weekly','Reopening must retain the weekly draft');
+   assert(await page.locator('#mlv-alarm-date-wrap').isHidden(),'Reopened weekly draft must not expose once-only date');
+   const reopened=await visible([...common,...weekdays],'#mlv-alarm-screen');
+   assert(reopened.all&&reopened.scroll<=1,'Reopened weekly schedule requires scrolling '+JSON.stringify({size,reopened}));
+   await page.locator('[data-alarm-page=audio]').click();
+   const audio=await visible(['#mlv-alarm-custom-file','#mlv-alarm-preview','#mlv-alarm-audio-return'],'#mlv-alarm-screen');
+   assert(audio.all&&audio.scroll<=1,'Audio controls require scrolling '+JSON.stringify({size,audio}));
+   await page.locator('[data-alarm-page=list]').click();
+   const list=await visible(['#mlv-alarm-close','#mlv-alarm-list .edit','#mlv-alarm-list .remove'],'#mlv-alarm-screen');
+   assert(list.all&&list.scroll<=1,'Saved alarms require scrolling '+JSON.stringify({size,list}));
+   await page.evaluate(()=>window.MichelsLifeAlarms.ringAlarm(window.MichelsLifeAlarms.records().find(a=>a.label==='Granada: prueba de alarma').id,{notify:false}));
+   const ring=await visible(['#mlv-alarm-ring-clock','#mlv-alarm-ring-label','[data-ring-dismiss]','[data-ring-snooze]'],'#mlv-alarm-ring');
+   assert(ring.all&&ring.scroll<=1,'Active alarm stop/snooze outside viewport '+JSON.stringify({size,ring}));
+   await page.locator('[data-ring-dismiss]').click();
+ }
+ // Populate only disposable test storage; verify every record can be
+ // reached via paging and editing a record from a later page preserves ID.
+ await page.setViewportSize({width:800,height:520});
+ const originalAlarmStorage=await page.evaluate(()=>{
+   const key='michelsLife.alarms.v1',raw=localStorage.getItem(key);
+   const items=Array.from({length:13},(_,i)=>({id:'paging_fixture_'+i,label:'Page fixture '+i,time:'12:'+String(i).padStart(2,'0'),repeat:'daily',date:'',days:[],sound:'soft',enabled:false}));
+   localStorage.setItem(key,JSON.stringify(items));window.MichelsLifeAlarms.read();window.MichelsLifeAlarms.open();return raw;
+ });
+ await page.locator('[data-alarm-page=list]').click();
+ const seen=new Set();
+ for(let i=0;i<13;i++){
+   const ids=await page.locator('#mlv-alarm-list [data-alarm-id]').evaluateAll(rows=>rows.map(x=>x.dataset.alarmId));
+   for(const id of ids){assert(!seen.has(id),'Duplicate paginated alarm '+id);seen.add(id);}
+   const next=page.locator('[data-alarm-page-delta="1"]');
+   if(await next.isDisabled())break;
+   await next.click();
+ }
+ assert(seen.size===13,'Not all saved alarms are accessible without scrolling');
+ await page.locator('#mlv-alarm-list .edit').last().click();
+ assert(await page.locator('#mlv-alarm-name').inputValue()==='Page fixture 12','Editing a later page did not preserve correct record');
+ await page.locator('[data-alarm-page=audio]').click();
+ await page.locator('#mlv-alarm-audio-return').click();
+ assert(await page.locator('#mlv-alarm-name').inputValue()==='Page fixture 12','Audio navigation lost alarm draft');
+ await page.locator('#mlv-alarm-cancel-edit').click();
+ await page.evaluate(raw=>{const key='michelsLife.alarms.v1';if(raw===null)localStorage.removeItem(key);else localStorage.setItem(key,raw);window.MichelsLifeAlarms.read();window.MichelsLifeAlarms.close();},originalAlarmStorage);
+ await page.setViewportSize(originalViewport);
  // Regression: old tick() used break after the first alarm, then advanced
  // lastTick, irretrievably losing the second alarm due in the same second.
  const paired=await page.evaluate(()=>{

@@ -38,29 +38,35 @@ def validate(baseline, candidate, version, chapter_fix=False):
             print(f"PASS: {len(a)} packaged interior files match approved 3.0.238 (version metadata and authorized studio mark excepted)")
 
 
-def validate_focus_repair(baseline,candidate,version,focus_source):
-    """Allow only the exact reviewed Focus module and a version-only index bump."""
-    if version!="3.0.242":
-        raise ValueError("Focus repair exception is version-specific")
-    expected=Path(focus_source).read_bytes()
-    if not expected:raise ValueError("Empty canonical Focus source")
+def validate_exact_module_repair(baseline,candidate,version,source,previous,target,module):
+    """Permit one exact canonical module plus version-only index metadata."""
+    if version!=target:raise ValueError("Module repair exception is version-specific")
+    expected=Path(source).read_bytes()
+    if not expected:raise ValueError("Empty canonical module")
     with zipfile.ZipFile(baseline) as old, zipfile.ZipFile(candidate) as new:
         def members(z):
             names=[i.filename for i in z.infolist() if not i.is_dir()]
-            if len(names)!=len(set(names)):raise ValueError("duplicate ZIP members")
+            if len(names)!=len(set(names)) or len({x.casefold() for x in names})!=len(names):
+                raise ValueError("duplicate ZIP members")
             return set(names)
         a,b=members(old),members(new)
-        if a!=b or not {"index.html","focus-immersive.js"}.issubset(a):
+        if a!=b or not {"index.html",module}.issubset(a):
             raise ValueError("Changed or incomplete asset inventory")
-        if new.read("focus-immersive.js")!=expected or old.read("focus-immersive.js")==expected:
-            raise ValueError("Focus module does not match the exact changed canonical source")
-        for name in sorted(a-{"focus-immersive.js"}):
+        if new.read(module)!=expected or old.read(module)==expected:
+            raise ValueError("Module does not match the exact changed canonical source")
+        for name in sorted(a-{module}):
             x,y=old.read(name),new.read(name)
             if name=="index.html":
-                x=x.decode("utf-8").replace("\r\n","\n").replace("3.0.241",version).encode("utf-8")
+                x=x.decode("utf-8").replace("\r\n","\n").replace(previous,version).encode("utf-8")
                 y=y.decode("utf-8").replace("\r\n","\n").encode("utf-8")
             if x!=y:raise ValueError("Unapproved interior change: "+name)
-        print(f"PASS: {len(a)-1} non-Focus members match published 3.0.241 (version-only index bump)")
+        print(f"PASS: {len(a)-1} non-{module} members match published {previous} (version-only index bump)")
+
+def validate_focus_repair(baseline,candidate,version,focus_source):
+    validate_exact_module_repair(baseline,candidate,version,focus_source,"3.0.241","3.0.242","focus-immersive.js")
+
+def validate_alarm_repair(baseline,candidate,version,alarm_source):
+    validate_exact_module_repair(baseline,candidate,version,alarm_source,"3.0.242","3.0.243","personal-alarms.js")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
@@ -70,6 +76,8 @@ if __name__=="__main__":
     modes=p.add_mutually_exclusive_group()
     modes.add_argument("--chapter-fix",action="store_true")
     modes.add_argument("--focus-source")
+    modes.add_argument("--alarm-source")
     a=p.parse_args()
     if a.focus_source:validate_focus_repair(a.baseline,a.candidate,a.version,a.focus_source)
+    elif a.alarm_source:validate_alarm_repair(a.baseline,a.candidate,a.version,a.alarm_source)
     else:validate(a.baseline,a.candidate,a.version,a.chapter_fix)
