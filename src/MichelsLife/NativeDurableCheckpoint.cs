@@ -41,6 +41,9 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private ulong? _navigationId;
     private long _documentEpoch;
     private bool _selecting,_readingResume;
+    private string? _capturedBoard,_capturedAlarm,_capturedVaults;
+    private long _exitVerificationGeneration;
+    internal string LastExitVerificationOutcome {get;private set;}="not-run";
     internal string LastResumeOutcome {get;private set;}="not-run";
     internal string LastResumeChangeKind {get;private set;}="none";
     // Fixed diagnostic categories only: never include a board, path, ID or arbitrary exception message.
@@ -265,6 +268,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _navigationId=e.NavigationId;
         _hintPending=false;_hintTimer.Stop();
         _documentEpoch++;
+        _capturedBoard=_capturedAlarm=_capturedVaults=null;
         _bootChecked=false;
         _alarmBootChecked=false;_vaultBootChecked=false;LastVaultCaptureOutcome="not-run";
         _scope=null;
@@ -295,12 +299,49 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     internal async Task<bool> FlushForExitAsync()
     {
         _automaticSuspended=true;
-        await FlushAsync();
-        return !_disposed&&RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome)&&LastVaultCaptureOutcome=="verified";
+        long generation=++_exitVerificationGeneration,epoch=_documentEpoch;
+        bool Current()=>!_disposed&&_automaticSuspended&&generation==_exitVerificationGeneration&&
+            epoch==_documentEpoch&&!_navigationId.HasValue&&Local();
+        LastExitVerificationOutcome="not-verified";
+        try
+        {
+            async Task<RecoveryExitPolicy.Revision?> Read()
+            {
+                if(!Current())return null;
+                // All three projections are read in the same JS turn. No
+                // storage changes, cache clearing or page script replacement.
+                string raw=await _web.CoreWebView2.ExecuteScriptAsync("(()=>({board:("+ReadScript+"),alarms:("+
+                    (_alarms is null?"null":AlarmReadScript)+"),vaults:("+VaultReadScript+")}))()");
+                if(!Current()||raw.Length>WindowsRecoveryStore.MaxBytes*3)return null;
+                using var doc=JsonDocument.Parse(raw);
+                var r=doc.RootElement;var board=r.GetProperty("board");var alarms=r.GetProperty("alarms");var vaults=r.GetProperty("vaults");
+                if(board.ValueKind!=JsonValueKind.Object||vaults.ValueKind!=JsonValueKind.Object||
+                    (_alarms is not null&&alarms.ValueKind!=JsonValueKind.Object))return null;
+                string? payload=board.GetProperty("backupJson").GetString();
+                string? scope=board.GetProperty("scope").GetString();
+                string? schedule=_alarms is null?"not-configured":alarms.GetProperty("snapshot").GetString();
+                if(payload is null||scope is null||schedule is null)return null;
+                return RecoveryExitPolicy.Revision.From(scope,payload,schedule,JsonSerializer.Serialize(vaults));
+            }
+            async Task<RecoveryExitPolicy.Revision?> Capture()
+            {
+                if(!Current())return null;
+                await FlushAsync();
+                if(!Current()||!RecoveryExitPolicy.Verified(LastCaptureOutcome,LastAlarmCaptureOutcome)||
+                   LastVaultCaptureOutcome!="verified"||_scope is null||_capturedBoard is null||
+                   _capturedAlarm is null||_capturedVaults is null)return null;
+                return RecoveryExitPolicy.Revision.From(_scope,_capturedBoard,_capturedAlarm,_capturedVaults);
+            }
+            bool verified=await RecoveryExitPolicy.VerifyLatestAsync(Read,Capture);
+            LastExitVerificationOutcome=verified&&Current()?"verified":"live-revision-unverified";
+            return verified&&Current();
+        }
+        catch{LastExitVerificationOutcome="failed";return false;}
     }
     internal void ResumeAfterExitCanceled()
     {
         if(_disposed)return;
+        ++_exitVerificationGeneration;
         _automaticSuspended=false;
         _timer.Start();
         _hintPending=true;
@@ -309,6 +350,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     private async Task CaptureVaultsAsync(long epoch)
     {
         if(_vaultBootChecked)return;
+        _capturedVaults=null;
         string outcome="failed";
         try
         {
@@ -316,6 +358,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
             bool verified=await _store.ArchiveInactiveVaultsAsync(raw);
             outcome=verified?"verified":"review-needed";
+            if(verified){using var proof=JsonDocument.Parse(raw);_capturedVaults=JsonSerializer.Serialize(proof.RootElement);}
         }
         catch{ /* Fixed diagnostic only, no vault identity or content. */ }
         if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return;
@@ -327,6 +370,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     }
     private async Task CaptureCoreAsync()
     {
+        _capturedBoard=null;_capturedAlarm=_alarms is null?"not-configured":null;
         LastAlarmCaptureOutcome=_alarms is null?"not-configured":"not-ready";
         if(_disposed||_busy||_selecting||_navigationId.HasValue||!Local())
         {LastCaptureOutcome="not-ready";return;}
@@ -349,7 +393,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                         _alarmBootChecked=true;
                         LastAlarmCaptureOutcome=_alarms.ReviewPending?"review-pending":schedule is null?"not-ready":"verified";
                         if(_alarms.ReviewPending)WarnAlarm("alarm-review");
-                        else _alarmWarningCode=null;
+                        else{_alarmWarningCode=null;if(LastAlarmCaptureOutcome=="verified")_capturedAlarm=schedule;}
                     }
                 }
                 catch{LastAlarmCaptureOutcome="failed";WarnAlarm("alarm-failed");}
@@ -387,7 +431,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_review||!r.GetProperty("meaningful").GetBoolean())
             {
                 if(_review){LastCaptureOutcome="review-held";return;}
-                if(!r.GetProperty("preferencesReady").GetBoolean()){LastCaptureOutcome="empty-board";return;}
+                if(!r.GetProperty("preferencesReady").GetBoolean()){LastCaptureOutcome="empty-board";_capturedBoard=payload;return;}
                 if(!await _store.CanCapturePreferencesAsync(scope,payload))
                 {
                     _store.RequireReview(scope);LastCaptureOutcome="review-pending";Warn("review");return;
@@ -407,6 +451,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             bool saved=await _store.SaveAsync(scope,payload);
             LastCaptureOutcome=saved?"saved":_store.ReviewPending(scope)?"review-pending":"unchanged";
             if(LastCaptureOutcome=="review-pending"){Warn("review");return;}
+            _capturedBoard=payload;
             _warningCode=null;
         }
         catch(Exception ex)

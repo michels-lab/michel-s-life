@@ -133,6 +133,10 @@ class RecoveryContract(unittest.TestCase):
   self.assertLess(bridge.index('_store.FreezeExisting()'),bridge.index('_bootChecked=true'))
   desktop=(ROOT/'src/MichelsLife/DesktopShell.cs').read_text()
   self.assertIn('await _recovery.FlushForExitAsync()',desktop)
+  self.assertIn('RecoveryExitPolicy.VerifyLatestAsync(Read,Capture)',bridge)
+  self.assertIn('++_exitVerificationGeneration',bridge)
+  self.assertIn('LastVaultCaptureOutcome!="verified"',bridge)
+  self.assertIn('persistent stale close capture rejected',(ROOT/'tools/windows-recovery-tests/Program.cs').read_text())
   self.assertIn('RecoveryExitPolicy.VerifyCloseAsync(',desktop)
   close=desktop.split('private static Task<bool> VerifyCloseCheckpointAsync()',1)[1].split('private static async void ExitApplication()',1)[0]
   self.assertLess(close.index('JournalReadyAsync(true)'),close.index('FlushForExitAsync()'))

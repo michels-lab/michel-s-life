@@ -157,6 +157,22 @@ try{
    return JsonSerializer.Serialize(new {app="Michel's Life",type="portable",cloudPayloadVersion=2,state=board,
        localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)}}});
  }
+ // Closing must certify the latest board, alarms AND inactive vaults.
+ var closeRevision=RecoveryExitPolicy.Revision.From(a,OutgoingPayload(10),"alarm-a","vault-a");
+ async Task<bool> RevisionCheck(RecoveryExitPolicy.Revision?[] reads,RecoveryExitPolicy.Revision?[] saves)
+ {
+   var r=new Queue<RecoveryExitPolicy.Revision?>(reads);var s=new Queue<RecoveryExitPolicy.Revision?>(saves);
+   return await RecoveryExitPolicy.VerifyLatestAsync(()=>Task.FromResult(r.Dequeue()),()=>Task.FromResult(s.Dequeue()));
+ }
+ Check(await RevisionCheck(new[]{closeRevision,closeRevision},new[]{closeRevision}),"close exact stable revision accepted");
+ foreach(var changed in new[]{closeRevision with {Board="changed"},closeRevision with {Alarms="changed"},closeRevision with {Vaults="changed"}})
+ {
+   Check(await RevisionCheck(new[]{closeRevision,changed,changed},new[]{closeRevision,changed}),"changed close domain requires own verified capture");
+   Check(!await RevisionCheck(new[]{closeRevision,changed,changed,changed},new[]{closeRevision,closeRevision,closeRevision}),"persistent stale close capture rejected");
+ }
+ foreach(var foreign in new[]{closeRevision with {Scope="foreign"},closeRevision with {Lineage="foreign"}})
+   Check(!await RevisionCheck(new[]{closeRevision,foreign},new[]{closeRevision}),"close identity change rejected");
+ Check(!await RevisionCheck(new[]{closeRevision},new RecoveryExitPolicy.Revision?[]{null}),"missing durable close proof rejected");
  var out1=new RecoveryOutgoingCheckpoint.Snapshot(a,OutgoingPayload(10),true);
  var out2=out1 with {Json=OutgoingPayload(11)};
  var out3=out1 with {Json=OutgoingPayload(12)};
