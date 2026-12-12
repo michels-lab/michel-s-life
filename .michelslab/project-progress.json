@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.242 public; 3.0.243 quick/preset candidate 12/12 passed, later cancellation/sleep candidate native alarm layout passed but recovery consent intermittent failure; successor strengthens exact recovery consent and activation fences, CI pending; Android suspended.",
+  "current_phase": "Windows 3.0.242 public; #287 six-phase Chapter proof integrated; #288 repairs committed alarm delivery, chronology/DST and stale audio sessions; exact candidate CI/installer pending at observation. Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -65,7 +65,9 @@
     "https://github.com/michels-lab/michel-s-life/pull/275",
     "https://github.com/michels-lab/michel-s-life/pull/284",
     "https://github.com/michels-lab/michel-s-life/pull/285",
-    "https://github.com/michels-lab/michel-s-life/pull/286"
+    "https://github.com/michels-lab/michel-s-life/pull/286",
+    "https://github.com/michels-lab/michel-s-life/pull/287",
+    "https://github.com/michels-lab/michel-s-life/pull/288"
   ],
   "latest_public_release": "v3.0.242",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
@@ -85,28 +87,122 @@
     "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
     "new_release_published": true,
     "owner_acceptance": false,
-    "next_candidate": "e1fa5d7c47d061e87b1aeb912b7c471554ff0cab",
-    "next_installer_run": 49012661532,
-    "master_sync": "MASTER_SYNC_BLOCKED: existing master #254 diverged again; exact reconciliation required",
-    "current_invocation_new_release_published": false
+    "next_candidate": "2da787ddb3043b17792b1df9b0bc4acf1a19a8cd",
+    "next_installer_run": 49022907331,
+    "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt for this invocation not yet integrated",
+    "current_invocation_new_release_published": false,
+    "alarm_delivery_receipt": {
+      "date": "2026-12-12",
+      "progress_before": 53,
+      "progress_after": 53,
+      "verified": 8,
+      "total": 15,
+      "source_pr": 288,
+      "branch": "granada/windows-alarm-delivery-transaction-20261212",
+      "base_sha": "4c7139b3ec8a2d50a3ae76838d81c4960ccfd581",
+      "candidate_code_sha": "2da787ddb3043b17792b1df9b0bc4acf1a19a8cd",
+      "prior_candidate_sha": "fb204429c782abafa3be433a152e7d927ea1cca6",
+      "prior_contract_run": 49022682393,
+      "prior_contract_tests": {
+        "passed": 55,
+        "total": 55
+      },
+      "prior_chapter_run": 49022682290,
+      "prior_chapter_result": "success",
+      "candidate_runs": [
+        {
+          "id": 49022907385,
+          "name": "GRANADA - Story Focus touch provenance",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907393,
+          "name": "GRANADA personal alarms — Windows and Android contracts",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907331,
+          "name": "Windows first — exact candidate installer",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907407,
+          "name": "Source validation",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907380,
+          "name": "Android UI smoke",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907381,
+          "name": "GRANADA Android daily mission XP and persistence",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907318,
+          "name": "GRANADA GRANDE Project Story cloud roundtrip",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907328,
+          "name": "UI smoke",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 49022907303,
+          "name": "GRANADA Chapter Pomodoro and Alarms regression",
+          "status": "queued",
+          "conclusion": null
+        }
+      ],
+      "chapter_pr": 287,
+      "chapter_merge": "31383d096fa1829c492770a10663b19565b8368c",
+      "chapter_browser_run": 49014297591,
+      "chapter_ui_run": 49014297652,
+      "chapter_render_edge_delta_range": [
+        0.9967098047817504,
+        1
+      ],
+      "negative_reproductions": [
+        "stale delivery after edit/delete",
+        "unordered due alarms",
+        "clock rollback replay",
+        "stale custom ringtone overlaps next alarm",
+        "old preview timeout stops new preview",
+        "metadata-only edit discarded reminder in intermediate fix"
+      ],
+      "new_regression_tests": 10,
+      "release_published": false,
+      "owner_acceptance": false,
+      "android": "suspended",
+      "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt for this invocation not yet integrated"
+    }
   },
-  "note": "53% (8/15) unchanged; 3.0.242 public; 3.0.243 candidate not published. MASTER_SYNC_BLOCKED: existing master #254 diverged from main; reconcile current rows without overwriting newer evidence.",
+  "note": "53% (8/15), unchanged. Windows 3.0.243 remains unpublished; no physical acceptance. Current code SHA 2da787ddb3043b17792b1df9b0bc4acf1a19a8cd; #288 exact installed gate required.",
   "latest_public_release_source_sha": "6219b30b2351ab5855b110b871e4c8358f4f97c0",
   "latest_public_release_source_run": 48997189995,
   "latest_public_release_publisher_run": 48998361079,
   "latest_public_release_utc": "2026-12-12T16:37:17Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_243_recovery_consent_activation_fences_exact_ci_pending",
+    "status": "windows_243_alarm_delivery_exact_ci_pending",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
       "https://github.com/michels-lab/michel-s-life/pull/278",
       "https://github.com/michels-lab/michel-s-life/pull/280"
     ],
     "open_prs": [
-      284,
-      285,
-      286,
+      288,
       244,
       166
     ],
@@ -114,7 +210,7 @@
     "total_milestones": 15,
     "new_release_published": true,
     "owner_acceptance": "pending_3.0.242",
-    "head": "e1fa5d7c47d061e87b1aeb912b7c471554ff0cab",
+    "head": "2da787ddb3043b17792b1df9b0bc4acf1a19a8cd",
     "receipt_pr_head": "7354181159b6ba3018006b7a88128ea29d8ab9a7",
     "receipt_pr_run": 48940888246,
     "receipt_pr_workflows": {
@@ -413,16 +509,112 @@
     "prior_layout_run": 49006266908,
     "prior_layout_result": "4/4 success; wide and compact markers present; bounded initial native failure then final pass",
     "quick_cancel_commit": "c358ba87f8d2b71bfc6ebcbdd55e3f2dc5b31d05",
-    "candidate_native_run": 49012661532,
-    "candidate_browser_run": 49012661489,
-    "candidate_contract_run": 49009095642,
+    "candidate_native_run": 49022907331,
+    "candidate_browser_run": 49022907303,
+    "candidate_contract_run": 49022907393,
     "prior_quick_presets_head": "5c5fdacf9472902f392e6eeebd2b67ac49ceab62",
     "prior_quick_presets_result": "12/12 success; 4/4 installer",
     "previous_installer_result": "3/4 success, native wide+compact alarm markers passed, later preference resume unexpected dialog failure",
     "recovery_fence_commit": "c6f4df2ce94dc1f688056f482d6714f2e956f64f",
     "recovery_source_contract_previous_run": 49012493814,
     "recovery_source_contract_previous_result": "failure: structural test old literal/two fences",
-    "candidate_source_run": 49012661772
+    "candidate_source_run": 49022907407,
+    "alarm_delivery_receipt": {
+      "date": "2026-12-12",
+      "progress_before": 53,
+      "progress_after": 53,
+      "verified": 8,
+      "total": 15,
+      "source_pr": 288,
+      "branch": "granada/windows-alarm-delivery-transaction-20261212",
+      "base_sha": "4c7139b3ec8a2d50a3ae76838d81c4960ccfd581",
+      "candidate_code_sha": "2da787ddb3043b17792b1df9b0bc4acf1a19a8cd",
+      "prior_candidate_sha": "fb204429c782abafa3be433a152e7d927ea1cca6",
+      "prior_contract_run": 49022682393,
+      "prior_contract_tests": {
+        "passed": 55,
+        "total": 55
+      },
+      "prior_chapter_run": 49022682290,
+      "prior_chapter_result": "success",
+      "candidate_runs": [
+        {
+          "id": 49022907385,
+          "name": "GRANADA - Story Focus touch provenance",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907393,
+          "name": "GRANADA personal alarms — Windows and Android contracts",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907331,
+          "name": "Windows first — exact candidate installer",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907407,
+          "name": "Source validation",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907380,
+          "name": "Android UI smoke",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907381,
+          "name": "GRANADA Android daily mission XP and persistence",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907318,
+          "name": "GRANADA GRANDE Project Story cloud roundtrip",
+          "status": "queued",
+          "conclusion": null
+        },
+        {
+          "id": 49022907328,
+          "name": "UI smoke",
+          "status": "in_progress",
+          "conclusion": null
+        },
+        {
+          "id": 49022907303,
+          "name": "GRANADA Chapter Pomodoro and Alarms regression",
+          "status": "queued",
+          "conclusion": null
+        }
+      ],
+      "chapter_pr": 287,
+      "chapter_merge": "31383d096fa1829c492770a10663b19565b8368c",
+      "chapter_browser_run": 49014297591,
+      "chapter_ui_run": 49014297652,
+      "chapter_render_edge_delta_range": [
+        0.9967098047817504,
+        1
+      ],
+      "negative_reproductions": [
+        "stale delivery after edit/delete",
+        "unordered due alarms",
+        "clock rollback replay",
+        "stale custom ringtone overlaps next alarm",
+        "old preview timeout stops new preview",
+        "metadata-only edit discarded reminder in intermediate fix"
+      ],
+      "new_regression_tests": 10,
+      "release_published": false,
+      "owner_acceptance": false,
+      "android": "suspended",
+      "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt for this invocation not yet integrated"
+    }
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
@@ -493,7 +685,7 @@
     "physical_owner_acceptance": false,
     "authenticode": "certificate not configured; optional signing skipped"
   },
-  "next_audit": "Exact converged 243 installed UI, predecessor cooperative-close and distribution gate; owner post-release review, actual CCleaner/live providers.",
+  "next_audit": "Validate #288 exact head source, browser, actual installed Windows and upgrade; reconcile base and integrate only after applicable gates. Preserve official Windows 3.0.242 and Android 0.2.24; physical owner/CCleaner/provider acceptance remains separate.",
   "active_candidate": {
     "candidate_version": "3.0.239",
     "head": "2aa0e3ebc4749ac8b8000b65a2ef8cbe2310687a",
@@ -7799,5 +7991,23 @@
     "main_native_retry_job": 150698435566,
     "mini_pr": 285,
     "mini_head": "fe4c2a072f914ea4b61c386a5d53eb0ee21619ba"
+  },
+  "previous_last_granada_before_alarm_delivery_20261212": {
+    "date": "2026-12-12",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_sha": "6219b30b2351ab5855b110b871e4c8358f4f97c0",
+    "source_run": 48997189995,
+    "publisher_run": 48998361079,
+    "independent_verifier_run": 48998668498,
+    "publication": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.242",
+    "new_release_published": true,
+    "owner_acceptance": false,
+    "next_candidate": "e1fa5d7c47d061e87b1aeb912b7c471554ff0cab",
+    "next_installer_run": 49012661532,
+    "master_sync": "MASTER_SYNC_BLOCKED: existing master #254 diverged again; exact reconciliation required",
+    "current_invocation_new_release_published": false
   }
 }
