@@ -108,6 +108,14 @@ jobs:
         run: |
           python tools/download_latest_michels_life_bundle.py --repo "$env:RELEASES_REPO" --output src/MichelsLife/AppBundle.zip --url "$env:INPUT_BUNDLE_URL"
 
+      - name: Preserve approved 3.0.238 bundle for startup-only regression
+        if: ${{ inputs.bundle_url == 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.238/AppBundle.zip' }}
+        shell: pwsh
+        run: |
+          $baseline='src/MichelsLife/AppBundle.zip'
+          if((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'd1d03a3fd0e571130764c3c80219a80791b1dabdb8372ab9857547cc33113c28'){throw 'Approved 3.0.238 bundle SHA-256 mismatch.'}
+          Copy-Item $baseline (Join-Path $env:RUNNER_TEMP 'approved-238-AppBundle.zip')
+
       - name: Generate current Michel's Life icon
         shell: pwsh
         run: |
@@ -121,6 +129,8 @@ jobs:
           } else { $magickPath = $magick.Source }
           & $magickPath -background none 'branding/michels_life_app_icon.svg' -define icon:auto-resize=256,128,64,48,32,16 'src/MichelsLife/Assets/michels_life_icon.ico'
           if ($LASTEXITCODE -ne 0) { throw 'App icon generation failed.' }
+          pwsh -NoProfile -File tools/build_windows_startup_mark.ps1 -MagickPath $magickPath
+          if ($LASTEXITCODE -ne 0) { throw 'High-resolution startup mark generation failed.' }
 
       - name: Package canonical release-version bilingual frontend
         shell: pwsh
@@ -138,6 +148,13 @@ jobs:
           python tools/inject_bundle_asset.py --bundle src/MichelsLife/AppBundle.zip --source branding/michels_life_lockup.svg --arcname assets/michels_life_lockup.svg
           python tools/inject_bundle_asset.py --bundle src/MichelsLife/AppBundle.zip --source branding/michels_lab_mark.png --arcname assets/michels_lab_mark.png
           python tools/inject_bundle_asset.py --bundle src/MichelsLife/AppBundle.zip --source branding/michels_lab_lockup.png --arcname assets/michels_lab_lockup.png
+
+      - name: Reject any unapproved change to the approved interior bundle
+        if: ${{ inputs.bundle_url == 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.238/AppBundle.zip' }}
+        shell: pwsh
+        run: |
+          python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'approved-238-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '${{ steps.ver.outputs.version }}'
+          if($LASTEXITCODE -ne 0){throw 'Interior differs from the owner-approved 3.0.238 baseline.'}
 
       - name: Inject Google OAuth build credential
         shell: pwsh
@@ -356,6 +373,13 @@ jobs:
             artifacts/AppBundle.zip
             artifacts/michels_life_icon.ico
 
+      - name: Keep high-resolution startup reference for internal native QA
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-startup-product-reference
+          path: src/MichelsLife/Assets/michels_life_startup.png
+          if-no-files-found: error
+
       # Public distribution is owned by the destination repository only.
 
   prepare-upgrade-predecessor:
@@ -491,6 +515,10 @@ jobs:
         with:
           name: MichelsLife-Windows-v${{ needs.build.outputs.version }}
           path: artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-startup-product-reference
+          path: artifacts/startup-reference
       - name: Verify exact source and both binary checksums before installing
         shell: pwsh
         env:
@@ -572,7 +600,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cold installed startup sampling failed; native visual probe cannot override it.' }
 
           if ('${{ inputs.native_visual }}' -eq 'true') {
-            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/test_windows_startup_brand.ps1 -ProductIconPath artifacts/michels_life_icon.ico
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/test_windows_startup_brand.ps1 -ProductMarkPath artifacts/startup-reference/michels_life_startup.png
             if ($LASTEXITCODE -ne 0) { throw 'Startup studio mark negative regression failed.' }
             powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools/windows_native_visual_smoke.ps1 -ExePath $installedExe -SetupPath $installer -OutputDir artifacts/windows-native-visual -SourceSha (Get-Content artifacts/windows-source-sha.txt -Raw).Trim()
             if ($LASTEXITCODE -ne 0) { throw 'Installed native Windows visual validation failed.' }

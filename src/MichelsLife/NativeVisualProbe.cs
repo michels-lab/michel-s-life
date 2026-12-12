@@ -2041,7 +2041,7 @@ internal static class NativeVisualProbe
                 await Require(core, "!!window.LeftNavV30171 && !!document.querySelector('#v30171Sidebar')", "Sidebar not ready");
                 SetStage(size.Id+"-home");
                 await ClickVisible(core,"#v30171PrimaryNav [data-tab=dashboard]","Home navigation not clickable");
-                await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&tab&&tab.getClientRects().length);})()""", "Home brand/content missing");
+                await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');const visible=e=>!!e&&!e.hidden&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility==='visible';const chapter=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');const focus=document.querySelector('#mlv-desktop-focus-launcher:not([hidden]),#mlv-desktop-mini-focus:not([hidden])');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&visible(tab)&&visible(chapter)&&visible(focus));})()""", "Home brand/content missing");
                 await core.ExecuteScriptAsync("window.scrollTo(0,0)");
                 await Capture("home",size.Id);
                 SetStage(size.Id+"-about-header");

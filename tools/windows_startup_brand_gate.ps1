@@ -19,7 +19,7 @@ function Get-MlvStartupBrandRects {
     return @{Product=$p;Studio=$l;ProductLabel=$label1;StudioLabel=$label2;Credit=$credit;Unit=$u}
 }
 function Assert-MlvStartupBrandRegion {
-    param([System.Drawing.Bitmap]$Capture,[System.Drawing.Bitmap]$Expected,$Rect,[string]$Name,[int]$MinForeground=100)
+    param([System.Drawing.Bitmap]$Capture,[System.Drawing.Bitmap]$Expected,$Rect,[string]$Name,[int]$MinForeground=100,[double]$MaxMean=12,[double]$MaxBad=.12,[double]$MaxLost=.15)
     $count=0;$bad=0;$absolute=0L;$foreground=0;$lost=0
     for($y=[int][Math]::Floor($Rect.Top);$y -lt [Math]::Ceiling($Rect.Bottom);$y++){
         for($x=[int][Math]::Floor($Rect.Left);$x -lt [Math]::Ceiling($Rect.Right);$x++){
@@ -35,7 +35,7 @@ function Assert-MlvStartupBrandRegion {
             }
         }
     }
-    if($count -lt 400 -or $foreground -lt $MinForeground -or $bad/$count -gt .12 -or $absolute/($count*3) -gt 12 -or $lost/$foreground -gt .15){
+    if($count -lt 400 -or $foreground -lt $MinForeground -or $bad/$count -gt $MaxBad -or $absolute/($count*3) -gt $MaxMean -or $lost/$foreground -gt $MaxLost){
         throw "$Name mark differs from official image: pixels=$count bad=$bad foreground=$foreground lost=$lost mean=$($absolute/($count*3))"
     }
 }
@@ -56,27 +56,28 @@ function Draw-MlvStartupLabels {
     }finally{$center.Dispose();$muted.Dispose();$foreground.Dispose();$credit.Dispose();$title.Dispose()}
 }
 function Assert-MlvStartupStudioMark {
-    param([System.Drawing.Bitmap]$Capture,[string]$ReferencePath,[int]$Dpi,[string]$ProductIconPath,[ValidateSet("en","es")][string]$Language)
+    param([System.Drawing.Bitmap]$Capture,[string]$ReferencePath,[int]$Dpi,[string]$ProductMarkPath,[ValidateSet("en","es")][string]$Language)
     $rect=Get-MlvStartupBrandRects -Width $Capture.Width -Height $Capture.Height -Dpi $Dpi
     $reference=[System.Drawing.Image]::FromFile($ReferencePath,$false)
-    $icon=$null;$expected=$null;$g=$null
+    $product=$null;$expected=$null;$g=$null
     try {
         if($reference.Width -ne $reference.Height){throw 'Canonical studio mark must be square.'}
-        $icon=[System.Drawing.Icon]::new((Resolve-Path -LiteralPath $ProductIconPath).Path,256,256)
+        $product=[System.Drawing.Image]::FromFile((Resolve-Path -LiteralPath $ProductMarkPath).Path,$false)
+        if($product.Width -lt 1024 -or $product.Width -ne $product.Height){throw 'Startup product reference must be square and at least 1024 pixels.'}
         $expected=[System.Drawing.Bitmap]::new($Capture.Width,$Capture.Height)
         $g=[System.Drawing.Graphics]::FromImage($expected)
         $g.Clear([System.Drawing.Color]::FromArgb(5,8,22))
         $g.SmoothingMode=[System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
         $g.InterpolationMode=[System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $g.DrawIcon($icon,$rect.Product)
+        $g.DrawImage($product,$rect.Product)
         $g.DrawImage($reference,$rect.Studio)
         Draw-MlvStartupLabels -Graphics $g -Rect $rect -Language $Language
-        Assert-MlvStartupBrandRegion -Capture $Capture -Expected $expected -Rect $rect.Product -Name 'Product'
+        Assert-MlvStartupBrandRegion -Capture $Capture -Expected $expected -Rect $rect.Product -Name 'Product' -MaxMean 1.5 -MaxBad .03 -MaxLost .06
         Assert-MlvStartupBrandRegion -Capture $Capture -Expected $expected -Rect $rect.Studio -Name 'Studio'
         Assert-MlvStartupBrandRegion -Capture $Capture -Expected $expected -Rect $rect.ProductLabel -Name 'Product label' -MinForeground 20
         Assert-MlvStartupBrandRegion -Capture $Capture -Expected $expected -Rect $rect.StudioLabel -Name 'Studio label' -MinForeground 20
         Assert-MlvStartupBrandRegion -Capture $Capture -Expected $expected -Rect $rect.Credit -Name 'Localized credit' -MinForeground 15
     } finally {
-        if($g){$g.Dispose()};if($expected){$expected.Dispose()};if($icon){$icon.Dispose()};$reference.Dispose()
+        if($g){$g.Dispose()};if($expected){$expected.Dispose()};if($product){$product.Dispose()};$reference.Dispose()
     }
 }

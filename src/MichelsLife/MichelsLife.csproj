@@ -26,6 +26,9 @@
     <EmbeddedResource Include="../../branding/michels_lab_mark.png">
       <LogicalName>MichelsLife.StartupLab.png</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Assets\michels_life_startup.png" Condition="Exists('Assets\michels_life_startup.png')">
+      <LogicalName>MichelsLife.StartupProduct.png</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="AppBundle.zip">
       <LogicalName>MichelsLife.AppBundle.zip</LogicalName>
     </EmbeddedResource>

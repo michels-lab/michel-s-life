@@ -30,6 +30,25 @@ class StartupTests(unittest.TestCase):
     def check(self,host=None,surface=None,probe=None,wrapper=None):
         validate(host or self.host,surface or self.surface,probe or self.probe,wrapper or self.wrapper)
     def test_actual(self):self.check()
+    def test_runtime_verified_before_navigation_and_no_profile_clear(self):
+        self.assertIn("RuntimeBundleIntegrity.Prepare(_appDataDir",self.host)
+        self.assertNotIn("Directory.Delete(runtimeRoot, recursive: true)",self.host)
+        self.assertNotIn("ClearBrowsingData",self.surface)
+        self.assertLess(self.surface.index("Network.setCacheDisabled"),self.surface.index("core.Navigate(url)"))
+        runtime=read("src/MichelsLife/RuntimeBundleIntegrity.cs")
+        self.assertIn("CryptographicOperations.FixedTimeEquals",runtime)
+        self.assertLess(runtime.index("if(!Matches(staging,members))"),runtime.index("Directory.Move(staging,final)"))
+    def test_partial_legacy_dashboard_cannot_release_cover(self):
+        for marker in ("!visible(legacy)","visible(focus)","visible(chapter)","window.MichelsLifeFocusImmersive","document.readyState==='complete'"):
+            self.assertIn(marker,self.surface)
+        self.assertIn("_web.Visible=false",self.surface)
+    def test_installed_runtime_damage_fixture(self):
+        upgrade=read("tools/windows_upgrade_smoke.ps1")
+        for marker in ("repair-damaged-generated-runtime","$bytes[0]=$bytes[0] -bxor 1",
+                       "Remove-Item -LiteralPath $focus","Invoke-LaunchBounded $repairArgs",
+                       "exact_index_restored=true","exact_focus_restored=true",
+                       "damaged_generation_retained=true","synthetic_backup_preserved=true"):
+            self.assertIn(marker,upgrade)
     def test_update_receipt_after_real_reveal(self):
         capture=self.host.index("WindowsUpdateTransaction.CaptureStartupTicket();")
         configure=self.host.index("if (!NativeVisualProbe.Configure(args)) return;")
@@ -40,9 +59,12 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.host.count("WindowsUpdateTransaction.ConfirmStartupAsync()"),1)
         self.assertEqual(self.host.count("WindowsUpdateTransaction.CaptureStartupTicket()"),1)
     def test_official_branded_cover(self):
-        for marker in ("MichelsLife.michels_life_icon.ico","MichelsLife.StartupLab.png","Michel’s Life","Michel’s Lab","Desarrollado por","Developed by","officialBrandPainted"):
+        for marker in ("MichelsLife.StartupProduct.png","MichelsLife.StartupLab.png","Michel’s Life","Michel’s Lab","Desarrollado por","Developed by","officialBrandPainted"):
             self.assertIn(marker,self.surface)
         self.assertNotIn("if (_form.Icon is Icon icon)",self.surface)
+        self.assertNotIn("DrawIcon(",self.surface)
+        self.assertIn("decoded.Width<1024",self.surface)
+        self.assertIn("Pixelated enlarged product thumbnail",read("tools/test_windows_startup_brand.ps1"))
         self.assertIn("../../branding/michels_lab_mark.png",read("src/MichelsLife/MichelsLife.csproj"))
     def test_horizontal_startup_identity_contract(self):
         for marker in ("width/400f,height/240f", "productX=cx-96*unit,studioX=cx+96*unit",
