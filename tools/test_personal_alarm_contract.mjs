@@ -542,3 +542,116 @@ test('desktop alarms separate draft views and paginate instead of scrolling; And
  assert.match(alarms,/updateForm\(\);localize\(\);desktopPage\('schedule'\)/);
  assert.match(alarms,/android\(\)\?tr\('Dismiss','Descartar'\):tr\('Stop alarm','Detener alarma'\)/);
 });
+
+
+/* Run the actual scheduler and persistence functions, with only test-owned
+ * access to the closure. No mock implementation of queue or date logic. */
+function windowsDeliveryFixture(rows,source=alarms){
+ const saved=new Map([['michelsLife.alarms.v1',JSON.stringify(rows)]]);
+ let drop=false;
+ const window={alert(){}},document={readyState:'loading',documentElement:{dataset:{}},addEventListener(){}};
+ const localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>{if(!drop)saved.set(k,v)},removeItem:k=>saved.delete(k)};
+ const marker="if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});";
+ assert.ok(source.includes(marker));
+ vm.runInNewContext(source.replace(marker,"window.__alarmTest={setRecords:rows=>{records=rows;},collectDueAlarms,queue:ids=>{pendingDueRings=ids.slice();},pending:()=>pendingDueRings.slice(),notify:ids=>{windowsNotifications.splice(0,windowsNotifications.length,...ids.map(id=>({id})));},notifications:()=>windowsNotifications.map(x=>x.id),noticeRows:()=>windowsNotifications.map(x=>({...x})),active:id=>{ringingId=id;},store};"+'\n'+marker),{window,document,localStorage,console});
+ window.MichelsLifeAlarms.read();
+ return {h:window.__alarmTest,drop:value=>{drop=value;},saved};
+}
+const scheduledRow=(id,time,extra={})=>({id,label:id,time,repeat:'daily',date:'',days:[],sound:'gentle',dueAt:0,enabled:true,...extra});
+const ids=rows=>Array.from(rows,x=>x.id);
+test('confirmed edits and deletes invalidate stale Windows delivery, not unrelated reminders',()=>{
+ const rows=[scheduledRow('a','09:00'),scheduledRow('b','09:01'),scheduledRow('c','09:02')];
+ const {h}=windowsDeliveryFixture(rows);
+ h.queue(['a','b','c']);h.notify(['a','b','c']);
+ h.setRecords([{...rows[0],time:'10:00'},rows[2]]);
+ assert.equal(h.store(),true);
+ assert.deepEqual(Array.from(h.pending()),['c']);assert.deepEqual(Array.from(h.notifications()),['c']);
+});
+test('failed schedule write preserves pending alarms and auto-disarm preserves earned notification',()=>{
+ const rows=[scheduledRow('a','09:00'),scheduledRow('b','09:01',{repeat:'once',date:'2026-12-12'})];
+ const {h,drop}=windowsDeliveryFixture(rows);
+ h.queue(['a']);h.notify(['a','b']);h.setRecords([{...rows[0],enabled:false},rows[1]]);
+ drop(true);assert.equal(h.store(),false);
+ assert.deepEqual(Array.from(h.pending()),['a']);assert.deepEqual(Array.from(h.notifications()),['a','b']);
+ drop(false);h.active('b');h.setRecords([rows[0],{...rows[1],enabled:false}]);assert.equal(h.store(),true);
+ assert.deepEqual(Array.from(h.notifications()),['a','b']);
+});
+test('multiple due alarms use deadline order and preserve tie order',()=>{
+ const {h}=windowsDeliveryFixture([scheduledRow('late','09:04'),scheduledRow('early','09:01'),scheduledRow('tie','09:01')]);
+ const a=new Date(2026,11,12,9,0).getTime(),b=a+5*60000;
+ assert.deepEqual(ids(h.collectDueAlarms(a,b)),['early','tie','late']);
+});
+test('clock rollback does not replay previously delivered or older occurrences; future dates still ring',()=>{
+ const {h}=windowsDeliveryFixture([scheduledRow('alarm','09:00')]);
+ const b=new Date(2026,11,12,9,0).getTime(),a=b-86400000;
+ assert.equal(h.collectDueAlarms(b-60000,b).length,1);
+ assert.equal(h.collectDueAlarms(a-60000,a).length,0);
+ assert.equal(h.collectDueAlarms(b-60000,b).length,0);
+ assert.equal(h.collectDueAlarms(b+86400000-60000,b+86400000).length,1);
+});
+test('a new explicitly edited schedule can ring without inheriting the previous deadline fence',()=>{
+ const row=scheduledRow('alarm','09:00'),{h}=windowsDeliveryFixture([row]);
+ const b=new Date(2026,11,12,9,0).getTime();
+ assert.equal(h.collectDueAlarms(b-60000,b).length,1);
+ h.setRecords([{...row,time:'08:30'}]);assert.equal(h.store(),true);
+ assert.equal(h.collectDueAlarms(b-31*60000,b-30*60000).length,1);
+});
+test('daily and weekly calendar scheduling does not carry a daylight-saving gap to the next day',()=>{
+ const prior=process.env.TZ;
+ try{
+  process.env.TZ='America/New_York';
+  const ui=runtime();
+  const afterGap=new Date(2026,2,8,4,0).getTime();
+  const expected=new Date(2026,2,9,2,30).getTime();
+  assert.equal(ui.next(scheduledRow('daily','02:30'),afterGap),expected);
+  assert.equal(ui.next(scheduledRow('weekly','02:30',{repeat:'weekly',days:[1]}),afterGap),expected);
+  const {h}=windowsDeliveryFixture([scheduledRow('daily','02:30')]);
+  assert.deepEqual(ids(h.collectDueAlarms(expected-60000,expected)),['daily']);
+ }finally{if(prior===undefined)delete process.env.TZ;else process.env.TZ=prior;}
+});
+
+
+function alarmAudioRaceFixture(source=alarms){
+ const start=source.indexOf('function stopCustomAudio('),end=source.indexOf('async function previewSound(',start);
+ assert.ok(start>=0&&end>start);
+ let resolveRead;
+ const calls={play:0,recordingStops:0,revoked:[],timers:[]};
+ const prefix='let previewGeneration=1,liveAlarmGeneration=1,ring={hidden:false},ringingId="A",previewAudio=null,customAudio=null,previewAudioUrl=null,customAudioUrl=null;\n';
+ const suffix='\nwindow.race={playCustom,stopCustomAudio,changeLive:()=>{liveAlarmGeneration++;ringingId="B";stopCustomAudio(false);},changePreview:()=>{previewGeneration++;stopCustomAudio(true);}};';
+ const window={setTimeout:fn=>calls.timers.push(fn)};
+ const context={window,storedCustomBlob:()=>new Promise(resolve=>{resolveRead=resolve;}),
+  URL:{createObjectURL:()=>'blob:fixture',revokeObjectURL:url=>calls.revoked.push(url)},
+  Audio:class{play(){calls.play++;return Promise.resolve();}pause(){}},
+  stopRecording:()=>calls.recordingStops++};
+ vm.runInNewContext(prefix+source.slice(start,end)+suffix,context);
+ return {race:window.race,resolve:()=>resolveRead({blob:{size:1}}),calls};
+}
+test('a slow custom ringtone read from alarm A cannot play over alarm B',async()=>{
+ const {race,resolve,calls}=alarmAudioRaceFixture();
+ const pending=race.playCustom(false,1);
+ race.changeLive();resolve();
+ assert.equal(await pending,false);assert.equal(calls.play,0);
+});
+test('an expired custom preview timer cannot stop the next recording preview',async()=>{
+ const {race,resolve,calls}=alarmAudioRaceFixture();
+ const pending=race.playCustom(true,1);resolve();assert.equal(await pending,true);
+ assert.equal(calls.timers.length,1);
+ race.changePreview();calls.timers[0]();
+ assert.equal(calls.recordingStops,0);assert.equal(calls.revoked.length,1);
+});
+test('ring fallback and successful dismissal share the exact live playback generation',()=>{
+ assert.match(alarms,/playCustom\(false,generation\)\.then\(ok=>\{\s*if\(!ok&&generation===liveAlarmGeneration/);
+ const dismiss=alarms.slice(alarms.indexOf('function dismissRing('),alarms.indexOf('function invalidateChangedWindowsDeliveries('));
+ assert.ok(dismiss.indexOf('if(!store()&&!android())return;')<dismiss.indexOf('liveAlarmGeneration++'));
+ assert.ok(dismiss.indexOf('liveAlarmGeneration++')<dismiss.indexOf('stopCustomAudio(false)'));
+});
+
+test('a label or sound edit retains the pending occurrence and refreshes its native metadata',()=>{
+ const row=scheduledRow('alarm','09:00'),{h}=windowsDeliveryFixture([row]);
+ h.queue(['alarm']);h.notify(['alarm']);
+ h.setRecords([{...row,label:'Updated',sound:'soft'}]);assert.equal(h.store(),true);
+ assert.deepEqual(Array.from(h.pending()),['alarm']);assert.deepEqual(Array.from(h.notifications()),['alarm']);
+ const notice=h.noticeRows()[0];assert.equal(notice.label,'Updated');assert.equal(notice.sound,'soft');assert.equal(notice.time,'09:00');
+ h.setRecords([{...row,label:'Updated',sound:'soft',enabled:false}]);assert.equal(h.store(),true);
+ assert.equal(h.pending().length,0);assert.equal(h.notifications().length,0);
+});
