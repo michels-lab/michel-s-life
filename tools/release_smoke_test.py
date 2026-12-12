@@ -30,9 +30,16 @@ for p in (PROGRAM,GOOGLE,SECRETS,DESKTOP_SHELL,FRONTEND,APP_ICON,MARK,LOCKUP,LAB
     assert p.exists(),f'missing {p}'
 
 program=read(PROGRAM)
-assert 'CurrentAppVersion = new("3.0.240")' in program
+assert 'CurrentAppVersion = new("3.0.241")' in program
+installed_route=program[program.index("if(installed)\n            {"):program.index("var plan=await WindowsUpdateTransaction.PreparePortableAsync")]
+assert "BeginInvoke(new Action(async()=>" in installed_route
+assert "exit:true,authorizeExit:async()=>" in installed_route
+assert "exit:false" not in installed_route
+assert installed_route.index("authorizeExit:async()=>") < installed_route.index("WindowsUpdateTransaction.HashFile(package)") < installed_route.index("System.Diagnostics.Process.Start")
+assert installed_route.count("VerifyFinalUpdateSnapshotAsync(initial,reason)") == 2
+assert "finally{lease.Dispose();}" in installed_route and "deferred=true;" in installed_route
 assert 'PublicReleaseRepository = "michels-lab/michel-s-life-releases";' in program, 'Windows updater must use product-only Michel\'s Life release repository'
-for stale in ('3.0.239','3.0.238','3.0.237','3.0.225','3.0.224','3.0.223','3.0.222','3.0.221','3.0.220','3.0.219','3.0.218','3.0.217','3.0.216','3.0.202','3.0.203','3.0.204','3.0.205','3.0.206','3.0.207','3.0.208','3.0.209','3.0.210','3.0.211','3.0.212','3.0.213','3.0.214','3.0.215'):
+for stale in ('3.0.240','3.0.239','3.0.238','3.0.237','3.0.225','3.0.224','3.0.223','3.0.222','3.0.221','3.0.220','3.0.219','3.0.218','3.0.217','3.0.216','3.0.202','3.0.203','3.0.204','3.0.205','3.0.206','3.0.207','3.0.208','3.0.209','3.0.210','3.0.211','3.0.212','3.0.213','3.0.214','3.0.215'):
     assert stale not in program, f'stale host version remains: {stale}'
 # The marker alone could accept a truncated index or missing script. The
 # replacement verifies every extracted member against the embedded ZIP.
@@ -79,7 +86,7 @@ subprocess.run([sys.executable,str(ROOT/'tools/bump_frontend_version.py'),'--ind
 subprocess.run([sys.executable,str(ROOT/'tools/enable_i18n.py'),'--index',str(FRONTEND)],check=True)
 frontend=read(FRONTEND)
 for marker in (
-    "const VERSION='3.0.240'",
+    "const VERSION='3.0.241'",
     "assets/michels_life_mark.svg",
     "assets/michels_life_lockup.svg",
     "assets/michels_lab_lockup.png",
@@ -158,4 +165,4 @@ for forbidden in ('GOCSPX-','github_pat_','ghp_','client_secret_794181','sb_secr
 
 subprocess.run([sys.executable,str(ROOT/'tools/validate_brand_identity.py')],check=True)
 
-print('OK: v3.0.240 host + desktop shell + Quick Capture + automatic updates + bilingual canonical frontend + canonical identity + clean build pipeline')
+print('OK: v3.0.241 host + desktop shell + Quick Capture + automatic updates + bilingual canonical frontend + canonical identity + clean build pipeline')

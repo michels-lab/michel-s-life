@@ -4,7 +4,9 @@ import argparse
 import hashlib
 import zipfile
 
-def validate(baseline, candidate, version):
+def validate(baseline, candidate, version, chapter_fix=False):
+    if chapter_fix and version != '3.0.241':
+        raise ValueError('Chapter repair exception is version-specific')
     with zipfile.ZipFile(baseline) as old, zipfile.ZipFile(candidate) as new:
         def files(z):
             names=[i.filename for i in z.infolist() if not i.is_dir()]
@@ -17,8 +19,10 @@ def validate(baseline, candidate, version):
         changed=[]
         for name in sorted(a):
             # Only the already-authorized official studio mark restoration may differ.
-            if name=="assets/michels_lab_mark.png":
+            if not chapter_fix and name=="assets/michels_lab_mark.png":
                 continue
+            if chapter_fix and name=="index.html":
+                continue  # Authorized chapter renderer repair; all other members are immutable.
             x,y=old.read(name),new.read(name)
             if name=="index.html":
                 x=x.decode("utf-8").replace("\r\n","\n").replace("3.0.238",version).encode("utf-8")
@@ -27,12 +31,16 @@ def validate(baseline, candidate, version):
                 changed.append(name)
         if changed:
             raise ValueError("Unapproved interior change: "+", ".join(changed))
-        print(f"PASS: {len(a)} packaged interior files match approved 3.0.238 (version metadata and authorized studio mark excepted)")
+        if chapter_fix:
+            print(f"PASS: {len(a)-1} non-index members match published 3.0.240 exactly")
+        else:
+            print(f"PASS: {len(a)} packaged interior files match approved 3.0.238 (version metadata and authorized studio mark excepted)")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--baseline",required=True)
     p.add_argument("--candidate",required=True)
     p.add_argument("--version",required=True)
+    p.add_argument("--chapter-fix",action="store_true")
     a=p.parse_args()
-    validate(a.baseline,a.candidate,a.version)
+    validate(a.baseline,a.candidate,a.version,a.chapter_fix)

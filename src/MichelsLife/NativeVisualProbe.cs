@@ -2048,6 +2048,34 @@ internal static class NativeVisualProbe
                 SetStage(size.Id+"-home");
                 await ClickVisible(core,"#v30171PrimaryNav [data-tab=dashboard]","Home navigation not clickable");
                 await Require(core, """(() => {const nav=document.querySelector('#v30171Sidebar .v30171-brand-mark img');const tab=document.querySelector('#tab-dashboard.active');const visible=e=>!!e&&!e.hidden&&e.getBoundingClientRect().width>0&&e.getBoundingClientRect().height>0&&getComputedStyle(e).display!=='none'&&getComputedStyle(e).visibility==='visible';const chapter=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');const focus=document.querySelector('#mlv-desktop-focus-launcher:not([hidden]),#mlv-desktop-mini-focus:not([hidden])');return !!(nav?.naturalWidth>20&&nav.getBoundingClientRect().width>60&&visible(tab)&&visible(chapter)&&visible(focus));})()""", "Home brand/content missing");
+                // Exercise a synthetic active chapter, not the empty placeholder.
+                await Require(core, """
+                  (()=>{const api=window.FocusStoryV30162,v=window.VisualSystemV30189;
+                    if(!api||!v)return false;
+                    if(!api.activeChapter?.()){
+                      const created=api.createChapter('Synthetic visual chapter','Synthetic scene regression',new Date().toISOString().slice(0,10));
+                      if(!created?.ok)return false;
+                    }
+                    if(v.chapter()!=='celestial_citadel'&&!v.setChapter('celestial_citadel'))return false;
+                    window.ChapterHomeNavV30163?.renderChapterCard?.();
+                    v.applyChapter(false);return true;
+                  })()
+                  ""","Active chapter fixture unavailable");
+                await Require(core, """
+                  (()=>{const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt');
+                    return !!(a?.complete&&a.naturalWidth>0&&h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible'&&getComputedStyle(a).opacity==='1'&&a.getBoundingClientRect().width>100);
+                  })()
+                  ""","Installed chapter artwork failed to decode or show",25);
+                await Require(core, """
+                  (()=>{const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt'),src=a?.currentSrc;
+                    if(!a?.naturalWidth)return false;
+                    h.dataset.v30165HeroSig='native-chapter-refresh-fixture';
+                    window.ChapterHomeNavV30163.renderChapterCard();
+                    const next=h.querySelector('#mlv184ChapterArt');
+                    return next===a&&next.currentSrc===src&&next.naturalWidth>0&&!!h.querySelector('#mlv184ChapterShade')?.style.background;
+                  })()
+                  ""","Installed chapter refresh destroyed decoded artwork");
+                checks.Add("native-chapter-decoded-art-retained-"+size.Id);
                 await core.ExecuteScriptAsync("window.scrollTo(0,0)");
                 await Capture("home",size.Id);
                 SetStage(size.Id+"-about-header");

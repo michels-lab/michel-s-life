@@ -34,5 +34,11 @@
     "tag": "v3.0.239",
     "setup": "e798592a1d2948bbfca592fa293355e5e95f71172d1c5febfcf3cd4d4ea4d0b6",
     "sidecar": "a841824e835655cdaa66e44bb29600d05031769b2513c9c6d30f412e06997afc"
+  },
+  "3.0.241": {
+    "version": "3.0.240",
+    "tag": "v3.0.240",
+    "setup": "3dc4e2a7bb107c558eca0e4c007e3d22a57a6c2348745d5130c882e005c75e8e",
+    "sidecar": "f5cf1007de83e8bfb41661974b145346494c7b9f2cf26dcafb8bd25fc56407b2"
   }
 }

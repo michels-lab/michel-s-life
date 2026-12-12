@@ -70,11 +70,38 @@ function Verify-File([string]$File,[string]$Checksum){
     if($actual -cne $fields[0].ToLowerInvariant()){throw 'Checksum mismatch.'}
     return $actual
 }
-function Install-Setup([string]$Setup,[string]$Expected){
-    $args=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CURRENTUSER',"/DIR=`"$installDir`"")
+function Invoke-SetupMeasured([string]$Setup,[string]$Label,[int]$ExpectedExit){
+    if($Label -cnotmatch '^[a-z-]+$'){throw 'Invalid setup timing label.'}
+    # Raw Setup log remains in disposable private workspace, never uploaded.
+    $log=Join-Path $root ("setup-"+$Label+".log")
+    $args=@('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CURRENTUSER',"/DIR=`"$installDir`"","/LOG=`"$log`"")
+    $timer=[Diagnostics.Stopwatch]::StartNew()
     $proc=Start-Process -FilePath $Setup -ArgumentList $args -PassThru
-    try{if(-not $proc.WaitForExit(120000)){throw 'Installer timeout.'};if($proc.ExitCode -ne 0){throw "Installer failed: $($proc.ExitCode)"}}
-    finally{if(-not $proc.HasExited){$proc.Kill($true)};$proc.Dispose()}
+    try{
+        if(-not $proc.WaitForExit(120000)){throw 'Installer timeout.'}
+        $exitCode=$proc.ExitCode
+    }finally{
+        $timer.Stop()
+        if(-not $proc.HasExited){$proc.Kill($true)}
+        $proc.Dispose()
+    }
+    if(-not (Test-Path -LiteralPath $log)){throw 'Setup timing log absent.'}
+    $markers=@(Get-Content -LiteralPath $log | Where-Object {$_ -match 'MLV_PREPARE_(BEGIN|CLEAR_ABSENT|CLEAR_EXISTING|BLOCKED_[A-Z]+)'})
+    $labels=@($markers | ForEach-Object {if($_ -match '(MLV_PREPARE_[A-Z_]+)'){$Matches[1]}})
+    $sample=[ordered]@{label=$Label;elapsed_ms=[long]$timer.ElapsedMilliseconds;exit_code=$exitCode;prepare_markers=$labels}
+    if(-not $report.Contains('setup_timings')){$report['setup_timings']=@()}
+    $report.setup_timings+=@($sample)
+    Write-Host ('SETUP_TIMING '+($sample|ConvertTo-Json -Compress))
+    if($exitCode -ne $ExpectedExit){throw "Installer failed: $exitCode (expected $ExpectedExit)"}
+    return $sample
+}
+function Install-Setup([string]$Setup,[string]$Expected){
+    $label=if($Expected -eq $Version){'candidate'}else{'predecessor'}
+    $sample=Invoke-SetupMeasured $Setup $label 0
+    if($label -eq 'candidate' -and [version]$Version -ge [version]'3.0.241' -and
+        ($sample.prepare_markers -notcontains 'MLV_PREPARE_BEGIN' -or $sample.prepare_markers -notcontains 'MLV_PREPARE_CLEAR_EXISTING')){
+        throw 'Candidate preparation guard did not prove existing target is writable.'
+    }
     $exe=Join-Path $installDir 'MichelsLife.exe'
     if(-not (Test-Path $exe)){throw 'Installed executable missing.'}
     $product=(Get-Item $exe).VersionInfo.ProductVersion
@@ -163,6 +190,23 @@ try {
     if($Phase -eq 'candidate-install'){
     if($null -eq $snapshot -or $snapshot.Count -lt 2 -or $report.profile_files_verified -ne $snapshot.Count){throw 'Missing verified prior profile snapshot.'}
     if((Verify-File $newSetup "$newSetup.sha256") -cne $report.candidate_setup_sha256){throw 'Candidate Setup changed between phases.'}
+    if([version]$Version -ge [version]'3.0.241'){
+        Set-UpgradeStage 'reject-locked-target-before-copy'
+        $oldExeHash=(Get-FileHash $exe -Algorithm SHA256).Hash
+        $locked=[IO.File]::Open($exe,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+        try{
+            $blocked=Invoke-SetupMeasured $newSetup 'locked-target' 7
+            if($blocked.prepare_markers -notcontains 'MLV_PREPARE_BLOCKED_LOCK' -or $blocked.elapsed_ms -gt 30000){
+                throw 'Locked target did not fail promptly in preparation.'
+            }
+        }finally{$locked.Dispose()}
+        if((Get-FileHash $exe -Algorithm SHA256).Hash -cne $oldExeHash){throw 'Blocked update changed existing executable.'}
+        foreach($file in $snapshot.Keys){
+            if(-not (Test-Path $file) -or (Get-FileHash $file -Algorithm SHA256).Hash -cne $snapshot[$file]){throw 'Blocked update modified prior profile.'}
+        }
+        if((Get-FileHash $sentinel -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.synthetic_backup_sha256){throw 'Blocked update modified synthetic backup.'}
+        $report.checks+=@('locked-target-rejected-before-copy')
+    }
     Set-UpgradeStage 'install-candidate-in-place'
     $exe=Install-Setup $newSetup $Version
     Set-UpgradeStage 'verify-preserved-profile'

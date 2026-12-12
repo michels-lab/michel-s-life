@@ -9,11 +9,29 @@ on:
       - 'docs/audio/OPTIONAL_PACK_01.json'
       - 'docs/audio/OPTIONAL_PACK_02.json'
       - '.github/workflows/optional-audio-pack.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/build_optional_audio_pack.py'
+      - 'tools/test_optional_audio_pack.py'
+      - 'docs/audio/OPTIONAL_PACK_*.json'
+      - '.github/workflows/optional-audio-pack.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tools -p test_optional_audio_pack.py
+      - run: python3 tools/build_optional_audio_pack.py --preflight-only
   pack:
+    if: github.event_name != 'pull_request'
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
