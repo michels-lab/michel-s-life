@@ -901,6 +901,15 @@ try{
        File.ReadAllBytes(initialLanguage).SequenceEqual(File.ReadAllBytes(initialLanguagePrevious)),
        "unchanged explicit choice heals missing previous without rotating active");
  Check(new DeviceLanguagePreferenceStore(languageRoot).Read()==new DeviceLanguagePreferenceStore.Preference("en","es"),"language choice survives store reopening");
+ File.Delete(initialLanguagePrevious); // synthetic cleaner removed only redundancy
+ await new DeviceLanguagePreferenceStore(languageRoot).EnsureCurrentRedundancyAsync("en");
+ Check(File.GetLastWriteTimeUtc(initialLanguage)==languageSaved&&
+       File.ReadAllBytes(initialLanguage).SequenceEqual(File.ReadAllBytes(initialLanguagePrevious)),
+       "startup heals missing language redundancy from exact active without rotation");
+ File.Delete(initialLanguagePrevious);
+ await preference.EnsureCurrentRedundancyAsync("es");
+ Check(!File.Exists(initialLanguagePrevious),"wrong installer epoch cannot seed previous");
+ await preference.EnsureCurrentRedundancyAsync("en");
  Check(await preference.SaveAsync("en","en",true)==new DeviceLanguagePreferenceStore.Preference("en","es"),"legacy startup cannot override a previously confirmed choice");
  Check(await preference.SaveAsync("en","en",false)==new DeviceLanguagePreferenceStore.Preference("en","en"),"explicit language change supersedes earlier choice");
  Check(await preference.ObserveInstallerAsync("es")==new DeviceLanguagePreferenceStore.Preference("es",null),"new installer language invalidates old override");
@@ -924,6 +933,30 @@ try{
  Check(!File.Exists(preferencePath)&&File.ReadAllBytes(previousPreference).SequenceEqual(previousBytes),"missing active leaves previous intact");
  Check(await preference.SaveAsync("en","es",false)==new DeviceLanguagePreferenceStore.Preference("en","es")&&
        File.ReadAllBytes(previousPreference).SequenceEqual(previousBytes),"explicit choice reestablishes missing active");
+ // Independent fixtures: malformed previous must not disappear on rotation,
+ // and explicit repair without a survivor must restore redundancy.
+ string languageRepairRoot=Path.Combine(root,"language-repair-independent");
+ var repairLanguage=new DeviceLanguagePreferenceStore(languageRepairRoot);
+ await repairLanguage.SaveAsync("en","es",false);
+ string repairActive=Path.Combine(languageRepairRoot,"language.json"),repairPrevious=Path.Combine(languageRepairRoot,"language.previous.json");
+ byte[] malformed=new byte[]{0xff,0x00,0x7b,0x12};
+ File.WriteAllBytes(repairPrevious,malformed);
+ await repairLanguage.EnsureCurrentRedundancyAsync("en");
+ Check(File.ReadAllBytes(repairPrevious).SequenceEqual(malformed),"startup never overwrites malformed independent survivor");
+ byte[] priorActive=File.ReadAllBytes(repairActive);
+ await repairLanguage.SaveAsync("en","en",false);
+ Check(File.ReadAllBytes(Directory.EnumerateFiles(languageRepairRoot,"language.corrupt-previous-*.json").Single()).SequenceEqual(malformed)&&
+       File.ReadAllBytes(repairPrevious).SequenceEqual(priorActive),"rotation archives exact malformed previous bytes before replacement");
+ File.WriteAllBytes(repairPrevious,new byte[64*1024+1]);
+ byte[] beforeBlocked=File.ReadAllBytes(repairActive);
+ await Reject(()=>repairLanguage.SaveAsync("en","es",false),"oversized previous blocks unsafe rotation");
+ Check(File.ReadAllBytes(repairActive).SequenceEqual(beforeBlocked)&&new FileInfo(repairPrevious).Length==64*1024+1,"oversized survivor and active remain unchanged");
+ File.Delete(repairPrevious); // isolated synthetic fixture
+ File.WriteAllBytes(repairActive,malformed);
+ await repairLanguage.SaveAsync("en","es",false);
+ Check(File.ReadAllBytes(repairActive).SequenceEqual(File.ReadAllBytes(repairPrevious))&&
+       Directory.EnumerateFiles(languageRepairRoot,"language.corrupt-*.json").Any(p=>File.ReadAllBytes(p).SequenceEqual(malformed)),
+       "explicit malformed active repair reestablishes both verified generations");
  // Alias points at a distinct directory, not at an ancestor of itself.
  string aliasTarget=Path.GetDirectoryName(audioRoot)!;
  string externalAlias=Path.Combine(Path.GetTempPath(),"mlv-recovery-alias-"+Guid.NewGuid().ToString("N"));

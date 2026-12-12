@@ -23,6 +23,9 @@ internal sealed class NativeDeviceLanguagePreference:IDisposable
         var bridge=new NativeDeviceLanguagePreference(web.CoreWebView2,installBase,root);
         string? choice=null;
         try{choice=(await bridge._store.ObserveInstallerAsync(installBase))?.Choice;}catch{}
+        // Heal missing redundancy independently: failure to write the
+        // secondary file must not discard an already verified live choice.
+        try{await bridge._store.EnsureCurrentRedundancyAsync(installBase);}catch{}
         // Storage failure must not prevent ordinary browser startup.
         try{await bridge.InstallScriptAsync(choice);}catch{}
         bridge._core.WebMessageReceived+=bridge.OnMessage;
