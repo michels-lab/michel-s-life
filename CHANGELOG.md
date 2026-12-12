@@ -1,3 +1,8 @@
+## 3.0.239 — Windows startup branding (integrated source; publication pending)
+
+- Equal official startup marks, installer-localized developer credit and native dual-language visual regression. Existing data recovery and upgrade gates retained.
+- See [release notes](docs/releases/v3.0.239.md). Windows 3.0.238 remains official until exact main and destination gates pass.
+
 ## 3.0.227 / Android Direct 0.2.16 — stable official release (2026-11-18)
 
 - **Release público confirmado:** [Windows 3.0.227 + Android Direct 0.2.16](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.227-android-v0.2.16), 13 assets, `draft=false`, `prerelease=false`; [fuente #44377747872](https://github.com/michels-lab/michel-s-life/actions/runs/44377747872) **SUCCESS** y [publicador destino #44379633157](https://github.com/michels-lab/michel-s-life-releases/actions/runs/44379633157) **SUCCESS**, SHA exacto `773dd064e4c54cd68ac464d60d55d2d957b73e36`, certificado permanente Android, SHA-256 y binarios Windows validados.

@@ -1,0 +1,28 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.239",
+  "source_base_sha": "c5e3c0730f25fa537d47c5552ba9a35d82032802",
+  "integrated_pr": 274,
+  "validated_pr_sha": "a68d2f8de1defa50ac559539f6d1bc235c738bff",
+  "validated_pr_run": 48921648227,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned, only after exact main gates and applicable holds are satisfied",
+  "native_visual": true,
+  "require_installed_upgrade": true,
+  "validated_visual_artifact": 16594367111,
+  "validated_upgrade_artifact": 16594496921,
+  "reason": "PR #274 merged after six exact PR workflows and four installer jobs passed. Real English/Spanish Setup, equal brand pixel gates, native and in-place upgrade. Trigger all exact main source gates; publication remains destination-owned and conditional.",
+  "previous_source_validation": {
+    "source_base_sha": "5caf9794a40526b5c3d0290741a68dfedd084fa1",
+    "integrated_pr": 271,
+    "validated_pr_sha": "2035837a1fe327c7b90929888b1be9d6e4413dc5",
+    "validated_pr_run": 48837366919
+  },
+  "validated_pr_workflows": {
+    "passed": 6,
+    "total": 6
+  }
+}

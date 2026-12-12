@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.239 startup branding and installed/upgrade gates in progress; 3.0.238 remains official; Android suspended.",
+  "current_phase": "Windows 3.0.239 PR #274 integrated; exact main validation and verified stable publication pending; 3.0.238 official; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -68,52 +68,28 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "baseline": "v3.0.238",
-    "candidate_version": "3.0.239",
     "source_pr": 274,
-    "previous_head": "575c938147acc2fd468a1e4e5ee300775242f0d7",
-    "source_ref": "fix/windows-startup-official-studio-logo-20261211",
-    "head": "541d894169be774ad96b5cfe558fd5022220d229",
-    "head_note": "Version preparation SHA; the subsequent commit containing this receipt adds compact native evidence; previous CI belongs to previous_head.",
-    "prior_ci": {
-      "observed": 4,
-      "passed": 3,
-      "failed": 1,
-      "pending": 0,
-      "source_run": 48918897546,
-      "ui_run": 48918897623,
-      "android_ui_run": 48918897535,
-      "installed_run": 48918897563,
-      "build_job": "PASS",
-      "upgrade_job": "PASS",
-      "native_job": "PASS"
+    "validated_pr_sha": "a68d2f8de1defa50ac559539f6d1bc235c738bff",
+    "source_merge": "53fc624be1a4f23fbfe479e8620cd16d1443ab3f",
+    "validated_pr_run": 48921648227,
+    "validated_pr_workflows": {
+      "passed": 6,
+      "total": 6
     },
-    "destination": {
-      "pr": 43,
-      "head": "b4ffc0fffe2dd146daca56e987865875405f1d6b",
-      "preflight_run": 48919554543,
-      "public_verifier_run": 48919554491,
-      "status": "2/2 PASS",
-      "publication_intent": false
-    },
-    "functional": [
-      "Responsive horizontal dual brand drawing and actual per-mark pixel gate",
-      "Chromium real launch probe and dependency fallback",
-      "Exact published predecessor and 3.0.239 version pipeline",
-      "Distinct actual compact native startup capture and protected version-specific distribution evidence"
-    ],
-    "geometry_arithmetic": {
-      "cases": 441,
-      "failures": 0,
-      "not_native": true
-    },
+    "validated_visual_artifact": 16594367111,
+    "validated_upgrade_artifact": 16594496921,
+    "validated_binary_artifact": 16593406937,
+    "destination_pr": 44,
+    "destination_merge": "f5ac4934480d07f80535e0909a1437e0226f50bb",
+    "startup_samples": 224,
+    "white_count": 0,
+    "black_count": 0,
     "new_release_published": false,
     "owner_acceptance": false,
-    "private_data_used": false,
     "remaining": [
-      "Exact new SHA source, installed/upgrade, native compact/wide, shared UI and destination integration",
-      "Final release integration and immutable public verification",
-      "Physical owner review, CCleaner and live providers; Android suspended"
+      "Exact main release intent gates",
+      "Destination verification and final stable release",
+      "Physical acceptance, actual CCleaner and live providers"
     ]
   },
   "note": "53% (8/15) unchanged. New source #274 and distribution #43 not merged/published; intermediate exact source, desktop UI and all installer jobs PASS, new exact head pending.",
@@ -7086,5 +7062,59 @@
       166
     ],
     "source_merge": "86c43dbfe0f941480dc32d16777cf82274a97b99"
+  },
+  "previous_granada_before_bilingual_startup_merge": {
+    "date": "2026-12-11",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "baseline": "v3.0.238",
+    "candidate_version": "3.0.239",
+    "source_pr": 274,
+    "previous_head": "575c938147acc2fd468a1e4e5ee300775242f0d7",
+    "source_ref": "fix/windows-startup-official-studio-logo-20261211",
+    "head": "541d894169be774ad96b5cfe558fd5022220d229",
+    "head_note": "Version preparation SHA; the subsequent commit containing this receipt adds compact native evidence; previous CI belongs to previous_head.",
+    "prior_ci": {
+      "observed": 4,
+      "passed": 3,
+      "failed": 1,
+      "pending": 0,
+      "source_run": 48918897546,
+      "ui_run": 48918897623,
+      "android_ui_run": 48918897535,
+      "installed_run": 48918897563,
+      "build_job": "PASS",
+      "upgrade_job": "PASS",
+      "native_job": "PASS"
+    },
+    "destination": {
+      "pr": 43,
+      "head": "b4ffc0fffe2dd146daca56e987865875405f1d6b",
+      "preflight_run": 48919554543,
+      "public_verifier_run": 48919554491,
+      "status": "2/2 PASS",
+      "publication_intent": false
+    },
+    "functional": [
+      "Responsive horizontal dual brand drawing and actual per-mark pixel gate",
+      "Chromium real launch probe and dependency fallback",
+      "Exact published predecessor and 3.0.239 version pipeline",
+      "Distinct actual compact native startup capture and protected version-specific distribution evidence"
+    ],
+    "geometry_arithmetic": {
+      "cases": 441,
+      "failures": 0,
+      "not_native": true
+    },
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "private_data_used": false,
+    "remaining": [
+      "Exact new SHA source, installed/upgrade, native compact/wide, shared UI and destination integration",
+      "Final release integration and immutable public verification",
+      "Physical owner review, CCleaner and live providers; Android suspended"
+    ]
   }
 }
