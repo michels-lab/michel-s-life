@@ -14,6 +14,7 @@ internal static class NativeVisualProbe
     private static string? _root;
     private static bool _started;
     internal static bool RestartRecovery {get;private set;}
+    internal static bool StartupOnly {get;private set;}
     private static readonly NativeOnboardingConfirmation Onboarding = new();
     private static bool? _archiveAnswer;
     private static bool _archiveDialogObserved;
@@ -59,12 +60,13 @@ internal static class NativeVisualProbe
     {
         bool initial=args.Contains("--native-visual-probe",StringComparer.Ordinal);
         bool restart=args.Contains("--native-recovery-restart-probe",StringComparer.Ordinal);
-        if(!initial&&!restart)return true;
+        bool startupOnly=args.Contains("--native-startup-brand-probe",StringComparer.Ordinal);
+        if(!initial&&!restart&&!startupOnly)return true;
         Environment.ExitCode = 1;
         try
         {
-            if (args.Length != 2 || initial==restart ||
-                args[0]!=(restart?"--native-recovery-restart-probe":"--native-visual-probe") ||
+            if (args.Length != 2 || (initial?1:0)+(restart?1:0)+(startupOnly?1:0)!=1 ||
+                args[0]!=(restart?"--native-recovery-restart-probe":startupOnly?"--native-startup-brand-probe":"--native-visual-probe") ||
                 Environment.GetEnvironmentVariable("GITHUB_ACTIONS") != "true" ||
                 Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted")
                 return false;
@@ -102,6 +104,7 @@ internal static class NativeVisualProbe
                 if(Directory.Exists(root)||File.Exists(root))return false;
                 Directory.CreateDirectory(root);
             }
+            StartupOnly=startupOnly;
             _root = root;
             WriteProbeStage(restart?"restart-configured":"configured");
             return true;
@@ -222,8 +225,31 @@ internal static class NativeVisualProbe
             if (_started) return;
             _started = true;
             if(RestartRecovery)await RunRestartRecoveryAsync(form,web,startup,e.IsSuccess);
+            else if(StartupOnly)await RunStartupOnlyAsync(form,web,startup,e.IsSuccess);
             else await RunAsync(form, web, startup, e.IsSuccess);
         };
+    }
+
+    private static async Task RunStartupOnlyAsync(Form form,WebView2 web,StartupSurface startup,bool navigationSucceeded)
+    {
+        string status="FAIL",error="";
+        try
+        {
+            var core=web.CoreWebView2;
+            if(!navigationSucceeded||!LocalIndex(core.Source)||
+                !string.Equals(Path.GetFullPath(core.Environment.UserDataFolder),Path.Combine(DataDirectory!,"WebView2Profile"),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Startup-only profile isolation failed");
+            if(!await startup.Ready.WaitAsync(TimeSpan.FromSeconds(85))||!startup.Passed)
+                throw new InvalidOperationException("Startup-only native readiness failed");
+            await Require(core,"window.__MICHELSLIFE_INSTALL_LANGUAGE__==="+JsonSerializer.Serialize(startup.InstallLanguage),"Installer language bridge disagrees with native startup");
+            status="PASS";Environment.ExitCode=0;
+        }
+        catch(Exception ex){error=ex.GetType().Name+": "+ex.Message;}
+        finally
+        {
+            File.WriteAllText(Path.Combine(_root!,"startup-only-result.json"),JsonSerializer.Serialize(new {status,error,pid=Environment.ProcessId,startup_metrics=startup.Evidence}));
+            form.BeginInvoke(new Action(form.Close));
+        }
     }
 
     private static async Task<bool> Eval(CoreWebView2 core, string script) =>
@@ -1706,6 +1732,7 @@ internal static class NativeVisualProbe
             // cover. The installed app must paint and release it itself.
             if (!await startup.Ready.WaitAsync(TimeSpan.FromSeconds(85)) || !startup.Passed)
                 throw new InvalidOperationException("Native startup surface was not painted and released after local UI readiness");
+            await Require(core,"window.__MICHELSLIFE_INSTALL_LANGUAGE__==="+JsonSerializer.Serialize(startup.InstallLanguage),"Installer language bridge disagrees with native startup");
             await Require(core, "!!(window.LeftNavV30171 && document.querySelector('#v30171Sidebar'))", "Desktop interface unavailable", 60);
             // Complete only the fresh synthetic profile's onboarding through its actual UI.
             await Require(core, "!!document.querySelector('#mlv200Onboarding [data-mlv200-onboard=empty]')", "Fresh onboarding action unavailable", 60);

@@ -18,6 +18,8 @@ internal sealed class StartupSurface
     private readonly WebView2 _web;
     private readonly Panel _cover;
     private readonly Image _labMark;
+    internal string InstallLanguage {get;}
+    internal string DeveloperCredit => InstallLanguage=="es" ? "Desarrollado por" : "Developed by";
     private Icon? _productIcon;
     private bool _brandPainted;
     private int _brandDpi;
@@ -36,6 +38,7 @@ internal sealed class StartupSurface
     {
         _form = form;
         _web = web;
+        InstallLanguage=WindowsInstallerLanguage.Read();
         using(var stream=typeof(StartupSurface).Assembly.GetManifestResourceStream("MichelsLife.StartupLab.png")
             ?? throw new InvalidOperationException("Official studio mark missing"))
         using(var decoded=Image.FromStream(stream,useEmbeddedColorManagement:false,validateImageData:true))
@@ -60,20 +63,21 @@ internal sealed class StartupSurface
             float unit=Math.Min(_cover.DeviceDpi/96f,Math.Min(width/400f,height/240f));
             if(unit<=0)return;
             float cx=width/2f,top=(height-218*unit)/2f;
-            float productX=cx-92*unit,studioX=cx+100*unit,logoY=top+80*unit;
+            float productX=cx-96*unit,studioX=cx+96*unit,logoY=top+80*unit;
             int side=Math.Max(1,(int)(160*unit));
             g.DrawIcon(_productIcon,new Rectangle((int)(productX-side/2f),(int)(logoY-side/2f),side,side));
-            float labSize=144*unit,ratio=(float)_labMark.Width/_labMark.Height;
+            float labSize=side,ratio=(float)_labMark.Width/_labMark.Height;
             float lw=labSize*Math.Min(1,ratio),lh=labSize*Math.Min(1,1/ratio);
-            g.DrawImage(_labMark,new RectangleF(studioX-lw/2,logoY-lh/2,lw,lh));
+            g.DrawImage(_labMark,new RectangleF((int)(studioX-lw/2),(int)(logoY-lh/2),lw,lh));
+            g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
             using var title=new Font("Segoe UI",20*unit,FontStyle.Bold,GraphicsUnit.Pixel);
             using var credit=new Font("Segoe UI",17*unit,FontStyle.Regular,GraphicsUnit.Pixel);
             using var foreground=new SolidBrush(Color.FromArgb(239,245,255));
             using var muted=new SolidBrush(Color.FromArgb(192,204,227));
             using var center=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
             g.DrawString("Michel’s Life",title,foreground,new RectangleF(productX-92*unit,top+171*unit,184*unit,31*unit),center);
-            g.DrawString("Michel’s Lab",credit,foreground,new RectangleF(studioX-92*unit,top+171*unit,184*unit,31*unit),center);
-            g.DrawString("Elaborado por",credit,muted,new RectangleF(studioX-92*unit,top+198*unit,184*unit,20*unit),center);
+            g.DrawString("Michel’s Lab",title,foreground,new RectangleF(studioX-92*unit,top+171*unit,184*unit,31*unit),center);
+            g.DrawString(DeveloperCredit,credit,muted,new RectangleF(studioX-92*unit,top+202*unit,184*unit,22*unit),center);
             _brandDpi=_cover.DeviceDpi;
             _brandPainted=true;
         };
@@ -84,7 +88,7 @@ internal sealed class StartupSurface
     internal Task<bool> Ready => _ready.Task;
     internal bool Passed => _painted && _brandPainted && _frontmost && _matched && _released && _cover.IsDisposed;
     internal object Evidence => new { coverPainted = _painted, coverFrontmostBeforeNavigation = _frontmost,
-        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, startupBrandDpi = _brandDpi, startupCompactBrandDpi = NativeVisualProbe.StartupCompactDpi, elapsedMs = _elapsed };
+        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, startupBrandDpi = _brandDpi, startupCompactBrandDpi = NativeVisualProbe.StartupCompactDpi, installLanguage=InstallLanguage, developerCredit=DeveloperCredit, elapsedMs = _elapsed };
 
     internal void Begin()
     {

@@ -40,21 +40,40 @@ class StartupTests(unittest.TestCase):
         self.assertEqual(self.host.count("WindowsUpdateTransaction.ConfirmStartupAsync()"),1)
         self.assertEqual(self.host.count("WindowsUpdateTransaction.CaptureStartupTicket()"),1)
     def test_official_branded_cover(self):
-        for marker in ("MichelsLife.michels_life_icon.ico","MichelsLife.StartupLab.png","Michel’s Life","Michel’s Lab","Elaborado por","officialBrandPainted"):
+        for marker in ("MichelsLife.michels_life_icon.ico","MichelsLife.StartupLab.png","Michel’s Life","Michel’s Lab","Desarrollado por","Developed by","officialBrandPainted"):
             self.assertIn(marker,self.surface)
         self.assertNotIn("if (_form.Icon is Icon icon)",self.surface)
         self.assertIn("../../branding/michels_lab_mark.png",read("src/MichelsLife/MichelsLife.csproj"))
     def test_horizontal_startup_identity_contract(self):
-        for marker in ("width/400f,height/240f", "productX=cx-92*unit,studioX=cx+100*unit",
-                       "160*unit", "labSize=144*unit", "logoY-lh/2"):
+        for marker in ("width/400f,height/240f", "productX=cx-96*unit,studioX=cx+96*unit",
+                       "160*unit", "labSize=side", "logoY-lh/2"):
             self.assertIn(marker,self.surface)
-        self.assertNotIn("labSize=43*unit",self.surface)
+        self.assertNotIn("labSize=144*unit",self.surface)
+        self.assertIn('g.DrawString("Michel’s Lab",title,foreground',self.surface)
+        self.assertIn('g.DrawString("Michel’s Life",title,foreground',self.surface)
         gate=read("tools/windows_startup_brand_gate.ps1")
         self.assertIn("-Rect $rect.Product -Name 'Product'",gate)
         self.assertIn("-Rect $rect.Studio -Name 'Studio'",gate)
         fixture=read("tools/test_windows_startup_brand.ps1")
         for negative in ("Missing product","Missing studio","Old small vertical layout","Actual released purple-block fixture"):
             self.assertIn(negative,fixture)
+    def test_installer_language_single_snapshot_and_bilingual_native_proof(self):
+        self.assertIn("InstallLanguage=WindowsInstallerLanguage.Read();",self.surface)
+        self.assertIn("var installerLanguage = _startupSurface.InstallLanguage;",self.host)
+        self.assertNotIn("var installerLanguageRaw",self.host)
+        self.assertIn('InstallLanguage=="es" ? "Desarrollado por" : "Developed by"',self.surface)
+        authority=read("src/MichelsLife/WindowsInstallerLanguage.cs")
+        self.assertIn("Registry.CurrentUser.OpenSubKey",authority)
+        self.assertIn('GetValue("Language")',authority)
+        self.assertIn("writable:false",authority)
+        self.assertIn("--native-startup-brand-probe",self.probe)
+        self.assertIn("Installer language bridge disagrees with native startup",self.probe)
+        self.assertIn("/LANG=english",read(".github/workflows/release-windows.yml"))
+        for marker in ("/LANG=spanish","Spanish installer payload changed","Duplicate bilingual startup captures","-Language es","Desarrollado por"):
+            self.assertIn(marker,self.wrapper)
+        fixture=read("tools/test_windows_startup_brand.ps1")
+        self.assertIn("Wrong installer language",fixture)
+        self.assertIn("Old unequal 160/144 layout",fixture)
     def test_compact_startup_capture_uses_actual_window(self):
         self.assertIn("Capture(\"windows-startup-brand-compact.png\")",self.probe)
         self.assertIn("graphics.CopyFromScreen(point",self.probe)

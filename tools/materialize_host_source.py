@@ -42,14 +42,7 @@ for name in ('Program.cs','GoogleCalendarService.cs'):
         if text.count(webview_anchor)!=1:
             raise SystemExit(f'Program.cs expected exactly one WebView2 initialization anchor, found {text.count(webview_anchor)}')
         language_bridge=r'''
-            var installerLanguageRaw = ((Microsoft.Win32.Registry.GetValue(
-                @"HKEY_CURRENT_USER\\Software\\Michel's Life",
-                "Language",
-                string.Empty
-            ) as string) ?? string.Empty).Trim().ToLowerInvariant();
-            var installerLanguage = installerLanguageRaw.StartsWith("spanish") || installerLanguageRaw.StartsWith("es")
-                ? "es"
-                : "en";
+            var installerLanguage = _startupSurface.InstallLanguage;
             var installerLanguageJson = System.Text.Json.JsonSerializer.Serialize(installerLanguage);
             var installerLanguageScript =
                 $"window.__MICHELSLIFE_INSTALL_LANGUAGE__={installerLanguageJson};" +
