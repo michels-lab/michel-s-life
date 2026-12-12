@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.241 final published and independently verified; recovery #275 merged separately after exact package; audio #283 extended, next candidate needs exact CI; Android suspended.",
+  "current_phase": "3.0.241 published and independently verified; #275 recovery merged; 3.0.242 Focus + recovery candidate in exact CI; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -91,7 +91,7 @@
   "latest_public_release_utc": "2026-12-12T15:07:43Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_241_published_verified_recovery_integrated_audio_pending",
+    "status": "windows_242_converged_candidate_exact_ci",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
       "https://github.com/michels-lab/michel-s-life/pull/278",
@@ -255,7 +255,7 @@
     },
     "recording_intent_pr": {
       "number": 283,
-      "head": "a15011b0e41ea7ee6bcf667937280a7fa57e11d6",
+      "head": "76b688f46fc1b8e8cefa732edd2bb32ca259039a",
       "first_head": "17ea4665f1383710ec03bb84dd32b27f76f14bc4",
       "first_run": 48954075053,
       "new_regressions_passed": 5,
@@ -265,14 +265,31 @@
       },
       "first_failures": "three suspended Android-specific UI assertions",
       "current_run": 48954257625,
-      "installed_run": 48954257629,
-      "status": "new exact CI and next version packaging pending",
+      "installed_run": 48990009652,
+      "status": "exact CI pending, no merge/publication",
       "additional_regressions": 4,
       "prior_exact_workflows": {
         "passed": 12,
         "total": 13
       },
-      "prior_installer": "approved interior guard rejected focus-immersive.js"
+      "prior_installer": "approved interior guard rejected focus-immersive.js",
+      "target_version": "3.0.242",
+      "total_new_audio_regressions": 9,
+      "focus_run": 48990009638,
+      "focus_tests": {
+        "passed": 54,
+        "total": 54
+      },
+      "quick_mission_tests": {
+        "passed": 5,
+        "total": 5
+      },
+      "exact_ci_at_observation": {
+        "passed": 4,
+        "total": 14,
+        "pending": 10
+      },
+      "resource_guard": "Only exact Focus module and index version metadata may differ from pinned 3.0.241 bundle; other resources immutable."
     }
   },
   "active_release_staging": {
@@ -344,7 +361,7 @@
     "physical_owner_acceptance": false,
     "authenticode": "certificate not configured; optional signing skipped"
   },
-  "next_audit": "Owner 3.0.241 review; next version candidate with recovery and Focus, preserve published art; actual CCleaner and live providers; master receipt.",
+  "next_audit": "Check exact #283 3.0.242 source, real installed upgrade/native and resource pin; destination 242 version approval/evidence still required; physical owner review 241; actual CCleaner/live providers; master canonical receipt.",
   "active_candidate": {
     "candidate_version": "3.0.239",
     "head": "2aa0e3ebc4749ac8b8000b65a2ef8cbe2310687a",
