@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "5bc4665cf9c1e8cd07d2262a4e17ce63e3960276ff930e7d794f5cfa31f8f0ef",
-  "evidence_fingerprint": "3e53cdc4114d94a6881b76bb47bf967155bd981295395a6764b453e8737c4ecd",
+  "inventory_fingerprint": "c680691a048f076d071537be8ee3d7190a5b71ff691e8421ca7dee957f164d52",
+  "evidence_fingerprint": "8b5bb5bd2b1fe5476da868dda31034e9bc36760d94fc049c77c9dd5887164740",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "388e204975ec863432b9e507b1966031bb36aa57"
+      "blob": "ebd81ed714116764a40b9387b89ec42e8bc0b625"
     },
     {
       "path": ".michelslab/project.yml",
@@ -871,7 +871,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "0489177b83c7bd018540edd8a8930c5eca16e7fe"
+      "blob": "7fb54f6ccfaddde79bd2ef08ccd97d343027ea20"
     },
     {
       "path": "BUILD_MICHELS_LIFE_WINDOWS.bat",
@@ -892,7 +892,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "421660df459df6714909c2a124dc27c81c1bd261"
+      "blob": "8b2467897e2a4c823113ab57cbb12d26a2110512"
     },
     {
       "path": "LICENSE.txt",
@@ -913,7 +913,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "b4570e757e867d836721b3717b8e65e70a6e3687"
+      "blob": "1a0220ea101a4c452f59f789ca5955e6416ec245"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1844,7 +1844,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c173dc4dc9a834b5c0808af0ac32671b8cbce2bc"
+      "blob": "7a44e7fc6a3e68c7e9bace92ff952f06cfdad40f"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1886,7 +1886,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "b074d372d3e215ceebe13cfba2cdba49fb25e282"
+      "blob": "af03759ddd4cef6d5d08c039b8b3f3b4e4904af1"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -4390,11 +4390,11 @@
   ],
   "findings": [
     {
-      "id": "713184ac8a5eeee0",
+      "id": "b74fe8ac07b91aa9",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "26 implementation/config paths changed since this log's last commit; examples: .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml, .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/MichelsLife.csproj",
+      "observation": "10 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/MichelsLife.csproj, tools/bump_frontend_version.py, tools/materialize_host_source.py, tools/release_smoke_test.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
