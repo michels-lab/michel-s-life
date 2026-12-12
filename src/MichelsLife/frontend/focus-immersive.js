@@ -474,7 +474,7 @@
       player.loop=ambientMode()==='repeat';player.volume=getVolume()*bellDuck;ambientRecording=player;ambientScene=id;
       const clear=()=>{if(ambientRecording===player)stopAmbient();};
       const error=()=>{if(ambientRecording!==player)return;playbackError=lang('Cannot play: ','No se pudo reproducir: ')+(ambientScenes[id]?.[window.MichelsLifeI18n?.language==='es'?'es':'en']||id);clear();};
-      player.onerror=error;player.onended=()=>{if(ambientRecording!==player||!recordingWantsPlay)return;if(ambientMode()!=='repeat'){if(!moveAmbient(1,true))clear();}else clear();};
+      player.onerror=error;player.onended=()=>{if(ambientRecording!==player||!recordingWantsPlay||player.ended===false)return;if(ambientMode()!=='repeat'){if(!moveAmbient(1,true))clear();}else clear();};
       if(!paused)requestRecordingPlay(player,error);return ambientRecording===player;
     }catch(_){playbackError=lang('Audio could not start.','No se pudo iniciar el audio.');stopAmbient();return false;}
   }
@@ -515,7 +515,7 @@
     if(personalPending){pauseOnReady=!pauseOnReady;return true;}
     if(ambientRecording){
       const player=ambientRecording;
-      if(!recordingWantsPlay){
+      if(!recordingWantsPlay||player.paused){
         playbackError='';requestRecordingPlay(player,()=>{
           try{player.pause();}catch(_){}
           playbackError=lang('Could not resume audio.','No se pudo reanudar el audio.');
