@@ -2,7 +2,7 @@ import re,unittest,subprocess,tempfile,sys,json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
-VERSION="3.0.239"
+VERSION="3.0.240"
 class WindowsVersion(unittest.TestCase):
     def test_exact_desktop_identity_and_predecessor(self):
         cs=read("src/MichelsLife/MichelsLife.csproj")
@@ -10,30 +10,36 @@ class WindowsVersion(unittest.TestCase):
             self.assertIn(f"<{field}>{value}</{field}>",cs)
         for name in ("bump_frontend_version.py","materialize_host_source.py","validate_generated_index.py","validate_brand_identity.py","release_smoke_test.py"):
             self.assertIn(VERSION,read("tools/"+name),name)
-        self.assertIn('PREVIOUS_VERSIONS = ("3.0.238"',read("tools/bump_frontend_version.py"))
-        self.assertIn("LEGACY_APP_VERSIONS=('3.0.238'",read("tools/materialize_host_source.py"))
+        self.assertIn('PREVIOUS_VERSIONS = ("3.0.239"',read("tools/bump_frontend_version.py"))
+        self.assertIn("LEGACY_APP_VERSIONS=('3.0.239'",read("tools/materialize_host_source.py"))
         upgrade=read("tools/windows_upgrade_smoke.ps1")
         pins=json.loads(read("tools/windows_upgrade_predecessors.json"))
-        self.assertEqual(pins[VERSION],{"version":"3.0.238","tag":"v3.0.238","setup":"7ff4b8e8acbde05d3dc1db0055604860f22ca4b351364d4073423eb1cef2a448","sidecar":"963135f642e584becfd8492879e7daf565d1ab89313eaa36e99b074305554f65"})
+        self.assertEqual(pins[VERSION],{"version":"3.0.239","tag":"v3.0.239","setup":"e798592a1d2948bbfca592fa293355e5e95f71172d1c5febfcf3cd4d4ea4d0b6","sidecar":"a841824e835655cdaa66e44bb29600d05031769b2513c9c6d30f412e06997afc"})
         self.assertIn("windows_upgrade_predecessors.json",upgrade)
         self.assertIn("if(-not $priorPins.ContainsKey($Version)){throw",upgrade)
     def test_previous_frontend_transforms_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"index.html"
-            p.write_text("const VERSION='3.0.238'\nwindow.__MICHELS_LIFE_BUILD__='3.0.238'\nshell.dataset.v30171Canonical='3.0.238';")
+            p.write_text("const VERSION='3.0.239'\nwindow.__MICHELS_LIFE_BUILD__='3.0.239'\nshell.dataset.v30171Canonical='3.0.239';")
             cmd=[sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)]
             subprocess.run(cmd,check=True,capture_output=True)
             result=p.read_text()
             self.assertEqual(result.count(VERSION),3)
-            self.assertNotIn("3.0.238",result)
+            self.assertNotIn("3.0.239",result)
             subprocess.run(cmd,check=True,capture_output=True)
             self.assertEqual(p.read_text(),result)
     def test_incomplete_frontend_identity_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.238'")
+            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.239'")
             res=subprocess.run([sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)],capture_output=True)
             self.assertNotEqual(res.returncode,0)
-            self.assertEqual(p.read_text(),"const VERSION='3.0.238'")
+            self.assertEqual(p.read_text(),"const VERSION='3.0.239'")
+    def test_owner_approved_bundle_required_on_final_version(self):
+        workflow=read(".github/workflows/release-windows.yml")
+        self.assertIn("Windows 3.0.240 must use the owner-approved 3.0.238 baseline",workflow)
+        self.assertEqual(workflow.count("steps.ver.outputs.version == '3.0.240' || inputs.bundle_url"),2)
+        self.assertIn("d1d03a3fd0e571130764c3c80219a80791b1dabdb8372ab9857547cc33113c28",workflow)
+        self.assertIn("verify_startup_only_bundle.py",workflow)
     def test_android_version_remains_published(self):
         self.assertIn('versionName = "0.2.24"',read("android/app/build.gradle.kts"))
         self.assertIn("versionCode = 26",read("android/app/build.gradle.kts"))
