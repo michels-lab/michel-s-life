@@ -110,7 +110,7 @@ test('Windows alarm delivery stays connected to the tray while minimized',()=>{
 });
 
 
-test('Quick Alarm stores an exact 5-minute deadline rather than rounding to a later minute',()=>{
+test('Windows Quick Alarm has an exact deadline and never enters durable storage',()=>{
   const saved=new Map();
   const window={};
   const document={readyState:'loading',addEventListener(){}};
@@ -119,7 +119,7 @@ test('Quick Alarm stores an exact 5-minute deadline rather than rounding to a la
   const ui=window.MichelsLifeAlarms;
   const started=Date.now();
   assert.equal(ui.quickAlarm(5),true);
-  const item=ui.records()[0];
+  const item=ui.quickRecords()[0];
   assert.equal(item.repeat,'once');
   assert.equal(item.sound,'gentle');
   assert.ok(item.dueAt-started>=5*60000&&item.dueAt-started<5*60000+2000,'precise five-minute deadline');
@@ -128,9 +128,12 @@ test('Quick Alarm stores an exact 5-minute deadline rather than rounding to a la
   assert.equal(ui.next(item,item.dueAt),0);
   assert.equal(ui.quickAlarm(60),true);
   assert.equal(ui.quickAlarm(7),false);
-  const savedRecords=JSON.parse(saved.get('michelsLife.alarms.v1'));
-  assert.equal(savedRecords.length,2);
-  assert.ok(savedRecords[1].dueAt-started>=3600000,'one-hour quick deadline');
+  assert.equal(saved.size,0);assert.equal(ui.records().length,0);
+  assert.equal(ui.quickRecords().length,2);
+  assert.ok(ui.quickRecords()[1].dueAt-started>=3600000,'one-hour quick deadline');
+  ui.read();assert.equal(ui.quickRecords().length,2);
+  const reopened={};vm.runInNewContext(alarms,{window:reopened,document,localStorage:storage,console});
+  assert.equal(reopened.MichelsLifeAlarms.quickRecords().length,0);
 });
 
 test('the selector offers preview, imported MP3/WAV/OGG and chunked private native storage without a file-size cap',()=>{
@@ -375,21 +378,35 @@ test('actual import controller streams a 17 MiB MP3 and rolls back incomplete na
   fail=true;const replacement={...file,name:'replacement.mp3'};assert.equal(await window.runImport(replacement),false);assert.equal(saved.blob,file);assert.equal(cancelled,1);assert.ok(alerted.length);assert.equal(input.disabled,false);
 });
 
-test('Windows quick alarm refuses unverified writes and keeps previously saved schedules',()=>{
-  const saved=new Map(),alerts=[];let mode='ok';
-  const window={alert:message=>alerts.push(message)};
+test('Windows temporary alarms need no disk writes; normal recovery writes still fail closed',()=>{
+  const key='michelsLife.alarms.v1',base={id:'normal-existing',label:'Regular',time:'09:00',repeat:'daily',date:'',days:[],sound:'gentle',dueAt:0,enabled:true};
+  const saved=new Map([[key,JSON.stringify([base])]]),alerts=[];let mode='ok';
+  const window={chrome:{webview:{}},alert:message=>alerts.push(message)};
   const document={readyState:'loading',addEventListener(){}};
   const storage={getItem:key=>saved.get(key)??null,removeItem:key=>saved.delete(key),
     setItem:(key,value)=>{if(mode==='throw')throw Error('quota');if(mode!=='drop')saved.set(key,value);}};
-  vm.runInNewContext(alarms,{window,document,localStorage:storage,console},{timeout:1000});
-  const ui=window.MichelsLifeAlarms;
-  assert.equal(ui.quickAlarm(5),true);
-  const original=saved.get('michelsLife.alarms.v1');
+  vm.runInNewContext(alarms,{window,document,localStorage:storage,location:{origin:'https://michelslife.local'},console},{timeout:1000});
+  const ui=window.MichelsLifeAlarms;ui.read();
+  const original=saved.get(key),incoming=[{...base,id:'new-normal'}];
   for(const failure of ['throw','drop']){
-    mode=failure;assert.equal(ui.quickAlarm(10),false);
-    assert.equal(ui.records().length,1);assert.equal(saved.get('michelsLife.alarms.v1'),original);
+    mode=failure;assert.equal(ui.quickAlarm(10),true);
+    assert.equal(ui.mergeWindowsRecovery(incoming,original).ok,false);
+    assert.equal(ui.records().length,1);assert.equal(saved.get(key),original);
   }
-  mode='ok';assert.equal(ui.quickAlarm(30),true);assert.equal(ui.records().length,2);assert.equal(alerts.length,2);
+  mode='ok';assert.equal(ui.mergeWindowsRecovery(incoming,original).ok,true);
+  assert.equal(ui.records().length,2);assert.equal(ui.quickRecords().length,2);assert.equal(alerts.length,2);
+});
+test('legacy generated quick alarms migrate without removing real one-time alarms and cannot return through recovery',()=>{
+ const key='michelsLife.alarms.v1',now=Date.now(),base={id:'a-normal',label:'Quick alarm · 5min',time:'09:00',repeat:'once',date:'2026-12-20',days:[],sound:'gentle',dueAt:0,enabled:true};
+ const expired={...base,id:'qabcdefghi123',dueAt:now-60000,enabled:false},pending={...base,id:'qabcdefghi124',dueAt:now+300000};
+ const saved=new Map([[key,JSON.stringify([base,expired,pending])]]),window={chrome:{webview:{}}},document={readyState:'loading',addEventListener(){}};
+ const localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)};
+ vm.runInNewContext(alarms,{window,document,localStorage,location:{origin:'https://michelslife.local'},console});
+ const api=window.MichelsLifeAlarms;api.read();
+ assert.deepEqual(JSON.parse(saved.get(key)),[base]);assert.equal(api.quickRecords().length,1);
+ assert.equal(api.quickRecords()[0].id,pending.id);assert.equal(api.records().length,1);
+ const current=api.recoverySnapshot(),plan=api.previewWindowsRecovery([expired,pending],current);
+ assert.equal(plan.ok,true);assert.equal(plan.added,0);assert.equal(plan.snapshot,current);
 });
 test('Windows snooze commits the new deadline before stopping the active sound',()=>{
   const snooze=alarms.slice(alarms.indexOf('function dismissRing('),alarms.indexOf('function collectDueAlarms('));
@@ -402,7 +419,8 @@ test('native local alarm recovery merges missing alarms disabled, retains active
  const saved=new Map(),window={chrome:{webview:{}}},document={readyState:'loading',documentElement:{dataset:{}},addEventListener(){}};
  const localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,String(v)),removeItem:k=>saved.delete(k)};
  vm.runInNewContext(alarms,{window,document,localStorage,location:{origin:'https://michelslife.local'},console},{timeout:1000});
- const ui=window.MichelsLifeAlarms;assert.equal(ui.quickAlarm(60),true);
+ const ui=window.MichelsLifeAlarms;
+ saved.set('michelsLife.alarms.v1',JSON.stringify([{id:'regular-fixture',label:'Regular',time:'09:00',repeat:'daily',date:'',days:[],sound:'gentle',dueAt:0,enabled:true}]));ui.read();
  const snapshot=ui.recoverySnapshot(),existing=JSON.parse(snapshot)[0],incoming=[{...existing,label:'Do not replace'},{...existing,id:'restore-only',enabled:true}];
  assert.equal(ui.mergeWindowsRecovery(incoming,'[]').ok,false);assert.equal(ui.records().length,1);
  assert.equal(ui.mergeWindowsRecovery([...incoming,{...incoming[1]}],snapshot).ok,false);
@@ -503,7 +521,7 @@ test('archive import promotes the exact generation without uploading its bytes a
   assert.deepEqual(row.days,[1,6]);assert.equal(row.label,'');assert.equal(row.date,'');assert.equal(row.enabled,false);
   assert.equal(ui.previewWindowsRecovery([{...legacy,sound:'unavailable'}],'[]').ok,false);
   assert.equal(ui.mergeWindowsRecovery([legacy],'[]','[]').ok,false);assert.equal(writes,0);
-  assert.equal(ui.quickAlarm(60),true);const current=ui.recoverySnapshot();const beforeWrites=writes;
+  assert.equal(ui.mergeWindowsRecovery([{...legacy,id:'normal-fixture'}],'[]').ok,true);const current=ui.recoverySnapshot();const beforeWrites=writes;
   assert.equal(ui.mergeWindowsRecovery([legacy],'[]',preview.snapshot).ok,false);assert.equal(writes,beforeWrites);
   const fresh=ui.previewWindowsRecovery([legacy],current);
   assert.equal(ui.mergeWindowsRecovery([legacy],current,fresh.snapshot).snapshot,fresh.snapshot);

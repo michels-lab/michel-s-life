@@ -6,7 +6,7 @@
 if(window.MichelsLifeAlarms)return;
 const KEY='michelsLife.alarms.v1';
 const q=(s,r=document)=>r.querySelector(s);
-const android=()=>document.documentElement.dataset.mlvPlatform==='android'||!!window.MichelsLifeAndroid;
+const android=()=>document.documentElement?.dataset?.mlvPlatform==='android'||!!window.MichelsLifeAndroid;
 const tr=(en,es)=>window.MichelsLifeI18n?.language==='es'?es:en;
 const hhmm=x=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x);
 const validDate=x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&!Number.isNaN(new Date(x+'T12:00:00').getTime());
@@ -498,15 +498,20 @@ async function previewSound(id){
  }else playPresetSound(id,true);
 }
 function createQuickAlarm(minutes){
- if(![5,10,15,30,60,120].includes(minutes)||records.length>=80)return false;
+ if(![5,10,15,30,60,120].includes(minutes)||(android()?records:temporaryAlarms).length>=80)return false;
  const dueAt=Date.now()+minutes*60000,dt=localDateTime(dueAt);
  const item=normal({id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
   label:tr('Quick alarm','Alarma rápida')+' · '+(minutes>=60?minutes/60+'h':minutes+'min'),
   ...dt,dueAt,repeat:'once',days:[],sound:screen?.querySelector('#mlv-alarm-sound')?.value||'gentle',enabled:true});
- if(!item)return false;records.push(item);return store();
+ if(!item)return false;
+ if(android()){records.push(item);return store();}
+ temporaryAlarms.push(item);renderList();return true;
 }
 
 let records=[],screen=null,ring=null,launcher=null,editing=null,lastTick=Date.now(),shown=new Set(),pendingDueRings=[],nativeError='',nativeCache='',ready=false;
+// Windows quick alarms live only in this document; never enter the durable schedule.
+let temporaryAlarms=[];
+const findAlarm=id=>records.find(x=>x.id===id)||temporaryAlarms.find(x=>x.id===id);
 let windowsRingtone=null;
 const windowsNotifications=[];
 let lastConfirmedWindows=[];
@@ -520,6 +525,28 @@ function normal(item){
   const sound=SOUNDS.includes(item.sound)?item.sound:'system';
   const dueAt=repeat==='once'&&Number.isSafeInteger(Number(item.dueAt))&&Number(item.dueAt)>0?Number(item.dueAt):0;
   return {id:item.id,label:String(item.label||'').slice(0,60),time:item.time,repeat,date,days:selected,sound,dueAt,enabled:!!item.enabled};
+}
+// Recognize only the historical app-generated quick ID, label and deadline.
+ // Edited/custom normal alarms (including one-time alarms) are not removed.
+function legacyQuick(item){
+ return item.repeat==='once'&&item.dueAt>0&&!item.days.length&&
+   /^q[a-z0-9]{8,13}$/.test(item.id)&&
+   /^(?:Quick alarm|Alarma rápida) · (?:5min|10min|15min|30min|1h|2h)$/.test(item.label);
+}
+function migrateLegacyQuick(){
+ // Do not rewrite a malformed or ambiguous schedule. Existing verified
+ // recovery copies remain intact and are filtered only on a future merge.
+ let parsed;
+ try{parsed=JSON.parse(localStorage.getItem(KEY)||'[]');}catch(_){return;}
+ if(!Array.isArray(parsed)||parsed.length>80)return;
+ const rows=parsed.map(normal);
+ if(rows.some(x=>!x)||new Set(rows.map(x=>x.id)).size!==rows.length)return;
+ const old=rows.filter(legacyQuick);if(!old.length)return;
+ records=rows.filter(x=>!legacyQuick(x));
+ if(!store())return;
+ const now=Date.now();
+ for(const item of old)if(item.enabled&&item.dueAt>now&&!temporaryAlarms.some(x=>x.id===item.id))temporaryAlarms.push(item);
+ renderList();
 }
 function localRead(){
   try{const data=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(data)?data.slice(0,80).map(normal).filter(Boolean):[];}catch(_){return [];}
@@ -568,6 +595,7 @@ function read(){
   }
   records=localRead();
   lastConfirmedWindows=records.map(item=>({...item,days:[...item.days]}));
+  if(!android())migrateLegacyQuick();
   syncNative();
 }
 function syncNative(){
@@ -849,6 +877,7 @@ function create(){
  <label data-alarm-section="schedule"><span data-alarm-t="time">Time</span><input id="mlv-alarm-time" type="time" required /></label>
  <label data-alarm-section="schedule"><span data-alarm-t="repeat">Repeat</span><select id="mlv-alarm-repeat">
   <option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly / selected days</option>
+  <option value="weekdays">Monday–Friday</option><option value="weekends">Saturday–Sunday</option>
  </select></label>
  <label id="mlv-alarm-date-wrap" data-alarm-section="schedule"><span data-alarm-t="date">Date</span><input id="mlv-alarm-date" type="date" required /></label>
  <fieldset id="mlv-alarm-days-wrap" class="full" data-alarm-section="schedule" hidden><legend data-alarm-t="days">Days of the week</legend>
@@ -919,6 +948,7 @@ function create(){
    }
   }
  });
+ if(android()){q('#mlv-alarm-repeat',screen).querySelectorAll('option[value=weekdays],option[value=weekends]').forEach(x=>x.remove());}
  q('#mlv-alarm-repeat',screen).addEventListener('change',updateForm);
  q('#mlv-alarm-permissions',screen).addEventListener('click',()=>{
   try{window.MichelsLifeAndroid?.openPersonalAlarmPermissionSettings?.();}catch(_){}
@@ -951,8 +981,9 @@ function create(){
   e.preventDefault();
   const time=q('#mlv-alarm-time',screen).value;
   const date=q('#mlv-alarm-date',screen).value;
-  const repeat=q('#mlv-alarm-repeat',screen).value;
-  const selected=[...screen.querySelectorAll('.mlv-alarm-days input:checked')].map(x=>Number(x.value));
+  const mode=q('#mlv-alarm-repeat',screen).value;
+  const repeat=mode==='weekdays'||mode==='weekends'?'weekly':mode;
+  const selected=mode==='weekdays'?[1,2,3,4,5]:mode==='weekends'?[0,6]:[...screen.querySelectorAll('.mlv-alarm-days input:checked')].map(x=>Number(x.value));
   if(!hhmm(time)||repeat==='once'&&!validDate(date)||repeat==='weekly'&&!selected.length){
     window.alert(tr('Select a valid date, time and weekdays.','Selecciona fecha, hora y días válidos.'));return;
   }
@@ -1009,7 +1040,7 @@ function fillForm(item){
  q('#mlv-alarm-name',screen).value=item.label;
  q('#mlv-alarm-time',screen).value=item.time;
  q('#mlv-alarm-sound',screen).value=item.sound||'system';
- q('#mlv-alarm-repeat',screen).value=item.repeat;
+ q('#mlv-alarm-repeat',screen).value=!android()&&item.repeat==='weekly'?(item.days.join(',')==='1,2,3,4,5'?'weekdays':item.days.join(',')==='0,6'?'weekends':'weekly'):item.repeat;
  q('#mlv-alarm-date',screen).value=item.date||dateInput();
  screen.querySelectorAll('.mlv-alarm-days input').forEach(c=>c.checked=item.days.includes(Number(c.value)));
  q('#mlv-alarm-cancel-edit',screen).hidden=false;
@@ -1026,6 +1057,7 @@ function localize(){
  options[0].textContent=tr('Once','Una sola vez');
  options[1].textContent=tr('Daily','Todos los días');
  options[2].textContent=tr('Weekly / selected days','Semanal / elegir días');
+ if(!android()){options[3].textContent=tr('Monday–Friday','Lunes a viernes');options[4].textContent=tr('Saturday–Sunday','Sábado y domingo');}
  q('#mlv-alarm-sound',screen).querySelectorAll('option').forEach(option=>option.textContent=soundName(option.value));
  q('#mlv-alarm-sound',screen).querySelectorAll('optgroup').forEach(group=>group.label=soundGroupNames()[Number(group.dataset.soundGroup)]);
  q('#mlv-alarm-preview',screen).textContent=tr('▶ Preview','▶ Escuchar');
@@ -1038,7 +1070,9 @@ function localize(){
   q('#mlv-alarm-audio-export',screen).textContent=tr('Export copy','Exportar copia');
   q('#mlv-alarm-audio-copies',screen).setAttribute('aria-label',tr('Preserved audio','Audio preservado'));
  }
- q('#mlv-alarm-quick-title',screen).textContent=tr('Quick Alarm · ring in','Alarma rápida · sonar en');
+ const activeQuick=temporaryAlarms.filter(x=>x.enabled).sort((a,b)=>a.dueAt-b.dueAt);
+ q('#mlv-alarm-quick-title',screen).textContent=tr('Quick Alarm · ring in','Alarma rápida · sonar en')+
+   (!android()&&activeQuick.length?' · '+tr('Temporary','Temporal')+' '+activeQuick.length+' · '+activeQuick[0].time:'');
  const esDays=['Do','Lu','Ma','Mi','Ju','Vi','Sá'];
  screen.querySelectorAll('[data-alarm-weekday]').forEach(el=>el.textContent=
    window.MichelsLifeI18n?.language==='es'?esDays[Number(el.dataset.alarmWeekday)]:days[Number(el.dataset.alarmWeekday)]);
@@ -1125,11 +1159,11 @@ function close(){
 let ringingId=null;
 function ringAlarm(id,{notify=true}={}){
  create();
- const item=records.find(x=>x.id===id);
+ const item=findAlarm(id);
  if(!item)return false;
  ringingId=id;
  if(!android()&&notify)windowsNotifications.push({id:item.id,label:item.label||tr('Alarm','Alarma'),time:item.time,sound:item.sound});
- if(item.repeat==='once'&&item.enabled){item.enabled=false;store();}
+ if(item.repeat==='once'&&item.enabled){item.enabled=false;if(temporaryAlarms.includes(item))renderList();else store();}
  screen.hidden=true;ring.hidden=false;useWallpaper(ring);
  document.body.classList.add('mlv-alarm-visible');
  q('#mlv-alarm-ring-title',ring).textContent=tr('ALARM','ALARMA');
@@ -1172,19 +1206,23 @@ function ringAlarm(id,{notify=true}={}){
 }
 function dismissRing(snooze){
  if(!ring||ring.hidden)return;
- if(snooze&&!android()&&(!records.some(x=>x.id===ringingId)||records.length>=80)){
+ const active=findAlarm(ringingId),temporary=temporaryAlarms.includes(active);
+ if(snooze&&!android()&&(!active||(!temporary&&records.length>=80))){
    window.alert(tr('Could not snooze. The alarm is still active.','No se pudo posponer. La alarma sigue activa.'));return;
  }
  if(snooze&&ringingId){
-  const item=records.find(x=>x.id===ringingId);
+  const item=active;
   if(item){
    const dueAt=Date.now()+5*60000,when=new Date(dueAt);
    const date=when.getFullYear()+'-'+String(when.getMonth()+1).padStart(2,'0')+'-'+String(when.getDate()).padStart(2,'0');
    const time=String(when.getHours()).padStart(2,'0')+':'+String(when.getMinutes()).padStart(2,'0');
    const snoozed={id:'s'+Date.now().toString(36),label:item.label||tr('Snoozed alarm','Alarma pospuesta'),
      date,time,dueAt,repeat:'once',days:[],sound:item.sound||'system',enabled:true};
-   if(records.length<80)records.push(snoozed);
-   if(!store()&&!android())return;
+   if(temporary)temporaryAlarms.push(snoozed);
+   else{
+    if(records.length<80)records.push(snoozed);
+    if(!store()&&!android())return;
+   }
   }
  }
  if(windowsRingtone){window.clearInterval(windowsRingtone);windowsRingtone=null;}
@@ -1192,13 +1230,14 @@ function dismissRing(snooze){
  stopCustomAudio(false);
  try{window.MichelsLifeAndroid?.dismissPersonalAlarm?.(ringingId||'');}catch(_){}
  if(ringingId){for(let i=windowsNotifications.length-1;i>=0;i--)if(windowsNotifications[i].id===ringingId)windowsNotifications.splice(i,1)}
+ if(temporary){temporaryAlarms=temporaryAlarms.filter(x=>x.id!==ringingId);renderList();}
  ring.hidden=true;ringingId=null;document.body.classList.remove('mlv-alarm-visible');
  // Present any simultaneous alarm after this one is dismissed without dropping it.
  ringNextDue();
 }
 function collectDueAlarms(start,now){
  const dueAlarms=[];
- for(const item of records){
+ for(const item of [...records,...temporaryAlarms]){
   if(!item.enabled)continue;
   let due=0;
   if(item.repeat==='once')due=localAt(item);
@@ -1220,7 +1259,7 @@ function ringNextDue(){
  if(ringingId||android())return;
  while(pendingDueRings.length){
   const id=pendingDueRings.shift();
-  const item=records.find(x=>x.id===id);
+  const item=findAlarm(id);
   if(item?.enabled&&ringAlarm(id,{notify:false}))return;
  }
 }
@@ -1286,6 +1325,8 @@ function isAudible(){
   (livePresetContext?.state==='running')||(!!liveRecording&&!liveRecording.paused)||(!!customAudio&&!customAudio.paused));
 }
 window.MichelsLifeAlarms={open,close,ringAlarm,read,records:()=>records.slice(),next,localAt,dismissRing,quickAlarm:createQuickAlarm,pollWindows:tick,takeWindowsNotification,isAudible};
+// Separate read-only view of ephemeral deadlines; never a recovery input.
+window.MichelsLifeAlarms.quickRecords=()=>temporaryAlarms.map(x=>({...x,days:[...x.days]}));
 // Host-local recovery only. Never serialize alarms through cloud/shared policy.
 if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&&window.chrome?.webview&&!android()){
  function recoverySnapshot(){
@@ -1316,7 +1357,7 @@ if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&
      normalized.some((x,i)=>x.sound!==incoming[i].sound))return null;
   const known=new Set(records.map(x=>x.id));
   // Preserve existing schedules. Recovered entries are explicitly disabled.
-  const added=normalized.filter(x=>!known.has(x.id)).map(x=>({...x,enabled:false}));
+  const added=normalized.filter(x=>!known.has(x.id)&&!legacyQuick(x)).map(x=>({...x,enabled:false}));
   if(records.length+added.length>80)return null;
   const next=[...records,...added];
   return {added:added.length,snapshot:JSON.stringify(next),next};

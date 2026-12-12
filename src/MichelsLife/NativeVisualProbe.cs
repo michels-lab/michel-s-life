@@ -1339,7 +1339,7 @@ internal static class NativeVisualProbe
             return true;})()
             """))throw new InvalidOperationException("Could not create synthetic recovery fixture.");
         await Require(core,"window.MichelsLifeAlarms?.recoveryReady?.()===true","Alarm recovery API not ready");
-        if(!await Eval(core,"window.MichelsLifeAlarms.quickAlarm(60)===true"))throw new InvalidOperationException("Could not create alarm recovery fixture");
+        if(!await Eval(core,"(()=>{const a=window.MichelsLifeAlarms;if(!a.open())return false;const set=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));};const count=a.records().length;set('mlv-alarm-name','Synthetic scheduled alarm');set('mlv-alarm-time','23:59');set('mlv-alarm-repeat','daily');document.getElementById('mlv-alarm-form').requestSubmit();a.close();return a.records().length===count+1;})()"))throw new InvalidOperationException("Could not create normal alarm recovery fixture");
         const string inactiveAId="11111111-1111-1111-1111-111111111111",inactiveBId="22222222-2222-2222-2222-222222222222";
         if(!await Eval(core,"""
             (()=>{for(const [id,mission] of [['11111111-1111-1111-1111-111111111111','synthetic-inactive-A'],['22222222-2222-2222-2222-222222222222','synthetic-inactive-B']]){
@@ -1905,7 +1905,9 @@ internal static class NativeVisualProbe
             await Require(core, "localStorage.getItem('michelsLife.onboarding.v30200')==='done' && !document.querySelector('#mlv200Onboarding')", "Onboarding did not finish");
             checks.Add("fresh-onboarding-confirmed-and-persisted");
             await Require(core, "!!window.MichelsLifeAlarms && typeof window.MichelsLifeAlarms.quickAlarm==='function'", "Alarm API unavailable");
-            if (!await Eval(core, "window.MichelsLifeAlarms.quickAlarm(60)===true")) throw new InvalidOperationException("Synthetic alarm not saved");
+            if (!await Eval(core, "(()=>{const a=window.MichelsLifeAlarms;if(!a.open())return false;const set=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event('change',{bubbles:true}));};const count=a.records().length;set('mlv-alarm-name','Synthetic scheduled alarm');set('mlv-alarm-time','23:59');set('mlv-alarm-repeat','daily');document.getElementById('mlv-alarm-form').requestSubmit();a.close();return a.records().length===count+1;})()")) throw new InvalidOperationException("Synthetic scheduled alarm not saved");
+            if(!await Eval(core,"(()=>{const a=window.MichelsLifeAlarms,before=a.recoverySnapshot();return a.quickAlarm(60)&&a.quickRecords().length===1&&a.records().length===1&&a.recoverySnapshot()===before;})()"))
+                throw new InvalidOperationException("Temporary quick alarm entered durable schedule");
             var idJson = await core.ExecuteScriptAsync("JSON.stringify(window.MichelsLifeAlarms.records().map(a=>a.id))");
             // The fixed one-hour fixture is synthetic; do not write its content to the manifest.
             var ids = JsonSerializer.Deserialize<string>(idJson) ?? "[]";
@@ -1924,6 +1926,7 @@ internal static class NativeVisualProbe
             await Require(core, "!!window.MichelsLifeAlarms && typeof window.MichelsLifeAlarms.records==='function'", "Alarm API missing after reload", 60);
             // Initialization may be delayed; the persisted record must be the same ID.
             await Require(core, $"window.MichelsLifeAlarms.records().some(a=>a.id==={JsonSerializer.Serialize(expected[0])})", "Synthetic alarm missing after reload");
+            await Require(core,"window.MichelsLifeAlarms.quickRecords().length===0&&window.MichelsLifeAlarms.records().length===1","Temporary alarm survived reload");
             checks.Add("synthetic-alarm-persisted-after-reload");
             SetStage("language-navigation-palette-temporal");
             await ExercisePaletteTemporalAsync(core,root,checks);

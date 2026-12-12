@@ -266,13 +266,18 @@ internal sealed class DeviceAlarmRecoveryStore
     }
     // Reject an oversized union before creating a review marker, archiving
     // data or asking the WebView to mutate its live schedule.
+    private static bool LegacyQuick(JsonElement item)=>
+        item.GetProperty("repeat").GetString()=="once"&&item.GetProperty("dueAt").GetInt64()>0&&
+        item.GetProperty("days").GetArrayLength()==0&&
+        Regex.IsMatch(item.GetProperty("id").GetString()??"",@"\Aq[a-z0-9]{8,13}\z")&&
+        Regex.IsMatch(item.GetProperty("label").GetString()??"",@"\A(?:Quick alarm|Alarma rápida) · (?:5min|10min|15min|30min|1h|2h)\z");
     internal static int CountMissing(string current,string selected)
     {
         Validate(current);Validate(selected);
         using var before=JsonDocument.Parse(current);
         using var incoming=JsonDocument.Parse(selected);
         var known=before.RootElement.EnumerateArray().Select(x=>x.GetProperty("id").GetString()).ToHashSet(StringComparer.Ordinal);
-        int missing=incoming.RootElement.EnumerateArray().Count(x=>!known.Contains(x.GetProperty("id").GetString()));
+        int missing=incoming.RootElement.EnumerateArray().Count(x=>!known.Contains(x.GetProperty("id").GetString())&&!LegacyQuick(x));
         if(known.Count+missing>80)throw new InvalidDataException("Alarm merge capacity");
         return missing;
     }
@@ -303,7 +308,7 @@ internal sealed class DeviceAlarmRecoveryStore
         using var after=JsonDocument.Parse(merged);
         var existing=before.RootElement.EnumerateArray().ToArray();
         var ids=existing.Select(x=>x.GetProperty("id").GetString()).ToHashSet(StringComparer.Ordinal);
-        var additions=incoming.RootElement.EnumerateArray().Where(x=>!ids.Contains(x.GetProperty("id").GetString())).ToArray();
+        var additions=incoming.RootElement.EnumerateArray().Where(x=>!ids.Contains(x.GetProperty("id").GetString())&&!LegacyQuick(x)).ToArray();
         var actual=after.RootElement.EnumerateArray().ToArray();
         if(actual.Length!=existing.Length+additions.Length)throw new InvalidDataException("Alarm merge record count");
         for(int i=0;i<actual.Length;i++)

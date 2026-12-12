@@ -168,12 +168,22 @@ try{
  const beforeQuick=Date.now();
  await page.locator('[data-quick-minutes="5"]').click();
  const quick=await page.evaluate(()=>{
-   const r=window.MichelsLifeAlarms.records();
-   return r.find(x=>x.id.startsWith('q'));
+   const api=window.MichelsLifeAlarms;
+   const quick=api.quickRecords()[0];
+   return {...quick,persisted:api.records().some(x=>x.id===quick?.id)||JSON.parse(localStorage.getItem('michelsLife.alarms.v1')||'[]').some(x=>x.id===quick?.id)};
  });
  assert(quick?.repeat==='once'&&quick?.sound==='soft'&&
    quick.dueAt-beforeQuick>=5*60000&&quick.dueAt-beforeQuick<5*60000+5000,
-   'Quick Alarm did not persist accurate five minute reminder and selected tone: '+JSON.stringify(quick));
+   'Quick Alarm did not schedule accurate five minute reminder and selected tone: '+JSON.stringify(quick));
+ assert(!quick.persisted,'Quick alarm leaked into durable schedule');
+ assert(await page.evaluate(id=>window.MichelsLifeAlarms.ringAlarm(id,{notify:false}),quick.id),'Quick alarm did not ring');
+ await page.locator('[data-ring-snooze]').click();
+ const snoozeQuick=await page.evaluate(()=>{const api=window.MichelsLifeAlarms;return {temp:api.quickRecords(),saved:api.records()};});
+ assert(snoozeQuick.temp.length===1&&snoozeQuick.temp[0].id.startsWith('s')&&!snoozeQuick.saved.some(x=>x.id===snoozeQuick.temp[0].id),'Quick snooze leaked into saved schedule');
+ assert(await page.evaluate(id=>window.MichelsLifeAlarms.ringAlarm(id,{notify:false}),snoozeQuick.temp[0].id),'Temporary snooze did not ring');
+ await page.locator('[data-ring-dismiss]').click();
+ assert(await page.evaluate(()=>window.MichelsLifeAlarms.quickRecords().length===0),'Dismissed quick alarm was retained');
+ await page.evaluate(()=>window.MichelsLifeAlarms.open());
  // Real, original 1-second PCM WAV so playback/cleanup is exercised,
  // rather than accepting an invalid RIFF header with no audio frames.
  const rate=8000,frames=8000,wav=Buffer.alloc(44+frames*2);
@@ -219,6 +229,19 @@ try{
  });
  assert(saved.alarm?.repeat==='daily'&&saved.alarm.sound==='custom'&&saved.alarm.enabled,
   'Alarm button did not save a daily recurring alarm: '+JSON.stringify(saved));
+ // Presets serialize to the existing canonical weekly recurrence, not a new format.
+ for(const [mode,days] of [['weekdays',[1,2,3,4,5]],['weekends',[0,6]]]){
+   await page.locator('#mlv-alarm-name').fill('Preset '+mode);
+   await page.locator('#mlv-alarm-time').fill('21:30');
+   await page.locator('#mlv-alarm-repeat').selectOption(mode);
+   await page.locator('#mlv-alarm-save').click();
+   const row=await page.evaluate(mode=>window.MichelsLifeAlarms.records().find(x=>x.label==='Preset '+mode),mode);
+   assert(row?.repeat==='weekly'&&JSON.stringify(row.days)===JSON.stringify(days),'Wrong saved weekday preset: '+mode);
+   await page.locator('[data-alarm-page=list]').click();
+   await page.locator('#mlv-alarm-list [data-alarm-id="'+row.id+'"] .edit').click();
+   assert(await page.locator('#mlv-alarm-repeat').inputValue()===mode,'Preset not restored when editing');
+   await page.locator('#mlv-alarm-cancel-edit').click();
+ }
  await page.screenshot({path:'artifacts/ui-smoke/alarms-saved-granada.png'});
  await page.locator('#mlv-alarm-close').click();
  await page.locator('#mlv-alarm-launcher').click();
