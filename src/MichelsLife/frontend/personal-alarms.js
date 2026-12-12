@@ -1283,17 +1283,25 @@ function dismissRing(snooze){
 // Queue identity is the committed schedule, not just an ID reused by edits.
 function invalidateChangedWindowsDeliveries(previous,current){
  const byId=new Map(current.map(item=>[item.id,item]));
- const changed=new Set(previous.filter(item=>JSON.stringify(item)!==JSON.stringify(byId.get(item.id))).map(item=>item.id));
- if(!changed.size)return;
- pendingDueRings=pendingDueRings.filter(id=>!changed.has(id));
- for(let i=windowsNotifications.length-1;i>=0;i--){
-  const id=windowsNotifications[i].id;
-  // A one-time alarm disables itself as it starts ringing. Its earned
-  // native notification must remain until the active alarm is stopped.
-  if(id!==ringingId&&changed.has(id))windowsNotifications.splice(i,1);
- }
  const schedule=item=>item&&JSON.stringify([item.time,item.repeat,item.date,item.days,item.dueAt]);
- for(const item of previous)if(schedule(item)!==schedule(byId.get(item.id)))shown.delete(item.id);
+ const invalid=new Set();
+ for(const item of previous){
+  const after=byId.get(item.id),rescheduled=schedule(item)!==schedule(after);
+  if(rescheduled)shown.delete(item.id);
+  if(rescheduled||!after?.enabled)invalid.add(item.id);
+ }
+ pendingDueRings=pendingDueRings.filter(id=>!invalid.has(id));
+ for(let i=windowsNotifications.length-1;i>=0;i--){
+  const notice=windowsNotifications[i],id=notice.id;
+  // A one-time alarm disables itself as it starts ringing. Its earned
+  // native notification belongs to the active ring, not its saved schedule.
+  if(id===ringingId)continue;
+  if(invalid.has(id)){windowsNotifications.splice(i,1);continue;}
+  // A name/sound edit is not a reschedule. Keep the due occurrence and
+  // update its queued metadata rather than silently dropping the reminder.
+  const after=byId.get(id);
+  if(after){notice.label=after.label||tr('Alarm','Alarma');notice.time=after.time;notice.sound=after.sound;}
+ }
 }
 function collectDueAlarms(start,now){
  const dueAlarms=[],deadlines=new Map();

@@ -553,7 +553,7 @@ function windowsDeliveryFixture(rows,source=alarms){
  const localStorage={getItem:k=>saved.get(k)??null,setItem:(k,v)=>{if(!drop)saved.set(k,v)},removeItem:k=>saved.delete(k)};
  const marker="if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});";
  assert.ok(source.includes(marker));
- vm.runInNewContext(source.replace(marker,"window.__alarmTest={setRecords:rows=>{records=rows;},collectDueAlarms,queue:ids=>{pendingDueRings=ids.slice();},pending:()=>pendingDueRings.slice(),notify:ids=>{windowsNotifications.splice(0,windowsNotifications.length,...ids.map(id=>({id})));},notifications:()=>windowsNotifications.map(x=>x.id),active:id=>{ringingId=id;},store};"+'\n'+marker),{window,document,localStorage,console});
+ vm.runInNewContext(source.replace(marker,"window.__alarmTest={setRecords:rows=>{records=rows;},collectDueAlarms,queue:ids=>{pendingDueRings=ids.slice();},pending:()=>pendingDueRings.slice(),notify:ids=>{windowsNotifications.splice(0,windowsNotifications.length,...ids.map(id=>({id})));},notifications:()=>windowsNotifications.map(x=>x.id),noticeRows:()=>windowsNotifications.map(x=>({...x})),active:id=>{ringingId=id;},store};"+'\n'+marker),{window,document,localStorage,console});
  window.MichelsLifeAlarms.read();
  return {h:window.__alarmTest,drop:value=>{drop=value;},saved};
 }
@@ -644,4 +644,14 @@ test('ring fallback and successful dismissal share the exact live playback gener
  const dismiss=alarms.slice(alarms.indexOf('function dismissRing('),alarms.indexOf('function invalidateChangedWindowsDeliveries('));
  assert.ok(dismiss.indexOf('if(!store()&&!android())return;')<dismiss.indexOf('liveAlarmGeneration++'));
  assert.ok(dismiss.indexOf('liveAlarmGeneration++')<dismiss.indexOf('stopCustomAudio(false)'));
+});
+
+test('a label or sound edit retains the pending occurrence and refreshes its native metadata',()=>{
+ const row=scheduledRow('alarm','09:00'),{h}=windowsDeliveryFixture([row]);
+ h.queue(['alarm']);h.notify(['alarm']);
+ h.setRecords([{...row,label:'Updated',sound:'soft'}]);assert.equal(h.store(),true);
+ assert.deepEqual(Array.from(h.pending()),['alarm']);assert.deepEqual(Array.from(h.notifications()),['alarm']);
+ const notice=h.noticeRows()[0];assert.equal(notice.label,'Updated');assert.equal(notice.sound,'soft');assert.equal(notice.time,'09:00');
+ h.setRecords([{...row,label:'Updated',sound:'soft',enabled:false}]);assert.equal(h.store(),true);
+ assert.equal(h.pending().length,0);assert.equal(h.notifications().length,0);
 });
