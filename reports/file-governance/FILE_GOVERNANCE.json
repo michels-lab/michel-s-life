@@ -30,7 +30,7 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 7,
-  "inventory_fingerprint": "08d3dc29ccefdef86f3448d7a380606b5ab64d78550f2678ce078c7fbdc6993a",
+  "inventory_fingerprint": "2612619460552af8e3fc6f27b3d41bfff33b36755e078f218df5995e997bd768",
   "evidence_fingerprint": "ef27b5ed347d5b63fe9b421d0c1bba849c59f0bd733f0c532584ec32430262b3",
   "files": [
     {
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "81b9f230819551b199333ac4703d3626e74cf206"
+      "blob": "32f1bfbbfc3d63e4ea1e9056544875aaccce76a7"
     },
     {
       "path": ".michelslab/project.yml",
@@ -864,7 +864,7 @@
       "role": "release_intent",
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
-      "blob": "d485197f7fc402949b4b90dda48cede3e758fa4b"
+      "blob": "4e5aaafc6730a9b1eaa4d8d6025a26f56db1c78b"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -920,7 +920,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "36801805b9056ff3ba6c62eb3f7bc790b96fe3b2"
+      "blob": "7a2f7734eda120aa0c10b0e3f1f425fdf50447ee"
     },
     {
       "path": "LICENSE.txt",
@@ -1872,7 +1872,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f1ff8ff69ca1f0b7f789ad9f8ba1bfedb0e5701f"
+      "blob": "debb6e29f7ddc9d3965816c6a429af6d399d87f2"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1914,7 +1914,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "94b09ac23df4fcda89e1becab213e4bf615aba27"
+      "blob": "927077b6bd7f70478acbca3e49d8ab80a1b4d20d"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2551,7 +2551,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "94f47bc7e3a34c98fe8063018f800963c6a290c1"
+      "blob": "d23a893ce9893aabe601f44f92bdb67e214e856a"
     },
     {
       "path": "installer/MichelsLife.iss",
