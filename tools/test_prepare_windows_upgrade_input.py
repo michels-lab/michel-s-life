@@ -22,7 +22,9 @@ class Predecessor(unittest.TestCase):
         self.calls.append((url,seconds))
         target.write_bytes(self.sidecar if target.name.endswith(".sha256") else self.setup)
     def test_current_real_pins_and_synthetic_acquisition(self):
-        self.assertEqual(pin_for("3.0.238",json.loads(PIN_FILE.read_text()))["version"],"3.0.237")
+        real=json.loads(PIN_FILE.read_text())
+        self.assertEqual(pin_for("3.0.238",real)["version"],"3.0.237")
+        self.assertEqual(pin_for("3.0.239",real),{"version":"3.0.238","tag":"v3.0.238","setup":"7ff4b8e8acbde05d3dc1db0055604860f22ca4b351364d4073423eb1cef2a448","sidecar":"963135f642e584becfd8492879e7daf565d1ab89313eaa36e99b074305554f65"})
         self.assertEqual(pin_for("3.0.238",{"3.0.238":self.pin}),self.pin)
         result=prepare(self.directory,self.pin,self.fake)
         self.assertEqual(result["prior_setup_sha256"],self.pin["setup"])
