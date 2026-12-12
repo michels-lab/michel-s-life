@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.240 P0 typed runtime-repair receipt #280 merged; exact main revalidation requested; #275 independent, 3.0.239 owner-rejected; Android suspended.",
+  "current_phase": "Windows 3.0.240 corrective exact-main 17/17 and 4/4 installed jobs PASS; independent destination actual artifacts PASS and #50 integrated. Recorded next-release acceptance hold retained; #275 recovery fix verified in source, further exact CI pending.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -105,7 +105,7 @@
   "latest_public_release_utc": "2026-12-12T03:43:30Z",
   "next_release_acceptance_hold": true,
   "active_development": {
-    "status": "windows_240_typed_receipt_integrated_revalidation_requested",
+    "status": "windows_240_exact_main_and_distribution_preflight_verified",
     "source_prs": [
       "https://github.com/michels-lab/michel-s-life/pull/276",
       "https://github.com/michels-lab/michel-s-life/pull/278",
@@ -120,7 +120,7 @@
     "total_milestones": 15,
     "new_release_published": false,
     "owner_acceptance": "rejected_3.0.239",
-    "head": "bd6f5d4e2c13443c480d1a5a7ebfb3e58ac65b70",
+    "head": "27c3d055438ba3010faf4231e6afbbdf42d95ed9",
     "receipt_pr_head": "7354181159b6ba3018006b7a88128ea29d8ab9a7",
     "receipt_pr_run": 48940888246,
     "receipt_pr_workflows": {
@@ -128,7 +128,35 @@
       "total": 4
     },
     "receipt_upgrade_artifact": 16602233390,
-    "prior_invalid_main_run": 48938962777
+    "prior_invalid_main_run": 48938962777,
+    "exact_main_run": 48943156832,
+    "exact_main_workflows": {
+      "passed": 17,
+      "total": 17
+    },
+    "installed_jobs": {
+      "passed": 4,
+      "total": 4
+    },
+    "binary_artifact": 16603244356,
+    "visual_artifact": 16603289719,
+    "upgrade_artifact": 16603762521,
+    "distribution_pr": 50,
+    "distribution_merge": "28fd4813d15e1af93f1f921db0d17a9658cdb471",
+    "distribution_preflight": 48944605523,
+    "distribution_provenance_artifact": 16604187725,
+    "independent_recovery_pr": {
+      "number": 275,
+      "head": "d646b751d45d67e9d638bce0141737716d4e442c",
+      "source_validation_run": 48944513020,
+      "source_validation": "success",
+      "installed_run": 48944513077,
+      "exact_ci_at_observation": {
+        "passed": 3,
+        "total": 6,
+        "pending": 3
+      }
+    }
   },
   "active_release_staging": {
     "as_of": "2026-11-24",
@@ -216,7 +244,7 @@
     "physical_owner_acceptance": false,
     "authenticode": "certificate not configured"
   },
-  "next_audit": "Owner installed review of 3.0.239, physical cleaning survival and live provider tests; Android suspended.",
+  "next_audit": "Resolve recorded next-release acceptance hold consistently with post-release owner-review policy; keep #277 open and #275 separate until current exact CI passes; reconcile master via canonical receipt.",
   "active_candidate": {
     "candidate_version": "3.0.239",
     "head": "2aa0e3ebc4749ac8b8000b65a2ef8cbe2310687a",
