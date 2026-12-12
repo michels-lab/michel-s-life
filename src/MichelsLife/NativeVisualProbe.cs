@@ -790,8 +790,9 @@ internal static class NativeVisualProbe
     }
     // Drive only this process's own explicitly named WinForms recovery form
     // and native file dialogs. No generic input or owner profile is accepted.
-    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false,bool archive=false)
+    private static async Task DriveAlarmScheduleDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,string target,bool export,bool cancel,bool cancelConfirmation=false,bool archive=false,bool unavailableLatest=false)
     {
+        if(unavailableLatest&&(!export||cancel||archive||cancelConfirmation))throw new InvalidOperationException("Invalid unavailable alarm catalog probe");
         string expected=Path.Combine(_root!,"synthetic-alarm-schedule-export.json");
         if(!Active||RestartRecovery||!string.Equals(Path.GetFullPath(target),expected,StringComparison.OrdinalIgnoreCase)||
            !System.Text.RegularExpressions.Regex.IsMatch(expected,@"\A[A-Za-z0-9:\\._ -]+\z")||
@@ -836,8 +837,17 @@ internal static class NativeVisualProbe
                     if(export||archive)
                     {
                         var list=dialog.Controls.OfType<ListBox>().Single();
-                        int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true,-1);
-                        if(index<0)throw new InvalidOperationException("Latest verified schedule missing from dialog");
+                        if(unavailableLatest)
+                        {
+                            var warning=dialog.Controls.OfType<Label>().Single();
+                            if(!warning.Visible||!warning.Text.Contains("copias no verificables se conservaron",StringComparison.Ordinal)||
+                               warning.Bottom>dialog.ClientSize.Height||list.Height<44||
+                               list.Items.Cast<object>().Any(x=>x.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true))
+                                throw new InvalidOperationException("Damaged alarm catalog warning or compact verified list missing");
+                        }
+                        string prefix=unavailableLatest?"Actual / Current · Anterior / Previous":"Actual / Current · Última / Latest";
+                        int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith(prefix,StringComparison.Ordinal)==true,-1);
+                        if(index<0)throw new InvalidOperationException("Requested verified schedule missing from dialog");
                         list.SelectedIndex=index;
                     }
                     Button action=buttons.Single(b=>b.DialogResult==(archive?DialogResult.OK:export?DialogResult.Retry:DialogResult.Yes));
@@ -1326,6 +1336,30 @@ internal static class NativeVisualProbe
         await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,false);
         if(await alarmStore.ReadExternalAsync(alarmExport)!=alarmsBefore)
             throw new InvalidOperationException("Alarm schedule export was not an exact roundtrip");
+        // A real compact native dialog must keep the verified previous copy
+        // exportable even when a neighboring active generation is corrupt.
+        string alarmLatestPath=Path.Combine(root,"synthetic-alarm-recovery","latest.json");
+        byte[] alarmLatestBytes=File.ReadAllBytes(alarmLatestPath);
+        string alarmPrevious=await alarmStore.ReadAsync(true);
+        string savedScheduleExport=Path.Combine(root,"synthetic-alarm-schedule-export-original.json");
+        string liveBeforeCatalog=await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()");
+        File.Move(alarmExport,savedScheduleExport,overwrite:false);
+        try
+        {
+            File.WriteAllText(alarmLatestPath,"{synthetic-damaged-catalog");
+            await DriveAlarmScheduleDialogAsync(checkpoint,alarmOwner,alarmExport,true,false,unavailableLatest:true);
+            if(await alarmStore.ReadExternalAsync(alarmExport)!=alarmPrevious||
+               File.ReadAllText(alarmLatestPath)!="{synthetic-damaged-catalog"||
+               await core.ExecuteScriptAsync("window.MichelsLifeAlarms.recoverySnapshot()")!=liveBeforeCatalog)
+                throw new InvalidOperationException("Damaged-neighbor export changed live schedule or damaged copy");
+            checks.Add("native-alarm-catalog-damaged-neighbor-previous-export");
+        }
+        finally
+        {
+            File.WriteAllBytes(alarmLatestPath,alarmLatestBytes); // restore synthetic fixture only
+            if(File.Exists(alarmExport))File.Delete(alarmExport);
+            File.Move(savedScheduleExport,alarmExport,overwrite:false);
+        }
         string latest=(await store.ReadAsync("guest",false)).Json,previous=(await store.ReadAsync("guest",true)).Json;
         // Unload the app first so no page timer can repopulate cleared storage.
         await Navigate("about:blank");
