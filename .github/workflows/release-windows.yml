@@ -517,7 +517,7 @@ jobs:
         run: pwsh -NoProfile -File tools/windows_native_display_prepare.ps1 -EvidencePath artifacts/windows-native-visual/display-preflight.json
 
       - name: Install and launch-smoke Michel's Life installer
-        timeout-minutes: 12
+        timeout-minutes: 16
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -532,6 +532,7 @@ jobs:
             '/NORESTART',
             '/SP-',
             '/CURRENTUSER',
+            '/LANG=english',
             "/DIR=`"$installDir`""
           )
           $install=Start-Process -FilePath $installer -ArgumentList $installArgs -PassThru

@@ -81,6 +81,7 @@ try {
     @{pid=$p.Id;forced_termination=$true} | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $probe 'interruption-proof.json') -Encoding utf8
     $startup=$result.startup_metrics
     if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
+    if($startup.installLanguage -cne 'en' -or $startup.developerCredit -cne 'Developed by'){throw 'English installer did not determine native startup credit.'}
     $checks=@($result.checks)
     if($checks -notcontains 'native-language-navigation-palette-stable'){throw 'Native language/navigation palette temporal evidence missing.'}
     $palettePath=Join-Path $probe 'palette-temporal.json'
@@ -105,8 +106,8 @@ try {
         # Compare the actual studio-mark pixels against the official RGBA source.
         $reference=Join-Path (Split-Path $PSScriptRoot -Parent) 'branding/michels_lab_mark.png'
         $productIcon=Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts/michels_life_icon.ico'
-        Assert-MlvStartupStudioMark -Capture $brand -ReferencePath $reference -Dpi ([int]$startup.startupBrandDpi) -ProductIconPath $productIcon
-        $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen';layout='horizontal-v2';dpi=[int]$startup.startupBrandDpi}
+        Assert-MlvStartupStudioMark -Capture $brand -ReferencePath $reference -Dpi ([int]$startup.startupBrandDpi) -ProductIconPath $productIcon -Language en
+        $report.startup_brand_capture=[ordered]@{path='windows-startup-brand.png';sha256=(Get-FileHash $brandPath -Algorithm SHA256).Hash.ToLowerInvariant();width=$brand.Width;height=$brand.Height;capture_method='native-composited-screen';layout='horizontal-v3-equal';language='en';dpi=[int]$startup.startupBrandDpi}
     }finally{$brand.Dispose()}
     Copy-Item $brandPath (Join-Path $out 'windows-startup-brand.png')
     $compactBrandPath=Join-Path $probe 'windows-startup-brand-compact.png'
@@ -116,10 +117,10 @@ try {
         if(($report.startup_brand_capture.width-$compactBrand.Width) -lt 24 -or ($report.startup_brand_capture.height-$compactBrand.Height) -lt 24){
             throw 'Startup capture is not a distinct compact native viewport.'
         }
-        Assert-MlvStartupStudioMark -Capture $compactBrand -ReferencePath $reference -Dpi ([int]$startup.startupCompactBrandDpi) -ProductIconPath $productIcon
+        Assert-MlvStartupStudioMark -Capture $compactBrand -ReferencePath $reference -Dpi ([int]$startup.startupCompactBrandDpi) -ProductIconPath $productIcon -Language en
         $compactHash=(Get-FileHash $compactBrandPath -Algorithm SHA256).Hash.ToLowerInvariant()
         if($compactHash -eq $report.startup_brand_capture.sha256){throw 'Duplicate startup render.'}
-        $report.startup_brand_compact_capture=[ordered]@{path='windows-startup-brand-compact.png';sha256=$compactHash;width=$compactBrand.Width;height=$compactBrand.Height;capture_method='native-composited-screen';layout='horizontal-v2';dpi=[int]$startup.startupCompactBrandDpi}
+        $report.startup_brand_compact_capture=[ordered]@{path='windows-startup-brand-compact.png';sha256=$compactHash;width=$compactBrand.Width;height=$compactBrand.Height;capture_method='native-composited-screen';layout='horizontal-v3-equal';language='en';dpi=[int]$startup.startupCompactBrandDpi}
     }finally{$compactBrand.Dispose()}
     Copy-Item $compactBrandPath (Join-Path $out 'windows-startup-brand-compact.png')
     if($checks -notcontains 'visible-focus-music-transport-with-advanced-closed' -or $checks -notcontains 'native-floating-focus-text-fit-and-music-control'){throw 'Owner music control checks missing.'}
@@ -219,6 +220,41 @@ try {
     $report.recovery_restart=[ordered]@{first_pid=$firstPid;second_pid=$p.Id;profile_removed_before_restart=$true;profile_recreated=$true;checks=$restartChecks}
     $checks+=@($restartChecks)
     $report.checks=$checks
+    # Exercise the SAME installed payload after a real Spanish-language Setup.
+    # All writes are confined to a disposable hosted runner and fresh probe root.
+    $p.Dispose();$p=$null
+    $installDir=Split-Path $exe -Parent
+    $install=Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/CURRENTUSER','/LANG=spanish',('/DIR="'+$installDir+'"')) -PassThru
+    try{
+        if(-not $install.WaitForExit(60000)){try{$install.Kill()}catch{};throw 'Spanish Setup timed out.'}
+        if($install.ExitCode -ne 0){throw 'Spanish Setup failed.'}
+    }finally{$install.Dispose()}
+    if((Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() -cne $report.installed_executable_sha256){throw 'Spanish installer payload changed.'}
+    $spanishProbe=Join-Path $root ('mlv-native-probe-'+[guid]::NewGuid().ToString('N'))
+    $p=Start-Process -FilePath $exe -ArgumentList @('--native-startup-brand-probe',('"'+$spanishProbe+'"')) -PassThru
+    if(-not $p.WaitForExit(120000)){throw 'Spanish native startup probe timed out.'}
+    $spanish=Get-Content -LiteralPath (Join-Path $spanishProbe 'startup-only-result.json') -Raw | ConvertFrom-Json
+    $sm=$spanish.startup_metrics
+    if($p.ExitCode -ne 0 -or $spanish.status -cne 'PASS' -or $spanish.pid -ne $p.Id -or $spanish.pid -eq $firstPid -or $spanish.pid -eq $report.recovery_restart.second_pid -or
+       $sm.installLanguage -cne 'es' -or $sm.developerCredit -cne 'Desarrollado por' -or $sm.coverPainted -ne $true -or $sm.coverFrontmostBeforeNavigation -ne $true -or $sm.defaultBackgroundMatched -ne $true -or $sm.releasedAfterReady -ne $true -or $sm.coverDisposed -ne $true -or $sm.officialBrandPainted -ne $true -or $sm.elapsedMs -le 0){
+        throw ('Spanish native startup failed: '+$spanish.error)
+    }
+    $spanishRecords=@()
+    foreach($slot in @(@{source='windows-startup-brand.png';target='windows-startup-brand-es.png';dpi=[int]$sm.startupBrandDpi},@{source='windows-startup-brand-compact.png';target='windows-startup-brand-es-compact.png';dpi=[int]$sm.startupCompactBrandDpi})){
+        $path=Join-Path $spanishProbe $slot.source
+        $bitmap=[System.Drawing.Bitmap]::new($path)
+        try{
+            Assert-MlvStartupStudioMark -Capture $bitmap -ReferencePath $reference -Dpi $slot.dpi -ProductIconPath $productIcon -Language es
+            $spanishRecords+=@([ordered]@{path=$slot.target;sha256=(Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant();width=$bitmap.Width;height=$bitmap.Height;capture_method='native-composited-screen';layout='horizontal-v3-equal';language='es';dpi=$slot.dpi})
+        }finally{$bitmap.Dispose()}
+        Copy-Item $path (Join-Path $out $slot.target)
+    }
+    if(($spanishRecords[0].width-$spanishRecords[1].width) -lt 24 -or ($spanishRecords[0].height-$spanishRecords[1].height) -lt 24){throw 'Spanish compact capture not distinct.'}
+    $allBrand=@($report.startup_brand_capture,$report.startup_brand_compact_capture)+$spanishRecords
+    if(@($allBrand|ForEach-Object {$_.sha256}|Select-Object -Unique).Count -ne 4){throw 'Duplicate bilingual startup captures.'}
+    $report.startup_brand_spanish_capture=$spanishRecords[0]
+    $report.startup_brand_spanish_compact_capture=$spanishRecords[1]
+    $report.startup_spanish_metrics=$sm
     $report.status='PASS'
     Write-Host 'NATIVE_WINDOWS_WEBVIEW2_PASS: installed executable, four actual native renders and synthetic alarm reload.'
 } finally {
