@@ -118,7 +118,18 @@ jobs:
             if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.241/AppBundle.zip') { throw 'Windows 3.0.242 must use the published 3.0.241 baseline.' }
             $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.241/AppBundle.zip'
           }
+          if ('${{ steps.ver.outputs.version }}' -eq '3.0.243') {
+            if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.242/AppBundle.zip') { throw 'Windows 3.0.243 must use the published 3.0.242 baseline.' }
+            $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.242/AppBundle.zip'
+          }
           python tools/download_latest_michels_life_bundle.py --repo "$env:RELEASES_REPO" --output src/MichelsLife/AppBundle.zip --url "$env:INPUT_BUNDLE_URL"
+      - name: Pin published artwork before scroll-free alarm layout
+        if: ${{ steps.ver.outputs.version == '3.0.243' }}
+        shell: pwsh
+        run: |
+          $baseline='src/MichelsLife/AppBundle.zip'
+          if((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -cne '5c83611868b237cc82ee4b7e353f3ed92e18448a5f482fe57e5ebbc13c4aac97'){throw 'Published 3.0.242 bundle SHA-256 mismatch.'}
+          Copy-Item $baseline (Join-Path $env:RUNNER_TEMP 'alarms-242-AppBundle.zip')
       - name: Pin published artwork before Focus transport repair
         if: ${{ steps.ver.outputs.version == '3.0.242' }}
         shell: pwsh
@@ -196,6 +207,13 @@ jobs:
         run: |
           python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'focus-241-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.242' --focus-source src/MichelsLife/frontend/focus-immersive.js
           if($LASTEXITCODE -ne 0){throw 'Focus repair changed unrelated resources.'}
+
+      - name: Verify alarm layout preserves Focus and all other resources
+        if: ${{ steps.ver.outputs.version == '3.0.243' }}
+        shell: pwsh
+        run: |
+          python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'alarms-242-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.243' --alarm-source src/MichelsLife/frontend/personal-alarms.js
+          if($LASTEXITCODE -ne 0){throw 'Alarm layout changed unrelated resources.'}
 
       - name: Inject Google OAuth build credential
         shell: pwsh

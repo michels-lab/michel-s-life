@@ -6,7 +6,7 @@
 if(window.MichelsLifeAlarms)return;
 const KEY='michelsLife.alarms.v1';
 const q=(s,r=document)=>r.querySelector(s);
-const android=()=>document.documentElement.dataset.mlvPlatform==='android'||!!window.MichelsLifeAndroid;
+const android=()=>document.documentElement?.dataset?.mlvPlatform==='android'||!!window.MichelsLifeAndroid;
 const tr=(en,es)=>window.MichelsLifeI18n?.language==='es'?es:en;
 const hhmm=x=>/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(x);
 const validDate=x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&!Number.isNaN(new Date(x+'T12:00:00').getTime());
@@ -498,15 +498,27 @@ async function previewSound(id){
  }else playPresetSound(id,true);
 }
 function createQuickAlarm(minutes){
- if(![5,10,15,30,60,120].includes(minutes)||records.length>=80)return false;
+ if(![5,10,15,30,60,120].includes(minutes)||(android()?records:temporaryAlarms).length>=80)return false;
  const dueAt=Date.now()+minutes*60000,dt=localDateTime(dueAt);
  const item=normal({id:'q'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),
   label:tr('Quick alarm','Alarma rápida')+' · '+(minutes>=60?minutes/60+'h':minutes+'min'),
   ...dt,dueAt,repeat:'once',days:[],sound:screen?.querySelector('#mlv-alarm-sound')?.value||'gentle',enabled:true});
- if(!item)return false;records.push(item);return store();
+ if(!item)return false;
+ if(android()){records.push(item);return store();}
+ temporaryAlarms.push(item);renderList();return true;
 }
 
 let records=[],screen=null,ring=null,launcher=null,editing=null,lastTick=Date.now(),shown=new Set(),pendingDueRings=[],nativeError='',nativeCache='',ready=false;
+// Windows quick alarms live only in this document; never enter the durable schedule.
+let temporaryAlarms=[];
+const findAlarm=id=>records.find(x=>x.id===id)||temporaryAlarms.find(x=>x.id===id);
+function cancelQuickAlarm(id){
+ if(android()||id===ringingId||!temporaryAlarms.some(x=>x.id===id))return false;
+ temporaryAlarms=temporaryAlarms.filter(x=>x.id!==id);
+ pendingDueRings=pendingDueRings.filter(x=>x!==id);
+ for(let i=windowsNotifications.length-1;i>=0;i--)if(windowsNotifications[i].id===id)windowsNotifications.splice(i,1);
+ renderList();return true;
+}
 let windowsRingtone=null;
 const windowsNotifications=[];
 let lastConfirmedWindows=[];
@@ -520,6 +532,28 @@ function normal(item){
   const sound=SOUNDS.includes(item.sound)?item.sound:'system';
   const dueAt=repeat==='once'&&Number.isSafeInteger(Number(item.dueAt))&&Number(item.dueAt)>0?Number(item.dueAt):0;
   return {id:item.id,label:String(item.label||'').slice(0,60),time:item.time,repeat,date,days:selected,sound,dueAt,enabled:!!item.enabled};
+}
+// Recognize only the historical app-generated quick ID, label and deadline.
+ // Edited/custom normal alarms (including one-time alarms) are not removed.
+function legacyQuick(item){
+ return item.repeat==='once'&&item.dueAt>0&&!item.days.length&&
+   /^q[a-z0-9]{8,13}$/.test(item.id)&&
+   /^(?:Quick alarm|Alarma rápida) · (?:5min|10min|15min|30min|1h|2h)$/.test(item.label);
+}
+function migrateLegacyQuick(){
+ // Do not rewrite a malformed or ambiguous schedule. Existing verified
+ // recovery copies remain intact and are filtered only on a future merge.
+ let parsed;
+ try{parsed=JSON.parse(localStorage.getItem(KEY)||'[]');}catch(_){return;}
+ if(!Array.isArray(parsed)||parsed.length>80)return;
+ const rows=parsed.map(normal);
+ if(rows.some((x,i)=>!x||JSON.stringify(x)!==JSON.stringify(parsed[i]))||new Set(rows.map(x=>x.id)).size!==rows.length)return;
+ const old=rows.filter(legacyQuick);if(!old.length)return;
+ records=rows.filter(x=>!legacyQuick(x));
+ if(!store())return;
+ const now=Date.now();
+ for(const item of old)if(item.enabled&&item.dueAt>now&&!temporaryAlarms.some(x=>x.id===item.id))temporaryAlarms.push(item);
+ renderList();
 }
 function localRead(){
   try{const data=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(data)?data.slice(0,80).map(normal).filter(Boolean):[];}catch(_){return [];}
@@ -568,6 +602,7 @@ function read(){
   }
   records=localRead();
   lastConfirmedWindows=records.map(item=>({...item,days:[...item.days]}));
+  if(!android())migrateLegacyQuick();
   syncNative();
 }
 function syncNative(){
@@ -724,50 +759,164 @@ body.mlv-alarm-visible{overflow:hidden!important}
 @keyframes mlv-alarm-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.17)}}
 @media(max-width:420px){.mlv-alarm-form{grid-template-columns:1fr}.mlv-alarm-item{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){#mlv-alarm-ring .bell{animation:none}}
+
+/* Windows: bounded, task-oriented surfaces instead of one long scrollable
+   form. The schedule and audio pages share the same form and draft. */
+#mlv-alarm-screen.mlv-desktop-alarm,#mlv-alarm-ring.mlv-desktop-alarm{
+ overflow:hidden!important;padding:clamp(8px,2vh,22px)!important
+}
+#mlv-alarm-screen.mlv-desktop-alarm [hidden]{display:none!important}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-panel{
+ width:min(100%,880px);max-height:100%;overflow:visible;padding:clamp(10px,2vh,22px);
+ display:flex;flex-direction:column;gap:8px;border-radius:20px
+}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-heading h2{font-size:clamp(23px,4vh,34px);line-height:1.1;margin:2px 0}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-heading p{font-size:12px;line-height:1.25}
+.mlv-alarm-desktop-tabs,.mlv-alarm-pager,#mlv-alarm-audio-return{display:none}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-desktop-tabs{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px
+}
+#mlv-alarm-screen.mlv-desktop-alarm button{min-height:36px;padding:6px 10px;border-radius:10px;font-size:13px}
+#mlv-alarm-screen.mlv-desktop-alarm [data-alarm-page][aria-pressed=true]{
+ background:linear-gradient(125deg,#65d7ff,#ac84ff);color:#061224;border-color:transparent
+}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-quick{padding:4px 0;gap:5px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-quick-header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-quick-header strong{min-width:0;flex:1;overflow-wrap:anywhere}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-quick-active:not([hidden]){display:flex;align-items:center;gap:5px;min-width:0;flex:0 1 55%}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-quick-pending{min-width:0;flex:1;width:0;max-width:100%;color:inherit;background:#111d30;border:1px solid #ffffff54;border-radius:8px;padding:4px;font:600 12px system-ui,sans-serif}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-quick-cancel{flex:0 0 auto;min-height:30px;padding:3px 7px;white-space:nowrap}
+.mlv-alarm-quick-header{flex-basis:100%}
+#mlv-alarm-quick-active[hidden]{display:none!important}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-quick button{min-width:0;padding-inline:4px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form{
+ grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0;padding:8px 0;border-bottom:0
+}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form label{gap:4px;font-size:12px;min-width:0}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form input,#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form select{min-height:36px;font-size:14px;padding:5px 8px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-sound-row{flex-wrap:nowrap;min-width:0}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-sound-row select{flex:1 1 0;width:0}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-days label{justify-content:center;padding:3px;min-width:0}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-days input{min-height:16px;height:16px;width:16px;padding:0;margin:0}
+#mlv-alarm-screen.mlv-desktop-alarm fieldset{min-width:0;margin:0;padding:5px 6px;border:1px solid #ffffff35;border-radius:9px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-buttons{gap:6px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form .mlv-alarm-buttons>button{flex:1}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-save{min-height:40px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-note{margin:0;font-size:11px;line-height:1.25}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-count{margin:0;font-size:13px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-list{gap:5px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-item{padding:6px 8px;gap:7px;min-width:0;flex-wrap:nowrap}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-item .info{gap:2px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-item .info>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-item strong{font-size:15px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-item span,#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-item small{font-size:11px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-pager{display:grid;grid-template-columns:auto 1fr auto;gap:6px;align-items:center;text-align:center;font-size:12px}
+#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-pager button:disabled{opacity:.45;cursor:default}
+#mlv-alarm-screen.mlv-desktop-alarm:not([data-desktop-page=list]) :is(#mlv-alarm-count,#mlv-alarm-list,.mlv-alarm-pager),
+#mlv-alarm-screen.mlv-desktop-alarm[data-desktop-page=list] :is(#mlv-alarm-quick,#mlv-alarm-form),
+#mlv-alarm-screen.mlv-desktop-alarm[data-desktop-page=audio] :is(#mlv-alarm-quick,[data-alarm-section=schedule]),
+#mlv-alarm-screen.mlv-desktop-alarm[data-desktop-page=schedule] [data-alarm-section=audio]{display:none!important}
+#mlv-alarm-screen.mlv-desktop-alarm[data-desktop-page=audio] #mlv-alarm-audio-return{display:block;grid-column:1/-1;min-height:40px}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-audio-recovery{min-width:0;overflow-wrap:anywhere;font-size:12px}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-audio-recovery summary{cursor:pointer;padding:4px}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-audio-recovery select{width:100%;margin:4px 0}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-custom-file{min-height:0;width:100%;max-width:100%}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-custom-name{font-size:11px}
+#mlv-alarm-screen.mlv-desktop-alarm #mlv-alarm-audio-recovery-status{display:block;margin-top:4px}
+#mlv-alarm-ring.mlv-desktop-alarm .scene{
+ width:min(100%,780px);max-width:100%;min-height:0;max-height:100%;box-sizing:border-box;
+ padding:clamp(8px,2vh,20px);gap:clamp(5px,1.3vh,14px);justify-content:center
+}
+#mlv-alarm-ring.mlv-desktop-alarm .bell{font-size:clamp(28px,8vh,78px);line-height:1.05}
+#mlv-alarm-ring.mlv-desktop-alarm h2{font-size:clamp(24px,5vh,52px);line-height:1.05}
+#mlv-alarm-ring.mlv-desktop-alarm strong{font-size:clamp(44px,13vh,120px);line-height:1}
+#mlv-alarm-ring.mlv-desktop-alarm p{font-size:clamp(15px,3vh,25px);line-height:1.2;max-width:100%;overflow-wrap:anywhere}
+#mlv-alarm-ring.mlv-desktop-alarm #mlv-alarm-motivation{width:100%;min-width:0}
+#mlv-alarm-ring.mlv-desktop-alarm .mlv-motivation{gap:5px!important;margin:0 auto!important}
+#mlv-alarm-ring.mlv-desktop-alarm .mlv-motivation-line{padding:5px 10px!important;gap:2px!important}
+#mlv-alarm-ring.mlv-desktop-alarm .mlv-motivation-copy{font-size:clamp(11px,2.1vh,17px)!important;line-height:1.24!important}
+#mlv-alarm-ring.mlv-desktop-alarm .actions{width:min(100%,520px);display:grid;grid-template-columns:1fr 1fr;gap:8px;flex-shrink:0}
+#mlv-alarm-ring.mlv-desktop-alarm .actions button{min-height:44px;font-size:clamp(12px,2.2vh,16px);padding:8px}
+@media(max-height:570px){
+ #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-panel{gap:5px;padding:10px}
+ #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-heading p{display:none}
+ #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form{gap:6px;padding:2px 0}
+ #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form label{gap:3px}
+ #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form input,#mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form select{min-height:32px}
+ #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-quick{padding:2px 0}
+ #mlv-alarm-screen.mlv-desktop-alarm button{min-height:32px;padding-block:4px}
+ #mlv-alarm-ring.mlv-desktop-alarm .bell{font-size:32px}
+ #mlv-alarm-ring.mlv-desktop-alarm .scene{gap:6px;padding:6px}
+}
+@media(min-width:720px) and (max-height:570px){
+ #mlv-alarm-screen.mlv-desktop-alarm .mlv-alarm-form{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #mlv-alarm-screen.mlv-desktop-alarm label:has(#mlv-alarm-name){grid-column:1/2}
+}
+@media(max-height:430px){
+ #mlv-alarm-ring.mlv-desktop-alarm .bell{display:none}
+ #mlv-alarm-ring.mlv-desktop-alarm .scene{gap:4px}
+ #mlv-alarm-ring.mlv-desktop-alarm .mlv-motivation-line{padding:3px 8px!important}
+ #mlv-alarm-ring.mlv-desktop-alarm .actions button{min-height:38px}
+}
 `;
  document.head.appendChild(style);
 }
+let desktopAlarmPage='schedule',desktopAlarmListPage=0;
+function desktopPage(page){
+ if(!screen||android()||!['schedule','list','audio'].includes(page))return;
+ desktopAlarmPage=page;screen.dataset.desktopPage=page;
+ screen.querySelectorAll('.mlv-alarm-desktop-tabs [data-alarm-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.alarmPage===page)));
+ if(page==='list')renderList();
+}
+function desktopPageSize(){const h=window.innerHeight||640;return Math.max(1,Math.min(8,Math.floor((h-250)/76)));}
 function create(){
  if(!document.body||screen)return;
  styles();
  screen=document.createElement('section');screen.id='mlv-alarm-screen';screen.hidden=true;
+ if(!android()){screen.classList.add('mlv-desktop-alarm');screen.dataset.desktopPage=desktopAlarmPage;}
  screen.innerHTML=`
  <div class="mlv-alarm-panel" role="dialog" aria-modal="true" aria-labelledby="mlv-alarm-title">
  <header class="mlv-alarm-heading"><div><span class="mlv-alarm-eyebrow">MICHEL'S LIFE / ALARMS</span>
  <h2 id="mlv-alarm-title">Alarms</h2><p id="mlv-alarm-subtitle"></p></div>
  <button type="button" id="mlv-alarm-close" data-alarm-close>×</button></header>
- <div class="mlv-alarm-quick" id="mlv-alarm-quick"><strong id="mlv-alarm-quick-title">Quick Alarm · ring in</strong>
+ <nav class="mlv-alarm-desktop-tabs" aria-label="Alarm views"><button type="button" data-alarm-page="schedule" aria-pressed="true">Schedule</button><button type="button" data-alarm-page="list" aria-pressed="false">My alarms</button><button type="button" data-alarm-page="audio" aria-pressed="false">Personal audio</button></nav>
+ <div class="mlv-alarm-quick" id="mlv-alarm-quick"><div class="mlv-alarm-quick-header"><strong id="mlv-alarm-quick-title" aria-live="polite">Quick Alarm · ring in</strong>
+  <div id="mlv-alarm-quick-active" hidden><select id="mlv-alarm-quick-pending" aria-label="Pending quick alarms"></select><button type="button" id="mlv-alarm-quick-cancel">Cancel</button></div></div>
   <button type="button" data-quick-minutes="5">5 min</button><button type="button" data-quick-minutes="10">10 min</button>
   <button type="button" data-quick-minutes="15">15 min</button><button type="button" data-quick-minutes="30">30 min</button>
   <button type="button" data-quick-minutes="60">1 h</button><button type="button" data-quick-minutes="120">2 h</button></div>
  <form id="mlv-alarm-form" class="mlv-alarm-form">
- <label class="full"><span data-alarm-t="name">Name</span><input id="mlv-alarm-name" maxlength="60" autocomplete="off" /></label>
- <label><span data-alarm-t="time">Time</span><input id="mlv-alarm-time" type="time" required /></label>
- <label><span data-alarm-t="repeat">Repeat</span><select id="mlv-alarm-repeat">
+ <label class="full" data-alarm-section="schedule"><span data-alarm-t="name">Name</span><input id="mlv-alarm-name" maxlength="60" autocomplete="off" /></label>
+ <label data-alarm-section="schedule"><span data-alarm-t="time">Time</span><input id="mlv-alarm-time" type="time" required /></label>
+ <label data-alarm-section="schedule"><span data-alarm-t="repeat">Repeat</span><select id="mlv-alarm-repeat">
   <option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly / selected days</option>
+  <option value="weekdays">Monday–Friday</option><option value="weekends">Saturday–Sunday</option>
  </select></label>
- <label id="mlv-alarm-date-wrap"><span data-alarm-t="date">Date</span><input id="mlv-alarm-date" type="date" required /></label>
- <fieldset id="mlv-alarm-days-wrap" class="full" hidden><legend data-alarm-t="days">Days of the week</legend>
+ <label id="mlv-alarm-date-wrap" data-alarm-section="schedule"><span data-alarm-t="date">Date</span><input id="mlv-alarm-date" type="date" required /></label>
+ <fieldset id="mlv-alarm-days-wrap" class="full" data-alarm-section="schedule" hidden><legend data-alarm-t="days">Days of the week</legend>
  <div class="mlv-alarm-days"></div></fieldset>
  <label class="full"><span data-alarm-t="sound">Alarm sound</span>
   <span class="mlv-alarm-sound-row"><select id="mlv-alarm-sound"></select><button type="button" id="mlv-alarm-preview">▶ Preview</button></span></label>
- <label class="full"><span data-alarm-t="upload">Upload your MP3 / audio</span>
+ <label class="full" data-alarm-section="audio"><span data-alarm-t="upload">Upload your MP3 / audio</span>
   <input id="mlv-alarm-custom-file" type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" />
   <small id="mlv-alarm-custom-name">MP3, WAV or OGG · available storage / espacio disponible</small></label>
- <details class="full" id="mlv-alarm-audio-recovery" hidden>
+ <details class="full" id="mlv-alarm-audio-recovery" data-alarm-section="audio" hidden>
   <summary id="mlv-alarm-audio-recovery-title">Recover previous audio</summary>
   <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-refresh">Find copies</button></div>
   <select id="mlv-alarm-audio-copies" aria-label="Preserved audio"></select>
   <div class="mlv-alarm-buttons"><button type="button" id="mlv-alarm-audio-restore" disabled>Restore sound</button><button type="button" id="mlv-alarm-audio-export" disabled>Export copy</button></div>
   <small id="mlv-alarm-audio-recovery-status" role="status" aria-live="polite"></small>
  </details>
- <div class="mlv-alarm-buttons full"><button type="submit" class="primary" id="mlv-alarm-save">Create alarm</button>
- <button type="button" id="mlv-alarm-cancel-edit" hidden>Cancel edit</button></div></form>
+ <div class="mlv-alarm-buttons full" data-alarm-section="schedule"><button type="submit" class="primary" id="mlv-alarm-save">Create alarm</button>
+ <button type="button" id="mlv-alarm-cancel-edit" hidden>Cancel edit</button></div><button type="button" class="primary full" id="mlv-alarm-audio-return" data-alarm-page="schedule">Back to schedule</button></form>
  <div class="mlv-alarm-count" id="mlv-alarm-count"></div><div id="mlv-alarm-list" class="mlv-alarm-list"></div>
+ <div class="mlv-alarm-pager" hidden><button type="button" data-alarm-page-delta="-1">Previous</button><span id="mlv-alarm-page-status" aria-live="polite"></span><button type="button" data-alarm-page-delta="1">Next</button></div>
  <p id="mlv-alarm-note" class="mlv-alarm-note"></p>
  <button type="button" id="mlv-alarm-permissions" hidden>Enable full-screen alarms over other apps</button>
  </div>`;
  ring=document.createElement('section');ring.id='mlv-alarm-ring';ring.hidden=true;
+ if(!android())ring.classList.add('mlv-desktop-alarm');
  ring.innerHTML=`
  <div class="scene" role="alertdialog" aria-modal="true" aria-labelledby="mlv-alarm-ring-title">
  <span class="bell" aria-hidden="true">⏰</span>
@@ -813,13 +962,17 @@ function create(){
    }
   }
  });
+ if(android()){q('#mlv-alarm-repeat',screen).querySelectorAll('option[value=weekdays],option[value=weekends]').forEach(x=>x.remove());}
  q('#mlv-alarm-repeat',screen).addEventListener('change',updateForm);
  q('#mlv-alarm-permissions',screen).addEventListener('click',()=>{
   try{window.MichelsLifeAndroid?.openPersonalAlarmPermissionSettings?.();}catch(_){}
  });
  screen.addEventListener('click',e=>{
   const target=e.target.closest('button');if(!target)return;
+  if(target.hasAttribute('data-alarm-page')){desktopPage(target.dataset.alarmPage);return;}
+  if(target.hasAttribute('data-alarm-page-delta')){desktopAlarmListPage+=Number(target.dataset.alarmPageDelta);renderList();return;}
   if(target.hasAttribute('data-quick-minutes')){createQuickAlarm(Number(target.dataset.quickMinutes));return;}
+  if(target.id==='mlv-alarm-quick-cancel'){cancelQuickAlarm(q('#mlv-alarm-quick-pending',screen).value);return;}
   if(target.hasAttribute('data-alarm-close'))close();
   if(target.id==='mlv-alarm-cancel-edit')resetForm();
   const id=target.closest('[data-alarm-id]')?.dataset.alarmId;
@@ -843,8 +996,9 @@ function create(){
   e.preventDefault();
   const time=q('#mlv-alarm-time',screen).value;
   const date=q('#mlv-alarm-date',screen).value;
-  const repeat=q('#mlv-alarm-repeat',screen).value;
-  const selected=[...screen.querySelectorAll('.mlv-alarm-days input:checked')].map(x=>Number(x.value));
+  const mode=q('#mlv-alarm-repeat',screen).value;
+  const repeat=mode==='weekdays'||mode==='weekends'?'weekly':mode;
+  const selected=mode==='weekdays'?[1,2,3,4,5]:mode==='weekends'?[0,6]:[...screen.querySelectorAll('.mlv-alarm-days input:checked')].map(x=>Number(x.value));
   if(!hhmm(time)||repeat==='once'&&!validDate(date)||repeat==='weekly'&&!selected.length){
     window.alert(tr('Select a valid date, time and weekdays.','Selecciona fecha, hora y días válidos.'));return;
   }
@@ -863,6 +1017,7 @@ function create(){
  q('[data-ring-dismiss]',ring).addEventListener('click',()=>dismissRing(false));
  q('[data-ring-snooze]',ring).addEventListener('click',()=>dismissRing(true));
  document.body.append(screen,ring,launcher);
+ if(!android())window.addEventListener('resize',()=>{if(!screen.hidden&&desktopAlarmPage==='list')renderList();});
  // The Android bar is created independently by android-bridge.js.
  // Use the same button, not a duplicate listener or overlay; handle either
  // module load order and topbar replacement. No observer on content churn.
@@ -885,6 +1040,10 @@ function updateForm(){
  q('#mlv-alarm-date-wrap',screen).hidden=repeat!=='once';
  q('#mlv-alarm-date',screen).required=repeat==='once';
  q('#mlv-alarm-days-wrap',screen).hidden=repeat!=='weekly';
+ if(repeat==='weekdays'||repeat==='weekends'){
+  const selected=repeat==='weekdays'?[1,2,3,4,5]:[0,6];
+  screen.querySelectorAll('.mlv-alarm-days input').forEach(c=>c.checked=selected.includes(Number(c.value)));
+ }
 }
 function resetForm(){
  if(!screen)return;
@@ -900,11 +1059,11 @@ function fillForm(item){
  q('#mlv-alarm-name',screen).value=item.label;
  q('#mlv-alarm-time',screen).value=item.time;
  q('#mlv-alarm-sound',screen).value=item.sound||'system';
- q('#mlv-alarm-repeat',screen).value=item.repeat;
+ q('#mlv-alarm-repeat',screen).value=!android()&&item.repeat==='weekly'?(item.days.join(',')==='1,2,3,4,5'?'weekdays':item.days.join(',')==='0,6'?'weekends':'weekly'):item.repeat;
  q('#mlv-alarm-date',screen).value=item.date||dateInput();
  screen.querySelectorAll('.mlv-alarm-days input').forEach(c=>c.checked=item.days.includes(Number(c.value)));
  q('#mlv-alarm-cancel-edit',screen).hidden=false;
- updateForm();localize();
+ updateForm();localize();desktopPage('schedule');
  q('#mlv-alarm-name',screen).focus();
 }
 function localize(){
@@ -917,6 +1076,7 @@ function localize(){
  options[0].textContent=tr('Once','Una sola vez');
  options[1].textContent=tr('Daily','Todos los días');
  options[2].textContent=tr('Weekly / selected days','Semanal / elegir días');
+ if(!android()){options[3].textContent=tr('Monday–Friday','Lunes a viernes');options[4].textContent=tr('Saturday–Sunday','Sábado y domingo');}
  q('#mlv-alarm-sound',screen).querySelectorAll('option').forEach(option=>option.textContent=soundName(option.value));
  q('#mlv-alarm-sound',screen).querySelectorAll('optgroup').forEach(group=>group.label=soundGroupNames()[Number(group.dataset.soundGroup)]);
  q('#mlv-alarm-preview',screen).textContent=tr('▶ Preview','▶ Escuchar');
@@ -929,11 +1089,32 @@ function localize(){
   q('#mlv-alarm-audio-export',screen).textContent=tr('Export copy','Exportar copia');
   q('#mlv-alarm-audio-copies',screen).setAttribute('aria-label',tr('Preserved audio','Audio preservado'));
  }
- q('#mlv-alarm-quick-title',screen).textContent=tr('Quick Alarm · ring in','Alarma rápida · sonar en');
+ const activeQuick=temporaryAlarms.filter(x=>x.enabled).sort((a,b)=>a.dueAt-b.dueAt);
+ q('#mlv-alarm-quick-title',screen).textContent=tr('Quick Alarm · ring in','Alarma rápida · sonar en')+
+   (!android()&&activeQuick.length?' · '+tr('Temporary','Temporal')+' '+activeQuick.length:'');
+ const quickActive=q('#mlv-alarm-quick-active',screen),quickPending=q('#mlv-alarm-quick-pending',screen),quickCancel=q('#mlv-alarm-quick-cancel',screen);
+ quickActive.hidden=android()||!activeQuick.length;
+ if(!android()){
+  const selected=quickPending.value;
+  const options=activeQuick.map(item=>[item.id,item.time+' · '+item.label]);
+  if(JSON.stringify(Array.from(quickPending.options,o=>[o.value,o.textContent]))!==JSON.stringify(options)){
+   quickPending.replaceChildren(...options.map(([id,label])=>{const option=document.createElement('option');option.value=id;option.textContent=label;return option;}));
+   if(activeQuick.some(x=>x.id===selected))quickPending.value=selected;
+  }
+  quickPending.setAttribute('aria-label',tr('Pending quick alarms','Alarmas rápidas pendientes'));
+  quickCancel.textContent=tr('Cancel','Cancelar');
+  quickCancel.setAttribute('aria-label',tr('Cancel selected quick alarm','Cancelar alarma rápida seleccionada'));
+ }
  const esDays=['Do','Lu','Ma','Mi','Ju','Vi','Sá'];
  screen.querySelectorAll('[data-alarm-weekday]').forEach(el=>el.textContent=
    window.MichelsLifeI18n?.language==='es'?esDays[Number(el.dataset.alarmWeekday)]:days[Number(el.dataset.alarmWeekday)]);
  q('#mlv-alarm-title',screen).textContent=tr('Alarms','Alarmas');
+ q('[data-alarm-page=schedule]',screen).textContent=tr('Schedule','Programar');
+ q('[data-alarm-page=list]',screen).textContent=tr('My alarms','Mis alarmas')+' ('+records.length+')';
+ q('[data-alarm-page=audio]',screen).textContent=tr('Personal audio','Audio personal');
+ q('#mlv-alarm-audio-return',screen).textContent=tr('Back to schedule','Volver a programar');
+ q('[data-alarm-page-delta="-1"]',screen).textContent=tr('Previous','Anterior');
+ q('[data-alarm-page-delta="1"]',screen).textContent=tr('Next','Siguiente');
  q('#mlv-alarm-subtitle',screen).textContent=tr('Schedule one-time, daily or weekly reminders.','Programa alarmas únicas, diarias o semanales.');
  q('#mlv-alarm-close',screen).textContent=tr('Close','Cerrar');
  q('#mlv-alarm-save',screen).textContent=editing?tr('Save changes','Guardar cambios'):tr('Create alarm','Crear alarma');
@@ -962,17 +1143,28 @@ function localize(){
 function renderList(){
  if(!screen)return;localize();
  const root=q('#mlv-alarm-list',screen);root.replaceChildren();
+ const sorted=[...records].sort((a,b)=>Number(b.enabled)-Number(a.enabled)||a.time.localeCompare(b.time));
+ const pageSize=android()?Math.max(1,sorted.length):desktopPageSize();
+ const pageCount=Math.max(1,Math.ceil(sorted.length/pageSize));
+ desktopAlarmListPage=Math.max(0,Math.min(pageCount-1,desktopAlarmListPage));
+ q('.mlv-alarm-pager',screen).hidden=android()||pageCount<=1;
+ q('#mlv-alarm-page-status',screen).textContent=tr('Page','Página')+' '+(desktopAlarmListPage+1)+' / '+pageCount;
+ q('[data-alarm-page-delta="-1"]',screen).disabled=desktopAlarmListPage===0;
+ q('[data-alarm-page-delta="1"]',screen).disabled=desktopAlarmListPage>=pageCount-1;
  if(!records.length){
   const p=document.createElement('p');p.textContent=tr('You have no alarms yet.','Todavía no tienes alarmas.');root.append(p);return;
  }
- for(const item of [...records].sort((a,b)=>Number(b.enabled)-Number(a.enabled)||a.time.localeCompare(b.time))){
+ for(const item of sorted.slice(desktopAlarmListPage*pageSize,(desktopAlarmListPage+1)*pageSize)){
   const card=document.createElement('div');card.className='mlv-alarm-item';card.dataset.alarmId=item.id;
   card.innerHTML='<div class="info"><strong></strong><span></span><small></small></div>'+
     '<input type="checkbox" data-alarm-enabled aria-label="Enable alarm" />'+
     '<button type="button" class="edit"></button><button type="button" class="remove"></button>';
   q('strong',card).textContent=item.time+' · '+(item.label||tr('Alarm','Alarma'));
+  q('strong',card).title=q('strong',card).textContent;
   q('span',card).textContent=item.repeat==='once'?tr('One time','Una vez'):
     item.repeat==='daily'?tr('Every day','Todos los días'):
+    !android()&&item.days.join(',')==='1,2,3,4,5'?tr('Monday–Friday','Lunes a viernes'):
+    !android()&&item.days.join(',')==='0,6'?tr('Saturday–Sunday','Sábado y domingo'):
     tr('Weekly','Semanal')+' · '+item.days.map(d=>tr(days[d],['Do','Lu','Ma','Mi','Ju','Vi','Sá'][d])).join(' ');
   const due=next(item);
   q('small',card).textContent=(!item.enabled?tr('Off','Desactivada'):
@@ -982,6 +1174,7 @@ function renderList(){
   q('input',card).checked=item.enabled;
   q('input',card).setAttribute('aria-label',tr('Enable alarm','Activar alarma'));
 
+  q('small',card).title=q('small',card).textContent;
   q('.edit',card).textContent=tr('Edit','Editar');
   q('.remove',card).textContent=tr('Delete','Eliminar');
   root.append(card);
@@ -990,7 +1183,7 @@ function renderList(){
 function open(){
  create();if(!screen)return false;
  useWallpaper(screen);screen.hidden=false;document.body.classList.add('mlv-alarm-visible');
- renderList();q('#mlv-alarm-close',screen).focus();return true;
+ desktopPage('schedule');renderList();q('#mlv-alarm-close',screen).focus();return true;
 }
 function close(){
  if(!screen||screen.hidden)return false;
@@ -1000,18 +1193,18 @@ function close(){
 let ringingId=null;
 function ringAlarm(id,{notify=true}={}){
  create();
- const item=records.find(x=>x.id===id);
+ const item=findAlarm(id);
  if(!item)return false;
  ringingId=id;
  if(!android()&&notify)windowsNotifications.push({id:item.id,label:item.label||tr('Alarm','Alarma'),time:item.time,sound:item.sound});
- if(item.repeat==='once'&&item.enabled){item.enabled=false;store();}
+ if(item.repeat==='once'&&item.enabled){item.enabled=false;if(temporaryAlarms.includes(item))renderList();else store();}
  screen.hidden=true;ring.hidden=false;useWallpaper(ring);
  document.body.classList.add('mlv-alarm-visible');
  q('#mlv-alarm-ring-title',ring).textContent=tr('ALARM','ALARMA');
  q('#mlv-alarm-ring-clock',ring).textContent=item.dueAt?localDateTime(item.dueAt).time:item.time;
  q('#mlv-alarm-ring-label',ring).textContent=item.label||tr('Time to go','Es la hora');
  window.MichelsLifeMotivation?.render?.(q('#mlv-alarm-motivation',ring),'alarm:'+id+':'+item.time);
- q('[data-ring-dismiss]',ring).textContent=tr('Dismiss','Descartar');
+ q('[data-ring-dismiss]',ring).textContent=android()?tr('Dismiss','Descartar'):tr('Stop alarm','Detener alarma');
  q('[data-ring-snooze]',ring).textContent=tr('Snooze 5 min','Posponer 5 min');
  q('[data-ring-dismiss]',ring).focus();
  if(!android()){
@@ -1047,19 +1240,23 @@ function ringAlarm(id,{notify=true}={}){
 }
 function dismissRing(snooze){
  if(!ring||ring.hidden)return;
- if(snooze&&!android()&&(!records.some(x=>x.id===ringingId)||records.length>=80)){
+ const active=findAlarm(ringingId),temporary=temporaryAlarms.includes(active);
+ if(snooze&&!android()&&(!active||(!temporary&&records.length>=80))){
    window.alert(tr('Could not snooze. The alarm is still active.','No se pudo posponer. La alarma sigue activa.'));return;
  }
  if(snooze&&ringingId){
-  const item=records.find(x=>x.id===ringingId);
+  const item=active;
   if(item){
    const dueAt=Date.now()+5*60000,when=new Date(dueAt);
    const date=when.getFullYear()+'-'+String(when.getMonth()+1).padStart(2,'0')+'-'+String(when.getDate()).padStart(2,'0');
    const time=String(when.getHours()).padStart(2,'0')+':'+String(when.getMinutes()).padStart(2,'0');
    const snoozed={id:'s'+Date.now().toString(36),label:item.label||tr('Snoozed alarm','Alarma pospuesta'),
      date,time,dueAt,repeat:'once',days:[],sound:item.sound||'system',enabled:true};
-   if(records.length<80)records.push(snoozed);
-   if(!store()&&!android())return;
+   if(temporary)temporaryAlarms.push(snoozed);
+   else{
+    if(records.length<80)records.push(snoozed);
+    if(!store()&&!android())return;
+   }
   }
  }
  if(windowsRingtone){window.clearInterval(windowsRingtone);windowsRingtone=null;}
@@ -1067,13 +1264,14 @@ function dismissRing(snooze){
  stopCustomAudio(false);
  try{window.MichelsLifeAndroid?.dismissPersonalAlarm?.(ringingId||'');}catch(_){}
  if(ringingId){for(let i=windowsNotifications.length-1;i>=0;i--)if(windowsNotifications[i].id===ringingId)windowsNotifications.splice(i,1)}
+ if(temporary){temporaryAlarms=temporaryAlarms.filter(x=>x.id!==ringingId);renderList();}
  ring.hidden=true;ringingId=null;document.body.classList.remove('mlv-alarm-visible');
  // Present any simultaneous alarm after this one is dismissed without dropping it.
  ringNextDue();
 }
 function collectDueAlarms(start,now){
  const dueAlarms=[];
- for(const item of records){
+ for(const item of [...records,...temporaryAlarms]){
   if(!item.enabled)continue;
   let due=0;
   if(item.repeat==='once')due=localAt(item);
@@ -1083,6 +1281,12 @@ function collectDueAlarms(start,now){
    if(occurrence.getTime()>now)occurrence.setDate(occurrence.getDate()-1);
    due=occurrence.getTime();
    if(item.repeat==='weekly'&&!item.days.includes(occurrence.getDay()))continue;
+  }
+  // Temporary timers have a known in-session origin. A long suspension must
+  // not leave them pending forever; the queue itself fences duplicate delivery.
+  if(temporaryAlarms.includes(item)){
+   if(due>0&&due<=now&&ringingId!==item.id&&!pendingDueRings.includes(item.id))dueAlarms.push(item);
+   continue;
   }
   const key=item.id+':'+due;
   if(due>start&&due<=now&&!shown.has(key)){
@@ -1095,7 +1299,7 @@ function ringNextDue(){
  if(ringingId||android())return;
  while(pendingDueRings.length){
   const id=pendingDueRings.shift();
-  const item=records.find(x=>x.id===id);
+  const item=findAlarm(id);
   if(item?.enabled&&ringAlarm(id,{notify:false}))return;
  }
 }
@@ -1161,6 +1365,9 @@ function isAudible(){
   (livePresetContext?.state==='running')||(!!liveRecording&&!liveRecording.paused)||(!!customAudio&&!customAudio.paused));
 }
 window.MichelsLifeAlarms={open,close,ringAlarm,read,records:()=>records.slice(),next,localAt,dismissRing,quickAlarm:createQuickAlarm,pollWindows:tick,takeWindowsNotification,isAudible};
+// Separate read-only view of ephemeral deadlines; never a recovery input.
+window.MichelsLifeAlarms.quickRecords=()=>temporaryAlarms.map(x=>({...x,days:[...x.days]}));
+window.MichelsLifeAlarms.cancelQuickAlarm=cancelQuickAlarm;
 // Host-local recovery only. Never serialize alarms through cloud/shared policy.
 if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&&window.chrome?.webview&&!android()){
  function recoverySnapshot(){
@@ -1191,7 +1398,7 @@ if(typeof location!=='undefined'&&location.origin==='https://michelslife.local'&
      normalized.some((x,i)=>x.sound!==incoming[i].sound))return null;
   const known=new Set(records.map(x=>x.id));
   // Preserve existing schedules. Recovered entries are explicitly disabled.
-  const added=normalized.filter(x=>!known.has(x.id)).map(x=>({...x,enabled:false}));
+  const added=normalized.filter(x=>!known.has(x.id)&&!legacyQuick(x)).map(x=>({...x,enabled:false}));
   if(records.length+added.length>80)return null;
   const next=[...records,...added];
   return {added:added.length,snapshot:JSON.stringify(next),next};

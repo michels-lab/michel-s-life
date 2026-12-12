@@ -288,6 +288,9 @@ internal sealed class WindowsRecoveryStore
         // immutable and available even if activation is interrupted.
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
         await VerifiedBackupFile.WriteAsync(previous,validPrior??packed,retainVerifiedStageOnFailure:true);
+        // Do not activate a stale latest generation when the live snapshot
+        // changed during the previous generation's verified write.
+        if(stillConfirmed is not null&&!await stillConfirmed())return null;
         await VerifiedBackupFile.WriteAsync(latest,packed,retainVerifiedStageOnFailure:true);
         if(Unpack(scope,await File.ReadAllTextAsync(previous))!=Unpack(scope,validPrior??packed)||
            Unpack(scope,await File.ReadAllTextAsync(latest))!=replacement)

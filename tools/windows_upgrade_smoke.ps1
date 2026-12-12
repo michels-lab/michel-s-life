@@ -221,7 +221,7 @@ try {
         # Keep the closed-profile byte-for-byte test above unchanged. Exercise
         # both real running predecessor and cooperative candidate with the
         # same actual setup in this disposable install; no test kills count as pass.
-        function Assert-AutoCloseUpgrade([string]$ExpectedMarker,[string]$Label){
+        function Assert-AutoCloseUpgrade([string]$ExpectedMarker,[string]$Label,[bool]$DelayRelease){
             $app=Start-Process -FilePath $exe -PassThru
             $releaseJob=$null
             try{
@@ -234,7 +234,7 @@ try {
                 if($app.MainWindowHandle -eq 0){throw 'Running upgrade fixture never opened a window.'}
                 Start-Sleep -Seconds 10
                 if($app.HasExited){throw 'Running upgrade fixture not alive before Setup.'}
-                if($ExpectedMarker -eq 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED'){
+                if($DelayRelease){
                     # Reproduce the observed process-exited/file-still-locked
                     # boundary deterministically, without real user data.
                     $ready=Join-Path $root 'delayed-release-ready'
@@ -276,12 +276,16 @@ try {
             }
         }
         Set-UpgradeStage 'automatic-close-running-predecessor'
-        $null=Invoke-SetupMeasured $oldSetup 'legacy-reinstall' 0
+        $priorCooperative=[version]$prior.version -ge [version]'3.0.242'
+        $reinstallLabel=if($priorCooperative){'predecessor-reinstall'}else{'legacy-reinstall'}
+        $null=Invoke-SetupMeasured $oldSetup $reinstallLabel 0
         if((Get-Item $exe).VersionInfo.ProductVersion -notmatch ('^'+[regex]::Escape($prior.version)+'(?:[.+-]|$)')){throw 'Legacy automatic-close fixture version mismatch.'}
-        Assert-AutoCloseUpgrade 'MLV_PREPARE_CLOSE_REQUESTED_LEGACY' 'running-predecessor'
+        $priorMarker=if($priorCooperative){'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED'}else{'MLV_PREPARE_CLOSE_REQUESTED_LEGACY'}
+        Assert-AutoCloseUpgrade $priorMarker 'running-predecessor' $false
         $report.checks+=@('running-predecessor-closed-automatically-without-force')
+        if($priorCooperative){$report.checks+=@('running-predecessor-verified-checkpoint-close')}
         Set-UpgradeStage 'automatic-close-running-candidate'
-        Assert-AutoCloseUpgrade 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED' 'running-candidate'
+        Assert-AutoCloseUpgrade 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED' 'running-candidate' $true
         $report.checks+=@('running-candidate-verified-checkpoint-close','delayed-image-release-waited-without-force')
     }
     }

@@ -101,7 +101,7 @@ internal static class DesktopShell
         };
         menu.Items.Add(startupItem);
         _focusMini = new NativeFocusMini(form, webView, RestoreWindow);
-        _focusCompletionNotice = new NativeFocusCompletionNotice(form, RestoreWindow);
+        _focusCompletionNotice = new NativeFocusCompletionNotice(form, RestoreWindow,()=>_focusMini?.VisibleBounds);
         var miniItem = new ToolStripMenuItem(spanish ? "Mini Pomodoro flotante" : "Floating mini Pomodoro")
         {
             CheckOnClick = true,
@@ -387,6 +387,7 @@ internal static class DesktopShell
     // and asks the JS clock to reconcile expiry after WebView2 throttling.
     private static async Task PollWindowsFocusAsync()
     {
+        _focusCompletionNotice?.RefreshPlacement();
         if (_focusNotificationPollBusy || _form is null || _form.IsDisposed || LocalCore() is not { } core) return;
         using var operation=_operations.TryEnter();if(operation is null)return;
         long epoch=_operations.Epoch;

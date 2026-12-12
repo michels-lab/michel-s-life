@@ -543,12 +543,16 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _selecting=true;long epoch=_documentEpoch;
         try
         {
-            var copies=_alarms.ListCopies();
+            var catalog=_alarms.InspectCopies();var copies=catalog.Copies;
             using var dialog=new Form {Text="Michel’s Life · Alarmas / Alarms",StartPosition=FormStartPosition.CenterParent,
                 ClientSize=new System.Drawing.Size(570,360),MinimumSize=new System.Drawing.Size(420,300),
                 AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
             var label=new Label {Text="Elige una copia verificada o importa un archivo. Las alarmas actuales se conservan; las recuperadas quedan desactivadas. / Choose a verified copy or import a file. Existing alarms stay unchanged; recovered alarms are disabled.",
                 Dock=DockStyle.Top,Height=65,Padding=new Padding(8)};
+            if(catalog.Unavailable>0){
+                label.Text+=$"\n{catalog.Unavailable} copias no verificables se conservaron; puedes exportar las válidas. / {catalog.Unavailable} unverifiable copies were retained; valid copies can be exported.";
+                label.Height=110;
+            }
             var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
             foreach(var copy in copies)
             {
@@ -794,25 +798,36 @@ internal sealed class NativeDurableCheckpoint : IDisposable
     internal async Task<bool> ResumeConfirmedCopiesAsync(string chosenScope,string expected,long? confirmedEpoch=null)
     {
         long epoch=confirmedEpoch??_documentEpoch;
+        LastResumeOutcome="confirmation-not-ready";LastResumeChangeKind="none";
         if(_disposed||_busy||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||
             _scope!=chosenScope||!_store.ReviewPending(chosenScope))return false;
         _busy=true;
         try
         {
             string? replacement=await ReadResumeSnapshotAsync(chosenScope,epoch);
-            if(replacement is null||replacement!=expected)return false;
+            if(replacement is null)return false;
+            if(replacement!=expected)
+            {
+                LastResumeOutcome="confirmed-snapshot-changed";
+                LastResumeChangeKind=WindowsRecoveryStore.DescribeSnapshotChange(expected,replacement);
+                return false;
+            }
             async Task<bool> StillConfirmed()
             {
+                LastResumeOutcome="activation-fence-rejected";LastResumeChangeKind="scope-or-document";
                 if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope)return false;
                 string raw=await _web.CoreWebView2.ExecuteScriptAsync(ReadScript);
-                if(raw.Length>WindowsRecoveryStore.MaxBytes*2)return false;
+                if(raw.Length>WindowsRecoveryStore.MaxBytes*2){LastResumeChangeKind="snapshot-size";return false;}
                 using var doc=JsonDocument.Parse(raw);var live=doc.RootElement;
-                return !_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&_scope==chosenScope&&
-                    live.ValueKind==JsonValueKind.Object&&live.GetProperty("scope").GetString()==chosenScope&&
-                    live.GetProperty("backupJson").GetString()==expected;
+                if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local()||_scope!=chosenScope||
+                    live.ValueKind!=JsonValueKind.Object||live.GetProperty("scope").GetString()!=chosenScope)return false;
+                string observed=live.GetProperty("backupJson").GetString()??"";
+                if(observed!=expected){LastResumeChangeKind=WindowsRecoveryStore.DescribeSnapshotChange(expected,observed);return false;}
+                LastResumeOutcome="activation-fence-verified";LastResumeChangeKind="none";return true;
             }
             string? archive=await _store.PreserveAndResumeAsync(chosenScope,replacement,StillConfirmed);
             if(archive is null||_store.ReviewPending(chosenScope))return false;
+            LastResumeOutcome="resumed";
             if(!_disposed&&!_navigationId.HasValue&&epoch==_documentEpoch&&Local()&&_scope==chosenScope)
             {_review=false;_warningCode=null;}
             return true;
@@ -836,12 +851,25 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                     "Michel’s Life · Recuperación",MessageBoxButtons.OK,MessageBoxIcon.Information);
                 return;
             }
-            if(MessageBox.Show(owner,
-                "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.",
-                "Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-            if(!await ResumeConfirmedCopiesAsync(chosenScope,expected,confirmedEpoch))
+            // Consent belongs to one exact snapshot. If it changed before any
+            // archive write, obtain fresh eligibility and explicit new consent;
+            // never transfer the old Yes to different bytes.
+            for(int attempt=0;attempt<2;attempt++)
+            {
+                string prompt=attempt==0?
+                    "Reanudar guardado automático con el tablero actual? Se conservarán las copias previas sin reemplazarlas. Confirma solo después de revisar tus datos. / Resume automatic copies using the current board? Prior copies will be preserved.":
+                    "El tablero cambió antes de guardar. Revisa los datos antes de confirmar de nuevo. / The board changed before saving. Review the data before confirming again.";
+                if(MessageBox.Show(owner,prompt,"Michel’s Life · Recuperación",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                if(await ResumeConfirmedCopiesAsync(chosenScope,expected,confirmedEpoch))break;
+                if(attempt==0&&LastResumeOutcome=="confirmed-snapshot-changed")
+                {
+                    string? fresh=await ReadResumeSnapshotAsync(chosenScope,confirmedEpoch);
+                    if(fresh is not null&&confirmedEpoch==_documentEpoch){expected=fresh;continue;}
+                }
                 MessageBox.Show(owner,"El tablero cambió o no se pudo verificar. Revisa tus datos y vuelve a confirmar. Las copias anteriores se conservaron. / The board changed or could not be verified. Review and confirm again.",
                     "Michel’s Life",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                break;
+            }
         }
         catch{Warn("failed");}
         finally{_selecting=false;}

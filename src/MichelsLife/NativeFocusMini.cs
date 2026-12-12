@@ -227,6 +227,7 @@ internal sealed class NativeFocusMini : IDisposable
     internal bool ProbeTextFits=>_window.TextFits();
     internal bool ProbeIdle=>!_busy&&!_command;
     internal Form ProbeWindow=>_window;
+    internal Rectangle? VisibleBounds=>!_disposed&&_window.Visible?_window.Bounds:null;
     internal Button ProbeDismiss=>_window.Dismiss;
     internal Button ProbeToggle=>_window.Toggle;
     internal Button ProbeOpen=>_window.OpenApp;
