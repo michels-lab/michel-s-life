@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 639,
-  "classified_files_total": 635,
-  "docs_content_inspected": 145,
+  "tracked_files_total": 641,
+  "classified_files_total": 637,
+  "docs_content_inspected": 146,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -13,11 +13,11 @@
     "build_script": 10,
     "config": 32,
     "database_migration": 3,
-    "document": 138,
+    "document": 139,
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
-    "release_intent": 34,
+    "release_intent": 35,
     "source": 177,
     "test": 90,
     "text_metadata": 1,
@@ -26,12 +26,12 @@
     "workflow": 72
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 2,
+    "POTENTIAL_UNLOGGED_CHANGES": 1,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 8,
-  "inventory_fingerprint": "43e78bd057dc7dad28d8674eaccd5dffdd156e88fbec63853c81e326acf03893",
-  "evidence_fingerprint": "1b124bedf6fab9329c5ab8ce10baf81eed17d599d9190fdb6d560096a0b9280d",
+  "finding_total": 7,
+  "inventory_fingerprint": "21d4c0431bb5c02db7d23f58c8d9b17b7a6d27444f33e32def0e7b0d5b61a4e2",
+  "evidence_fingerprint": "b42a934498443e3ad27b08b41afa5aa8869a44aacfe7da3297ccab7e0cf5ccd0",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -234,7 +234,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "ca24249ce701c68de644281c80af2f25447d5e6c"
+      "blob": "5675e3867d0392921240f91e0c29cc0de144a39a"
     },
     {
       "path": ".github/workflows/granada-daily-mission-ledger.yml",
@@ -332,7 +332,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "54659f73e09fbded0f97cc1e3151cd81645140ba"
+      "blob": "112132ed3f61e8579fb4e37275105f907f11934e"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -521,7 +521,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "8cd0987024666ded0fef7f164abacce2be69b707"
+      "blob": "67ad467dbd97f5da1d1e2a82a208e078492e0113"
     },
     {
       "path": ".github/workflows/stage-life-android-direct-v023.yml",
@@ -640,7 +640,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "26ff010e95a5a6d54296b489f80ccea653ddad8b"
+      "blob": "e87ba24e86e2071fc826cbfb77af304ca0c4fc07"
     },
     {
       "path": ".michelslab/project.yml",
@@ -874,6 +874,13 @@
       "blob": "858374b36ea48ead726159d8db783399d3c5c4f2"
     },
     {
+      "path": ".michelslab/release-intents/windows-only-v3.0.245.txt",
+      "role": "release_intent",
+      "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
+      "certainty": "rule",
+      "blob": "fa09b0ef933692d9004676b9565d894efc795e1e"
+    },
+    {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
       "role": "release_intent",
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
@@ -927,7 +934,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "0f900f938e2c4c67c00e3c8c0312cac8aab70aab"
+      "blob": "072971f1527303c06cd4f355e72034f8570c0075"
     },
     {
       "path": "LICENSE.txt",
@@ -948,7 +955,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "8aa90821991dabbee7b79142db30964dfefddfc6"
+      "blob": "6e5ca76466eb5526116b8bc61036bb7326ce8ec7"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1879,7 +1886,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "26a68fd011718dcb1da5ee57d6ec5dc4ac2d1234"
+      "blob": "bdc9ce87209666faf467fd10a29d41b35850e8f3"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1921,7 +1928,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "845750c56c4ebac8d9491f2524e9f447dd4cf6ad"
+      "blob": "0d2c7557b72851d9289575b1e7533642c207bbbb"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2568,6 +2575,13 @@
       "blob": "80d1155e71d6304ed4850ee42538fef9e8b5009f"
     },
     {
+      "path": "docs/releases/v3.0.245.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "cd7810f06e09178a33808403f5371392dc693efc"
+    },
+    {
       "path": "installer/MichelsLife.iss",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
@@ -2614,7 +2628,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d1a4e399f7dc86e048f734fecfcff6a85896f12f"
+      "blob": "ebed66ae09528d08a372980e3732380a8caf8399"
     },
     {
       "path": "src/MichelsLife/DeviceAudioRecoveryStore.cs",
@@ -2649,7 +2663,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "3ae5466cc57970b966a9dc0bd9af1be1825522ca"
+      "blob": "010ae9c45330bbdfe1f0c4d4cca07850822d2358"
     },
     {
       "path": "src/MichelsLife/NativeAboutEvidence.cs",
@@ -2677,7 +2691,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "7cb2a768d9fbca235d1898bc8c283870b9d844d7"
+      "blob": "4ee32816b60dea85b1e4d5cc82621e60b7fa40c9"
     },
     {
       "path": "src/MichelsLife/NativeFilenameControl.cs",
@@ -2712,7 +2726,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e66e2606b8e064b4cd4057a147e015785091b6c4"
+      "blob": "3153ca48fc58fe2a91f561f8009580a36147070c"
     },
     {
       "path": "src/MichelsLife/Program.cs.gz.b64",
@@ -2740,7 +2754,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "41b830c20a5d66e710a539ee8dffafc72518bf05"
+      "blob": "424144c2cd345cb9f50fa187c39acbb404279420"
     },
     {
       "path": "src/MichelsLife/WindowIconBootstrap.cs",
@@ -2761,7 +2775,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "68f3bf102a1781bced19732b69fb3bef85a81824"
+      "blob": "7ada81fcbbda0ea0d637524e50f59356cde69a23"
     },
     {
       "path": "src/MichelsLife/WindowsReleaseCatalog.cs",
@@ -2957,7 +2971,7 @@
       "role": "web_ui",
       "purpose": "local HTML documentation or web interface",
       "certainty": "inferred",
-      "blob": "c52625a978f4758c0fcefeab17934891ec349a6e"
+      "blob": "89f863f2d4d8a74a86c74e3645809f1351b2a627"
     },
     {
       "path": "src/MichelsLife/frontend/motivation-immersive.js",
@@ -3139,7 +3153,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6c907c4904fc1cc04c176b79d23d0ce86592d255"
+      "blob": "2516e248aff5ce35e5a79830fab98b58c7ce103a"
     },
     {
       "path": "tools/ci_publish_file_steward.py",
@@ -3293,7 +3307,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "de39779e3b9c1ad6f1a642cea18dba6ba393c2e3"
+      "blob": "4c39dbd5631d74878dafccba33cb1787894231f1"
     },
     {
       "path": "tools/prepare_windows_upgrade_input.py",
@@ -3307,7 +3321,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "dbe2f26f1b14e783dc1d93bc0797ea99e83d2b8c"
+      "blob": "51266d006406ee42216fce932e2ed2a628f2afde"
     },
     {
       "path": "tools/render_store_manifest.py",
@@ -3916,7 +3930,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "edaae5ba028aafba9075495e6ee8df8220a3c548"
+      "blob": "8fb3ae066c1a4a1ceadd632c9ff3083d0c6985bb"
     },
     {
       "path": "tools/test_windows_portable_backup_entry.mjs",
@@ -3944,7 +3958,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "bada28398ae303bd7ada94c1bc51693114b7b7d5"
+      "blob": "7ce92d4850de707a2f4e6f358fcfb259afa4f410"
     },
     {
       "path": "tools/test_windows_runtime_repair_receipt.ps1",
@@ -4042,7 +4056,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "d764bb0b38b4ee741afbbe738fc9ed81e2298ecd"
+      "blob": "28659616145fbe347a183b1d63560bfc2f184f82"
     },
     {
       "path": "tools/ui_android_onboarding_persistence_smoke.mjs",
@@ -4112,7 +4126,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "79d81e6de6a44bcbc3b9360b3eb80adeb5cf5bc0"
+      "blob": "a9e23d89ddd963ba1582e8ea07fd21824398c945"
     },
     {
       "path": "tools/ui_desktop_experience_smoke.mjs",
@@ -4322,7 +4336,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a7c60ffd041a42fb33788733d563c640bba62d20"
+      "blob": "59c47501cc502da92c397bdbf999e9d21ada32dd"
     },
     {
       "path": "tools/validate_external_ui_design.py",
@@ -4336,7 +4350,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "26e7c8100fa5c88d4567caa80d9d4872adfceb07"
+      "blob": "501f53b3e8b9bac5f08568d8abb96ea483463625"
     },
     {
       "path": "tools/validate_granada_inline_scripts.mjs",
@@ -4357,7 +4371,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e2fd5c1bb3c2526834f74b4777afd67b99182ead"
+      "blob": "579714a92db0aa5d8b97bddbf5acaef08b287bb8"
     },
     {
       "path": "tools/visual_release_gate.py",
@@ -4385,7 +4399,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "a3b6b166c1a5a47cfa001a9178ed3af700e9e93d"
+      "blob": "59e7f72cbb37889f4abf30369456ac0339b287c2"
     },
     {
       "path": "tools/windows-recovery-tests/WindowsRecovery.Tests.csproj",
@@ -4441,7 +4455,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3d2ce4333a9018bfe646eaf8c56ec51fb2861da9"
+      "blob": "c1b81c24b665b3ce0a38081679d13af9c36c9192"
     },
     {
       "path": "tools/windows_probe_process_tree.ps1",
@@ -4469,7 +4483,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "0df6e40f5e9e3efdcb0eeb31bddca9ca2b9ef691"
+      "blob": "c0eae5564e060e0edb948ea1263d96c6d6c6aa3e"
     },
     {
       "path": "tools/windows_upgrade_smoke.ps1",
@@ -4481,20 +4495,11 @@
   ],
   "findings": [
     {
-      "id": "ccacf513858013f3",
-      "code": "POTENTIAL_UNLOGGED_CHANGES",
-      "severity": "review",
-      "path": "GIT_AUDIT_LOG.md",
-      "observation": "20 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/release-intents/windows-only-v3.0.244.txt, src/MichelsLife/DeviceLanguagePreferenceStore.cs, src/MichelsLife/MichelsLife.csproj, src/MichelsLife/NativeDeviceLanguagePreference.cs",
-      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
-      "state": "REVIEW_REQUIRED"
-    },
-    {
-      "id": "b3ddb6ce93581c2f",
+      "id": "43fc945c22fbe863",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "213 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
+      "observation": "214 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
