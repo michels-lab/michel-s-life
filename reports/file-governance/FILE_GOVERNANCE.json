@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 638,
-  "classified_files_total": 634,
+  "tracked_files_total": 639,
+  "classified_files_total": 635,
   "docs_content_inspected": 145,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
@@ -17,7 +17,7 @@
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
-    "release_intent": 33,
+    "release_intent": 34,
     "source": 177,
     "test": 90,
     "text_metadata": 1,
@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "1aa1bfd628564ce45445476013488b60614600da1a3a4557af8cb89507d17bf7",
-  "evidence_fingerprint": "7709be8dec203db0c703283ea49ebe1058903f37dfc38d633cb5267336e9672a",
+  "inventory_fingerprint": "43e78bd057dc7dad28d8674eaccd5dffdd156e88fbec63853c81e326acf03893",
+  "evidence_fingerprint": "1b124bedf6fab9329c5ab8ce10baf81eed17d599d9190fdb6d560096a0b9280d",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -865,6 +865,13 @@
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
       "blob": "4e5aaafc6730a9b1eaa4d8d6025a26f56db1c78b"
+    },
+    {
+      "path": ".michelslab/release-intents/windows-only-v3.0.244.txt",
+      "role": "release_intent",
+      "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
+      "certainty": "rule",
+      "blob": "858374b36ea48ead726159d8db783399d3c5c4f2"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -4474,20 +4481,20 @@
   ],
   "findings": [
     {
-      "id": "f48017dddaf5c168",
+      "id": "ccacf513858013f3",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "19 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, src/MichelsLife/DeviceLanguagePreferenceStore.cs, src/MichelsLife/MichelsLife.csproj, src/MichelsLife/NativeDeviceLanguagePreference.cs, src/MichelsLife/WindowsUpdateTransaction.cs",
+      "observation": "20 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, .github/workflows/release-windows.yml, .michelslab/release-intents/windows-only-v3.0.244.txt, src/MichelsLife/DeviceLanguagePreferenceStore.cs, src/MichelsLife/MichelsLife.csproj, src/MichelsLife/NativeDeviceLanguagePreference.cs",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "ebcc335dcc05ecbf",
+      "id": "b3ddb6ce93581c2f",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "212 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
+      "observation": "213 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/ci.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
