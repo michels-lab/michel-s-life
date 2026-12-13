@@ -223,6 +223,9 @@ class RecoveryContract(unittest.TestCase):
   first=probe.split('private static async Task ExerciseRecoveryAsync',1)[1].split('private static async Task RunRestartRecoveryAsync',1)[0]
   self.assertNotIn('restoreNative(b.localStorage,b.state);save()',first)
   self.assertIn('await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,false)',first)
+  self.assertIn('await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,false,unavailableLatest:true)',first)
+  self.assertIn('native-board-catalog-damaged-neighbor-cancel',first)
+  self.assertIn('Damaged board catalog warning or compact verified list missing',probe)
   self.assertIn('await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,true)',first)
   self.assertIn('NativeVisualProbe.AllowSyntheticRestorePoint(args, _webView.CoreWebView2, _backupDir)',host)
   self.assertIn('VerifiedBackupFile.WriteAsync(path, backupJson, overwrite:false)',host)

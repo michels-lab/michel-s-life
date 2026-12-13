@@ -1100,9 +1100,9 @@ internal static class NativeVisualProbe
     // Drive the real selector and the existing frontend confirmation. Accept
     // only the latest synthetic copy, and require the ordinary host bridge to
     // write a byte-identical safety point before the board can reload.
-    private static async Task DriveBoardRecoveryDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,CoreWebView2 core,bool accept)
+    private static async Task DriveBoardRecoveryDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,CoreWebView2 core,bool accept,bool unavailableLatest=false)
     {
-        if(!Active||RestartRecovery||!LocalIndex(core.Source))throw new InvalidOperationException("Unsafe board recovery probe");
+        if(!Active||RestartRecovery||!LocalIndex(core.Source)||unavailableLatest&&accept)throw new InvalidOperationException("Unsafe board recovery probe");
         string folder=Path.Combine(DataDirectory!,"Backups");
         string[] before=Directory.GetFiles(folder,"michels_life_restore_point_before_portable_import_*.json");
         var prior=before.ToDictionary(p=>p,p=>VerifiedBackupFile.ContentDigest(File.ReadAllText(p)),StringComparer.OrdinalIgnoreCase);
@@ -1123,8 +1123,17 @@ internal static class NativeVisualProbe
                     b.Bounds.Right>panel.ClientSize.Width||b.Bounds.Bottom>panel.ClientSize.Height||b.Width<80||b.Height<24))
                     throw new InvalidOperationException("Compact board recovery controls clipped");
                 var list=dialog.Controls.OfType<ListBox>().Single();
-                int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true,-1);
-                if(index<0)throw new InvalidOperationException("Latest board missing from selector");
+                if(unavailableLatest)
+                {
+                    var warning=dialog.Controls.OfType<Label>().Single();
+                    if(!warning.Visible||!warning.Text.Contains("copias no verificables se conservaron",StringComparison.Ordinal)||
+                       warning.Bottom>dialog.ClientSize.Height||list.Height<44||
+                       list.Items.Cast<object>().Any(x=>x.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true))
+                        throw new InvalidOperationException("Damaged board catalog warning or compact verified list missing");
+                }
+                string expectedPrefix=unavailableLatest?"Actual / Current · Anterior / Previous":"Actual / Current · Última / Latest";
+                int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith(expectedPrefix,StringComparison.Ordinal)==true,-1);
+                if(index<0)throw new InvalidOperationException("Requested verified board missing from selector");
                 var review=buttons.Single(b=>b.DialogResult==DialogResult.OK);
                 if(review.Enabled)throw new InvalidOperationException("Review enabled before explicit selection");
                 list.SelectedIndex=index;
@@ -1424,7 +1433,7 @@ internal static class NativeVisualProbe
         string boardExport=Path.Combine(root,"synthetic-board-export.json");
         try
         {
-            File.SetLastWriteTime(latestFile,oldSelection.Saved);
+            File.SetLastWriteTimeUtc(latestFile,oldSelection.Saved);
             var currentSelection=(await store.ListVerifiedCopiesAsync("guest")).Single(c=>c.Archive is null&&!c.Previous);
             if(currentSelection.Saved!=oldSelection.Saved||currentSelection.Sha256==oldSelection.Sha256)
                 throw new InvalidOperationException("Same-date board fixture did not reproduce identity conflict");
@@ -1574,6 +1583,28 @@ internal static class NativeVisualProbe
         // First cancel the real board confirmation, then accept through the
         // actual installed host restore-point writer. No direct JS restore.
         string beforeBoard=await core.ExecuteScriptAsync("localStorage.getItem('vida_rpg_personal_progress_v2')");
+        // The same installed app opens its real compact WinForms recovery
+        // selector with one damaged synthetic copy. Select previous, cancel
+        // at the actual confirmation, verify neither live board nor disk changed.
+        string damagedBoardFile=Path.Combine(store.Folder("guest"),"latest.checkpoint");
+        byte[] originalBoardBytes=File.ReadAllBytes(damagedBoardFile);
+        DateTime originalBoardStamp=File.GetLastWriteTimeUtc(damagedBoardFile);
+        try
+        {
+            WriteProbeStage("board-catalog-damaged-neighbor");
+            File.WriteAllText(damagedBoardFile,"{synthetic-damaged-board-catalog");
+            await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,false,unavailableLatest:true);
+            if(File.ReadAllText(damagedBoardFile)!="{synthetic-damaged-board-catalog"||
+               (await store.ReadAsync("guest",true)).Json!=previous||!store.ReviewPending("guest")||
+               await core.ExecuteScriptAsync("localStorage.getItem('vida_rpg_personal_progress_v2')")!=beforeBoard)
+                throw new InvalidOperationException("Damaged-board picker changed live board or verified previous copy");
+            checks.Add("native-board-catalog-damaged-neighbor-cancel");
+        }
+        finally
+        {
+            File.WriteAllBytes(damagedBoardFile,originalBoardBytes); // only the isolated fixture
+            File.SetLastWriteTimeUtc(damagedBoardFile,originalBoardStamp);
+        }
         await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,false);
         if(await core.ExecuteScriptAsync("localStorage.getItem('vida_rpg_personal_progress_v2')")!=beforeBoard||
             !store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||(await store.ReadAsync("guest",true)).Json!=previous)
