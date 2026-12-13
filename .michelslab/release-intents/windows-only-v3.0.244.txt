@@ -1,0 +1,28 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.244",
+  "source_base_sha": "fdfdfed9b2b94d9f6fe634cf0a6c9b98fa58adef",
+  "source_merge_sha": "5f7734faf8402133b0646d6c8d85afdec469f090",
+  "integrated_pr": 289,
+  "validated_pr_sha": "789e13bca95b530cec83e6e35566c777d1275873",
+  "validated_pr_run": 49027768828,
+  "validated_pr_workflows": {
+    "passed": 6,
+    "total": 6
+  },
+  "validated_installed_jobs": {
+    "passed": 4,
+    "total": 4
+  },
+  "validated_visual_artifact": 16639497705,
+  "validated_upgrade_artifact": 16639442830,
+  "validated_binary_artifact": 16639656889,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned only after exact main gates and applicable holds satisfied",
+  "native_visual": true,
+  "require_installed_upgrade": true,
+  "reason": "Integrated #289 and #290; 6/6 workflows, 4/4 installed jobs and actual language redundancy reseed. File Steward only concurrent. Physical review post-publication."
+}
