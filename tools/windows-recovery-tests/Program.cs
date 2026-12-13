@@ -11,6 +11,43 @@ string Snapshot(int xp,string journal="fixture")
      localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)},{"michelsLife.journal.v30184",journal}}});
 }
 try{
+ // Write-side inventory must not confuse a directory, redirected or
+ // otherwise invalid canonical generation with genuinely missing history.
+ {
+  var strictBoard=new WindowsRecoveryStore(Path.Combine(root,"strict-board-inventory"));
+  const string strictOwner="88888888-8888-8888-8888-888888888888";
+  Check(await strictBoard.SaveAsync(strictOwner,Snapshot(1)),"strict board fixture seeded");
+  string strictFolder=strictBoard.Folder(strictOwner),strictLatest=Path.Combine(strictFolder,"latest.checkpoint"),
+         strictPrevious=Path.Combine(strictFolder,"previous.checkpoint");
+  string strictLatestBytes=File.ReadAllText(strictLatest);
+  File.Delete(strictPrevious);Directory.CreateDirectory(strictPrevious);
+  string strictSentinel=Path.Combine(strictPrevious,"keep.txt");File.WriteAllText(strictSentinel,"KEEP");
+  await Reject(async()=>{_=await strictBoard.SaveAsync(strictOwner,Snapshot(2));},"invalid previous directory cannot authorize board rotation");
+  Check(File.ReadAllText(strictLatest)==strictLatestBytes&&File.ReadAllText(strictSentinel)=="KEEP"&&strictBoard.ReviewPending(strictOwner),"invalid board previous and verified latest preserved in review");
+ }
+ {
+  var archiveEvidenceStore=new WindowsRecoveryStore(Path.Combine(root,"strict-board-archive-only"));
+  const string archiveEvidenceOwner="99999999-9999-9999-9999-999999999999";
+  string archiveEvidenceFolder=archiveEvidenceStore.Folder(archiveEvidenceOwner);Directory.CreateDirectory(archiveEvidenceFolder);
+  string malformedEvidence=Path.Combine(archiveEvidenceFolder,"preserved-20261213000000-"+Guid.NewGuid().ToString("N"));
+  File.WriteAllText(malformedEvidence,"malformed archive evidence");
+  Check(!await archiveEvidenceStore.SaveAsync(archiveEvidenceOwner,Snapshot(2))&&archiveEvidenceStore.ReviewPending(archiveEvidenceOwner),"malformed archive-only board history requires review");
+  Check(File.ReadAllText(malformedEvidence)=="malformed archive evidence"&&!archiveEvidenceStore.Exists(archiveEvidenceOwner),"malformed archive bytes retained without fabricating a new board");
+ }
+ {
+  var stageDirectoryStore=new WindowsRecoveryStore(Path.Combine(root,"strict-stage-entry"));
+  const string stageDirectoryOwner="77777777-7777-7777-7777-777777777777";
+  Check(await stageDirectoryStore.SaveAsync(stageDirectoryOwner,Snapshot(1)),"strict stage fixture seeded");
+  string stageDirectoryFolder=stageDirectoryStore.Folder(stageDirectoryOwner),stageDirectoryLatest=Path.Combine(stageDirectoryFolder,"latest.checkpoint");
+  string stageDirectoryOld=File.ReadAllText(stageDirectoryLatest);
+  string invalidStageDirectory=Path.Combine(stageDirectoryFolder,".mlv-rotate-"+Guid.NewGuid().ToString("N")+".part");
+  Directory.CreateDirectory(invalidStageDirectory);string stageDirectorySentinel=Path.Combine(invalidStageDirectory,"keep.txt");
+  File.WriteAllText(stageDirectorySentinel,"KEEP");
+  await Reject(async()=>{_=await stageDirectoryStore.SaveAsync(stageDirectoryOwner,Snapshot(2));},"directory stage cannot be skipped during board rotation");
+  Check(File.ReadAllText(stageDirectoryLatest)==stageDirectoryOld&&File.ReadAllText(stageDirectorySentinel)=="KEEP","invalid interrupted stage and current board preserved");
+  var isolatedStage=await stageDirectoryStore.InspectCopiesAsync(stageDirectoryOwner);
+  Check(isolatedStage.Unavailable==1&&isolatedStage.Copies.Count==2,"read-only board picker still isolates invalid stage entry");
+ }
  // Same-length corruption and missing script are accepted by the old
  // marker/count heuristic. Verify exact bytes and preserve old generations.
  {

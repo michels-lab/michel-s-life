@@ -20,32 +20,18 @@ internal sealed class DeviceAlarmRecoveryStore
         VerifiedBackupFile.RejectRedirect(path);
         return path;
     }
-    // Only genuine absence may authorize creation of a new generation.
-    // File.Exists also returns false for malformed directories/access errors.
-    private static bool PresentFile(string path)
-    {
-        VerifiedBackupFile.RejectRedirect(path);
-        try
-        {
-            if(File.GetAttributes(path).HasFlag(FileAttributes.Directory))
-                throw new InvalidDataException("Alarm generation is not a file");
-            return true;
-        }
-        catch(FileNotFoundException){return false;}
-        catch(DirectoryNotFoundException){return false;}
-    }
     private static IReadOnlyList<string> GenerationNames(string folder,bool archive=false)
     {
-        VerifiedBackupFile.RejectRedirect(folder);
+        if(!VerifiedBackupFile.PresentDirectory(folder))return Array.Empty<string>();
         var names=new HashSet<string>(StringComparer.Ordinal);
         foreach(string name in archive?new[]{"latest.json","previous.json","before-merge.json"}:new[]{"latest.json","previous.json"})
-            if(PresentFile(Path.Combine(folder,name)))names.Add(name);
+            if(VerifiedBackupFile.PresentFile(Path.Combine(folder,name)))names.Add(name);
         try
         {
             foreach(string path in Directory.EnumerateFileSystemEntries(folder,".mlv-*.part"))
             {
                 string name=Path.GetFileName(path);
-                if(VerifiedBackupFile.IsStageName(name)&&PresentFile(path))names.Add(name);
+                if(VerifiedBackupFile.IsStageName(name)&&VerifiedBackupFile.PresentFile(path))names.Add(name);
             }
         }
         catch(DirectoryNotFoundException){}
@@ -62,13 +48,13 @@ internal sealed class DeviceAlarmRecoveryStore
             if(digest!=pair.Value)throw new IOException("Alarm generation bytes changed");
         }
     }
-    internal bool Exists(bool previous=false)=>PresentFile(PathFor(previous?"previous.json":"latest.json"));
-    internal bool ReviewPending=>PresentFile(PathFor("review.pending"));
+    internal bool Exists(bool previous=false)=>VerifiedBackupFile.PresentFile(PathFor(previous?"previous.json":"latest.json"));
+    internal bool ReviewPending=>VerifiedBackupFile.PresentFile(PathFor("review.pending"));
     private void Hold()
     {
         Directory.CreateDirectory(_root);
         string marker=PathFor("review.pending");
-        if(PresentFile(marker))return;
+        if(VerifiedBackupFile.PresentFile(marker))return;
         using var file=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
         file.Flush(true);
     }
@@ -123,7 +109,7 @@ internal sealed class DeviceAlarmRecoveryStore
     }
     private static async Task<string> ReadPacked(string path)
     {
-        if(!PresentFile(path))throw new InvalidDataException("Alarm recovery unavailable");
+        if(!VerifiedBackupFile.PresentFile(path))throw new InvalidDataException("Alarm recovery unavailable");
         return await VerifiedBackupFile.ReadBoundedTextAsync(path,Limit*8);
     }
     internal async Task<string> ReadAsync(bool previous=false)=>Unpack(await ReadPacked(PathFor(previous?"previous.json":"latest.json")));
@@ -264,17 +250,17 @@ internal sealed class DeviceAlarmRecoveryStore
         string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null;
         try
         {
-            if(PresentFile(previous))
+            if(VerifiedBackupFile.PresentFile(previous))
             {
                 string survivor=Unpack(await ReadPacked(previous));
-                if(!PresentFile(latest)&&survivor!=raw){Hold();return;}
+                if(!VerifiedBackupFile.PresentFile(latest)&&survivor!=raw){Hold();return;}
             }
-            if(PresentFile(latest))
+            if(VerifiedBackupFile.PresentFile(latest))
             {
                 old=await ReadPacked(latest);
                 if(Unpack(old)==raw)
                 {
-                    if(!PresentFile(previous))
+                    if(!VerifiedBackupFile.PresentFile(previous))
                     {
                         await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false,retainVerifiedStageOnFailure:true);
                         if(await ReadAsync(true)!=raw)throw new IOException("Seeded alarm copy readback failed");
@@ -290,7 +276,7 @@ internal sealed class DeviceAlarmRecoveryStore
         {
             string packed=Pack(raw);
             await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false,retainVerifiedStageOnFailure:true);
-            if(!PresentFile(previous))
+            if(!VerifiedBackupFile.PresentFile(previous))
             {
                 await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false,retainVerifiedStageOnFailure:true);
                 if(await ReadAsync(true)!=raw)throw new IOException("Initial alarm copy readback failed");

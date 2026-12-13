@@ -131,18 +131,26 @@ internal sealed class WindowsRecoveryStore
     internal bool Exists(string owner)
     {
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
-        return File.Exists(latest)||File.Exists(previous);
+        return VerifiedBackupFile.PresentFile(latest)||VerifiedBackupFile.PresentFile(previous);
     }
-    private static bool HasGenerationFiles(string folder)=>File.Exists(Path.Combine(folder,"latest.checkpoint"))||
-        File.Exists(Path.Combine(folder,"previous.checkpoint"))||VerifiedBackupFile.StageNames(folder).Any();
+    private static bool HasGenerationFiles(string folder)=>VerifiedBackupFile.PresentFile(Path.Combine(folder,"latest.checkpoint"))||
+        VerifiedBackupFile.PresentFile(Path.Combine(folder,"previous.checkpoint"))||VerifiedBackupFile.StageNames(folder).Any();
+    private static IEnumerable<string> ArchiveEntries(string folder)
+    {
+        if(!VerifiedBackupFile.PresentDirectory(folder))yield break;
+        foreach(string archive in Directory.EnumerateFileSystemEntries(folder).OrderByDescending(x=>x,StringComparer.Ordinal))
+            if(IsArchiveId(Path.GetFileName(archive)))yield return archive;
+    }
+    // Even a malformed entry in the exact archive namespace is evidence of
+    // prior lineage. It cannot be selected as a valid copy or used as proof
+    // of absence; ordinary capture must stop until explicit review.
+    private static bool HasArchiveEvidence(string folder)=>ArchiveEntries(folder).Any();
     private static IEnumerable<string> ArchiveFolders(string folder)
     {
-        if(!Directory.Exists(folder))yield break;
-        foreach(string archive in Directory.EnumerateDirectories(folder).OrderByDescending(x=>x,StringComparer.Ordinal))
-            if(IsArchiveId(Path.GetFileName(archive))&&!File.GetAttributes(archive).HasFlag(FileAttributes.ReparsePoint))
-                yield return archive;
+        foreach(string archive in ArchiveEntries(folder))
+            if(VerifiedBackupFile.PresentDirectory(archive))yield return archive;
     }
-    private static bool HasRecoverableFiles(string folder)=>HasGenerationFiles(folder)||ArchiveFolders(folder).Any(HasGenerationFiles);
+    private static bool HasRecoverableFiles(string folder)=>HasGenerationFiles(folder)||HasArchiveEvidence(folder);
 
     // A synchronous browser account swap can happen between periodic native
     // captures. Preserve the outgoing, identity-verified live board without
@@ -208,7 +216,7 @@ internal sealed class WindowsRecoveryStore
     internal bool Any()
     {
         RejectReparsePoint(_root);
-        return Directory.Exists(_root)&&Directory.EnumerateDirectories(_root)
+        return VerifiedBackupFile.PresentDirectory(_root)&&Directory.EnumerateDirectories(_root)
             .Where(d=>!File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint))
             .Any(HasRecoverableFiles);
     }
@@ -219,13 +227,13 @@ internal sealed class WindowsRecoveryStore
     {
         string marker=ReviewPath(Folder(owner));
         RejectReparsePoint(marker);
-        return File.Exists(marker);
+        return VerifiedBackupFile.PresentFile(marker);
     }
     private static void MarkReview(string dir)
     {
         var marker=ReviewPath(dir);
         RejectReparsePoint(marker);
-        if(File.Exists(marker))return;
+        if(VerifiedBackupFile.PresentFile(marker))return;
         using var stream=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
         stream.Flush(flushToDisk:true);
     }
@@ -246,7 +254,7 @@ internal sealed class WindowsRecoveryStore
     internal void FreezeExisting()
     {
         RejectReparsePoint(_root);
-        if(!Directory.Exists(_root))return;
+        if(!VerifiedBackupFile.PresentDirectory(_root))return;
         foreach(var dir in Directory.EnumerateDirectories(_root))
         {
             if(File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint))continue;
@@ -268,7 +276,7 @@ internal sealed class WindowsRecoveryStore
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
         string dir=Folder(owner),marker=ReviewPath(dir);
         RejectReparsePoint(marker);
-        if(!File.Exists(marker))return null;
+        if(!VerifiedBackupFile.PresentFile(marker))return null;
         string suffix=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
         string archive=Path.Combine(dir,"preserved-"+suffix);
         string staging=Path.Combine(dir,".preserving-"+suffix);
@@ -683,10 +691,10 @@ internal sealed class WindowsRecoveryStore
         if(ReviewPending(owner))return false;
         if(!HasRecoverableFiles(folder))return true;
         // An unpublished generation may be newer. Never infer its consent.
-        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(folder)||!File.Exists(GenerationPath(owner,false)))return false;
+        if(await VerifiedBackupFile.HasUnreviewedStagesAsync(folder)||!VerifiedBackupFile.PresentFile(GenerationPath(owner,false)))return false;
         foreach(bool previous in new[]{false,true})
         {
-            if(!File.Exists(GenerationPath(owner,previous)))continue;
+            if(!VerifiedBackupFile.PresentFile(GenerationPath(owner,previous)))continue;
             string prior=(await ReadAsync(owner,previous)).Json;
             if(!previous&&prior==json)return true; // unchanged, no rotation
             if(!RetainsPreferenceSnapshot(prior,json))return false;
@@ -700,7 +708,7 @@ internal sealed class WindowsRecoveryStore
         // generation was reviewed. Do not silently rotate around that data.
         string folder=Folder(owner);
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(folder)||
-            (!HasGenerationFiles(folder)&&ArchiveFolders(folder).Any(HasGenerationFiles)))
+            (!HasGenerationFiles(folder)&&HasArchiveEvidence(folder)))
         {RequireReview(owner);return false;}
         string packed=Pack(scope,json);
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
@@ -709,22 +717,22 @@ internal sealed class WindowsRecoveryStore
         string? old=null;
         try
         {
-            if(File.Exists(previous))
+            if(VerifiedBackupFile.PresentFile(previous))
             {
                 if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
                 string survivor=Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4));
                 // A missing latest cannot authorize a divergent board that
                 // would rotate away the sole old copy on its next save.
-                if(!File.Exists(latest)&&survivor!=json){RequireReview(owner);return false;}
+                if(!VerifiedBackupFile.PresentFile(latest)&&survivor!=json){RequireReview(owner);return false;}
             }
-            if(File.Exists(latest))
+            if(VerifiedBackupFile.PresentFile(latest))
             {
                 if(new FileInfo(latest).Length>MaxBytes*4)throw new InvalidDataException("Existing recovery copy too large; retained");
                 old=await VerifiedBackupFile.ReadBoundedTextAsync(latest,MaxBytes*4);
                 var payload=Unpack(scope,old);
                 if(string.Equals(payload,json,StringComparison.Ordinal))
                 {
-                    if(File.Exists(previous))return false;
+                    if(VerifiedBackupFile.PresentFile(previous))return false;
                     await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false,retainVerifiedStageOnFailure:true);
                     if(Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4))!=json)throw new IOException("Seeded recovery copy readback failed");
                     return true;
@@ -743,7 +751,7 @@ internal sealed class WindowsRecoveryStore
         {
             await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false,retainVerifiedStageOnFailure:true);
             // Seed both generations on first write, retaining a valid sole previous.
-            if(!File.Exists(previous))
+            if(!VerifiedBackupFile.PresentFile(previous))
             {
                 await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false,retainVerifiedStageOnFailure:true);
                 if(Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4))!=json)throw new IOException("Initial recovery copy readback failed");
