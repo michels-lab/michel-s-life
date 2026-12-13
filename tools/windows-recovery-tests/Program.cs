@@ -831,6 +831,25 @@ try{
   await Reject(()=>malformedAlarmStore.PreserveAsync("[]"),"directory generation cannot be omitted from alarm archive");
   Check(File.ReadAllText(keep)=="KEEP"&&File.ReadAllText(Path.Combine(malformedAlarmRoot,"previous.json"))==malformedPrevious&&malformedAlarmStore.ReviewPending,"malformed entry and prior schedule preserved");
  }
+ // Bind the original pre-WebView review, not a new disk baseline that
+ // happens to match a concurrently altered archive and active generation.
+ {
+  string receiptRoot=Path.Combine(root,"alarm-original-review-receipt");
+  var receiptStore=new DeviceAlarmRecoveryStore(receiptRoot);
+  await receiptStore.CaptureAsync(Alarm("old"),false);
+  string receiptArchive=await receiptStore.PreserveAsync("[]");
+  var originalReceipt=await receiptStore.VerifyMergeArchiveAsync(receiptArchive,"[]");
+  string newDisk=DeviceAlarmRecoveryStore.Pack(Alarm("external"));
+  string receiptLatest=Path.Combine(receiptRoot,"latest.json"),receiptArchivedLatest=Path.Combine(receiptArchive,"latest.json");
+  File.WriteAllText(receiptLatest,newDisk);File.WriteAllText(receiptArchivedLatest,newDisk);
+  try{
+   await receiptStore.CompleteMergeAsync("[]",Alarm("recovered"),Alarm("recovered",false),receiptArchive,()=>Task.FromResult(true),originalReceipt);
+   throw new Exception("Matching changed disk and archive replaced original consent");
+  }catch(IOException){
+   Check(receiptStore.ReviewPending&&File.ReadAllText(receiptLatest)==newDisk&&File.ReadAllText(receiptArchivedLatest)==newDisk,"pre-WebView alarm receipt rejects jointly changed archive and active bytes");
+   Check(await receiptStore.ReadAsync(true)==Alarm("old"),"original reviewed neighbor survives changed archive");
+  }
+ }
  // A hold alone cannot authorize replacing active generations.
   string wrongAlarmArchive=await alarmRestart.PreserveAsync(Alarm("unrelated"));
   await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),wrongAlarmArchive),"unrelated archive cannot authorize alarm activation");

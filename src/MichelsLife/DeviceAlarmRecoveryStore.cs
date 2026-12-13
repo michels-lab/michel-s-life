@@ -404,7 +404,12 @@ internal sealed class DeviceAlarmRecoveryStore
     // Bind activation to the actual complete archive for this operation.
     // A review marker alone, an unrelated old archive or a copied filename
     // must never authorize replacing active generations.
-    private async Task<(string Archive,Dictionary<string,string> Original,Dictionary<string,string> Archived)> ReadMergeRevisionAsync(string archive,string current)
+    // Native-only receipt of the exact archive verified before the WebView
+    // applies the approved disabled-alarm union. Do not reconstruct consent
+    // from a new matching disk state after that asynchronous browser call.
+    internal sealed record MergeRevision(string Archive,string CurrentSha256,
+        IReadOnlyDictionary<string,string> Original,IReadOnlyDictionary<string,string> Archived);
+    private async Task<MergeRevision> ReadMergeRevisionAsync(string archive,string current)
     {
         string id=Path.GetFileName(Path.GetFullPath(archive));
         if(!Regex.IsMatch(id,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z")||
@@ -419,16 +424,22 @@ internal sealed class DeviceAlarmRecoveryStore
             {["before-merge.json"]=VerifiedBackupFile.ContentDigest(before)};
         await VerifyRevisionAsync(_root,original);
         await VerifyRevisionAsync(archive,archived,archive:true);
-        return (archive,original,archived);
+        return new(Path.GetFullPath(archive),VerifiedBackupFile.ContentDigest(current),
+            new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(original),
+            new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(archived));
     }
-    internal async Task VerifyMergeArchiveAsync(string archive,string current)
-        =>_ = await ReadMergeRevisionAsync(archive,current);
-    internal async Task CompleteMergeAsync(string current,string selected,string merged,string archive,Func<Task<bool>>? stillConfirmed=null)
+    internal Task<MergeRevision> VerifyMergeArchiveAsync(string archive,string current)
+        =>ReadMergeRevisionAsync(archive,current);
+    internal async Task CompleteMergeAsync(string current,string selected,string merged,string archive,Func<Task<bool>>? stillConfirmed=null,MergeRevision? reviewed=null)
     {
         ValidateMerge(current,selected,merged);
         if(!ReviewPending)throw new InvalidOperationException("Alarm review not active");
-        var revision=await ReadMergeRevisionAsync(archive,current);
-        var expected=new Dictionary<string,string>(revision.Original,StringComparer.Ordinal);
+        var revision=reviewed??await ReadMergeRevisionAsync(archive,current);
+        if(!string.Equals(Path.GetFullPath(archive),revision.Archive,StringComparison.OrdinalIgnoreCase)||
+           !string.Equals(Path.GetDirectoryName(revision.Archive),Path.GetFullPath(_root),StringComparison.OrdinalIgnoreCase)||
+           revision.CurrentSha256!=VerifiedBackupFile.ContentDigest(current))
+            throw new InvalidDataException("Alarm merge receipt identity changed");
+        var expected=revision.Original.ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal);
         async Task RequireConfirmation()
         {
             if(!ReviewPending||(stillConfirmed is not null&&!await stillConfirmed()))
@@ -443,6 +454,7 @@ internal sealed class DeviceAlarmRecoveryStore
             await VerifyRevisionAsync(_root,expected,ownStage:ownStage);
             await VerifyRevisionAsync(revision.Archive,revision.Archived,archive:true);
         }
+        await VerifyDiskRevisionAsync(null);
         string previous=Pack(selected),latest=Pack(merged);
         await RequireConfirmation();
         await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),previous,overwrite:expected.ContainsKey("previous.json"),

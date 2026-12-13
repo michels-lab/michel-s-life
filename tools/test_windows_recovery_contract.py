@@ -319,7 +319,7 @@ class RecoveryContract(unittest.TestCase):
    self.assertIn(checkpoint,runner)
   alarm_restore=bridge.split('internal async Task<bool> RestoreAlarmCopyAsync',1)[1].split('private async Task<bool> IsCurrentScopeAsync',1)[0]
   self.assertIn('DeviceAlarmRecoveryStore.ValidateMerge(current,selected,snapshot)',alarm_restore)
-  self.assertLess(alarm_restore.index('verified.RootElement.GetProperty("snapshot").GetString()!=snapshot'),alarm_restore.index('_alarms.CompleteMergeAsync(current,selected,snapshot,archive,StillConfirmed)'))
+  self.assertLess(alarm_restore.index('verified.RootElement.GetProperty("snapshot").GetString()!=snapshot'),alarm_restore.index('_alarms.CompleteMergeAsync(current,selected,snapshot,archive,StillConfirmed,reviewedArchive)'))
   self.assertGreaterEqual(alarm_restore.count('epoch!=_documentEpoch'),5)
   resume=bridge.split('internal async Task ResumeCopiesAsync',1)[1]
   self.assertIn('confirmedEpoch!=_documentEpoch',resume)
@@ -390,7 +390,10 @@ class RecoveryContract(unittest.TestCase):
   self.assertEqual(activation.count('beforePublish:stage=>VerifyDiskRevisionAsync(stage)'),2)
   self.assertIn('await VerifyRevisionAsync(_root,expected,ownStage:ownStage)',activation)
   self.assertIn('await VerifyRevisionAsync(revision.Archive,revision.Archived,archive:true)',activation)
-  self.assertLess(activation.index('await VerifyDiskRevisionAsync(null)'),activation.index('File.Delete(PathFor("review.pending"))'))
+  self.assertLess(activation.rindex('await VerifyDiskRevisionAsync(null)'),activation.index('File.Delete(PathFor("review.pending"))'))
+  self.assertIn('reviewed??await ReadMergeRevisionAsync(archive,current)',activation)
+  self.assertIn('var reviewedArchive=await _alarms.VerifyMergeArchiveAsync(archive,current)',merge)
+  self.assertIn('_alarms.CompleteMergeAsync(current,selected,snapshot,archive,StillConfirmed,reviewedArchive)',merge)
   self.assertEqual(activation.count('await RequireConfirmation();'),3)
   self.assertLess(activation.rindex('await RequireConfirmation();'),activation.index('File.Delete(PathFor("review.pending"))'))
   self.assertIn('JsonSerializer.Serialize(planned)',merge)
