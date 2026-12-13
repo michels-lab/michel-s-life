@@ -55,7 +55,7 @@ class RecoveryContract(unittest.TestCase):
   self.assertLess(resume_store.index('Directory.Move(staging,archive)'),resume_store.index('await VerifiedBackupFile.WriteAsync(previous,previousValue'))
   self.assertEqual(resume_store.count('beforePublish:stage=>VerifyDiskRevisionAsync(stage)'),2)
   self.assertLess(resume_store.index('await VerifyDiskRevisionAsync(null)'),resume_store.index('File.Delete(marker)'))
-  self.assertIn('if(beforePublish is not null)await beforePublish(partial)',(ROOT/'src/MichelsLife/VerifiedBackupFile.cs').read_text())
+  self.assertIn('await beforePublish(partial)',(ROOT/'src/MichelsLife/VerifiedBackupFile.cs').read_text())
   self.assertLess(native.index('Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(latest,MaxBytes*4))'),native.index('File.Delete(marker)'))
   self.assertIn('PreserveAndResumeAsync(chosenScope,replacement,StillConfirmed)',bridge)
   self.assertIn('RequireReview(owner)',native)

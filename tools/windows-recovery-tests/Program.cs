@@ -435,30 +435,44 @@ try{
  // Change native disk bytes after archival while the browser confirmation
  // remains valid. No activation may overwrite this unreviewed generation.
  {
-  const string diskOwner="bbbbbbbb-cccc-dddd-eeee-ffffffffffff";
-  var diskFence=new WindowsRecoveryStore(Path.Combine(root,"review-disk-revision"));
-  await diskFence.SaveAsync(diskOwner,Snapshot(71));await diskFence.SaveAsync(diskOwner,Snapshot(72));
-  diskFence.RequireReview(diskOwner);
-  string diskFolder=diskFence.Folder(diskOwner),diskLatest=Path.Combine(diskFolder,"latest.checkpoint"),diskPrevious=Path.Combine(diskFolder,"previous.checkpoint");
-  string changedDisk=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(diskOwner),Snapshot(73));
-  byte[] diskPreviousBytes=File.ReadAllBytes(diskPrevious);
+  const string reviewRevisionOwner="bbbbbbbb-cccc-dddd-eeee-ffffffffffff";
+  var reviewRevisionStore=new WindowsRecoveryStore(Path.Combine(root,"review-disk-revision"));
+  await reviewRevisionStore.SaveAsync(reviewRevisionOwner,Snapshot(71));await reviewRevisionStore.SaveAsync(reviewRevisionOwner,Snapshot(72));
+  reviewRevisionStore.RequireReview(reviewRevisionOwner);
+  string reviewRevisionFolder=reviewRevisionStore.Folder(reviewRevisionOwner),reviewRevisionLatest=Path.Combine(reviewRevisionFolder,"latest.checkpoint"),reviewRevisionPrevious=Path.Combine(reviewRevisionFolder,"previous.checkpoint");
+  string reviewRevisionChanged=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(reviewRevisionOwner),Snapshot(73));
+  byte[] reviewRevisionPreviousBytes=File.ReadAllBytes(reviewRevisionPrevious);
   try
   {
-   await diskFence.PreserveAndResumeAsync(diskOwner,Snapshot(74),()=>{File.WriteAllText(diskLatest,changedDisk);return Task.FromResult(true);});
+   await reviewRevisionStore.PreserveAndResumeAsync(reviewRevisionOwner,Snapshot(74),()=>{File.WriteAllText(reviewRevisionLatest,reviewRevisionChanged);return Task.FromResult(true);});
    throw new Exception("Changed disk generation activated");
   }
-  catch(IOException){Check(File.ReadAllText(diskLatest)==changedDisk&&File.ReadAllBytes(diskPrevious).SequenceEqual(diskPreviousBytes)&&diskFence.ReviewPending(diskOwner),"changed native bytes during confirmation fence both active writes");}
-  Check((await diskFence.ListVerifiedCopiesAsync(diskOwner)).Any(x=>x.Archive is not null),"original reviewed archive remains accessible after refused activation");
+  catch(IOException){Check(File.ReadAllText(reviewRevisionLatest)==reviewRevisionChanged&&File.ReadAllBytes(reviewRevisionPrevious).SequenceEqual(reviewRevisionPreviousBytes)&&reviewRevisionStore.ReviewPending(reviewRevisionOwner),"changed native bytes during confirmation fence both active writes");}
+  Check((await reviewRevisionStore.ListVerifiedCopiesAsync(reviewRevisionOwner)).Any(x=>x.Archive is not null),"original reviewed archive remains accessible after refused activation");
   // A malformed UTF-8 active generation can still be archived verbatim and
   // explicitly repaired; it is never offered as a verified JSON copy.
-  var badEncoding=new WindowsRecoveryStore(Path.Combine(root,"malformed-encoding-repair"));
-  await badEncoding.SaveAsync(diskOwner,Snapshot(80));
-  string badPath=Path.Combine(badEncoding.Folder(diskOwner),"latest.checkpoint");
-  byte[] badBytes=new byte[]{0x7b,0xff,0x7d};File.WriteAllBytes(badPath,badBytes);
-  badEncoding.RequireReview(diskOwner);
-  string repairedArchive=await badEncoding.PreserveAndResumeAsync(diskOwner,Snapshot(81))??throw new Exception("Malformed encoding repair failed");
-  Check(File.ReadAllBytes(Path.Combine(repairedArchive,"latest.checkpoint")).SequenceEqual(badBytes)&&
-        (await badEncoding.ReadAsync(diskOwner,false)).Json==Snapshot(81),"explicit recovery preserves malformed UTF-8 bytes and restores verified board");
+  var reviewInvalidUtf8Store=new WindowsRecoveryStore(Path.Combine(root,"malformed-encoding-repair"));
+  await reviewInvalidUtf8Store.SaveAsync(reviewRevisionOwner,Snapshot(80));
+  string reviewInvalidUtf8Path=Path.Combine(reviewInvalidUtf8Store.Folder(reviewRevisionOwner),"latest.checkpoint");
+  byte[] reviewInvalidUtf8Bytes=new byte[]{0x7b,0xff,0x7d};File.WriteAllBytes(reviewInvalidUtf8Path,reviewInvalidUtf8Bytes);
+  reviewInvalidUtf8Store.RequireReview(reviewRevisionOwner);
+  string reviewInvalidUtf8Archive=await reviewInvalidUtf8Store.PreserveAndResumeAsync(reviewRevisionOwner,Snapshot(81))??throw new Exception("Malformed encoding repair failed");
+  Check(File.ReadAllBytes(Path.Combine(reviewInvalidUtf8Archive,"latest.checkpoint")).SequenceEqual(reviewInvalidUtf8Bytes)&&
+        (await reviewInvalidUtf8Store.ReadAsync(reviewRevisionOwner,false)).Json==Snapshot(81),"explicit recovery preserves malformed UTF-8 bytes and restores verified board");
+ }
+ // A modified stage after the review callback must never be published.
+ {
+  string reviewStageRoot=Path.Combine(root,"review-stage-recheck");Directory.CreateDirectory(reviewStageRoot);
+  string reviewStageTarget=Path.Combine(reviewStageRoot,"current.json");File.WriteAllText(reviewStageTarget,Snapshot(90));
+  try
+  {
+   await VerifiedBackupFile.WriteAsync(reviewStageTarget,Snapshot(91),retainVerifiedStageOnFailure:true,
+      beforePublish:stage=>{File.WriteAllText(stage,Snapshot(92));return Task.CompletedTask;});
+   throw new Exception("Changed review stage published");
+  }
+  catch(IOException){Check(File.ReadAllText(reviewStageTarget)==Snapshot(90)&&
+    Directory.EnumerateFiles(reviewStageRoot,".mlv-backup-*.part").Any(x=>File.ReadAllText(x)==Snapshot(92)),
+    "changed reviewed stage is retained without replacing live bytes");}
  }
  Check(WindowsRecoveryStore.DescribeSnapshotChange(Snapshot(40),Snapshot(41))=="progress","fixed diagnostic identifies progress without values");
  Check(WindowsRecoveryStore.DescribeSnapshotChange(Prefs("#445566"),Prefs("#778899")) is "board-settings" or "shared-storage","fixed diagnostic identifies preferences without values");

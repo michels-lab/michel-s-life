@@ -193,7 +193,15 @@ internal static class VerifiedBackupFile
             // Explicit recovery may have spent time staging a new generation.
             // Recheck the archived originals and exact inventory immediately
             // before promotion; failed preconditions retain verified staging.
-            if(beforePublish is not null)await beforePublish(partial);
+            if(beforePublish is not null)
+            {
+                await beforePublish(partial);
+                // The callback may perform lengthy disk verification. Do not
+                // promote a stage changed during that additional interval.
+                byte[] rechecked=await DigestFileAsync(partial);
+                if(!CryptographicOperations.FixedTimeEquals(rechecked,SHA256.HashData(bytes)))
+                    throw new IOException("Recovery staging changed before publication.");
+            }
             RejectRedirect(partial);
             RejectRedirect(path);
             File.Move(partial,path,overwrite:overwrite);
