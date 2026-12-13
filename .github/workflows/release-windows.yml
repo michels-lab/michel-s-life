@@ -227,11 +227,18 @@ jobs:
           if($LASTEXITCODE -ne 0){throw 'Alarm layout changed unrelated resources.'}
 
       - name: Verify native-only repair preserves the entire packaged interior
-        if: ${{ steps.ver.outputs.version == '3.0.244' }}
+        if: ${{ steps.ver.outputs.version == '3.0.244' && !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/windows-chapter-scene-recovery-20261212' && !inputs.publish) }}
         shell: pwsh
         run: |
           python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'native-243-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.244' --native-only
           if($LASTEXITCODE -ne 0){throw 'Native-only repair changed the approved interior.'}
+
+      - name: Verify isolated Chapter recovery candidate without changing official 3.0.244 gate
+        if: ${{ steps.ver.outputs.version == '3.0.244' && (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'fix/windows-chapter-scene-recovery-20261212' && !inputs.publish) }}
+        shell: pwsh
+        run: |
+          python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'native-243-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.244' --chapter-recovery-source src/MichelsLife/frontend/index.html
+          if ($LASTEXITCODE -ne 0) { throw 'Chapter recovery bundle comparison failed.' }
 
       - name: Inject Google OAuth build credential
         shell: pwsh

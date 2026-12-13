@@ -2245,14 +2245,16 @@ internal static class NativeVisualProbe
                       const created=api.createChapter('Synthetic visual chapter','Synthetic scene regression',new Date().toISOString().slice(0,10));
                       if(!created?.ok)return false;
                     }
-                    if(v.chapter()!=='celestial_citadel'&&!v.setChapter('celestial_citadel'))return false;
+                    // Explicit night scene on the actual installed WebView, rather than only a bright Celestial Citadel.
+                    state.settings.manualStage='night';applyStage();
+                    if(v.chapter()!=='dark_kingdom'&&!v.setChapter('dark_kingdom'))return false;
                     window.ChapterHomeNavV30163?.renderChapterCard?.();
                     v.applyChapter(false);return true;
                   })()
                   ""","Active chapter fixture unavailable");
                 await Require(core, """
                   (()=>{const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt');
-                    return !!(a?.complete&&a.naturalWidth>0&&h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible'&&getComputedStyle(a).opacity==='1'&&a.getBoundingClientRect().width>100);
+                    return !!(a?.complete&&a.naturalWidth>0&&a.currentSrc===a.dataset.mlv189Scene&&new URL(a.currentSrc).pathname.endsWith('/sky/chapter_scene_packs/dark_kingdom/night.jpg')&&h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible'&&getComputedStyle(a).opacity==='1'&&a.getBoundingClientRect().width>100);
                   })()
                   ""","Installed chapter artwork failed to decode or show",25);
                 await Require(core, """
