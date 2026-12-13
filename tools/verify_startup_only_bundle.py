@@ -70,7 +70,8 @@ def validate_alarm_repair(baseline,candidate,version,alarm_source):
 
 def validate_native_only(baseline,candidate,version):
     """The native-only candidate must preserve every frontend byte except version metadata."""
-    if version!="3.0.244":
+    previous={"3.0.244":"3.0.243","3.0.245":"3.0.244"}.get(version)
+    if previous is None:
         raise ValueError("Native-only comparison is version-specific")
     with zipfile.ZipFile(baseline) as old, zipfile.ZipFile(candidate) as new:
         def members(z):
@@ -86,12 +87,44 @@ def validate_native_only(baseline,candidate,version):
             if name=="index.html":
                 old_text=x.decode("utf-8").replace("\r\n","\n")
                 new_text=y.decode("utf-8").replace("\r\n","\n")
-                if "3.0.243" not in old_text or "3.0.243" in new_text or version not in new_text:
+                if previous not in old_text or previous in new_text or version not in new_text:
                     raise ValueError("Invalid native-only frontend version transition")
-                x=old_text.replace("3.0.243",version).encode("utf-8")
+                x=old_text.replace(previous,version).encode("utf-8")
                 y=new_text.encode("utf-8")
             if x!=y:raise ValueError("Unapproved native-only interior change: "+name)
-        print(f"PASS: {len(a)} packaged members match published 3.0.243 (version-only index bump)")
+        print(f"PASS: {len(a)} packaged members match published {previous} (version-only index bump)")
+
+def validate_chapter_recovery_candidate(baseline,candidate,version,source):
+    """Combined stable candidate: exact generated source and unchanged non-Chapter bytes."""
+    if version!="3.0.245":
+        raise ValueError("Chapter recovery candidate comparison is version-specific")
+    def members(z):
+        names=[i.filename for i in z.infolist() if not i.is_dir()]
+        if len(names)!=len(set(names)) or len({x.casefold() for x in names})!=len(names):
+            raise ValueError("duplicate ZIP members")
+        return set(names)
+    def outside_chapter(text):
+        start="function setChapter(id){"
+        end="function clearSurface(el){"
+        if text.count(start)!=1 or text.count(end)!=1:
+            raise ValueError("Canonical Chapter renderer boundary missing or ambiguous")
+        a=text.index(start);b=text.index(end,a)
+        return text[:a]+text[b:]
+    with zipfile.ZipFile(baseline) as old, zipfile.ZipFile(candidate) as new:
+        a,b=members(old),members(new)
+        if a!=b or "index.html" not in a:
+            raise ValueError("Changed or incomplete asset inventory")
+        for name in sorted(a-{"index.html"}):
+            if old.read(name)!=new.read(name):
+                raise ValueError("Unapproved interior change: "+name)
+        candidate_bytes=new.read("index.html")
+        if candidate_bytes!=Path(source).read_bytes():
+            raise ValueError("Candidate index differs from generated canonical source")
+        x=old.read("index.html").decode("utf-8").replace("\r\n","\n").replace("3.0.244",version)
+        y=candidate_bytes.decode("utf-8").replace("\r\n","\n")
+        if x==y or outside_chapter(x)!=outside_chapter(y):
+            raise ValueError("Chapter recovery delta missing or exceeds canonical renderer")
+        print(f"PASS: {len(a)-1} non-index members unchanged, exact generated Chapter-only index")
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
@@ -103,8 +136,10 @@ if __name__=="__main__":
     modes.add_argument("--focus-source")
     modes.add_argument("--alarm-source")
     modes.add_argument("--native-only",action="store_true")
+    modes.add_argument("--chapter-recovery-source")
     a=p.parse_args()
-    if a.focus_source:validate_focus_repair(a.baseline,a.candidate,a.version,a.focus_source)
+    if a.chapter_recovery_source:validate_chapter_recovery_candidate(a.baseline,a.candidate,a.version,a.chapter_recovery_source)
+    elif a.focus_source:validate_focus_repair(a.baseline,a.candidate,a.version,a.focus_source)
     elif a.alarm_source:validate_alarm_repair(a.baseline,a.candidate,a.version,a.alarm_source)
     elif a.native_only:validate_native_only(a.baseline,a.candidate,a.version)
     else:validate(a.baseline,a.candidate,a.version,a.chapter_fix)

@@ -1154,13 +1154,13 @@ try{
       null,{timeout:5000}
     );
   }catch(error){
-    const debug=await page.evaluate(()=>({
+    const debug=await page.evaluate(swipePoint=>({
       gesture:window.__mlvAndroidGestureDebug||null,
       active:document.querySelector('#v30171PrimaryNav [aria-current="page"]')?.dataset?.tab||
              document.querySelector('#v30171PrimaryNav .active[data-tab]')?.dataset?.tab||'',
       targetAtStart:(()=>{const el=document.elementFromPoint(swipePoint.x,swipePoint.y);return el?{tag:el.tagName,cls:String(el.className||''),text:String(el.textContent||'').trim().slice(0,120)}:null})(),
       swipePoint
-    }));
+    }),swipePoint);
     throw new Error('Swipe did not navigate to Missions: '+JSON.stringify(debug));
   }
   const swipeState=await page.evaluate(()=>({

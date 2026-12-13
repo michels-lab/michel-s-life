@@ -183,35 +183,62 @@ try{
  assert(!failed.length,'Decoded chapter art is visually obscured or wrong phase: '+JSON.stringify(failed));
  await heroLocator.screenshot({path:'artifacts/ui-smoke/chapter-visible-granada.png'});
 
- // Reject real image requests during this failure scenario. Otherwise the
- // normal chapter refresh can replace the deliberately broken preview with
- // a previously cached successful image, making the test nondeterministic.
- // Routing disables HTTP caching, so both original art and fallback fail.
- const failImages=route=>route.request().resourceType()==='image'
-   ?route.abort('failed'):route.continue();
- await page.route('**/*',failImages);
- // Force the exact regression (both pack image and preview fail) and require
- // the app's actual theme/ambient fallback to remain visible, not black.
- await page.evaluate(()=>{
-   const hero=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
-   const art=hero.querySelector('#mlv184ChapterArt');
-   art.dataset.mlv189Fallback='/granada-missing-preview-42.jpg';
-   art.src='/granada-missing-scene-42.jpg';
- });
+ // Fail real requests for a saved canonical pack (not a deliberately invalid
+ // src assigned by the test). A transient fault must not leave this phase
+ // permanently black after transport is restored, without changing settings.
+ const originalSelection=await page.evaluate(()=>({
+   pack:window.VisualSystemV30189.chapter(),phase:state.settings.manualStage
+ }));
+ const chapterRoute='**/sky/chapter_scene_packs/dark_kingdom/*.jpg*';
+ const failImages=route=>route.abort('failed');
+ await page.route(chapterRoute,failImages);
+ try{
+   await page.evaluate(()=>{
+     state.settings.manualStage='night';applyStage();
+     if(!window.VisualSystemV30189.setChapter('dark_kingdom'))throw Error('Night pack selection failed');
+   });
+   await page.waitForFunction(()=>{
+     const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
+     return h?.dataset.mlv189Art==='recovery';
+   },null,{timeout:12000});
+   assert(await page.evaluate(()=>{
+     const hero=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
+     const fallback=hero?.querySelector('#mlv184ChapterRecovery');
+     return hero?.dataset.mlv189Art==='recovery'&&
+       getComputedStyle(fallback).backgroundImage!=='none'&&
+       getComputedStyle(fallback).position==='absolute';
+   }), 'Broken chapter image should retain immersive fallback.');
+   await page.screenshot({path:'artifacts/ui-smoke/chapter-recovery-granada.png'});
+ }finally{await page.unroute(chapterRoute,failImages);}
+ // No setChapter(), phase change, reload or forced source assignment here.
+ // The original implementation leaves mlv189Scene unchanged and never
+ // requests the actual image again, even on normal Dashboard maintenance.
  await page.waitForFunction(()=>{
    const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
-   return h?.dataset.mlv189Art==='recovery';
- },null,{timeout:12000});
- assert(await page.evaluate(()=>{
-   const hero=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
-   const fallback=hero?.querySelector('#mlv184ChapterRecovery');
-   return hero?.dataset.mlv189Art==='recovery'&&
-     getComputedStyle(fallback).backgroundImage!=='none'&&
-     getComputedStyle(fallback).position==='absolute';
- }), 'Broken chapter image should retain immersive fallback.');
- await page.unroute('**/*',failImages);
- await mkdir('artifacts/ui-smoke',{recursive:true});
- await page.screenshot({path:'artifacts/ui-smoke/chapter-recovery-granada.png'});
+   const a=h?.querySelector('#mlv184ChapterArt');
+   return window.VisualSystemV30189.chapter()==='dark_kingdom'&&
+     window.CinematicChapterV30169.phase()==='night'&&
+     a?.complete&&a.naturalWidth>0&&a.currentSrc===a.dataset.mlv189Scene&&
+     new URL(a.currentSrc).pathname.endsWith('/sky/chapter_scene_packs/dark_kingdom/night.jpg')&&
+     h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible';
+ },null,{timeout:25000});
+ await heroLocator.screenshot({path:'artifacts/ui-smoke/chapter-night-recovered.png'});
+ // Check that all saved packs select their own original night scene, not
+ // just the Celestial Citadel fixture used by the six-phase pixel gate.
+ const packs=await page.evaluate(()=>Object.keys(window.VisualSystemV30189.CHAPTERS));
+ for(const pack of packs){
+   await page.evaluate(pack=>{if(!window.VisualSystemV30189.setChapter(pack))throw Error('Pack selection failed');},pack);
+   await page.waitForFunction(pack=>{
+     const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt');
+     return a?.complete&&a.naturalWidth>0&&a.currentSrc===a.dataset.mlv189Scene&&
+       new URL(a.currentSrc).pathname.endsWith('/sky/chapter_scene_packs/'+pack+'/night.jpg')&&
+       h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible';
+   },pack,{timeout:25000});
+ }
+ await page.evaluate(({pack,phase})=>{
+   state.settings.manualStage=phase;applyStage();
+   window.VisualSystemV30189.setChapter(pack);
+ },originalSelection);
 
  // Simulate a REAL pointer click, not a direct API call: the old 3.x capture
  // handlers previously swallowed this action leaving a dead-looking button.

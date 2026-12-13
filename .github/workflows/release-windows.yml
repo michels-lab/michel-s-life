@@ -126,7 +126,18 @@ jobs:
             if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.243/AppBundle.zip') { throw 'Windows 3.0.244 must use the published 3.0.243 baseline.' }
             $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.243/AppBundle.zip'
           }
+          if ('${{ steps.ver.outputs.version }}' -eq '3.0.245') {
+            if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.244/AppBundle.zip') { throw 'Windows 3.0.245 must use the published 3.0.244 baseline.' }
+            $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.244/AppBundle.zip'
+          }
           python tools/download_latest_michels_life_bundle.py --repo "$env:RELEASES_REPO" --output src/MichelsLife/AppBundle.zip --url "$env:INPUT_BUNDLE_URL"
+      - name: Pin exact published 3.0.244 recovery-only baseline
+        if: ${{ steps.ver.outputs.version == '3.0.245' }}
+        shell: pwsh
+        run: |
+          $baseline='src/MichelsLife/AppBundle.zip'
+          if((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'dab544edaa8bf366c58ce41ad18614386220e727fd74c934c44aef27ef407d98'){throw 'Published 3.0.244 bundle SHA-256 mismatch.'}
+          Copy-Item $baseline (Join-Path $env:RUNNER_TEMP 'recovery-244-AppBundle.zip')
       - name: Pin exact published 3.0.243 native-only baseline
         if: ${{ steps.ver.outputs.version == '3.0.244' }}
         shell: pwsh
@@ -232,6 +243,13 @@ jobs:
         run: |
           python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'native-243-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.244' --native-only
           if($LASTEXITCODE -ne 0){throw 'Native-only repair changed the approved interior.'}
+
+      - name: Verify recovery and Chapter repair preserve every unrelated packaged resource
+        if: ${{ steps.ver.outputs.version == '3.0.245' }}
+        shell: pwsh
+        run: |
+          python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'recovery-244-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.245' --chapter-recovery-source src/MichelsLife/frontend/index.html
+          if($LASTEXITCODE -ne 0){throw 'Recovery/Chapter candidate changed unrelated approved interior.'}
 
       - name: Inject Google OAuth build credential
         shell: pwsh

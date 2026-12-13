@@ -29447,7 +29447,32 @@ function persistPaletteField(el){const key={v133Bg:'bg',v133Panel:'panel',v133Ca
 
 function activeChapter(){try{return window.FocusStoryV30162?.activeChapter?.()||null}catch(_){return null}}
 function chapter(){const ch=activeChapter();return ch&&CHAPTERS[ch.scenePack]?ch.scenePack:'dark_kingdom'}
-function setChapter(id){const ch=activeChapter();if(!ch||!CHAPTERS[id])return false;ch.scenePack=id;saveSafe();chapterSig='';applyChapter(true);renderSettingsOwned();return true}
+function setChapter(id){const ch=activeChapter();if(!ch||!CHAPTERS[id])return false;const same=chapter()===id;ch.scenePack=id;saveSafe();chapterSig='';
+  // Explicitly reselecting the saved scene also permits recovery after the bounded retry budget.
+  if(same){const art=document.getElementById('mlv184ChapterArt');if(art&&(art.currentSrc!==art.dataset.mlv189Scene||!art.naturalWidth)){clearChapterRetry(art);delete art.dataset.mlv189Scene;}}
+  applyChapter(true);renderSettingsOwned();return true}
+const chapterRetries=new WeakMap();
+function clearChapterRetry(art){const retry=chapterRetries.get(art);if(retry?.timer)clearTimeout(retry.timer);chapterRetries.delete(art)}
+function scheduleChapterRetry(art){
+  const scene=art.dataset.mlv189Scene;if(!scene)return;
+  let retry=chapterRetries.get(art);
+  if(!retry||retry.scene!==scene){clearChapterRetry(art);retry={scene,attempts:0,timer:0};chapterRetries.set(art,retry)}
+  const delays=[2000,5000,15000];
+  if(retry.timer||retry.attempts>=delays.length)return;
+  retry.timer=setTimeout(()=>{
+    retry.timer=0;
+    if(chapterRetries.get(art)!==retry||!art.isConnected||art.dataset.mlv189Scene!==scene)return;
+    if(art.complete&&art.naturalWidth>0&&art.currentSrc===scene){clearChapterRetry(art);return}
+    if(assetUrl(chapterAsset(chapter(),phase()))!==scene){applyChapter(false);return}
+    retry.attempts++;
+    delete art.dataset.mlv189TriedPreview;delete art.dataset.mlv189Error;delete art.dataset.mlv189Loaded;
+    art.dataset.mlv189Fallback=assetUrl(chapterPreviewAsset(chapter()));
+    art.style.removeProperty('visibility');
+    const hero=art.closest('.mlv184-chapter-root');if(hero)hero.dataset.mlv189Art='loading';
+    if(art.src===scene)art.removeAttribute('src');
+    art.src=scene;
+  },delays[retry.attempts]);
+}
 function heroLayers(){
   const hero=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
   if(!hero)return null;
@@ -29486,7 +29511,11 @@ function heroLayers(){
       if(!art.naturalWidth)return;
       art.dataset.mlv189Loaded=String(art.naturalWidth);
       delete art.dataset.mlv189Error;
+      art.style.removeProperty('visibility');
       hero.dataset.mlv189Art='loaded';
+      // A decoded preview is not proof that the requested phase recovered.
+      if(art.currentSrc===art.dataset.mlv189Scene)clearChapterRetry(art);
+      else scheduleChapterRetry(art);
     });
     art.addEventListener('error',()=>{
       const fallback=art.dataset.mlv189Fallback;
@@ -29497,6 +29526,7 @@ function heroLayers(){
       hero.dataset.mlv189Art='recovery';
       // Keep text, controls, animated ambience and the real theme visible.
       art.style.visibility='hidden';
+      scheduleChapterRetry(art);
     });
   }
   return {hero,recovery,art,shade,atm};
@@ -29517,9 +29547,9 @@ let chapterSig='';function applyChapter(force){
   const sceneChanged=L.art.dataset.mlv189Scene!==src||!L.art.getAttribute('src');
   if(force||sig!==chapterSig||sceneChanged||!L.shade.style.background){
     L.art.dataset.mlv189Fallback=fallback;
-    if(sceneChanged){delete L.art.dataset.mlv189TriedPreview;delete L.art.dataset.mlv189Error;delete L.art.dataset.mlv189Loaded;L.art.style.removeProperty('visibility');L.hero.dataset.mlv189Art='loading'}
+    if(sceneChanged){clearChapterRetry(L.art);delete L.art.dataset.mlv189TriedPreview;delete L.art.dataset.mlv189Error;delete L.art.dataset.mlv189Loaded;L.art.style.removeProperty('visibility');L.hero.dataset.mlv189Art='loading'}
     L.art.dataset.mlv189Scene=src;
-    if(sceneChanged&&L.art.src!==src)L.art.src=src;
+    if(sceneChanged){if(L.art.src===src&&L.art.complete&&!L.art.naturalWidth)L.art.removeAttribute('src');if(L.art.src!==src)L.art.src=src;}
     L.art.style.setProperty('object-position',CHAPTERS[id].pos,'important');
     L.shade.style.setProperty('background',`linear-gradient(90deg,rgba(var(--ui-panel-rgb,8,16,26),${left.toFixed(3)}) 0%,rgba(var(--ui-panel-rgb,8,16,26),${right.toFixed(3)}) 100%)`,'important');
     L.hero.dataset.mlv184Chapter=id;chapterSig=sig;

@@ -21,6 +21,7 @@ internal static class NativeVisualProbe
     private static bool? _archiveAnswer;
     private static bool _archiveDialogObserved;
     private static bool? _boardDialogAnswer;
+    private static string? _boardExpectedFileName;
     private static bool _boardDialogObserved,_boardRestoreAccepted,_boardRequestSeen;
     private static string? _boardSafetyPayload;
     // The ordinary host bridge remains disconnected in the synthetic probe,
@@ -202,8 +203,9 @@ internal static class NativeVisualProbe
                 return;
             }
             if(_boardDialogAnswer.HasValue&&!_boardDialogObserved&&e.Kind==CoreWebView2ScriptDialogKind.Confirm&&
-                (e.Message=="Import latest recovery? The current state will be saved first."||
-                 e.Message=="¿Importar latest recovery? Primero se guardará el estado actual."))
+                _boardExpectedFileName is not null&&
+                (e.Message==$"Import {_boardExpectedFileName}? The current state will be saved first."||
+                 e.Message==$"¿Importar {_boardExpectedFileName}? Primero se guardará el estado actual."))
             {
                 _boardDialogObserved=true;_boardRestoreAccepted=_boardDialogAnswer.Value;_boardDialogAnswer=null;
                 if(_boardRestoreAccepted)e.Accept();
@@ -1100,12 +1102,13 @@ internal static class NativeVisualProbe
     // Drive the real selector and the existing frontend confirmation. Accept
     // only the latest synthetic copy, and require the ordinary host bridge to
     // write a byte-identical safety point before the board can reload.
-    private static async Task DriveBoardRecoveryDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,CoreWebView2 core,bool accept)
+    private static async Task DriveBoardRecoveryDialogAsync(NativeDurableCheckpoint checkpoint,Form owner,CoreWebView2 core,bool accept,bool unavailableLatest=false)
     {
-        if(!Active||RestartRecovery||!LocalIndex(core.Source))throw new InvalidOperationException("Unsafe board recovery probe");
+        if(!Active||RestartRecovery||!LocalIndex(core.Source)||unavailableLatest&&accept)throw new InvalidOperationException("Unsafe board recovery probe");
         string folder=Path.Combine(DataDirectory!,"Backups");
         string[] before=Directory.GetFiles(folder,"michels_life_restore_point_before_portable_import_*.json");
         var prior=before.ToDictionary(p=>p,p=>VerifiedBackupFile.ContentDigest(File.ReadAllText(p)),StringComparer.OrdinalIgnoreCase);
+        _boardExpectedFileName=unavailableLatest?"previous recovery":"latest recovery";
         _boardDialogAnswer=accept;_boardDialogObserved=false;_boardRestoreAccepted=false;_boardRequestSeen=false;_boardSafetyPayload=null;
         bool selected=false;string? failure=null;
         var deadline=DateTime.UtcNow.AddSeconds(25);
@@ -1123,8 +1126,17 @@ internal static class NativeVisualProbe
                     b.Bounds.Right>panel.ClientSize.Width||b.Bounds.Bottom>panel.ClientSize.Height||b.Width<80||b.Height<24))
                     throw new InvalidOperationException("Compact board recovery controls clipped");
                 var list=dialog.Controls.OfType<ListBox>().Single();
-                int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true,-1);
-                if(index<0)throw new InvalidOperationException("Latest board missing from selector");
+                if(unavailableLatest)
+                {
+                    var warning=dialog.Controls.OfType<Label>().Single();
+                    if(!warning.Visible||!warning.Text.Contains("copias no verificables se conservaron",StringComparison.Ordinal)||
+                       warning.Bottom>dialog.ClientSize.Height||list.Height<44||
+                       list.Items.Cast<object>().Any(x=>x.ToString()?.StartsWith("Actual / Current · Última / Latest",StringComparison.Ordinal)==true))
+                        throw new InvalidOperationException("Damaged board catalog warning or compact verified list missing");
+                }
+                string expectedPrefix=unavailableLatest?"Actual / Current · Anterior / Previous":"Actual / Current · Última / Latest";
+                int index=Enumerable.Range(0,list.Items.Count).FirstOrDefault(i=>list.Items[i]?.ToString()?.StartsWith(expectedPrefix,StringComparison.Ordinal)==true,-1);
+                if(index<0)throw new InvalidOperationException("Requested verified board missing from selector");
                 var review=buttons.Single(b=>b.DialogResult==DialogResult.OK);
                 if(review.Enabled)throw new InvalidOperationException("Review enabled before explicit selection");
                 list.SelectedIndex=index;
@@ -1162,7 +1174,7 @@ internal static class NativeVisualProbe
         finally
         {
             timer.Stop();core.NavigationCompleted-=onReload;
-            _boardDialogAnswer=null;_boardRestoreAccepted=false;_boardSafetyPayload=null;
+            _boardDialogAnswer=null;_boardExpectedFileName=null;_boardRestoreAccepted=false;_boardSafetyPayload=null;
         }
     }
     // This fixture runs only inside the fixed hosted disposable profile.
@@ -1424,7 +1436,7 @@ internal static class NativeVisualProbe
         string boardExport=Path.Combine(root,"synthetic-board-export.json");
         try
         {
-            File.SetLastWriteTime(latestFile,oldSelection.Saved);
+            File.SetLastWriteTimeUtc(latestFile,oldSelection.Saved);
             var currentSelection=(await store.ListVerifiedCopiesAsync("guest")).Single(c=>c.Archive is null&&!c.Previous);
             if(currentSelection.Saved!=oldSelection.Saved||currentSelection.Sha256==oldSelection.Sha256)
                 throw new InvalidOperationException("Same-date board fixture did not reproduce identity conflict");
@@ -1574,6 +1586,28 @@ internal static class NativeVisualProbe
         // First cancel the real board confirmation, then accept through the
         // actual installed host restore-point writer. No direct JS restore.
         string beforeBoard=await core.ExecuteScriptAsync("localStorage.getItem('vida_rpg_personal_progress_v2')");
+        // The same installed app opens its real compact WinForms recovery
+        // selector with one damaged synthetic copy. Select previous, cancel
+        // at the actual confirmation, verify neither live board nor disk changed.
+        string damagedBoardFile=Path.Combine(store.Folder("guest"),"latest.checkpoint");
+        byte[] originalBoardBytes=File.ReadAllBytes(damagedBoardFile);
+        DateTime originalBoardStamp=File.GetLastWriteTimeUtc(damagedBoardFile);
+        try
+        {
+            WriteProbeStage("board-catalog-damaged-neighbor");
+            File.WriteAllText(damagedBoardFile,"{synthetic-damaged-board-catalog");
+            await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,false,unavailableLatest:true);
+            if(File.ReadAllText(damagedBoardFile)!="{synthetic-damaged-board-catalog"||
+               (await store.ReadAsync("guest",true)).Json!=previous||!store.ReviewPending("guest")||
+               await core.ExecuteScriptAsync("localStorage.getItem('vida_rpg_personal_progress_v2')")!=beforeBoard)
+                throw new InvalidOperationException("Damaged-board picker changed live board or verified previous copy");
+            checks.Add("native-board-catalog-damaged-neighbor-cancel");
+        }
+        finally
+        {
+            File.WriteAllBytes(damagedBoardFile,originalBoardBytes); // only the isolated fixture
+            File.SetLastWriteTimeUtc(damagedBoardFile,originalBoardStamp);
+        }
         await DriveBoardRecoveryDialogAsync(checkpoint,alarmOwner,core,false);
         if(await core.ExecuteScriptAsync("localStorage.getItem('vida_rpg_personal_progress_v2')")!=beforeBoard||
             !store.ReviewPending("guest")||(await store.ReadAsync("guest",false)).Json!=latest||(await store.ReadAsync("guest",true)).Json!=previous)
@@ -2245,14 +2279,15 @@ internal static class NativeVisualProbe
                       const created=api.createChapter('Synthetic visual chapter','Synthetic scene regression',new Date().toISOString().slice(0,10));
                       if(!created?.ok)return false;
                     }
-                    if(v.chapter()!=='celestial_citadel'&&!v.setChapter('celestial_citadel'))return false;
+                    state.settings.manualStage='night';applyStage();
+                    if(v.chapter()!=='dark_kingdom'&&!v.setChapter('dark_kingdom'))return false;
                     window.ChapterHomeNavV30163?.renderChapterCard?.();
                     v.applyChapter(false);return true;
                   })()
                   ""","Active chapter fixture unavailable");
                 await Require(core, """
                   (()=>{const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt');
-                    return !!(a?.complete&&a.naturalWidth>0&&h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible'&&getComputedStyle(a).opacity==='1'&&a.getBoundingClientRect().width>100);
+                    return !!(a?.complete&&a.naturalWidth>0&&a.currentSrc===a.dataset.mlv189Scene&&new URL(a.currentSrc).pathname.endsWith('/sky/chapter_scene_packs/dark_kingdom/night.jpg')&&h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible'&&getComputedStyle(a).opacity==='1'&&a.getBoundingClientRect().width>100);
                   })()
                   ""","Installed chapter artwork failed to decode or show",25);
                 await Require(core, """
@@ -2265,6 +2300,8 @@ internal static class NativeVisualProbe
                   })()
                   ""","Installed chapter refresh destroyed decoded artwork");
                 checks.Add("native-chapter-decoded-art-retained-"+size.Id);
+                await VerifyChapterPixels();
+                checks.Add("native-chapter-painted-art-contribution-"+size.Id);
                 await core.ExecuteScriptAsync("window.scrollTo(0,0)");
                 await Capture("home",size.Id);
                 SetStage(size.Id+"-alarm-no-scroll");
@@ -2314,6 +2351,62 @@ internal static class NativeVisualProbe
                 JsonSerializer.Serialize(new {status,error,stage,last_progress_stage=_lastProbeStage,checks,captures,pid=Environment.ProcessId,recovery_profile="synthetic-profile/WebView2Profile",resize_metrics=resizeMetrics,display_metrics=displayMetrics,about_metrics=aboutMetrics,onboarding_confirmed=Onboarding.Confirmed,unexpected_dialog=Onboarding.Unexpected,startup_metrics=startup.Evidence}, new JsonSerializerOptions{WriteIndented=true}));
             File.Move(stagedResult,Path.Combine(root,"probe-result.json"),overwrite:false);
             if(status!="PASS")form.BeginInvoke(new Action(form.Close));
+        }
+
+        // Compare pixels from the real installed WebView2 compositor, not DOM metadata.
+        // Keep all production shade/opacity settings; remove only the actual art layer.
+        async Task VerifyChapterPixels()
+        {
+            await Require(core,"""
+                (()=>{const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero');
+                if(!h)return false;h.scrollIntoView({block:'center'});
+                const s=document.createElement('style');s.id='nativeChapterPixelFreeze';
+                s.textContent='#mlv184ChapterArt,#mlv184FogA,#mlv184FogB,#mlv184Beam{animation:none!important;transition:none!important}';
+                document.head.append(s);return true;})()
+                ""","Native Chapter pixel fixture unavailable");
+            try
+            {
+                await Task.Delay(300);
+                using var geometry=JsonDocument.Parse(await core.ExecuteScriptAsync("""
+                    (()=>{const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),r=h.getBoundingClientRect();
+                    return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:innerWidth,height:innerHeight};})()
+                    """));
+                var g=geometry.RootElement;
+                using var before=new MemoryStream();
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,before);
+                await Require(core,"""
+                    (()=>{const a=document.getElementById('mlv184ChapterArt');
+                    const s=document.getElementById('nativeChapterPixelFreeze');
+                    s.textContent+='#v176StatusPanel #mlv184ChapterArt{opacity:0!important;visibility:hidden!important}';
+                    return getComputedStyle(a).opacity==='0'&&getComputedStyle(a).visibility==='hidden';})()
+                    ""","Native Chapter negative pixel control did not hide art");
+                await Task.Delay(300);
+                using var after=new MemoryStream();
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,after);
+                before.Position=after.Position=0;
+                using var x=new System.Drawing.Bitmap(before);
+                using var y=new System.Drawing.Bitmap(after);
+                if(x.Width!=y.Width||x.Height!=y.Height)throw new InvalidOperationException("Native Chapter capture dimensions changed");
+                double sx=x.Width/g.GetProperty("width").GetDouble(),sy=x.Height/g.GetProperty("height").GetDouble();
+                double left=g.GetProperty("left").GetDouble(),right=g.GetProperty("right").GetDouble(),top=g.GetProperty("top").GetDouble(),bottom=g.GetProperty("bottom").GetDouble();
+                int x0=Math.Max(0,(int)Math.Ceiling((left+12)*sx)),x1=Math.Min(x.Width,(int)Math.Floor((right-12)*sx));
+                int y0=Math.Max(0,(int)Math.Ceiling((top+12)*sy)),y1=Math.Min(x.Height,(int)Math.Floor((bottom-12)*sy));
+                int total=0,changed=0;
+                for(int row=y0;row<y1;row+=4)for(int col=x0;col<x1;col+=4)
+                {
+                    double fraction=(col/sx-left)/(right-left);
+                    if(fraction>.18&&fraction<.82)continue;
+                    var p=x.GetPixel(col,row);var q=y.GetPixel(col,row);
+                    if(Math.Abs(p.R-q.R)+Math.Abs(p.G-q.G)+Math.Abs(p.B-q.B)>=24)changed++;
+                    total++;
+                }
+                if(total<200||(double)changed/total<=.10)
+                    throw new InvalidOperationException($"Native Chapter artwork obscured: {changed}/{total} sampled edge pixels changed");
+            }
+            finally
+            {
+                await core.ExecuteScriptAsync("document.getElementById('nativeChapterPixelFreeze')?.remove()");
+            }
         }
 
         async Task Capture(string surface,string viewport)
