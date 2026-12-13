@@ -116,6 +116,57 @@ try{
   try{await VerifiedBackupFile.WriteAsync(promotionExport,Snapshot(2),overwrite:false);throw new Exception("export conflict unexpectedly overwritten");}
   catch(IOException){Check(File.ReadAllText(promotionExport)==Snapshot(1)&&!Directory.EnumerateFiles(promotionExportFolder,".mlv-backup-*.part").Any(),"ordinary export conflict retains original and cleans its temporary copy");}
  }
+ // A bounded read uses the real open handle, rejects malformed UTF-8
+ // instead of normalizing bytes, and never alters a rejected fixture.
+ {
+  string boundedDir=Path.Combine(root,"bounded-recovery-read");Directory.CreateDirectory(boundedDir);
+  string bounded=Path.Combine(boundedDir,"sample");
+  File.WriteAllBytes(bounded,new byte[]{0x61,0x62,0x63});
+  Check(await VerifiedBackupFile.ReadBoundedTextAsync(bounded,3)=="abc"&&VerifiedBackupFile.ReadBoundedText(bounded,3)=="abc","shared recovery bounded readers accept exact limit");
+  await Reject(async()=>{_=await VerifiedBackupFile.ReadBoundedTextAsync(bounded,2);},"async generation reader rejects oversized actual handle");
+  await Reject(()=>Task.Run(()=>VerifiedBackupFile.ReadBoundedText(bounded,2)),"sync generation reader rejects oversized actual handle");
+  byte[] invalidUtf8=new byte[]{0x7b,0xff,0x7d};File.WriteAllBytes(bounded,invalidUtf8);
+  await Reject(async()=>{_=await VerifiedBackupFile.ReadBoundedTextAsync(bounded,3);},"async reader rejects invalid UTF-8");
+  await Reject(()=>Task.Run(()=>VerifiedBackupFile.ReadBoundedText(bounded,3)),"sync reader rejects invalid UTF-8");
+  Check(File.ReadAllBytes(bounded).SequenceEqual(invalidUtf8),"bounded read preserves rejected bytes");
+ }
+ // A damaged/locked board neighbor must not hide independent verified copies
+ // or prevent create-only preservation of a newer outgoing board. The strict
+ // lineage inventory remains fail-closed; nothing here grants resume consent.
+ {
+  const string owner="33333333-3333-3333-3333-333333333333";
+  var catalog=new WindowsRecoveryStore(Path.Combine(root,"board-catalog-isolation"));
+  await catalog.SaveAsync(owner,Snapshot(1));await catalog.SaveAsync(owner,Snapshot(2));
+  string folder=catalog.Folder(owner),latest=Path.Combine(folder,"latest.checkpoint"),previous=Path.Combine(folder,"previous.checkpoint");
+  byte[] original=File.ReadAllBytes(latest),prior=File.ReadAllBytes(previous);
+  File.WriteAllText(latest,"{damaged-board");
+  var damaged=await catalog.InspectCopiesAsync(owner);
+  Check(damaged.Unavailable==1&&damaged.Copies.Count==1&&damaged.Copies[0].Previous,"board picker isolates malformed active generation");
+  string exported=Path.Combine(root,"board-valid-neighbor-export.json");
+  await catalog.ExportCopyAsync(owner,damaged.Copies[0],exported);
+  Check(File.ReadAllText(exported)==Snapshot(1)&&File.ReadAllText(latest)=="{damaged-board","verified neighbor export preserves malformed active");
+  File.WriteAllBytes(latest,original);
+  string malformedArchive=Path.Combine(folder,"preserved-20261212000000-"+Guid.NewGuid().ToString("N"));
+  File.WriteAllText(malformedArchive,"not an archive directory");
+  var inventory=await catalog.InspectCopiesAsync(owner);
+  Check(inventory.Unavailable==1&&inventory.Copies.Count==2,"malformed archive cannot hide valid active copies");
+  catalog.RequireReview(owner);
+  try{_=await catalog.CanResumeMeaningfulAsync(owner,Snapshot(4));throw new Exception("Invalid archive accepted as lineage evidence");}
+  catch(IOException){Check(true,"strict resume does not ignore unavailable archive");}
+  if(OperatingSystem.IsWindows())
+  {
+   using(var held=new FileStream(latest,FileMode.Open,FileAccess.Read,FileShare.None))
+   {
+    var locked=await catalog.InspectCopiesAsync(owner);
+    Check(locked.Unavailable==2&&locked.Copies.Count==1&&locked.Copies[0].Previous,"real sharing lock isolates active copy in picker");
+    await catalog.PreserveOutgoingAsync(owner,Snapshot(3));
+    var outgoingWhileLocked=await catalog.InspectCopiesAsync(owner);
+    Check(outgoingWhileLocked.Copies.Any(x=>WindowsRecoveryStore.IsOutgoingArchive(x.Archive)),"locked old board cannot prevent new verified outgoing archive");
+   }
+   Check(File.ReadAllBytes(latest).SequenceEqual(original)&&File.ReadAllBytes(previous).SequenceEqual(prior)&&catalog.ReviewPending(owner),"outgoing write preserves both active generations and review hold");
+  }
+  Check(File.ReadAllText(malformedArchive)=="not an archive directory","catalog does not mutate malformed archive");
+ }
  var store=new WindowsRecoveryStore(root);string a="11111111-1111-1111-1111-111111111111",b="22222222-2222-2222-2222-222222222222";
  Check(await store.SaveAsync(a,Snapshot(1)),"initial account checkpoint");
  Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"first board write seeds two verified generations");

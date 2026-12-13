@@ -81,8 +81,8 @@ internal sealed class DeviceAlarmRecoveryStore
     }
     private static async Task<string> ReadPacked(string path)
     {
-        if(!File.Exists(path)||new FileInfo(path).Length>Limit*8)throw new InvalidDataException("Alarm recovery unavailable");
-        return await File.ReadAllTextAsync(path);
+        if(!File.Exists(path))throw new InvalidDataException("Alarm recovery unavailable");
+        return await VerifiedBackupFile.ReadBoundedTextAsync(path,Limit*8);
     }
     internal async Task<string> ReadAsync(bool previous=false)=>Unpack(await ReadPacked(PathFor(previous?"previous.json":"latest.json")));
     internal sealed record Copy(string? Archive,string Generation,DateTime Saved,string Sha256);
@@ -124,7 +124,7 @@ internal sealed class DeviceAlarmRecoveryStore
                 if(attributes.HasFlag(FileAttributes.Directory)||new FileInfo(path).Length>Limit*8)
                 {unavailable++;return;}
                 DateTime saved=File.GetLastWriteTimeUtc(path);
-                string packed=File.ReadAllText(path);
+                string packed=VerifiedBackupFile.ReadBoundedText(path,Limit*8);
                 _=Unpack(packed);
                 VerifiedBackupFile.RejectRedirect(path);
                 if(File.GetLastWriteTimeUtc(path)!=saved){unavailable++;return;}

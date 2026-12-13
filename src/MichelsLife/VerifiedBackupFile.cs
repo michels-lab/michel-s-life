@@ -128,6 +128,41 @@ internal static class VerifiedBackupFile
                 throw new InvalidDataException("Backup path redirected.");
         }
     }
+    // Read the actual opened generation with a byte ceiling and strict UTF-8.
+    // A length probe followed by ReadAllText can race a replacement/growing
+    // file and silently decode malformed bytes. No fallback to another file.
+    private static byte[] BoundedBuffer(FileStream input,int maxBytes)
+    {
+        long length=input.Length;
+        if(maxBytes<=0||length<1||length>maxBytes)
+            throw new InvalidDataException("Recovery generation size limit");
+        return new byte[(int)length];
+    }
+    private static string DecodeBounded(byte[] bytes)
+    {
+        try{return new UTF8Encoding(false,true).GetString(bytes);}
+        catch(DecoderFallbackException ex){throw new InvalidDataException("Recovery generation encoding invalid",ex);}
+    }
+    internal static async Task<string> ReadBoundedTextAsync(string path,int maxBytes)
+    {
+        RejectRedirect(path);
+        await using var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,81920,FileOptions.Asynchronous|FileOptions.SequentialScan);
+        byte[] bytes=BoundedBuffer(input,maxBytes);
+        await input.ReadExactlyAsync(bytes);
+        if(input.ReadByte()!=-1)throw new IOException("Recovery generation length changed");
+        RejectRedirect(path);
+        return DecodeBounded(bytes);
+    }
+    internal static string ReadBoundedText(string path,int maxBytes)
+    {
+        RejectRedirect(path);
+        using var input=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
+        byte[] bytes=BoundedBuffer(input,maxBytes);
+        input.ReadExactly(bytes);
+        if(input.ReadByte()!=-1)throw new IOException("Recovery generation length changed");
+        RejectRedirect(path);
+        return DecodeBounded(bytes);
+    }
     internal static string ContentDigest(string text)=>Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false,true).GetBytes(text))).ToLowerInvariant();
     internal static async Task WriteAsync(string destination, string json,bool overwrite=true,bool retainVerifiedStageOnFailure=false)
     {

@@ -43,42 +43,84 @@ internal sealed class WindowsRecoveryStore
         return copies.Any(x=>!IsOutgoingArchive(x.Archive))?
             copies.Where(x=>!IsOutgoingArchive(x.Archive)):copies;
     }
-    internal IReadOnlyList<RecoveryCopy> ListCopies(string owner)
+    internal sealed record CopyCatalog(IReadOnlyList<RecoveryCopy> Copies,int Unavailable);
+    private static bool CatalogFailure(Exception ex)=>ex is InvalidDataException or JsonException or IOException or
+        UnauthorizedAccessException or InvalidOperationException or KeyNotFoundException or FormatException;
+    // A strict inventory is used for lineage and write decisions; it must
+    // never turn an inaccessible generation into proof that no lineage exists.
+    // Only the read-only picker and create-only outgoing preservation isolate
+    // failures, and the picker reports every unavailable known entry.
+    internal IReadOnlyList<RecoveryCopy> ListCopies(string owner)=>EnumerateCopies(owner,null);
+    private IReadOnlyList<RecoveryCopy> EnumerateCopies(string owner,Action? unavailable)
     {
         string dir=Folder(owner);
         var result=new List<RecoveryCopy>();
-        if(!Directory.Exists(dir))return result;
+        void AddEntry(string folder,string? archive,bool previous,string? interrupted=null)
+        {
+            try
+            {
+                string file=Path.Combine(folder,interrupted??(previous?"previous.checkpoint":"latest.checkpoint"));
+                RejectReparsePoint(file);
+                FileAttributes attr;
+                try{attr=File.GetAttributes(file);}
+                catch(FileNotFoundException){return;}
+                catch(DirectoryNotFoundException){return;}
+                if(attr.HasFlag(FileAttributes.Directory))throw new IOException("Recovery generation is not a file");
+                result.Add(new RecoveryCopy(archive,previous,File.GetLastWriteTimeUtc(file),Interrupted:interrupted));
+            }
+            catch(Exception ex) when(unavailable is not null&&CatalogFailure(ex)){unavailable();}
+        }
         void Add(string folder,string? archive)
         {
-            foreach(bool previous in new[]{false,true})
+            AddEntry(folder,archive,false);AddEntry(folder,archive,true);
+            try
             {
-                string file=Path.Combine(folder,previous?"previous.checkpoint":"latest.checkpoint");
-                if(File.Exists(file)&&!File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))
-                    result.Add(new RecoveryCopy(archive,previous,File.GetLastWriteTime(file)));
+                RejectReparsePoint(folder);
+                foreach(string file in Directory.EnumerateFileSystemEntries(folder,".mlv-*.part"))
+                {
+                    string name=Path.GetFileName(file);
+                    if(VerifiedBackupFile.IsStageName(name))AddEntry(folder,archive,false,name);
+                }
             }
-            foreach(string name in VerifiedBackupFile.StageNames(folder))
-                result.Add(new RecoveryCopy(archive,false,File.GetLastWriteTime(Path.Combine(folder,name)),Interrupted:name));
+            catch(DirectoryNotFoundException){}
+            catch(Exception ex) when(unavailable is not null&&CatalogFailure(ex)){unavailable();}
         }
         Add(dir,null);
-        foreach(string folder in Directory.EnumerateDirectories(dir).Where(d=>IsArchiveId(Path.GetFileName(d))&&
-            !File.GetAttributes(d).HasFlag(FileAttributes.ReparsePoint)).OrderByDescending(d=>Path.GetFileName(d),StringComparer.Ordinal))
-            Add(folder,Path.GetFileName(folder));
+        try
+        {
+            foreach(string folder in Directory.EnumerateFileSystemEntries(dir).Where(d=>IsArchiveId(Path.GetFileName(d)))
+                .OrderByDescending(d=>Path.GetFileName(d),StringComparer.Ordinal))
+            {
+                try
+                {
+                    RejectReparsePoint(folder);
+                    if(!File.GetAttributes(folder).HasFlag(FileAttributes.Directory))
+                        throw new IOException("Recovery archive is not a directory");
+                    Add(folder,Path.GetFileName(folder));
+                }
+                catch(Exception ex) when(unavailable is not null&&CatalogFailure(ex)){unavailable();}
+            }
+        }
+        catch(DirectoryNotFoundException){}
+        catch(Exception ex) when(unavailable is not null&&CatalogFailure(ex)){unavailable();}
         return result;
     }
-    internal async Task<IReadOnlyList<RecoveryCopy>> ListVerifiedCopiesAsync(string owner)
+    internal async Task<CopyCatalog> InspectCopiesAsync(string owner)
     {
-        var valid=new List<RecoveryCopy>();
-        foreach(var copy in ListCopies(owner))
+        var valid=new List<RecoveryCopy>();int unavailable=0;
+        foreach(var copy in EnumerateCopies(owner,()=>unavailable++))
         {
             try
             {
                 var read=await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted);
                 if(read.Saved==copy.Saved)valid.Add(copy with {Sha256=read.Sha256});
+                else unavailable++;
             }
-            catch(Exception ex) when(ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException or KeyNotFoundException or InvalidOperationException or FormatException){}
+            catch(Exception ex) when(CatalogFailure(ex)){unavailable++;}
         }
-        return valid;
+        return new CopyCatalog(valid,unavailable);
     }
+    internal async Task<IReadOnlyList<RecoveryCopy>> ListVerifiedCopiesAsync(string owner)=>(await InspectCopiesAsync(owner)).Copies;
     internal async Task<(string Json,DateTime Saved,string Sha256)> ReadCopyAsync(string owner,RecoveryCopy copy)
     {
         var candidate=await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted);
@@ -113,20 +155,20 @@ internal sealed class WindowsRecoveryStore
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
         // Reuse an independently verified identical generation. Corrupt bytes
         // are retained; a read failure is not proof the outgoing state exists.
-        foreach(var copy in ListCopies(owner))
+        foreach(var copy in EnumerateCopies(owner,()=>{}))
         {
             try
             {
                 if((await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json==json)return;
             }
-            catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
+            catch(Exception ex) when(CatalogFailure(ex)){}
         }
         string suffix=DateTime.UtcNow.ToString("yyyyMMddHHmmss")+"-"+Guid.NewGuid().ToString("N");
         // One unique archive, one atomic file writer. Interrupted .part
         // files can be discovered in this folder without guessing consent.
         string archive=Path.Combine(dir,"outgoing-"+suffix);
         string candidate=Path.Combine(archive,"latest.checkpoint");
-        await VerifiedBackupFile.WriteAsync(candidate,packed,overwrite:false);
+        await VerifiedBackupFile.WriteAsync(candidate,packed,overwrite:false,retainVerifiedStageOnFailure:true);
         if((await ReadAsync(owner,false,Path.GetFileName(archive))).Json!=json)
             throw new IOException("Outgoing recovery archive verification failed.");
     }
@@ -259,7 +301,7 @@ internal sealed class WindowsRecoveryStore
             // an active generation. IO failures still abort the operation.
             if(validPrior is null&&new FileInfo(destination).Length<=MaxBytes*4)
             {
-                string candidate=await File.ReadAllTextAsync(destination);
+                string candidate=await VerifiedBackupFile.ReadBoundedTextAsync(destination,MaxBytes*4);
                 try{Unpack(scope,candidate);validPrior=candidate;}
                 catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
             }
@@ -292,8 +334,8 @@ internal sealed class WindowsRecoveryStore
         // changed during the previous generation's verified write.
         if(stillConfirmed is not null&&!await stillConfirmed())return null;
         await VerifiedBackupFile.WriteAsync(latest,packed,retainVerifiedStageOnFailure:true);
-        if(Unpack(scope,await File.ReadAllTextAsync(previous))!=Unpack(scope,validPrior??packed)||
-           Unpack(scope,await File.ReadAllTextAsync(latest))!=replacement)
+        if(Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4))!=Unpack(scope,validPrior??packed)||
+           Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(latest,MaxBytes*4))!=replacement)
             throw new IOException("Confirmed recovery generation readback failed.");
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(dir))
             throw new IOException("A new interrupted write requires review.");
@@ -483,10 +525,9 @@ internal sealed class WindowsRecoveryStore
     internal async Task<(string Json,DateTime Saved,string Sha256)> ReadAsync(string owner,bool previous,string? archive=null,string? interrupted=null)
     {
         string file=GenerationPath(owner,previous,archive,interrupted);
-        if(!File.Exists(file)||new FileInfo(file).Length>MaxBytes*4)throw new InvalidDataException("Recovery copy unavailable");
-        DateTime saved=File.GetLastWriteTime(file);
-        var raw=await File.ReadAllTextAsync(file);
-        if(saved!=File.GetLastWriteTime(file))throw new IOException("Recovery copy changed during read.");
+        DateTime saved=File.GetLastWriteTimeUtc(file);
+        var raw=await VerifiedBackupFile.ReadBoundedTextAsync(file,MaxBytes*4);
+        if(saved!=File.GetLastWriteTimeUtc(file))throw new IOException("Recovery copy changed during read.");
         return (Unpack(Scope(owner),raw),saved,VerifiedBackupFile.ContentDigest(raw));
     }
     // Empty boards still contain preferences. Seed only an account with no
@@ -617,7 +658,7 @@ internal sealed class WindowsRecoveryStore
             if(File.Exists(previous))
             {
                 if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
-                string survivor=Unpack(scope,await File.ReadAllTextAsync(previous));
+                string survivor=Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4));
                 // A missing latest cannot authorize a divergent board that
                 // would rotate away the sole old copy on its next save.
                 if(!File.Exists(latest)&&survivor!=json){RequireReview(owner);return false;}
@@ -625,13 +666,13 @@ internal sealed class WindowsRecoveryStore
             if(File.Exists(latest))
             {
                 if(new FileInfo(latest).Length>MaxBytes*4)throw new InvalidDataException("Existing recovery copy too large; retained");
-                old=await File.ReadAllTextAsync(latest);
+                old=await VerifiedBackupFile.ReadBoundedTextAsync(latest,MaxBytes*4);
                 var payload=Unpack(scope,old);
                 if(string.Equals(payload,json,StringComparison.Ordinal))
                 {
                     if(File.Exists(previous))return false;
                     await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false,retainVerifiedStageOnFailure:true);
-                    if(Unpack(scope,await File.ReadAllTextAsync(previous))!=json)throw new IOException("Seeded recovery copy readback failed");
+                    if(Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4))!=json)throw new IOException("Seeded recovery copy readback failed");
                     return true;
                 }
             }
@@ -651,7 +692,7 @@ internal sealed class WindowsRecoveryStore
             if(!File.Exists(previous))
             {
                 await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false,retainVerifiedStageOnFailure:true);
-                if(Unpack(scope,await File.ReadAllTextAsync(previous))!=json)throw new IOException("Initial recovery copy readback failed");
+                if(Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4))!=json)throw new IOException("Initial recovery copy readback failed");
             }
         }
         return true;
