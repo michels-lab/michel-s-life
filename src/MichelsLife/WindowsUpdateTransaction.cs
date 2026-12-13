@@ -28,7 +28,7 @@ internal static class WindowsUpdateTransaction
         }
         catch{_startupTicket=null;}
     }
-    private static string ReadSmall(string path,int maximum)
+    internal static string ReadSmall(string path,int maximum)
     {
         VerifiedBackupFile.RejectRedirect(path);
         using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
@@ -55,6 +55,7 @@ internal static class WindowsUpdateTransaction
                 string? exe=Environment.ProcessPath;
                 if(plan is null||exe is null||!Same(exe,plan.Target)||!Digest(plan.NewHash)||
                    !Digest(plan.OldHash)||plan.NewHash==plan.OldHash||plan.ParentPid==Environment.ProcessId)return false;
+                if(CancellationRequested(job))return false;
                 string ready=ReadSmall(Path.Combine(job,"ready"),32);
                 if(!int.TryParse(ready,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int helperPid)||
                    helperPid<=0||helperPid==Environment.ProcessId||ReadSmall(Path.Combine(job,"commit"),32)!=ready)return false;
@@ -184,6 +185,11 @@ internal static class WindowsUpdateTransaction
             throw new InvalidDataException("Prepared update payload changed.");
         string oldHash=await Task.Run(()=>HashFile(target));
         await CopyVerifiedAsync(target,Path.Combine(job,"helper.exe"),oldHash);
+        // Prepare the verified replacement on the target volume while the
+        // application is still running. Disk/permission failure here cannot
+        // strand the user after the durable exit has been authorized.
+        string id=Path.GetFileName(job).Replace("transaction-","",StringComparison.Ordinal);
+        await PreparePortableReplacementAsync(Path.Combine(job,"payload.exe"),target,id,oldHash,newHash);
         using var parent=Process.GetCurrentProcess();
         var plan=new Plan(parent.Id,parent.StartTime.ToUniversalTime().Ticks,Path.GetFullPath(target),oldHash,newHash);
         await using var file=new FileStream(Path.Combine(job,"plan.json"),FileMode.CreateNew,FileAccess.Write,FileShare.None);
@@ -199,29 +205,66 @@ internal static class WindowsUpdateTransaction
         var info=new ProcessStartInfo{FileName=Path.Combine(job,"helper.exe"),UseShellExecute=false,WorkingDirectory=job};
         info.ArgumentList.Add(HelperArg);info.ArgumentList.Add(id);
         using var process=Process.Start(info)??throw new InvalidOperationException("Could not start verified updater.");
-        var deadline=DateTime.UtcNow.AddSeconds(25);
-        while(DateTime.UtcNow<deadline&&!process.HasExited)
+        var deadline=Stopwatch.StartNew();
+        while(deadline.Elapsed<TimeSpan.FromSeconds(25)&&!process.HasExited)
         {
             string ready=Path.Combine(job,"ready");
             if(File.Exists(ready))
             {
-                VerifiedBackupFile.RejectRedirect(ready);
-                if(File.ReadAllText(ready)==process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)&&!process.HasExited)return process.Id;
+                if(ReadSmall(ready,32)==process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)&&!process.HasExited)return process.Id;
                 throw new InvalidDataException("Portable helper readiness identity mismatch.");
             }
             await Task.Delay(100);
         }
         throw new InvalidOperationException("Portable updater did not confirm readiness; the current app remains open.");
     }
+    // Only this exact, still-running original can revoke its transaction.
+    // A cancellation is terminal, including after commit but before parent
+    // exit. No process is killed and no existing file is deleted.
+    private static bool CancellationRequested(string job)
+    {
+        string path=Path.Combine(job,"cancel");
+        VerifiedBackupFile.RejectRedirect(path);
+        try{_=File.GetAttributes(path);}
+        catch(FileNotFoundException){return false;}
+        catch(DirectoryNotFoundException){return false;}
+        if(ReadSmall(path,32)!="cancelled")
+            throw new InvalidDataException("Invalid update cancellation receipt.");
+        return true;
+    }
+    internal static void CancelPreparedJob(string job,Plan plan)
+    {
+        string id=Path.GetFileName(job).Replace("transaction-","",StringComparison.Ordinal);
+        using var current=Process.GetCurrentProcess();
+        if(!Same(job,Job(Root,id))||plan.ParentPid!=current.Id||
+           plan.ParentStartUtcTicks!=current.StartTime.ToUniversalTime().Ticks||
+           !Same(plan.Target,Environment.ProcessPath??""))
+            throw new InvalidDataException("Update cancellation identity rejected.");
+        var stored=JsonSerializer.Deserialize<Plan>(ReadSmall(Path.Combine(job,"plan.json"),8192));
+        if(stored!=plan)throw new InvalidDataException("Update cancellation plan changed.");
+        if(!CancellationRequested(job))Receipt(Path.Combine(job,"cancel"),"cancelled");
+    }
+    private static bool WaitForParentExitOrCancellation(Process parent,string job)
+    {
+        var deadline=Stopwatch.StartNew();
+        while(deadline.Elapsed<TimeSpan.FromSeconds(90))
+        {
+            if(CancellationRequested(job))return false;
+            if(parent.WaitForExit(100))
+                // The parent may publish its final decision immediately before exit.
+                return !CancellationRequested(job);
+        }
+        throw new TimeoutException("Application did not exit; no replacement performed.");
+    }
     internal static void AuthorizeHelper(string job,int pid)
     {
         string id=Path.GetFileName(job).Replace("transaction-","",StringComparison.Ordinal);
-        if(!Same(job,Job(Root,id))||pid<=0)throw new InvalidDataException("Invalid update authorization.");
+        if(!Same(job,Job(Root,id))||pid<=0||CancellationRequested(job))throw new InvalidDataException("Invalid or cancelled update authorization.");
         using var process=Process.GetProcessById(pid);
         string identity=pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
         string ready=Path.Combine(job,"ready");VerifiedBackupFile.RejectRedirect(ready);
         if(process.HasExited||!Same(process.MainModule?.FileName??"",Path.Combine(job,"helper.exe"))||
-            File.ReadAllText(ready)!=identity)throw new InvalidDataException("Updater readiness expired.");
+            ReadSmall(ready,32)!=identity)throw new InvalidDataException("Updater readiness expired.");
         Receipt(Path.Combine(job,"commit"),identity);
     }
     private static void Receipt(string path,string value)
@@ -231,26 +274,87 @@ internal static class WindowsUpdateTransaction
         {byte[] data=System.Text.Encoding.UTF8.GetBytes(value);file.Write(data);file.Flush(true);}
         File.Move(staged,path,overwrite:false);
     }
-    // Stage on the target volume and replace atomically. Original bytes are
-    // retained beside the target; no fallback that truncates the running app.
-    internal static async Task<string> ReplacePortableAsync(string source,string target,string id,string oldHash,string newHash)
+    // Exact parent exit and image release are separate Windows boundaries.
+    // Called after verified termination and mutex acquisition; never write,
+    // truncate, forcibly close, or retry an ambiguous atomic replacement.
+    internal static bool IsTransientTargetLock(Exception error) =>
+        OperatingSystem.IsWindows() &&
+        ((error is IOException && (error.HResult & 0xffff) is 32 or 33) ||
+         (error is UnauthorizedAccessException && (error.HResult & 0xffff)==5));
+
+    internal static async Task WaitForPortableTargetReleaseAsync(string target,Action? onWait=null)
     {
-        if(!Id(id)||!Digest(oldHash)||!Digest(newHash)||oldHash==newHash||Same(source,target))
+        var deadline=Stopwatch.StartNew();
+        bool notified=false;
+        while(true)
+        {
+            VerifiedBackupFile.RejectRedirect(target);
+            try
+            {
+                using var probe=new FileStream(target,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+                return;
+            }
+            catch(Exception error) when(IsTransientTargetLock(error))
+            {
+                if(!notified){onWait?.Invoke();notified=true;}
+                if(deadline.Elapsed>=TimeSpan.FromSeconds(8))
+                    throw new IOException("Portable executable remains locked; no replacement attempted.",error);
+                await Task.Delay(100);
+            }
+        }
+    }
+
+    private static (string Next,string Previous) PortablePaths(string target,string id,string oldHash,string newHash)
+    {
+        if(!Id(id)||!Digest(oldHash)||!Digest(newHash)||oldHash==newHash)
             throw new InvalidDataException("Invalid portable replacement identity.");
         string folder=Path.GetDirectoryName(Path.GetFullPath(target))??throw new InvalidDataException("Invalid target.");
-        string next=Path.Combine(folder,".mlv-update-"+id+".new");
-        string previous=Path.Combine(folder,".mlv-update-"+id+".previous.exe");
-        VerifiedBackupFile.RejectRedirect(target);VerifiedBackupFile.RejectRedirect(previous);
+        return (Path.Combine(folder,".mlv-update-"+id+".new"),
+            Path.Combine(folder,".mlv-update-"+id+".previous.exe"));
+    }
+    private static void VerifyOriginalTarget(string target,string previous,string oldHash)
+    {
+        VerifiedBackupFile.RejectRedirect(target);
+        VerifiedBackupFile.RejectRedirect(previous);
         if(File.Exists(previous)||Directory.Exists(previous)||HashFile(target)!=oldHash)
             throw new InvalidDataException("Current executable changed or rollback name occupied.");
+    }
+    // This stage is create-only and verified by the shared streaming
+    // implementation. Retain transaction-owned verified files on ambiguity.
+    internal static async Task PreparePortableReplacementAsync(string source,string target,string id,string oldHash,string newHash)
+    {
+        if(Same(source,target))throw new InvalidDataException("Portable source equals target.");
+        var (next,previous)=PortablePaths(target,id,oldHash,newHash);
+        VerifyOriginalTarget(target,previous,oldHash);
         await CopyVerifiedAsync(source,next,newHash);
-        VerifiedBackupFile.RejectRedirect(next);VerifiedBackupFile.RejectRedirect(target);VerifiedBackupFile.RejectRedirect(previous);
-        if(HashFile(target)!=oldHash||File.Exists(previous)||Directory.Exists(previous))
-            throw new InvalidDataException("Current executable changed before replacement.");
+    }
+    private static void VerifyPreparedPortable(string source,string target,string id,string oldHash,string newHash)
+    {
+        if(Same(source,target))throw new InvalidDataException("Portable source equals target.");
+        var (next,previous)=PortablePaths(target,id,oldHash,newHash);
+        VerifyOriginalTarget(target,previous,oldHash);
+        if(HashFile(source)!=newHash||HashFile(next)!=newHash)
+            throw new InvalidDataException("Prepared portable bytes changed.");
+    }
+    // No payload copy or flush after exit. Both independently verified
+    // inputs are fenced again, then the same-volume replacement is atomic.
+    internal static string CommitPreparedPortable(string source,string target,string id,string oldHash,string newHash)
+    {
+        var (next,previous)=PortablePaths(target,id,oldHash,newHash);
+        VerifyPreparedPortable(source,target,id,oldHash,newHash);
+        VerifiedBackupFile.RejectRedirect(next);
+        VerifyOriginalTarget(target,previous,oldHash);
         File.Replace(next,target,previous,ignoreMetadataErrors:false);
         if(HashFile(previous)!=oldHash||HashFile(target)!=newHash)
             throw new IOException("Atomic replacement readback failed; all remaining copies retained.");
         return previous;
+    }
+    // Shared convenience for direct transaction tests; the real helper uses
+    // the two phases separately across the durable exit boundary.
+    internal static async Task<string> ReplacePortableAsync(string source,string target,string id,string oldHash,string newHash)
+    {
+        await PreparePortableReplacementAsync(source,target,id,oldHash,newHash);
+        return CommitPreparedPortable(source,target,id,oldHash,newHash);
     }
     internal static async Task RollbackPortableAsync(string previous,string target,string id,string oldHash,string newHash)
     {
@@ -277,9 +381,7 @@ internal static class WindowsUpdateTransaction
             string id=args[1];job=Job(Root,id);
             string helper=Path.Combine(job,"helper.exe"),payload=Path.Combine(job,"payload.exe"),planPath=Path.Combine(job,"plan.json");
             if(!Same(Environment.ProcessPath??"",helper))return false;
-            VerifiedBackupFile.RejectRedirect(planPath);
-            if(new FileInfo(planPath).Length>8192)return false;
-            plan=JsonSerializer.Deserialize<Plan>(File.ReadAllText(planPath))??throw new InvalidDataException("Missing update plan.");
+            plan=JsonSerializer.Deserialize<Plan>(ReadSmall(planPath,8192))??throw new InvalidDataException("Missing update plan.");
             if(plan.ParentPid<=0||plan.ParentPid==Environment.ProcessId||!Digest(plan.OldHash)||!Digest(plan.NewHash)||
                WindowsReleaseCatalog.IsInstalledCopy(plan.Target)||HashFile(helper)!=plan.OldHash||HashFile(payload)!=plan.NewHash)
                 throw new InvalidDataException("Invalid portable update plan.");
@@ -290,11 +392,18 @@ internal static class WindowsUpdateTransaction
             if(parent.StartTime.ToUniversalTime().Ticks!=plan.ParentStartUtcTicks||
                !Same(parent.MainModule?.FileName??"",plan.Target)||HashFile(plan.Target)!=plan.OldHash)
                 throw new InvalidDataException("Portable parent identity changed.");
+            // Refuse readiness while the original process is still alive if
+            // the target-volume stage is missing, changed or ambiguous.
+            VerifyPreparedPortable(payload,plan.Target,id,plan.OldHash,plan.NewHash);
             Receipt(Path.Combine(job,"ready"),Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            if(!parent.WaitForExit(90000))throw new TimeoutException("Application did not exit; no replacement performed.");
+            if(!WaitForParentExitOrCancellation(parent,job))
+            {
+                Receipt(Path.Combine(job,"result"),"cancelled-before-exit");
+                return false;
+            }
             string authorization=Path.Combine(job,"commit");
             VerifiedBackupFile.RejectRedirect(authorization);
-            if(!File.Exists(authorization)||File.ReadAllText(authorization)!=Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            if(!File.Exists(authorization)||ReadSmall(authorization,32)!=Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture))
                 throw new InvalidOperationException("Update was not committed by the original application.");
             authorizedExit=true;reportFailure=true;
             // Never replace while a second application instance is active.
@@ -307,7 +416,11 @@ internal static class WindowsUpdateTransaction
                 {
                     try{held=guard.WaitOne(TimeSpan.FromSeconds(10));}catch(AbandonedMutexException){held=true;}
                     if(!held)throw new InvalidOperationException("Another application instance is active.");
-                    previous=ReplacePortableAsync(payload,plan.Target,id,plan.OldHash,plan.NewHash).GetAwaiter().GetResult();
+                    WaitForPortableTargetReleaseAsync(plan.Target,()=>{
+                        // Evidence of actual lock observation, not authorization.
+                        try{Receipt(Path.Combine(job,"target-release-wait"),"observed");}catch{}
+                    }).GetAwaiter().GetResult();
+                    previous=CommitPreparedPortable(payload,plan.Target,id,plan.OldHash,plan.NewHash);
                 }
                 finally{if(held)guard.ReleaseMutex();}
             }

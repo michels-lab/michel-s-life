@@ -169,6 +169,24 @@ try
     string oldHash=UpdateDigest(original),newHash=UpdateDigest(replacement);
     string target=Path.Combine(atomicRoot,"app.exe"),source=Path.Combine(atomicRoot,"payload.exe");
     File.WriteAllBytes(target,original);
+    string smallReceipt=Path.Combine(atomicRoot,"receipt");
+    File.WriteAllText(smallReceipt,"123");
+    Require(WindowsUpdateTransaction.ReadSmall(smallReceipt,32)=="123","bounded receipt exact bytes");
+    File.WriteAllText(smallReceipt,new string('1',33));
+    await RejectUpdate(()=>Task.Run(()=>WindowsUpdateTransaction.ReadSmall(smallReceipt,32)),"oversized receipt rejected at actual open");
+    await WindowsUpdateTransaction.WaitForPortableTargetReleaseAsync(target);
+    Require(File.ReadAllBytes(target).SequenceEqual(original),"exclusive release probe never changes bytes");
+    if(OperatingSystem.IsWindows())
+    {
+        using var held=new FileStream(target,FileMode.Open,FileAccess.Read,FileShare.Read);
+        var observed=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var probe=WindowsUpdateTransaction.WaitForPortableTargetReleaseAsync(target,()=>observed.TrySetResult(true));
+        await observed.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Require(!probe.IsCompleted,"real sharing restriction delays portable replacement");
+        held.Dispose();
+        await probe;
+        Require(File.ReadAllBytes(target).SequenceEqual(original),"released target remains byte-identical");
+    }
     await WindowsUpdateTransaction.StageAsync(new MemoryStream(replacement),source,newHash,128,expectedLength:replacement.Length);
     Require(File.ReadAllBytes(source).SequenceEqual(replacement),"verified stage readback");
     await RejectUpdate(()=>WindowsUpdateTransaction.StageAsync(new MemoryStream(original),source,oldHash,128),"existing stage never overwritten");
@@ -188,7 +206,20 @@ try
     await RejectUpdate(()=>WindowsUpdateTransaction.ReplacePortableAsync(source,target,id,oldHash,newHash),"occupied rollback name rejected");
     Require(File.ReadAllText(occupied)=="existing copy"&&File.ReadAllBytes(target).SequenceEqual(original),"previous and target untouched");
     id=Guid.NewGuid().ToString("N");
-    string previous=await WindowsUpdateTransaction.ReplacePortableAsync(source,target,id,oldHash,newHash);
+    await WindowsUpdateTransaction.PreparePortableReplacementAsync(source,target,id,oldHash,newHash);
+    string prepared=Path.Combine(atomicRoot,".mlv-update-"+id+".new");
+    Require(File.ReadAllBytes(prepared).SequenceEqual(replacement)&&File.ReadAllBytes(target).SequenceEqual(original),"same-volume stage prepared while original remains untouched");
+    await RejectUpdate(()=>WindowsUpdateTransaction.PreparePortableReplacementAsync(source,target,id,oldHash,newHash),"existing stage cannot be overwritten");
+    File.WriteAllBytes(prepared,original);
+    await RejectUpdate(()=>Task.Run(()=>WindowsUpdateTransaction.CommitPreparedPortable(source,target,id,oldHash,newHash)),"tampered target-volume stage rejected");
+    Require(File.ReadAllBytes(target).SequenceEqual(original)&&File.ReadAllBytes(prepared).SequenceEqual(original),"tampered stage and original retained");
+    id=Guid.NewGuid().ToString("N");
+    await WindowsUpdateTransaction.PreparePortableReplacementAsync(source,target,id,oldHash,newHash);
+    File.WriteAllBytes(source,original);
+    await RejectUpdate(()=>Task.Run(()=>WindowsUpdateTransaction.CommitPreparedPortable(source,target,id,oldHash,newHash)),"tampered payload rejected even with valid stage");
+    Require(File.ReadAllBytes(target).SequenceEqual(original),"changed payload cannot replace original");
+    File.WriteAllBytes(source,replacement);
+    string previous=WindowsUpdateTransaction.CommitPreparedPortable(source,target,id,oldHash,newHash);
     Require(File.ReadAllBytes(previous).SequenceEqual(original)&&File.ReadAllBytes(target).SequenceEqual(replacement),"atomic replace retains exact previous bytes");
     await WindowsUpdateTransaction.RollbackPortableAsync(previous,target,id,oldHash,newHash);
     Require(File.ReadAllBytes(target).SequenceEqual(original)&&File.ReadAllBytes(previous).SequenceEqual(original),"rollback restores prior bytes without consuming backup");

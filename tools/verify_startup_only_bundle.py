@@ -68,6 +68,31 @@ def validate_focus_repair(baseline,candidate,version,focus_source):
 def validate_alarm_repair(baseline,candidate,version,alarm_source):
     validate_exact_module_repair(baseline,candidate,version,alarm_source,"3.0.242","3.0.243","personal-alarms.js")
 
+def validate_native_only(baseline,candidate,version):
+    """The native-only candidate must preserve every frontend byte except version metadata."""
+    if version!="3.0.244":
+        raise ValueError("Native-only comparison is version-specific")
+    with zipfile.ZipFile(baseline) as old, zipfile.ZipFile(candidate) as new:
+        def members(z):
+            names=[i.filename for i in z.infolist() if not i.is_dir()]
+            if len(names)!=len(set(names)) or len({x.casefold() for x in names})!=len(names):
+                raise ValueError("duplicate ZIP members")
+            return set(names)
+        a,b=members(old),members(new)
+        if a!=b or "index.html" not in a:
+            raise ValueError("Changed or incomplete asset inventory")
+        for name in sorted(a):
+            x,y=old.read(name),new.read(name)
+            if name=="index.html":
+                old_text=x.decode("utf-8").replace("\r\n","\n")
+                new_text=y.decode("utf-8").replace("\r\n","\n")
+                if "3.0.243" not in old_text or "3.0.243" in new_text or version not in new_text:
+                    raise ValueError("Invalid native-only frontend version transition")
+                x=old_text.replace("3.0.243",version).encode("utf-8")
+                y=new_text.encode("utf-8")
+            if x!=y:raise ValueError("Unapproved native-only interior change: "+name)
+        print(f"PASS: {len(a)} packaged members match published 3.0.243 (version-only index bump)")
+
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--baseline",required=True)
@@ -77,7 +102,9 @@ if __name__=="__main__":
     modes.add_argument("--chapter-fix",action="store_true")
     modes.add_argument("--focus-source")
     modes.add_argument("--alarm-source")
+    modes.add_argument("--native-only",action="store_true")
     a=p.parse_args()
     if a.focus_source:validate_focus_repair(a.baseline,a.candidate,a.version,a.focus_source)
     elif a.alarm_source:validate_alarm_repair(a.baseline,a.candidate,a.version,a.alarm_source)
+    elif a.native_only:validate_native_only(a.baseline,a.candidate,a.version)
     else:validate(a.baseline,a.candidate,a.version,a.chapter_fix)

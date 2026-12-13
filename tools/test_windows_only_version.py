@@ -1,9 +1,9 @@
 import re,unittest,subprocess,tempfile,sys,json,zipfile
-from verify_startup_only_bundle import validate_focus_repair, validate_alarm_repair
+from verify_startup_only_bundle import validate_focus_repair, validate_alarm_repair, validate_native_only
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
-VERSION="3.0.243"
+VERSION="3.0.244"
 class WindowsVersion(unittest.TestCase):
     def test_exact_desktop_identity_and_predecessor(self):
         cs=read("src/MichelsLife/MichelsLife.csproj")
@@ -11,30 +11,30 @@ class WindowsVersion(unittest.TestCase):
             self.assertIn(f"<{field}>{value}</{field}>",cs)
         for name in ("bump_frontend_version.py","materialize_host_source.py","validate_generated_index.py","validate_brand_identity.py","release_smoke_test.py"):
             self.assertIn(VERSION,read("tools/"+name),name)
-        self.assertIn('PREVIOUS_VERSIONS = ("3.0.242"',read("tools/bump_frontend_version.py"))
-        self.assertIn("LEGACY_APP_VERSIONS=('3.0.242'",read("tools/materialize_host_source.py"))
+        self.assertIn('PREVIOUS_VERSIONS = ("3.0.243"',read("tools/bump_frontend_version.py"))
+        self.assertIn("LEGACY_APP_VERSIONS=('3.0.243'",read("tools/materialize_host_source.py"))
         upgrade=read("tools/windows_upgrade_smoke.ps1")
         pins=json.loads(read("tools/windows_upgrade_predecessors.json"))
-        self.assertEqual(pins[VERSION],{"version":"3.0.242","tag":"v3.0.242","setup":"af14576d3994c4c2095c3d6b6a6b012144c4b9607545465a476ae42a4d90e18e","sidecar":"547ddb137178f2611cdb996725dfa717d99b11db3b584ce3568ded1569f08d01"})
+        self.assertEqual(pins[VERSION],{"version":"3.0.243","tag":"v3.0.243","setup":"63deff19685c5d2d26a6cecc80bd2443a8d0e4867b04422fc409f2f1abf52f17","sidecar":"ffbd9f98a2197813bb74ccd4987e9a3b7d81bbf718ce5d55855c64062fa74923"})
         self.assertIn("windows_upgrade_predecessors.json",upgrade)
         self.assertIn("if(-not $priorPins.ContainsKey($Version)){throw",upgrade)
     def test_previous_frontend_transforms_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"index.html"
-            p.write_text("const VERSION='3.0.242'\nwindow.__MICHELS_LIFE_BUILD__='3.0.242'\nshell.dataset.v30171Canonical='3.0.242';")
+            p.write_text("const VERSION='3.0.243'\nwindow.__MICHELS_LIFE_BUILD__='3.0.243'\nshell.dataset.v30171Canonical='3.0.243';")
             cmd=[sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)]
             subprocess.run(cmd,check=True,capture_output=True)
             result=p.read_text()
             self.assertEqual(result.count(VERSION),3)
-            self.assertNotIn("3.0.242",result)
+            self.assertNotIn("3.0.243",result)
             subprocess.run(cmd,check=True,capture_output=True)
             self.assertEqual(p.read_text(),result)
     def test_incomplete_frontend_identity_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.242'")
+            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.243'")
             res=subprocess.run([sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)],capture_output=True)
             self.assertNotEqual(res.returncode,0)
-            self.assertEqual(p.read_text(),"const VERSION='3.0.242'")
+            self.assertEqual(p.read_text(),"const VERSION='3.0.243'")
     def test_owner_approved_bundle_required_on_final_version(self):
         workflow=read(".github/workflows/release-windows.yml")
         self.assertIn("Windows 3.0.240 must use the owner-approved 3.0.238 baseline",workflow)
@@ -124,6 +124,25 @@ class WindowsVersion(unittest.TestCase):
         self.assertIn("$prior.version -ge [version]'3.0.242'",upgrade)
         self.assertIn("Assert-AutoCloseUpgrade $priorMarker 'running-predecessor' $false",upgrade)
         self.assertIn("Assert-AutoCloseUpgrade 'MLV_PREPARE_CLOSE_REQUESTED_VERIFIED' 'running-candidate' $true",upgrade)
+    def test_native_only_candidate_preserves_every_frontend_resource(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);old=root/"old.zip";new=root/"new.zip"
+            def make(path,version,script=b"approved script",art=b"approved art",extra=False,duplicate=False):
+                with zipfile.ZipFile(path,"w") as z:
+                    z.writestr("index.html","build "+version)
+                    z.writestr("personal-alarms.js",script)
+                    z.writestr("art.jpg",art)
+                    if extra:z.writestr("extra.js",b"x")
+                    if duplicate:z.writestr("ART.JPG",b"x")
+            make(old,"3.0.243");make(new,"3.0.244")
+            validate_native_only(old,new,"3.0.244")
+            for kwargs in ({"script":b"changed"},{"art":b"changed"},{"extra":True},{"duplicate":True}):
+                make(new,"3.0.244",**kwargs)
+                with self.assertRaises(ValueError):validate_native_only(old,new,"3.0.244")
+            make(new,"3.0.243")
+            with self.assertRaises(ValueError):validate_native_only(old,new,"3.0.244")
+            make(new,"3.0.244")
+            with self.assertRaises(ValueError):validate_native_only(old,new,"3.0.245")
     def test_android_version_remains_published(self):
         self.assertIn('versionName = "0.2.24"',read("android/app/build.gradle.kts"))
         self.assertIn("versionCode = 26",read("android/app/build.gradle.kts"))
