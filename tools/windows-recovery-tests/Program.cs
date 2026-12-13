@@ -608,6 +608,31 @@ try{
  File.WriteAllText(catalogLatest,originalCatalogLatest); // restore synthetic fixture
  Check(catalogStore.InspectCopies().Unavailable==0&&catalogStore.ListCopies().Count==3,"catalog returns all healthy copies after fixture restoration");
 
+ // Both active alarm files can be removed independently of the browser.
+ // A complete archive remains evidence requiring review, not a fresh install.
+ {
+  string archiveOnlyRoot=Path.Combine(root,"archive-only-alarm");
+  var archiveOnlyStore=new DeviceAlarmRecoveryStore(archiveOnlyRoot);
+  await archiveOnlyStore.CaptureAsync(Alarm("old-archive"),false);
+  string oldArchive=await archiveOnlyStore.PreserveAsync(Alarm("old-archive"));
+  await archiveOnlyStore.CompleteMergeAsync(Alarm("old-archive"),Alarm("old-archive"),Alarm("old-archive"),oldArchive);
+  string latestOnly=Path.Combine(archiveOnlyRoot,"latest.json"),previousOnly=Path.Combine(archiveOnlyRoot,"previous.json");
+  File.Move(latestOnly,Path.Combine(root,"synthetic-held-alarm-latest.json"));
+  File.Move(previousOnly,Path.Combine(root,"synthetic-held-alarm-previous.json"));
+  string oldArchivePath=Path.Combine(oldArchive,"latest.json");
+  byte[] oldArchiveBytes=File.ReadAllBytes(oldArchivePath);
+  archiveOnlyStore=new DeviceAlarmRecoveryStore(archiveOnlyRoot);
+  await archiveOnlyStore.CaptureAsync(Alarm("new-live"),false);
+  Check(archiveOnlyStore.ReviewPending&&!archiveOnlyStore.Exists()&&!archiveOnlyStore.Exists(true),"archive-only alarm history holds divergent live capture even without browser loss");
+  await archiveOnlyStore.CaptureAsync("[]",true);
+  Check(archiveOnlyStore.ReviewPending&&File.ReadAllBytes(oldArchivePath).SequenceEqual(oldArchiveBytes),"archive-only alarm history survives subsequent profile loss");
+  var choice=archiveOnlyStore.ListCopies().Single(x=>x.Archive==Path.GetFileName(oldArchive)&&x.Generation=="latest.json");
+  string picked=await archiveOnlyStore.ReadCopyAsync(choice);
+  string plan=await archiveOnlyStore.PreserveAsync("[]");
+  await archiveOnlyStore.CompleteMergeAsync("[]",picked,Alarm("old-archive",false),plan);
+  Check(!archiveOnlyStore.ReviewPending&&await archiveOnlyStore.ReadAsync()==Alarm("old-archive",false)&&await archiveOnlyStore.ReadAsync(true)==picked,"explicit archive-only recovery reestablishes disabled alarms and both generations");
+  Check(File.ReadAllBytes(oldArchivePath).SequenceEqual(oldArchiveBytes),"original archived schedule never altered");
+ }
  await device.CaptureAsync(Alarm("one"),false);
  Check(await device.ReadAsync(true)==Alarm("one"),"first alarm write seeds two verified generations");
  string alarmLatest=Path.Combine(alarmRoot,"latest.json");DateTime firstAlarmSaved=File.GetLastWriteTimeUtc(alarmLatest);

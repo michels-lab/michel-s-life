@@ -191,10 +191,28 @@ internal sealed class DeviceAlarmRecoveryStore
     }
     internal async Task<string> ReadExternalAsync(string source)
         =>Unpack(await ReadPacked(ExternalPath(source)));
+    // A published alarm archive is independent recovery evidence even when
+    // both active generations disappeared. Its exact namespace (including
+    // malformed entries) must not be mistaken for a first-ever schedule.
+    private bool HasArchiveEvidence()
+    {
+        VerifiedBackupFile.RejectRedirect(_root);
+        try
+        {
+            return Directory.EnumerateFileSystemEntries(_root,"preserved-*").Any(path=>
+                Regex.IsMatch(Path.GetFileName(path),@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z"));
+        }
+        catch(DirectoryNotFoundException){return false;}
+    }
     internal async Task CaptureAsync(string? raw,bool missingAtBoot)
     {
-        bool existing=Exists()||Exists(true)||VerifiedBackupFile.StageNames(_root).Any();
-        if((missingAtBoot||raw is null)&&existing)Hold();
+        bool active=Exists()||Exists(true),staged=VerifiedBackupFile.StageNames(_root).Any();
+        bool archiveOnly=!active&&!staged&&HasArchiveEvidence();
+        bool existing=active||staged||archiveOnly;
+        // Never bootstrap a fresh schedule over an archived-only history,
+        // even when WebView2 still contains apparently valid live records.
+        // Explicit merge is the only authority to reestablish generations.
+        if(archiveOnly||((missingAtBoot||raw is null)&&existing))Hold();
         if(raw is null||ReviewPending)return;
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root)){Hold();return;}
         Validate(raw);
