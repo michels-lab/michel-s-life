@@ -476,7 +476,8 @@ internal sealed class NativeDurableCheckpoint : IDisposable
         _selecting=true;
         try
         {
-            var copies=await _store.ListVerifiedCopiesAsync(chosenScope);
+            var catalog=await _store.InspectCopiesAsync(chosenScope);
+            var copies=catalog.Copies;
             if(confirmedEpoch!=_documentEpoch||_navigationId.HasValue||!Local())return;
             if(copies.Count==0)
             {
@@ -488,12 +489,16 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 AutoScaleMode=AutoScaleMode.Dpi,MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false};
             var label=new Label {Text="Elige una copia de la cuenta actual. Se verificará antes de restaurar. / Choose a current-account copy; it will be verified before restore.",
                 Dock=DockStyle.Top,Height=48,Padding=new Padding(8)};
+            if(catalog.Unavailable>0){
+                label.Text+=$"\n{catalog.Unavailable} copias no verificables se conservaron; puedes exportar las válidas. / {catalog.Unavailable} unverifiable copies were retained; valid copies can be exported.";
+                label.Height=100;
+            }
             var list=new ListBox {Dock=DockStyle.Fill,IntegralHeight=false,HorizontalScrollbar=true};
             foreach(var copy in copies)
             {
                 string kind=copy.Archive is null?"Actual / Current":WindowsRecoveryStore.IsOutgoingArchive(copy.Archive)?"Salida de cuenta / Account exit":"Preservada / Preserved";
                 string generation=copy.Interrupted is not null?"Escritura interrumpida / Interrupted write":copy.Previous?"Anterior / Previous":"Última / Latest";
-                list.Items.Add($"{kind} · {generation} · {copy.Saved:g}");
+                list.Items.Add($"{kind} · {generation} · {copy.Saved.ToLocalTime():g}");
             }
             var buttons=new TableLayoutPanel {Dock=DockStyle.Bottom,Height=88,ColumnCount=2,RowCount=2,Padding=new Padding(4)};
             buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));buttons.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));

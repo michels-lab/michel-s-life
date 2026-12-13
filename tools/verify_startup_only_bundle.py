@@ -70,7 +70,8 @@ def validate_alarm_repair(baseline,candidate,version,alarm_source):
 
 def validate_native_only(baseline,candidate,version):
     """The native-only candidate must preserve every frontend byte except version metadata."""
-    if version!="3.0.244":
+    previous={"3.0.244":"3.0.243","3.0.245":"3.0.244"}.get(version)
+    if previous is None:
         raise ValueError("Native-only comparison is version-specific")
     with zipfile.ZipFile(baseline) as old, zipfile.ZipFile(candidate) as new:
         def members(z):
@@ -86,17 +87,16 @@ def validate_native_only(baseline,candidate,version):
             if name=="index.html":
                 old_text=x.decode("utf-8").replace("\r\n","\n")
                 new_text=y.decode("utf-8").replace("\r\n","\n")
-                if "3.0.243" not in old_text or "3.0.243" in new_text or version not in new_text:
+                if previous not in old_text or previous in new_text or version not in new_text:
                     raise ValueError("Invalid native-only frontend version transition")
-                x=old_text.replace("3.0.243",version).encode("utf-8")
+                x=old_text.replace(previous,version).encode("utf-8")
                 y=new_text.encode("utf-8")
             if x!=y:raise ValueError("Unapproved native-only interior change: "+name)
-        print(f"PASS: {len(a)} packaged members match published 3.0.243 (version-only index bump)")
-
+        print(f"PASS: {len(a)} packaged members match published {previous} (version-only index bump)")
 
 def validate_chapter_recovery_candidate(baseline,candidate,version,source):
-    """Internal PR-only build: exact generated source and unchanged non-Chapter bytes."""
-    if version!="3.0.244":
+    """Combined stable candidate: exact generated source and unchanged non-Chapter bytes."""
+    if version!="3.0.245":
         raise ValueError("Chapter recovery candidate comparison is version-specific")
     def members(z):
         names=[i.filename for i in z.infolist() if not i.is_dir()]
@@ -120,7 +120,7 @@ def validate_chapter_recovery_candidate(baseline,candidate,version,source):
         candidate_bytes=new.read("index.html")
         if candidate_bytes!=Path(source).read_bytes():
             raise ValueError("Candidate index differs from generated canonical source")
-        x=old.read("index.html").decode("utf-8").replace("\r\n","\n").replace("3.0.243",version)
+        x=old.read("index.html").decode("utf-8").replace("\r\n","\n").replace("3.0.244",version)
         y=candidate_bytes.decode("utf-8").replace("\r\n","\n")
         if x==y or outside_chapter(x)!=outside_chapter(y):
             raise ValueError("Chapter recovery delta missing or exceeds canonical renderer")

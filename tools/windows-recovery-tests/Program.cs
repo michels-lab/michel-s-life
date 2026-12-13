@@ -116,6 +116,57 @@ try{
   try{await VerifiedBackupFile.WriteAsync(promotionExport,Snapshot(2),overwrite:false);throw new Exception("export conflict unexpectedly overwritten");}
   catch(IOException){Check(File.ReadAllText(promotionExport)==Snapshot(1)&&!Directory.EnumerateFiles(promotionExportFolder,".mlv-backup-*.part").Any(),"ordinary export conflict retains original and cleans its temporary copy");}
  }
+ // A bounded read uses the real open handle, rejects malformed UTF-8
+ // instead of normalizing bytes, and never alters a rejected fixture.
+ {
+  string boundedDir=Path.Combine(root,"bounded-recovery-read");Directory.CreateDirectory(boundedDir);
+  string bounded=Path.Combine(boundedDir,"sample");
+  File.WriteAllBytes(bounded,new byte[]{0x61,0x62,0x63});
+  Check(await VerifiedBackupFile.ReadBoundedTextAsync(bounded,3)=="abc"&&VerifiedBackupFile.ReadBoundedText(bounded,3)=="abc","shared recovery bounded readers accept exact limit");
+  await Reject(async()=>{_=await VerifiedBackupFile.ReadBoundedTextAsync(bounded,2);},"async generation reader rejects oversized actual handle");
+  await Reject(()=>Task.Run(()=>VerifiedBackupFile.ReadBoundedText(bounded,2)),"sync generation reader rejects oversized actual handle");
+  byte[] invalidUtf8=new byte[]{0x7b,0xff,0x7d};File.WriteAllBytes(bounded,invalidUtf8);
+  await Reject(async()=>{_=await VerifiedBackupFile.ReadBoundedTextAsync(bounded,3);},"async reader rejects invalid UTF-8");
+  await Reject(()=>Task.Run(()=>VerifiedBackupFile.ReadBoundedText(bounded,3)),"sync reader rejects invalid UTF-8");
+  Check(File.ReadAllBytes(bounded).SequenceEqual(invalidUtf8),"bounded read preserves rejected bytes");
+ }
+ // A damaged/locked board neighbor must not hide independent verified copies
+ // or prevent create-only preservation of a newer outgoing board. The strict
+ // lineage isolatedInventory remains fail-closed; nothing here grants resume consent.
+ {
+  const string owner="33333333-3333-3333-3333-333333333333";
+  var catalog=new WindowsRecoveryStore(Path.Combine(root,"board-catalog-isolation"));
+  await catalog.SaveAsync(owner,Snapshot(1));await catalog.SaveAsync(owner,Snapshot(2));
+  string folder=catalog.Folder(owner),isolatedLatest=Path.Combine(folder,"latest.checkpoint"),previous=Path.Combine(folder,"previous.checkpoint");
+  byte[] original=File.ReadAllBytes(isolatedLatest),isolatedPrior=File.ReadAllBytes(previous);
+  File.WriteAllText(isolatedLatest,"{damaged-board");
+  var damaged=await catalog.InspectCopiesAsync(owner);
+  Check(damaged.Unavailable==1&&damaged.Copies.Count==1&&damaged.Copies[0].Previous,"board picker isolates malformed active generation");
+  string isolatedExport=Path.Combine(root,"board-valid-neighbor-export.json");
+  await catalog.ExportCopyAsync(owner,damaged.Copies[0],isolatedExport);
+  Check(File.ReadAllText(isolatedExport)==Snapshot(1)&&File.ReadAllText(isolatedLatest)=="{damaged-board","verified neighbor export preserves malformed active");
+  File.WriteAllBytes(isolatedLatest,original);
+  string malformedArchive=Path.Combine(folder,"preserved-20261212000000-"+Guid.NewGuid().ToString("N"));
+  File.WriteAllText(malformedArchive,"not an archive directory");
+  var isolatedInventory=await catalog.InspectCopiesAsync(owner);
+  Check(isolatedInventory.Unavailable==1&&isolatedInventory.Copies.Count==2,"malformed archive cannot hide valid active copies");
+  catalog.RequireReview(owner);
+  try{_=await catalog.CanResumeMeaningfulAsync(owner,Snapshot(4));throw new Exception("Invalid archive accepted as lineage evidence");}
+  catch(IOException){Check(true,"strict resume does not ignore unavailable archive");}
+  if(OperatingSystem.IsWindows())
+  {
+   using(var held=new FileStream(isolatedLatest,FileMode.Open,FileAccess.Read,FileShare.None))
+   {
+    var locked=await catalog.InspectCopiesAsync(owner);
+    Check(locked.Unavailable==2&&locked.Copies.Count==1&&locked.Copies[0].Previous,"real sharing lock isolates active copy in picker");
+    await catalog.PreserveOutgoingAsync(owner,Snapshot(3));
+    var outgoingWhileLocked=await catalog.InspectCopiesAsync(owner);
+    Check(outgoingWhileLocked.Copies.Any(x=>WindowsRecoveryStore.IsOutgoingArchive(x.Archive)),"locked old board cannot prevent new verified outgoing archive");
+   }
+   Check(File.ReadAllBytes(isolatedLatest).SequenceEqual(original)&&File.ReadAllBytes(previous).SequenceEqual(isolatedPrior)&&catalog.ReviewPending(owner),"outgoing write preserves both active generations and review hold");
+  }
+  Check(File.ReadAllText(malformedArchive)=="not an archive directory","catalog does not mutate malformed archive");
+ }
  var store=new WindowsRecoveryStore(root);string a="11111111-1111-1111-1111-111111111111",b="22222222-2222-2222-2222-222222222222";
  Check(await store.SaveAsync(a,Snapshot(1)),"initial account checkpoint");
  Check((await store.ReadAsync(a,true)).Json==Snapshot(1),"first board write seeds two verified generations");
@@ -381,6 +432,48 @@ try{
  Check(prior41&&prior40,"failed final fence retains both original generations");
  Check(await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(43),()=>Task.FromResult(true)) is not null&&
       !fenced.ReviewPending(fencedOwner)&&(await fenced.ReadAsync(fencedOwner,false)).Json==Snapshot(43),"fresh exact confirmation can safely resume");
+ // Change native disk bytes after archival while the browser confirmation
+ // remains valid. No activation may overwrite this unreviewed generation.
+ {
+  const string reviewRevisionOwner="bbbbbbbb-cccc-dddd-eeee-ffffffffffff";
+  var reviewRevisionStore=new WindowsRecoveryStore(Path.Combine(root,"review-disk-revision"));
+  await reviewRevisionStore.SaveAsync(reviewRevisionOwner,Snapshot(71));await reviewRevisionStore.SaveAsync(reviewRevisionOwner,Snapshot(72));
+  reviewRevisionStore.RequireReview(reviewRevisionOwner);
+  string reviewRevisionFolder=reviewRevisionStore.Folder(reviewRevisionOwner),reviewRevisionLatest=Path.Combine(reviewRevisionFolder,"latest.checkpoint"),reviewRevisionPrevious=Path.Combine(reviewRevisionFolder,"previous.checkpoint");
+  string reviewRevisionChanged=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(reviewRevisionOwner),Snapshot(73));
+  byte[] reviewRevisionPreviousBytes=File.ReadAllBytes(reviewRevisionPrevious);
+  try
+  {
+   await reviewRevisionStore.PreserveAndResumeAsync(reviewRevisionOwner,Snapshot(74),()=>{File.WriteAllText(reviewRevisionLatest,reviewRevisionChanged);return Task.FromResult(true);});
+   throw new Exception("Changed disk generation activated");
+  }
+  catch(IOException){Check(File.ReadAllText(reviewRevisionLatest)==reviewRevisionChanged&&File.ReadAllBytes(reviewRevisionPrevious).SequenceEqual(reviewRevisionPreviousBytes)&&reviewRevisionStore.ReviewPending(reviewRevisionOwner),"changed native bytes during confirmation fence both active writes");}
+  Check((await reviewRevisionStore.ListVerifiedCopiesAsync(reviewRevisionOwner)).Any(x=>x.Archive is not null),"original reviewed archive remains accessible after refused activation");
+  // A malformed UTF-8 active generation can still be archived verbatim and
+  // explicitly repaired; it is never offered as a verified JSON copy.
+  var reviewInvalidUtf8Store=new WindowsRecoveryStore(Path.Combine(root,"malformed-encoding-repair"));
+  await reviewInvalidUtf8Store.SaveAsync(reviewRevisionOwner,Snapshot(80));
+  string reviewInvalidUtf8Path=Path.Combine(reviewInvalidUtf8Store.Folder(reviewRevisionOwner),"latest.checkpoint");
+  byte[] reviewInvalidUtf8Bytes=new byte[]{0x7b,0xff,0x7d};File.WriteAllBytes(reviewInvalidUtf8Path,reviewInvalidUtf8Bytes);
+  reviewInvalidUtf8Store.RequireReview(reviewRevisionOwner);
+  string reviewInvalidUtf8Archive=await reviewInvalidUtf8Store.PreserveAndResumeAsync(reviewRevisionOwner,Snapshot(81))??throw new Exception("Malformed encoding repair failed");
+  Check(File.ReadAllBytes(Path.Combine(reviewInvalidUtf8Archive,"latest.checkpoint")).SequenceEqual(reviewInvalidUtf8Bytes)&&
+        (await reviewInvalidUtf8Store.ReadAsync(reviewRevisionOwner,false)).Json==Snapshot(81),"explicit recovery preserves malformed UTF-8 bytes and restores verified board");
+ }
+ // A modified stage after the review callback must never be published.
+ {
+  string reviewStageRoot=Path.Combine(root,"review-stage-recheck");Directory.CreateDirectory(reviewStageRoot);
+  string reviewStageTarget=Path.Combine(reviewStageRoot,"current.json");File.WriteAllText(reviewStageTarget,Snapshot(90));
+  try
+  {
+   await VerifiedBackupFile.WriteAsync(reviewStageTarget,Snapshot(91),retainVerifiedStageOnFailure:true,
+      beforePublish:stage=>{File.WriteAllText(stage,Snapshot(92));return Task.CompletedTask;});
+   throw new Exception("Changed review stage published");
+  }
+  catch(IOException){Check(File.ReadAllText(reviewStageTarget)==Snapshot(90)&&
+    Directory.EnumerateFiles(reviewStageRoot,".mlv-backup-*.part").Any(x=>File.ReadAllText(x)==Snapshot(92)),
+    "changed reviewed stage is retained without replacing live bytes");}
+ }
  Check(WindowsRecoveryStore.DescribeSnapshotChange(Snapshot(40),Snapshot(41))=="progress","fixed diagnostic identifies progress without values");
  Check(WindowsRecoveryStore.DescribeSnapshotChange(Prefs("#445566"),Prefs("#778899")) is "board-settings" or "shared-storage","fixed diagnostic identifies preferences without values");
  Check(WindowsRecoveryStore.DescribeSnapshotChange("bad","bad")=="invalid-snapshot","malformed diagnostic returns fixed category");
@@ -557,6 +650,31 @@ try{
  File.WriteAllText(catalogLatest,originalCatalogLatest); // restore synthetic fixture
  Check(catalogStore.InspectCopies().Unavailable==0&&catalogStore.ListCopies().Count==3,"catalog returns all healthy copies after fixture restoration");
 
+ // Both active alarm files can be removed independently of the browser.
+ // A complete archive remains evidence requiring review, not a fresh install.
+ {
+  string archiveOnlyRoot=Path.Combine(root,"archive-only-alarm");
+  var archiveOnlyStore=new DeviceAlarmRecoveryStore(archiveOnlyRoot);
+  await archiveOnlyStore.CaptureAsync(Alarm("old-archive"),false);
+  string oldArchive=await archiveOnlyStore.PreserveAsync(Alarm("old-archive"));
+  await archiveOnlyStore.CompleteMergeAsync(Alarm("old-archive"),Alarm("old-archive"),Alarm("old-archive"),oldArchive);
+  string latestOnly=Path.Combine(archiveOnlyRoot,"latest.json"),previousOnly=Path.Combine(archiveOnlyRoot,"previous.json");
+  File.Move(latestOnly,Path.Combine(root,"synthetic-held-alarm-latest.json"));
+  File.Move(previousOnly,Path.Combine(root,"synthetic-held-alarm-previous.json"));
+  string oldArchivePath=Path.Combine(oldArchive,"latest.json");
+  byte[] oldArchiveBytes=File.ReadAllBytes(oldArchivePath);
+  archiveOnlyStore=new DeviceAlarmRecoveryStore(archiveOnlyRoot);
+  await archiveOnlyStore.CaptureAsync(Alarm("new-live"),false);
+  Check(archiveOnlyStore.ReviewPending&&!archiveOnlyStore.Exists()&&!archiveOnlyStore.Exists(true),"archive-only alarm history holds divergent live capture even without browser loss");
+  await archiveOnlyStore.CaptureAsync("[]",true);
+  Check(archiveOnlyStore.ReviewPending&&File.ReadAllBytes(oldArchivePath).SequenceEqual(oldArchiveBytes),"archive-only alarm history survives subsequent profile loss");
+  var choice=archiveOnlyStore.ListCopies().Single(x=>x.Archive==Path.GetFileName(oldArchive)&&x.Generation=="latest.json");
+  string picked=await archiveOnlyStore.ReadCopyAsync(choice);
+  string plan=await archiveOnlyStore.PreserveAsync("[]");
+  await archiveOnlyStore.CompleteMergeAsync("[]",picked,Alarm("old-archive",false),plan);
+  Check(!archiveOnlyStore.ReviewPending&&await archiveOnlyStore.ReadAsync()==Alarm("old-archive",false)&&await archiveOnlyStore.ReadAsync(true)==picked,"explicit archive-only recovery reestablishes disabled alarms and both generations");
+  Check(File.ReadAllBytes(oldArchivePath).SequenceEqual(oldArchiveBytes),"original archived schedule never altered");
+ }
  await device.CaptureAsync(Alarm("one"),false);
  Check(await device.ReadAsync(true)==Alarm("one"),"first alarm write seeds two verified generations");
  string alarmLatest=Path.Combine(alarmRoot,"latest.json");DateTime firstAlarmSaved=File.GetLastWriteTimeUtc(alarmLatest);
