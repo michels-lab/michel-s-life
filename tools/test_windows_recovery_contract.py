@@ -386,7 +386,11 @@ class RecoveryContract(unittest.TestCase):
   self.assertIn('native-device-alarm-stale-consent-rejected',probe)
   store=(ROOT/'src/MichelsLife/DeviceAlarmRecoveryStore.cs').read_text()
   activation=store.split('internal async Task CompleteMergeAsync',1)[1]
-  self.assertLess(activation.index('VerifyMergeArchiveAsync(archive,current)'),activation.index('VerifiedBackupFile.WriteAsync'))
+  self.assertLess(activation.index('ReadMergeRevisionAsync(archive,current)'),activation.index('VerifiedBackupFile.WriteAsync'))
+  self.assertEqual(activation.count('beforePublish:stage=>VerifyDiskRevisionAsync(stage)'),2)
+  self.assertIn('await VerifyRevisionAsync(_root,expected,ownStage:ownStage)',activation)
+  self.assertIn('await VerifyRevisionAsync(revision.Archive,revision.Archived,archive:true)',activation)
+  self.assertLess(activation.index('await VerifyDiskRevisionAsync(null)'),activation.index('File.Delete(PathFor("review.pending"))'))
   self.assertEqual(activation.count('await RequireConfirmation();'),3)
   self.assertLess(activation.rindex('await RequireConfirmation();'),activation.index('File.Delete(PathFor("review.pending"))'))
   self.assertIn('JsonSerializer.Serialize(planned)',merge)

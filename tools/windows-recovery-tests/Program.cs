@@ -782,6 +782,55 @@ try{
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(before,Alarm("unexpected",false)))),"merge cannot introduce unrelated alarm");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,validMerge.Replace("09:00","10:00"))),"merge cannot change schedule");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(Alarm("new",false),before))),"merge cannot reorder existing alarm");
+ // Exact disk revision fence: old implementation checked the archive only
+ // before calling the confirmation callback. Actual external bytes written
+ // by that callback could then be overwritten or review released.
+ foreach(string mutation in new[]{"before-first","between-writes","before-release","archive-change","new-stage"})
+ {
+  string fenceRoot=Path.Combine(root,"alarm-disk-fence-"+mutation);
+  var fenceStore=new DeviceAlarmRecoveryStore(fenceRoot);
+  await fenceStore.CaptureAsync(Alarm("original"),false);
+  string fenceArchive=await fenceStore.PreserveAsync("[]");
+  string fenceLatest=Path.Combine(fenceRoot,"latest.json"),fencePrevious=Path.Combine(fenceRoot,"previous.json");
+  string originalFenceBytes=File.ReadAllText(fenceLatest),unexpectedBytes=DeviceAlarmRecoveryStore.Pack(Alarm("external"));
+  string extraStage=Path.Combine(fenceRoot,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
+  int fenceCalls=0;
+  Task<bool> MutateDisk()
+  {
+   ++fenceCalls;
+   if(mutation=="before-first"&&fenceCalls==1)File.WriteAllText(fencePrevious,unexpectedBytes);
+   if(mutation=="between-writes"&&fenceCalls==2)File.WriteAllText(fenceLatest,unexpectedBytes);
+   if(mutation=="before-release"&&fenceCalls==3)File.WriteAllText(fenceLatest,unexpectedBytes);
+   if(mutation=="archive-change"&&fenceCalls==1)File.WriteAllText(Path.Combine(fenceArchive,"before-merge.json"),DeviceAlarmRecoveryStore.Pack(Alarm("external")));
+   if(mutation=="new-stage"&&fenceCalls==1)File.WriteAllText(extraStage,unexpectedBytes);
+   return Task.FromResult(true);
+  }
+  try{
+   await fenceStore.CompleteMergeAsync("[]",Alarm("recovered"),Alarm("recovered",false),fenceArchive,MutateDisk);
+   throw new Exception("Stale alarm disk revision accepted: "+mutation);
+  }catch(IOException){
+   Check(fenceStore.ReviewPending,"alarm revision "+mutation+" keeps explicit review");
+   Check(File.ReadAllText(Path.Combine(fenceArchive,"latest.json"))==originalFenceBytes,"alarm revision "+mutation+" retains original archive");
+   if(mutation=="before-first")Check(File.ReadAllText(fencePrevious)==unexpectedBytes&&File.ReadAllText(fenceLatest)==originalFenceBytes,"external previous survives first write refusal");
+   if(mutation is "between-writes" or "before-release")Check(File.ReadAllText(fenceLatest)==unexpectedBytes,"external latest survives stale activation");
+   if(mutation=="archive-change")Check(File.ReadAllText(fenceLatest)==originalFenceBytes&&File.ReadAllText(fencePrevious)==originalFenceBytes,"changed pre-merge archive prevents active writes");
+   if(mutation=="new-stage")Check(File.ReadAllText(extraStage)==unexpectedBytes&&File.ReadAllText(fenceLatest)==originalFenceBytes,"new interrupted stage cannot be ignored");
+  }
+ }
+ // A directory with a canonical filename is not a missing generation;
+ // automatic capture and explicit archive creation must both fail closed.
+ {
+  string malformedAlarmRoot=Path.Combine(root,"alarm-directory-generation");
+  var malformedAlarmStore=new DeviceAlarmRecoveryStore(malformedAlarmRoot);
+  await malformedAlarmStore.CaptureAsync(Alarm("old"),false);
+  string malformedLatest=Path.Combine(malformedAlarmRoot,"latest.json");
+  File.Delete(malformedLatest);Directory.CreateDirectory(malformedLatest);
+  string keep=Path.Combine(malformedLatest,"keep.txt");File.WriteAllText(keep,"KEEP");
+  string malformedPrevious=File.ReadAllText(Path.Combine(malformedAlarmRoot,"previous.json"));
+  await Reject(()=>malformedAlarmStore.CaptureAsync(Alarm("new"),false),"directory generation cannot authorize new alarm history");
+  await Reject(()=>malformedAlarmStore.PreserveAsync("[]"),"directory generation cannot be omitted from alarm archive");
+  Check(File.ReadAllText(keep)=="KEEP"&&File.ReadAllText(Path.Combine(malformedAlarmRoot,"previous.json"))==malformedPrevious&&malformedAlarmStore.ReviewPending,"malformed entry and prior schedule preserved");
+ }
  // A hold alone cannot authorize replacing active generations.
   string wrongAlarmArchive=await alarmRestart.PreserveAsync(Alarm("unrelated"));
   await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),wrongAlarmArchive),"unrelated archive cannot authorize alarm activation");
