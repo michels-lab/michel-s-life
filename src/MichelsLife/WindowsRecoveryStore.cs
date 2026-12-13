@@ -568,13 +568,21 @@ internal sealed class WindowsRecoveryStore
         RejectReparsePoint(file);
         return file;
     }
-    internal async Task<(string Json,DateTime Saved,string Sha256)> ReadAsync(string owner,bool previous,string? archive=null,string? interrupted=null)
+    internal async Task<(string Json,DateTime Saved,string Sha256)> ReadAsync(string owner,bool previous,string? archive=null,string? interrupted=null,bool strictInventory=false)
     {
         string file=GenerationPath(owner,previous,archive,interrupted);
-        DateTime saved=File.GetLastWriteTimeUtc(file);
-        var raw=await VerifiedBackupFile.ReadBoundedTextAsync(file,MaxBytes*4);
-        if(saved!=File.GetLastWriteTimeUtc(file))throw new IOException("Recovery copy changed during read.");
-        return (Unpack(Scope(owner),raw),saved,VerifiedBackupFile.ContentDigest(raw));
+        try
+        {
+            DateTime saved=File.GetLastWriteTimeUtc(file);
+            var raw=await VerifiedBackupFile.ReadBoundedTextAsync(file,MaxBytes*4);
+            if(saved!=File.GetLastWriteTimeUtc(file))throw new IOException("Recovery copy changed during read.");
+            return (Unpack(Scope(owner),raw),saved,VerifiedBackupFile.ContentDigest(raw));
+        }
+        // Explicit reads of unavailable or other-account copies preserve the
+        // existing invalid-selection contract. A lineage scan is different:
+        // disappearance after enumeration is an I/O failure, not no lineage.
+        catch(Exception ex) when(!strictInventory&&(ex is FileNotFoundException or DirectoryNotFoundException))
+        {throw new InvalidDataException("Recovery copy unavailable",ex);}
     }
     // Empty boards still contain preferences. Seed only an account with no
     // prior recovery files; on subsequent updates prove that the same board
@@ -631,7 +639,7 @@ internal sealed class WindowsRecoveryStore
         foreach(var copy in ResumeEvidence(owner))
         {
             string prior;
-            try{prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json;}
+            try{prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted,strictInventory:true)).Json;}
             catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
             {continue;}
             if(RetainsPreferenceSnapshot(prior,json))return true;
@@ -658,7 +666,7 @@ internal sealed class WindowsRecoveryStore
         foreach(var copy in ResumeEvidence(owner))
         {
             string prior;
-            try {prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted)).Json;}
+            try {prior=(await ReadAsync(owner,copy.Previous,copy.Archive,copy.Interrupted,strictInventory:true)).Json;}
             catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
             {continue;}
             string? lineage=Lineage(prior);
