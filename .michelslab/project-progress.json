@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Windows 3.0.244 remains public; #292 converged #291 recovery and Chapter repair on candidate 3.0.245. Prior isolated Chapter 17/17 workflows, 4/4 installed. Combined source PASS, installed/browser pending. Android suspended.",
+  "current_phase": "Windows 3.0.244 public; #291/#292 integrated, 20/20 exact PR and 4/4 installed gates passed. Final 3.0.245 main 14/17 workflows, 3/4 installed at observation. #293 independent recovery safety in QA; Android suspended.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -71,7 +71,8 @@
     "https://github.com/michels-lab/michel-s-life/pull/289",
     "https://github.com/michels-lab/michel-s-life/pull/290",
     "https://github.com/michels-lab/michel-s-life/pull/291",
-    "https://github.com/michels-lab/michel-s-life/pull/292"
+    "https://github.com/michels-lab/michel-s-life/pull/292",
+    "https://github.com/michels-lab/michel-s-life/pull/293"
   ],
   "latest_public_release": "v3.0.244",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.244",
@@ -84,28 +85,56 @@
     "progress_after": 53,
     "verified": 8,
     "total": 15,
-    "source_sha": "56433326118699b2387a1ec2365d3b254e8b5ee7",
-    "source_pr": 292,
-    "absorbed_candidate_pr": 291,
-    "prior_exact_chapter_head": "dd00ac224168e555b0ccc15bfd75c0703ec5a6ba",
-    "prior_exact_workflows": "17/17 success",
-    "prior_exact_installer_run": 49080020677,
-    "prior_exact_installed": "4/4 success",
-    "combined_installer_run": 49080655407,
-    "combined_source_run": 49080655307,
-    "combined_source_result": "success",
-    "combined_status": "exact installed and browser gates pending",
+    "source_sha": "97bca5e8c2c281af1b36dcf3670bbf2f9304cf7e",
+    "source_merge": "feb206c3aa8e7b73cc8769f3fe5846a4e790ae3d",
+    "integrated_prs": [
+      291,
+      292
+    ],
+    "validated_pr_sha": "56433326118699b2387a1ec2365d3b254e8b5ee7",
+    "validated_pr_workflows": {
+      "passed": 20,
+      "total": 20
+    },
+    "validated_pr_installed": {
+      "passed": 4,
+      "total": 4
+    },
+    "validated_pr_run": 49080655407,
+    "independent_pr_artifact_run": 49081948505,
+    "main_installer_run": 49081683733,
+    "main_workflows": {
+      "passed": 14,
+      "total": 17
+    },
+    "main_installed": {
+      "passed": 3,
+      "total": 4
+    },
+    "main_upgrade": "success; actual 3.0.244 Setup -> 3.0.245 preserves profile/backup",
+    "independent_candidate": {
+      "pr": 293,
+      "head": "b86dd97f227fffd5334a169228c97754379d9a08",
+      "source_run": 49082589868,
+      "status": "pending",
+      "prior_head": "3abf800e4048be35cba5d71ee129b3982993e84e",
+      "prior_native_job": 150979152842,
+      "prior_native_result": "success; real disk mutations rejected, original pre-WebView consent bound",
+      "scope": "alarm activation disk fences, shared strict board/alarm generation inventory; excluded from 245"
+    },
+    "destination": {
+      "pr": 62,
+      "head": "7882181c1a0e5eb0070308aaa550407e42025294",
+      "offline_run": 49082423626,
+      "offline_result": "success",
+      "candidate_artifact_run": 49082423644,
+      "final_main_receipt": "pending",
+      "publication": false
+    },
     "new_release_published": false,
     "owner_acceptance": false,
-    "master_sync": "verified main 4af3a51e462aae85e28b3d934de41964f99f3c90",
     "latest_public_release": "v3.0.244",
-    "destination_gate": {
-      "pr": 61,
-      "head": "6bc0beb18f8ab9411c7cc9cb624de237006185da",
-      "offline_run": 49081045306,
-      "public_verifier_contract_run": 49081045341,
-      "status": "offline pending; independent verifier contract PASS; no publication intent"
-    }
+    "master_sync": "verified master main de6d1b25d9533de802d35d3ccf5d8f721df45aa0, PR #273"
   },
   "note": "53% (8/15) unchanged; exact public 3.0.244 verified and #291 separate functional work. Owner review post-release.",
   "latest_public_release_source_sha": "cddcab160477902f318b827bc10be0d9d2067002",
@@ -165,34 +194,61 @@
       "progress_after": 53,
       "verified": 8,
       "total": 15,
-      "source_sha": "56433326118699b2387a1ec2365d3b254e8b5ee7",
-      "source_pr": 292,
-      "absorbed_candidate_pr": 291,
-      "prior_exact_chapter_head": "dd00ac224168e555b0ccc15bfd75c0703ec5a6ba",
-      "prior_exact_workflows": "17/17 success",
-      "prior_exact_installer_run": 49080020677,
-      "prior_exact_installed": "4/4 success",
-      "combined_installer_run": 49080655407,
-      "combined_source_run": 49080655307,
-      "combined_source_result": "success",
-      "combined_status": "exact installed and browser gates pending",
+      "source_sha": "97bca5e8c2c281af1b36dcf3670bbf2f9304cf7e",
+      "source_merge": "feb206c3aa8e7b73cc8769f3fe5846a4e790ae3d",
+      "integrated_prs": [
+        291,
+        292
+      ],
+      "validated_pr_sha": "56433326118699b2387a1ec2365d3b254e8b5ee7",
+      "validated_pr_workflows": {
+        "passed": 20,
+        "total": 20
+      },
+      "validated_pr_installed": {
+        "passed": 4,
+        "total": 4
+      },
+      "validated_pr_run": 49080655407,
+      "independent_pr_artifact_run": 49081948505,
+      "main_installer_run": 49081683733,
+      "main_workflows": {
+        "passed": 14,
+        "total": 17
+      },
+      "main_installed": {
+        "passed": 3,
+        "total": 4
+      },
+      "main_upgrade": "success; actual 3.0.244 Setup -> 3.0.245 preserves profile/backup",
+      "independent_candidate": {
+        "pr": 293,
+        "head": "b86dd97f227fffd5334a169228c97754379d9a08",
+        "source_run": 49082589868,
+        "status": "pending",
+        "prior_head": "3abf800e4048be35cba5d71ee129b3982993e84e",
+        "prior_native_job": 150979152842,
+        "prior_native_result": "success; real disk mutations rejected, original pre-WebView consent bound",
+        "scope": "alarm activation disk fences, shared strict board/alarm generation inventory; excluded from 245"
+      },
+      "destination": {
+        "pr": 62,
+        "head": "7882181c1a0e5eb0070308aaa550407e42025294",
+        "offline_run": 49082423626,
+        "offline_result": "success",
+        "candidate_artifact_run": 49082423644,
+        "final_main_receipt": "pending",
+        "publication": false
+      },
       "new_release_published": false,
       "owner_acceptance": false,
-      "master_sync": "verified main 4af3a51e462aae85e28b3d934de41964f99f3c90",
       "latest_public_release": "v3.0.244",
-      "destination_gate": {
-        "pr": 61,
-        "head": "6bc0beb18f8ab9411c7cc9cb624de237006185da",
-        "offline_run": 49081045306,
-        "public_verifier_contract_run": 49081045341,
-        "status": "offline pending; independent verifier contract PASS; no publication intent"
-      }
+      "master_sync": "verified master main de6d1b25d9533de802d35d3ccf5d8f721df45aa0, PR #273"
     },
-    "status": "244_public_245_combined_exact_gates_pending",
-    "head": "56433326118699b2387a1ec2365d3b254e8b5ee7",
+    "status": "245_integrated_exact_main_and_destination_pending",
+    "head": "97bca5e8c2c281af1b36dcf3670bbf2f9304cf7e",
     "open_prs": [
-      292,
-      291,
+      293,
       244,
       166
     ],
@@ -266,15 +322,14 @@
     "synthetic_backup_preserved": true,
     "physical_owner_acceptance": false
   },
-  "next_audit": "Verify exact combined #292 3.0.245 installed painted pixels, damaged-board picker, all applicable browser/runtime gates; integrate both histories without redundant release; publish only after exact main and destination gates. Actual CCleaner/provider and owner review pending.",
+  "next_audit": "Complete final 245 exact main native visual, UI/settings, independent destination artifact receipt and same-provenance publisher; verify nine public hashes and unchanged Android. #293 requires exact native/source gates, then next stable version; actual CCleaner/provider pending.",
   "active_candidate": {
     "candidate_version": "3.0.245",
-    "head": "56433326118699b2387a1ec2365d3b254e8b5ee7",
+    "head": "97bca5e8c2c281af1b36dcf3670bbf2f9304cf7e",
     "pr": 292,
-    "status": "combined_source_success_installed_pending",
+    "status": "merged_exact_main_validation_pending",
     "new_release_published": false,
-    "owner_acceptance": false,
-    "absorbed_pr": 291
+    "owner_acceptance": false
   },
   "owner_feedback_4b": {
     "release": "v3.0.234-android-v0.2.23",
@@ -7478,13 +7533,13 @@
   },
   "master_sync": {
     "status": "verified",
-    "master_commit": "4af3a51e462aae85e28b3d934de41964f99f3c90",
-    "pr": 270,
-    "canonical_validation_run": 49080809199,
+    "master_commit": "de6d1b25d9533de802d35d3ccf5d8f721df45aa0",
+    "pr": 273,
+    "canonical_validation_run": 49082378751,
     "verified_rows": [
       "michels-lab/michel-s-life"
     ],
-    "source_sha": "56433326118699b2387a1ec2365d3b254e8b5ee7",
+    "source_sha": "97bca5e8c2c281af1b36dcf3670bbf2f9304cf7e",
     "latest_public_release": "v3.0.244",
     "app_progress": 53
   },
@@ -8115,5 +8170,55 @@
     "latest_public_release": "v3.0.241",
     "app_progress": 53,
     "distribution_progress": 62
+  },
+  "previous_last_granada_before_245_integration": {
+    "date": "2026-12-13",
+    "progress_before": 53,
+    "progress_after": 53,
+    "verified": 8,
+    "total": 15,
+    "source_sha": "56433326118699b2387a1ec2365d3b254e8b5ee7",
+    "source_pr": 292,
+    "absorbed_candidate_pr": 291,
+    "prior_exact_chapter_head": "dd00ac224168e555b0ccc15bfd75c0703ec5a6ba",
+    "prior_exact_workflows": "17/17 success",
+    "prior_exact_installer_run": 49080020677,
+    "prior_exact_installed": "4/4 success",
+    "combined_installer_run": 49080655407,
+    "combined_source_run": 49080655307,
+    "combined_source_result": "success",
+    "combined_status": "exact installed and browser gates pending",
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "master_sync": "verified main 4af3a51e462aae85e28b3d934de41964f99f3c90",
+    "latest_public_release": "v3.0.244",
+    "destination_gate": {
+      "pr": 61,
+      "head": "6bc0beb18f8ab9411c7cc9cb624de237006185da",
+      "offline_run": 49081045306,
+      "public_verifier_contract_run": 49081045341,
+      "status": "offline pending; independent verifier contract PASS; no publication intent"
+    }
+  },
+  "previous_active_candidate_before_245_integration": {
+    "candidate_version": "3.0.245",
+    "head": "56433326118699b2387a1ec2365d3b254e8b5ee7",
+    "pr": 292,
+    "status": "combined_source_success_installed_pending",
+    "new_release_published": false,
+    "owner_acceptance": false,
+    "absorbed_pr": 291
+  },
+  "previous_master_sync_before_245_integration": {
+    "status": "verified",
+    "master_commit": "4af3a51e462aae85e28b3d934de41964f99f3c90",
+    "pr": 270,
+    "canonical_validation_run": 49080809199,
+    "verified_rows": [
+      "michels-lab/michel-s-life"
+    ],
+    "source_sha": "56433326118699b2387a1ec2365d3b254e8b5ee7",
+    "latest_public_release": "v3.0.244",
+    "app_progress": 53
   }
 }
