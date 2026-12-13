@@ -97,8 +97,15 @@
     "combined_status": "exact installed and browser gates pending",
     "new_release_published": false,
     "owner_acceptance": false,
-    "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt PR #270 pending governance and exact-main verification",
-    "latest_public_release": "v3.0.244"
+    "master_sync": "verified main 4af3a51e462aae85e28b3d934de41964f99f3c90",
+    "latest_public_release": "v3.0.244",
+    "destination_gate": {
+      "pr": 61,
+      "head": "6bc0beb18f8ab9411c7cc9cb624de237006185da",
+      "offline_run": 49081045306,
+      "public_verifier_contract_run": 49081045341,
+      "status": "offline pending; independent verifier contract PASS; no publication intent"
+    }
   },
   "note": "53% (8/15) unchanged; exact public 3.0.244 verified and #291 separate functional work. Owner review post-release.",
   "latest_public_release_source_sha": "cddcab160477902f318b827bc10be0d9d2067002",
@@ -171,8 +178,15 @@
       "combined_status": "exact installed and browser gates pending",
       "new_release_published": false,
       "owner_acceptance": false,
-      "master_sync": "MASTER_SYNC_BLOCKED: canonical receipt PR #270 pending governance and exact-main verification",
-      "latest_public_release": "v3.0.244"
+      "master_sync": "verified main 4af3a51e462aae85e28b3d934de41964f99f3c90",
+      "latest_public_release": "v3.0.244",
+      "destination_gate": {
+        "pr": 61,
+        "head": "6bc0beb18f8ab9411c7cc9cb624de237006185da",
+        "offline_run": 49081045306,
+        "public_verifier_contract_run": 49081045341,
+        "status": "offline pending; independent verifier contract PASS; no publication intent"
+      }
     },
     "status": "244_public_245_combined_exact_gates_pending",
     "head": "56433326118699b2387a1ec2365d3b254e8b5ee7",
@@ -7463,10 +7477,13 @@
     "master_sync": "MASTER_SYNC_BLOCKED: local GitHub DNS unavailable; connected API exposes no workflow dispatch for canonical progress receipt."
   },
   "master_sync": {
-    "status": "MASTER_SYNC_BLOCKED",
-    "reason": "Canonical receipt awaiting governance and main verification",
+    "status": "verified",
+    "master_commit": "4af3a51e462aae85e28b3d934de41964f99f3c90",
     "pr": 270,
-    "head": "9486dd2c95cb2d9645b15cc55bf95d51538cc40c",
+    "canonical_validation_run": 49080809199,
+    "verified_rows": [
+      "michels-lab/michel-s-life"
+    ],
     "source_sha": "56433326118699b2387a1ec2365d3b254e8b5ee7",
     "latest_public_release": "v3.0.244",
     "app_progress": 53
