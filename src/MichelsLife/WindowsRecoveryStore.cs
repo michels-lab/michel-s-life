@@ -275,10 +275,28 @@ internal sealed class WindowsRecoveryStore
         Directory.CreateDirectory(staging);
         string? validPrior=null;
         int preserved=0;
-        foreach(string name in new[]{"latest.checkpoint","previous.checkpoint"}.Concat(VerifiedBackupFile.StageNames(dir).OrderBy(x=>x,StringComparer.Ordinal)))
+        // The reviewed disk revision is separate from the confirmed live
+        // browser snapshot. An external change during confirmation must
+        // never be treated as already covered by our earlier archive.
+        var originalHashes=new Dictionary<string,string>(StringComparer.Ordinal);
+        IEnumerable<string> CurrentNames()
+        {
+            foreach(string name in new[]{"latest.checkpoint","previous.checkpoint"}.Concat(
+                Directory.EnumerateFileSystemEntries(dir,".mlv-*.part").Select(Path.GetFileName).OfType<string>()
+                    .Where(VerifiedBackupFile.IsStageName).OrderBy(x=>x,StringComparer.Ordinal)))
+            {
+                string file=Path.Combine(dir,name);RejectReparsePoint(file);
+                FileAttributes attr;
+                try{attr=File.GetAttributes(file);}
+                catch(FileNotFoundException){continue;}
+                catch(DirectoryNotFoundException){continue;}
+                if(attr.HasFlag(FileAttributes.Directory))throw new IOException("Reviewed recovery generation is not a file");
+                yield return name;
+            }
+        }
+        foreach(string name in CurrentNames())
         {
             string source=Path.Combine(dir,name);
-            if(!File.Exists(source))continue;
             RejectReparsePoint(source);
             string destination=Path.Combine(staging,name);
             DateTime originalSaved=File.GetLastWriteTimeUtc(source);
@@ -296,13 +314,17 @@ internal sealed class WindowsRecoveryStore
             if(!CryptographicOperations.FixedTimeEquals(expected,actual))
                 throw new IOException("Preserved recovery copy failed verification.");
             File.SetLastWriteTimeUtc(destination,originalSaved);
+            originalHashes.Add(name,Convert.ToHexString(expected).ToLowerInvariant());
             preserved++;
             // A corrupt generation is archived verbatim, not reintroduced as
             // an active generation. IO failures still abort the operation.
             if(validPrior is null&&new FileInfo(destination).Length<=MaxBytes*4)
             {
-                string candidate=await VerifiedBackupFile.ReadBoundedTextAsync(destination,MaxBytes*4);
-                try{Unpack(scope,candidate);validPrior=candidate;}
+                try
+                {
+                    string candidate=await VerifiedBackupFile.ReadBoundedTextAsync(destination,MaxBytes*4);
+                    Unpack(scope,candidate);validPrior=candidate;
+                }
                 catch(Exception ex) when(ex is InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException){}
             }
         }
@@ -322,6 +344,24 @@ internal sealed class WindowsRecoveryStore
             // Publish only after checking all existing bytes.
             Directory.Move(staging,archive);
         }
+        var expectedHashes=new Dictionary<string,string>(originalHashes,StringComparer.Ordinal);
+        async Task VerifyDiskRevisionAsync(string? ownStage)
+        {
+            if(!ReviewPending(owner))throw new IOException("Recovery review changed during activation");
+            string? stageName=ownStage is null?null:Path.GetFileName(ownStage);
+            var names=CurrentNames().Where(n=>n!=stageName).ToHashSet(StringComparer.Ordinal);
+            if(!names.SetEquals(expectedHashes.Keys))throw new IOException("Reviewed recovery inventory changed");
+            foreach(var item in expectedHashes)
+            {
+                string digest=Convert.ToHexString(await VerifiedBackupFile.DigestFileAsync(Path.Combine(dir,item.Key))).ToLowerInvariant();
+                if(digest!=item.Value)throw new IOException("Reviewed recovery bytes changed");
+            }
+            foreach(var item in originalHashes)
+            {
+                string digest=Convert.ToHexString(await VerifiedBackupFile.DigestFileAsync(Path.Combine(archive,item.Key))).ToLowerInvariant();
+                if(digest!=item.Value)throw new IOException("Preserved recovery archive changed");
+            }
+        }
         // Preservation can yield for a long time. Only activate the exact
         // confirmed live snapshot if its identity still holds after archival.
         // A refused attempt retains the published archive and old active bytes.
@@ -329,11 +369,16 @@ internal sealed class WindowsRecoveryStore
         // Keep review through both verified writes. Existing archives remain
         // immutable and available even if activation is interrupted.
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
-        await VerifiedBackupFile.WriteAsync(previous,validPrior??packed,retainVerifiedStageOnFailure:true);
+        string previousValue=validPrior??packed;
+        await VerifiedBackupFile.WriteAsync(previous,previousValue,overwrite:expectedHashes.ContainsKey("previous.checkpoint"),
+            retainVerifiedStageOnFailure:true,beforePublish:stage=>VerifyDiskRevisionAsync(stage));
+        expectedHashes["previous.checkpoint"]=VerifiedBackupFile.ContentDigest(previousValue);
         // Do not activate a stale latest generation when the live snapshot
         // changed during the previous generation's verified write.
         if(stillConfirmed is not null&&!await stillConfirmed())return null;
-        await VerifiedBackupFile.WriteAsync(latest,packed,retainVerifiedStageOnFailure:true);
+        await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:expectedHashes.ContainsKey("latest.checkpoint"),
+            retainVerifiedStageOnFailure:true,beforePublish:stage=>VerifyDiskRevisionAsync(stage));
+        expectedHashes["latest.checkpoint"]=VerifiedBackupFile.ContentDigest(packed);
         if(Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4))!=Unpack(scope,validPrior??packed)||
            Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(latest,MaxBytes*4))!=replacement)
             throw new IOException("Confirmed recovery generation readback failed.");
@@ -344,6 +389,7 @@ internal sealed class WindowsRecoveryStore
         // immutable archive; never grant a stale confirmation permission to
         // resume ordinary automatic writes.
         if(stillConfirmed is not null&&!await stillConfirmed())return null;
+        await VerifyDiskRevisionAsync(null);
         RejectReparsePoint(marker);
         File.Delete(marker);
         return archive;

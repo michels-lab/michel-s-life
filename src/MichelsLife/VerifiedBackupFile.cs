@@ -106,7 +106,7 @@ internal static class VerifiedBackupFile
            !CryptographicOperations.FixedTimeEquals(await DigestFileAsync(prior),expected))
             throw new IOException("Recovery rotation readback failed.");
     }
-    private static async Task<byte[]> DigestFileAsync(string path)
+    internal static async Task<byte[]> DigestFileAsync(string path)
     {
         RejectRedirect(path);
         await using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
@@ -164,7 +164,7 @@ internal static class VerifiedBackupFile
         return DecodeBounded(bytes);
     }
     internal static string ContentDigest(string text)=>Convert.ToHexString(SHA256.HashData(new UTF8Encoding(false,true).GetBytes(text))).ToLowerInvariant();
-    internal static async Task WriteAsync(string destination, string json,bool overwrite=true,bool retainVerifiedStageOnFailure=false)
+    internal static async Task WriteAsync(string destination, string json,bool overwrite=true,bool retainVerifiedStageOnFailure=false,Func<string,Task>? beforePublish=null)
     {
         Validate(json);
         var path = Path.GetFullPath(destination);
@@ -190,6 +190,10 @@ internal static class VerifiedBackupFile
             if (!CryptographicOperations.FixedTimeEquals(actual,SHA256.HashData(bytes)))
                 throw new IOException("Backup readback verification failed.");
             verified=true;
+            // Explicit recovery may have spent time staging a new generation.
+            // Recheck the archived originals and exact inventory immediately
+            // before promotion; failed preconditions retain verified staging.
+            if(beforePublish is not null)await beforePublish(partial);
             RejectRedirect(partial);
             RejectRedirect(path);
             File.Move(partial,path,overwrite:overwrite);

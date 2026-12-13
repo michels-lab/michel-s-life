@@ -132,30 +132,30 @@ try{
  }
  // A damaged/locked board neighbor must not hide independent verified copies
  // or prevent create-only preservation of a newer outgoing board. The strict
- // lineage inventory remains fail-closed; nothing here grants resume consent.
+ // lineage isolatedInventory remains fail-closed; nothing here grants resume consent.
  {
   const string owner="33333333-3333-3333-3333-333333333333";
   var catalog=new WindowsRecoveryStore(Path.Combine(root,"board-catalog-isolation"));
   await catalog.SaveAsync(owner,Snapshot(1));await catalog.SaveAsync(owner,Snapshot(2));
-  string folder=catalog.Folder(owner),latest=Path.Combine(folder,"latest.checkpoint"),previous=Path.Combine(folder,"previous.checkpoint");
-  byte[] original=File.ReadAllBytes(latest),prior=File.ReadAllBytes(previous);
-  File.WriteAllText(latest,"{damaged-board");
+  string folder=catalog.Folder(owner),isolatedLatest=Path.Combine(folder,"latest.checkpoint"),previous=Path.Combine(folder,"previous.checkpoint");
+  byte[] original=File.ReadAllBytes(isolatedLatest),isolatedPrior=File.ReadAllBytes(previous);
+  File.WriteAllText(isolatedLatest,"{damaged-board");
   var damaged=await catalog.InspectCopiesAsync(owner);
   Check(damaged.Unavailable==1&&damaged.Copies.Count==1&&damaged.Copies[0].Previous,"board picker isolates malformed active generation");
-  string exported=Path.Combine(root,"board-valid-neighbor-export.json");
-  await catalog.ExportCopyAsync(owner,damaged.Copies[0],exported);
-  Check(File.ReadAllText(exported)==Snapshot(1)&&File.ReadAllText(latest)=="{damaged-board","verified neighbor export preserves malformed active");
-  File.WriteAllBytes(latest,original);
+  string isolatedExport=Path.Combine(root,"board-valid-neighbor-export.json");
+  await catalog.ExportCopyAsync(owner,damaged.Copies[0],isolatedExport);
+  Check(File.ReadAllText(isolatedExport)==Snapshot(1)&&File.ReadAllText(isolatedLatest)=="{damaged-board","verified neighbor export preserves malformed active");
+  File.WriteAllBytes(isolatedLatest,original);
   string malformedArchive=Path.Combine(folder,"preserved-20261212000000-"+Guid.NewGuid().ToString("N"));
   File.WriteAllText(malformedArchive,"not an archive directory");
-  var inventory=await catalog.InspectCopiesAsync(owner);
-  Check(inventory.Unavailable==1&&inventory.Copies.Count==2,"malformed archive cannot hide valid active copies");
+  var isolatedInventory=await catalog.InspectCopiesAsync(owner);
+  Check(isolatedInventory.Unavailable==1&&isolatedInventory.Copies.Count==2,"malformed archive cannot hide valid active copies");
   catalog.RequireReview(owner);
   try{_=await catalog.CanResumeMeaningfulAsync(owner,Snapshot(4));throw new Exception("Invalid archive accepted as lineage evidence");}
   catch(IOException){Check(true,"strict resume does not ignore unavailable archive");}
   if(OperatingSystem.IsWindows())
   {
-   using(var held=new FileStream(latest,FileMode.Open,FileAccess.Read,FileShare.None))
+   using(var held=new FileStream(isolatedLatest,FileMode.Open,FileAccess.Read,FileShare.None))
    {
     var locked=await catalog.InspectCopiesAsync(owner);
     Check(locked.Unavailable==2&&locked.Copies.Count==1&&locked.Copies[0].Previous,"real sharing lock isolates active copy in picker");
@@ -163,7 +163,7 @@ try{
     var outgoingWhileLocked=await catalog.InspectCopiesAsync(owner);
     Check(outgoingWhileLocked.Copies.Any(x=>WindowsRecoveryStore.IsOutgoingArchive(x.Archive)),"locked old board cannot prevent new verified outgoing archive");
    }
-   Check(File.ReadAllBytes(latest).SequenceEqual(original)&&File.ReadAllBytes(previous).SequenceEqual(prior)&&catalog.ReviewPending(owner),"outgoing write preserves both active generations and review hold");
+   Check(File.ReadAllBytes(isolatedLatest).SequenceEqual(original)&&File.ReadAllBytes(previous).SequenceEqual(isolatedPrior)&&catalog.ReviewPending(owner),"outgoing write preserves both active generations and review hold");
   }
   Check(File.ReadAllText(malformedArchive)=="not an archive directory","catalog does not mutate malformed archive");
  }
@@ -432,6 +432,34 @@ try{
  Check(prior41&&prior40,"failed final fence retains both original generations");
  Check(await fenced.PreserveAndResumeAsync(fencedOwner,Snapshot(43),()=>Task.FromResult(true)) is not null&&
       !fenced.ReviewPending(fencedOwner)&&(await fenced.ReadAsync(fencedOwner,false)).Json==Snapshot(43),"fresh exact confirmation can safely resume");
+ // Change native disk bytes after archival while the browser confirmation
+ // remains valid. No activation may overwrite this unreviewed generation.
+ {
+  const string diskOwner="bbbbbbbb-cccc-dddd-eeee-ffffffffffff";
+  var diskFence=new WindowsRecoveryStore(Path.Combine(root,"review-disk-revision"));
+  await diskFence.SaveAsync(diskOwner,Snapshot(71));await diskFence.SaveAsync(diskOwner,Snapshot(72));
+  diskFence.RequireReview(diskOwner);
+  string diskFolder=diskFence.Folder(diskOwner),diskLatest=Path.Combine(diskFolder,"latest.checkpoint"),diskPrevious=Path.Combine(diskFolder,"previous.checkpoint");
+  string changedDisk=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(diskOwner),Snapshot(73));
+  byte[] diskPreviousBytes=File.ReadAllBytes(diskPrevious);
+  try
+  {
+   await diskFence.PreserveAndResumeAsync(diskOwner,Snapshot(74),()=>{File.WriteAllText(diskLatest,changedDisk);return Task.FromResult(true);});
+   throw new Exception("Changed disk generation activated");
+  }
+  catch(IOException){Check(File.ReadAllText(diskLatest)==changedDisk&&File.ReadAllBytes(diskPrevious).SequenceEqual(diskPreviousBytes)&&diskFence.ReviewPending(diskOwner),"changed native bytes during confirmation fence both active writes");}
+  Check((await diskFence.ListVerifiedCopiesAsync(diskOwner)).Any(x=>x.Archive is not null),"original reviewed archive remains accessible after refused activation");
+  // A malformed UTF-8 active generation can still be archived verbatim and
+  // explicitly repaired; it is never offered as a verified JSON copy.
+  var badEncoding=new WindowsRecoveryStore(Path.Combine(root,"malformed-encoding-repair"));
+  await badEncoding.SaveAsync(diskOwner,Snapshot(80));
+  string badPath=Path.Combine(badEncoding.Folder(diskOwner),"latest.checkpoint");
+  byte[] badBytes=new byte[]{0x7b,0xff,0x7d};File.WriteAllBytes(badPath,badBytes);
+  badEncoding.RequireReview(diskOwner);
+  string repairedArchive=await badEncoding.PreserveAndResumeAsync(diskOwner,Snapshot(81))??throw new Exception("Malformed encoding repair failed");
+  Check(File.ReadAllBytes(Path.Combine(repairedArchive,"latest.checkpoint")).SequenceEqual(badBytes)&&
+        (await badEncoding.ReadAsync(diskOwner,false)).Json==Snapshot(81),"explicit recovery preserves malformed UTF-8 bytes and restores verified board");
+ }
  Check(WindowsRecoveryStore.DescribeSnapshotChange(Snapshot(40),Snapshot(41))=="progress","fixed diagnostic identifies progress without values");
  Check(WindowsRecoveryStore.DescribeSnapshotChange(Prefs("#445566"),Prefs("#778899")) is "board-settings" or "shared-storage","fixed diagnostic identifies preferences without values");
  Check(WindowsRecoveryStore.DescribeSnapshotChange("bad","bad")=="invalid-snapshot","malformed diagnostic returns fixed category");
