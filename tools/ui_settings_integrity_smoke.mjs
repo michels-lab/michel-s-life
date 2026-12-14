@@ -31,6 +31,30 @@ try{
     await page.waitForTimeout(180);
   }
 
+  // Reproduce the owner-visible empty Chapter pane after a shell rebuild.
+  // No timers or extra renderSettingsOwned invocation may rescue this assertion.
+  for(const language of ['en','es','en','es']){
+    const chapter=await page.evaluate(language=>{
+      window.MichelsLifeI18n.setLanguage(language);
+      window.LeftNavV30171.route('settings');
+      window.LeftNavV30171.buildSettings();
+      window.LeftNavV30171.activateSetting('chapters');
+      const root=document.getElementById('tab-settings');
+      root.querySelector('[data-mlv184-chapter-card]')?.remove();
+      window.LeftNavV30171.buildSettings();
+      const pane=root.querySelector('[data-v30171-pane="chapters"].active');
+      const cards=[...(pane?.querySelectorAll('[data-mlv184-chapter]')||[])];
+      const expected=Object.keys(window.VisualSystemV30189.CHAPTERS);
+      const first=cards[0];
+      window.LeftNavV30171.buildSettings();
+      return {expected,actual:cards.map(x=>x.dataset.mlv184Chapter),visible:!!first?.getBoundingClientRect().width,
+        count:pane?.querySelectorAll('[data-mlv184-chapter-card]').length,
+        retained:first===pane?.querySelector('[data-mlv184-chapter]')};
+    },language);
+    ok(chapter.visible&&chapter.count===1&&chapter.retained&&chapter.actual.join('|')===chapter.expected.join('|'),
+      'Chapter Settings lost after synchronous reconstruction: '+JSON.stringify(chapter));
+  }
+  await page.evaluate(()=>window.LeftNavV30171.activateSetting('general'));
   const integrity=await page.evaluate(()=>{
     const root=document.getElementById('tab-settings');
     if(!root)return {missing:true};

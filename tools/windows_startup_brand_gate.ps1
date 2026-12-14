@@ -1,3 +1,41 @@
+# Independently compose the native ambient background in the expected frame.
+function Draw-MlvStartupBackground {
+    param([System.Drawing.Graphics]$Graphics,[int]$Width,[int]$Height)
+    $rect=[System.Drawing.Rectangle]::new(0,0,$Width,$Height)
+    $gradient=[System.Drawing.Drawing2D.LinearGradientBrush]::new($rect,[System.Drawing.Color]::FromArgb(15,7,36),[System.Drawing.Color]::FromArgb(5,8,22),[single]90)
+    try {$Graphics.FillRectangle($gradient,$rect)} finally {$gradient.Dispose()}
+    $halos=@(
+        @{bounds=[System.Drawing.RectangleF]::new([single](-$Width*.15),[single](-$Height*.32),[single]($Width*1.3),[single]($Height*1.25));center=[System.Drawing.Color]::FromArgb(104,78,38,127)},
+        @{bounds=[System.Drawing.RectangleF]::new([single]($Width*.20),[single]($Height*.18),[single]($Width*.60),[single]($Height*.76));center=[System.Drawing.Color]::FromArgb(54,100,65,130)}
+    )
+    foreach($entry in $halos){
+        $shape=[System.Drawing.Drawing2D.GraphicsPath]::new()
+        $brush=$null
+        try {
+            $shape.AddEllipse($entry.bounds)
+            $brush=[System.Drawing.Drawing2D.PathGradientBrush]::new($shape)
+            $brush.CenterColor=$entry.center
+            $brush.SurroundColors=[System.Drawing.Color[]]@([System.Drawing.Color]::FromArgb(0,$entry.center.R,$entry.center.G,$entry.center.B))
+            $Graphics.FillPath($brush,$shape)
+        } finally {if($brush){$brush.Dispose()};$shape.Dispose()}
+    }
+}
+function Assert-MlvStartupAmbientBackground {
+    param([System.Drawing.Bitmap]$Capture,[System.Drawing.Bitmap]$Expected)
+    # Edge strips are independent of the centered marks and localized text.
+    $samples=@()
+    foreach($yf in @(.07,.25,.48,.75,.94)){
+        foreach($xf in @(.04,.96)){
+            $x=[int][Math]::Floor($Capture.Width*$xf);$y=[int][Math]::Floor($Capture.Height*$yf)
+            $want=$Expected.GetPixel($x,$y);$got=$Capture.GetPixel($x,$y)
+            $delta=[Math]::Max([Math]::Abs([int]$want.R-[int]$got.R),[Math]::Max([Math]::Abs([int]$want.G-[int]$got.G),[Math]::Abs([int]$want.B-[int]$got.B)))
+            if($delta -gt 7){throw "Startup ambient background differs at $x,$y"}
+            $samples+=([int]$got.B)
+        }
+    }
+    $range=($samples|Measure-Object -Maximum -Minimum)
+    if($range.Maximum-$range.Minimum -lt 8){throw 'Startup ambient background is flat'}
+}
 # Pixel verification of the actual composited native startup, independently
 # derived from the approved two-mark layout and the separate official assets.
 function Get-MlvStartupBrandRects {
@@ -66,7 +104,8 @@ function Assert-MlvStartupStudioMark {
         if($product.Width -lt 1024 -or $product.Width -ne $product.Height){throw 'Startup product reference must be square and at least 1024 pixels.'}
         $expected=[System.Drawing.Bitmap]::new($Capture.Width,$Capture.Height)
         $g=[System.Drawing.Graphics]::FromImage($expected)
-        $g.Clear([System.Drawing.Color]::FromArgb(5,8,22))
+        Draw-MlvStartupBackground -Graphics $g -Width $Capture.Width -Height $Capture.Height
+        Assert-MlvStartupAmbientBackground -Capture $Capture -Expected $expected
         $g.SmoothingMode=[System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
         $g.InterpolationMode=[System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $g.DrawImage($product,$rect.Product)

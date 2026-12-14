@@ -62,11 +62,12 @@ internal sealed class DeviceLanguagePreferenceStore
     // Preserve malformed previous bytes before normal rotation can replace
     // them. The archive is create-only, flushed and checked byte-for-byte.
     // An oversized or inaccessible survivor blocks rotation, never deletion.
-    private async Task PreserveMalformedPreviousAsync(string previous)
+    private async Task<string?> PreserveMalformedPreviousAsync(string previous)
     {
         byte[]? bytes=ReadBounded(previous,64*1024);
-        if(bytes is null)return;
-        try{_=Parse(bytes);return;}
+        if(bytes is null)return null;
+        string digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        try{_=Parse(bytes);return digest;}
         catch(Exception ex) when(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException){}
         string archive=PathFor("language.corrupt-previous-"+Guid.NewGuid().ToString("N")+".json");
         await using(var output=new FileStream(archive,FileMode.CreateNew,FileAccess.Write,FileShare.None))
@@ -76,6 +77,7 @@ internal sealed class DeviceLanguagePreferenceStore
         byte[]? preserved=ReadBounded(archive,64*1024),current=ReadBounded(previous,64*1024);
         if(preserved is null||current is null||!bytes.AsSpan().SequenceEqual(preserved)||!bytes.AsSpan().SequenceEqual(current))
             throw new IOException("Previous language evidence changed before rotation");
+        return digest;
     }
     private async Task<Preference> WriteAsync(Preference next,Preference? prior)
     {
@@ -90,8 +92,8 @@ internal sealed class DeviceLanguagePreferenceStore
             string active=PathFor("language.json"),previous=PathFor("language.previous.json");
             byte[] oldBytes=ReadBounded(active,1024)??throw new IOException("Device language disappeared before rotation");
             if(Parse(oldBytes)!=prior)throw new IOException("Device language changed before rotation");
-            await PreserveMalformedPreviousAsync(previous);
-            await VerifiedBackupFile.RotateAsync(active,previous,raw,Decode(oldBytes));
+            string? previousDigest=await PreserveMalformedPreviousAsync(previous);
+            await VerifiedBackupFile.RotateAsync(active,previous,raw,Decode(oldBytes),previousDigest);
         }
         else await VerifiedBackupFile.WriteAsync(PathFor("language.json"),raw,overwrite:false);
         if(Read()!=next)throw new IOException("Device language readback failed");

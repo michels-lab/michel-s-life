@@ -130,7 +130,18 @@ jobs:
             if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.244/AppBundle.zip') { throw 'Windows 3.0.245 must use the published 3.0.244 baseline.' }
             $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.244/AppBundle.zip'
           }
+          if ('${{ steps.ver.outputs.version }}' -eq '3.0.246') {
+            if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.245/AppBundle.zip') { throw 'Windows 3.0.246 must use the published 3.0.245 baseline.' }
+            $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.245/AppBundle.zip'
+          }
           python tools/download_latest_michels_life_bundle.py --repo "$env:RELEASES_REPO" --output src/MichelsLife/AppBundle.zip --url "$env:INPUT_BUNDLE_URL"
+      - name: Pin exact published 3.0.245 artwork baseline
+        if: ${{ steps.ver.outputs.version == '3.0.246' }}
+        shell: pwsh
+        run: |
+          $baseline='src/MichelsLife/AppBundle.zip'
+          if((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'c6ec99092a8aafdf5155586f0c39daeddf31faee6ead361fd7509be85ed90925'){throw 'Published 3.0.245 bundle SHA-256 mismatch.'}
+          Copy-Item $baseline (Join-Path $env:RUNNER_TEMP 'ascent-245-AppBundle.zip')
       - name: Pin exact published 3.0.244 recovery-only baseline
         if: ${{ steps.ver.outputs.version == '3.0.245' }}
         shell: pwsh
@@ -250,6 +261,18 @@ jobs:
         run: |
           python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'recovery-244-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.245' --chapter-recovery-source src/MichelsLife/frontend/index.html
           if($LASTEXITCODE -ne 0){throw 'Recovery/Chapter candidate changed unrelated approved interior.'}
+
+      - name: Verify Chapter artwork inventory and exact refined brand
+        if: ${{ steps.ver.outputs.version == '3.0.246' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install Pillow==11.3.0
+          python tools/test_chapter_night_assets.py
+          python tools/repair_chapter_night_assets.py --bundle src/MichelsLife/AppBundle.zip --receipt artifacts/chapter-night-art-receipt.json --index src/MichelsLife/frontend/index.html --contact-sheet artifacts/chapter-night-contact-sheet.png
+          python tools/verify_refined_ascent_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'ascent-245-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --index src/MichelsLife/frontend/index.html --branding branding --repair-art
+          if($LASTEXITCODE -ne 0){throw 'Chapter inventory or approved resource preservation failed.'}
 
       - name: Inject Google OAuth build credential
         shell: pwsh
@@ -465,6 +488,8 @@ jobs:
             artifacts/MichelsLife-Portable-launch.txt
             artifacts/MichelsLife-Installed-launch.txt
             artifacts/windows-source-sha.txt
+            artifacts/chapter-night-art-receipt.json
+            artifacts/chapter-night-contact-sheet.png
             artifacts/AppBundle.zip
             artifacts/michels_life_icon.ico
 

@@ -1,9 +1,10 @@
 import re,unittest,subprocess,tempfile,sys,json,zipfile
 from verify_startup_only_bundle import validate_focus_repair, validate_alarm_repair, validate_native_only, validate_chapter_recovery_candidate
 from pathlib import Path
+from verify_refined_ascent_bundle import chapter_inventory, validate_candidate, BRAND, PHASES
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
-VERSION="3.0.245"
+VERSION="3.0.246"
 class WindowsVersion(unittest.TestCase):
     def test_exact_desktop_identity_and_predecessor(self):
         cs=read("src/MichelsLife/MichelsLife.csproj")
@@ -11,30 +12,30 @@ class WindowsVersion(unittest.TestCase):
             self.assertIn(f"<{field}>{value}</{field}>",cs)
         for name in ("bump_frontend_version.py","materialize_host_source.py","validate_generated_index.py","validate_brand_identity.py","release_smoke_test.py"):
             self.assertIn(VERSION,read("tools/"+name),name)
-        self.assertIn('PREVIOUS_VERSIONS = ("3.0.244"',read("tools/bump_frontend_version.py"))
-        self.assertIn("LEGACY_APP_VERSIONS=('3.0.244'",read("tools/materialize_host_source.py"))
+        self.assertIn('PREVIOUS_VERSIONS = ("3.0.245"',read("tools/bump_frontend_version.py"))
+        self.assertIn("LEGACY_APP_VERSIONS=('3.0.245'",read("tools/materialize_host_source.py"))
         upgrade=read("tools/windows_upgrade_smoke.ps1")
         pins=json.loads(read("tools/windows_upgrade_predecessors.json"))
-        self.assertEqual(pins[VERSION],{"version":"3.0.244","tag":"v3.0.244","setup":"6c4cd1e53e116609d9730d253adee2f166f0dee6b016cebf7ac57df496cc7b8c","sidecar":"2ba5ada38bd83951db47ec97e3d8be4c1340072937ef376875e039da9579ee07"})
+        self.assertEqual(pins[VERSION],{"version":"3.0.245","tag":"v3.0.245","setup":"8c0cba973cf3e3ea16dd3ffb7adf874a4971c4f053c9e62ecd0394a1820ace38","sidecar":"ccdf9237168ac4a554d197ba44219129792ccc57df0079e03efc0c6a63bbf9be"})
         self.assertIn("windows_upgrade_predecessors.json",upgrade)
         self.assertIn("if(-not $priorPins.ContainsKey($Version)){throw",upgrade)
     def test_previous_frontend_transforms_and_is_idempotent(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"index.html"
-            p.write_text("const VERSION='3.0.244'\nwindow.__MICHELS_LIFE_BUILD__='3.0.244'\nshell.dataset.v30171Canonical='3.0.244';")
+            p.write_text("const VERSION='3.0.245'\nwindow.__MICHELS_LIFE_BUILD__='3.0.245'\nshell.dataset.v30171Canonical='3.0.245';")
             cmd=[sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)]
             subprocess.run(cmd,check=True,capture_output=True)
             result=p.read_text()
             self.assertEqual(result.count(VERSION),3)
-            self.assertNotIn("3.0.244",result)
+            self.assertNotIn("3.0.245",result)
             subprocess.run(cmd,check=True,capture_output=True)
             self.assertEqual(p.read_text(),result)
     def test_incomplete_frontend_identity_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
-            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.244'")
+            p=Path(tmp)/"index.html";p.write_text("const VERSION='3.0.245'")
             res=subprocess.run([sys.executable,str(ROOT/"tools/bump_frontend_version.py"),"--index",str(p)],capture_output=True)
             self.assertNotEqual(res.returncode,0)
-            self.assertEqual(p.read_text(),"const VERSION='3.0.244'")
+            self.assertEqual(p.read_text(),"const VERSION='3.0.245'")
     def test_owner_approved_bundle_required_on_final_version(self):
         workflow=read(".github/workflows/release-windows.yml")
         self.assertIn("Windows 3.0.240 must use the owner-approved 3.0.238 baseline",workflow)
@@ -167,6 +168,31 @@ class WindowsVersion(unittest.TestCase):
             with self.assertRaises(ValueError):validate_chapter_recovery_candidate(old,new,"3.0.245",source)
             unchanged=old_index.replace("3.0.244","3.0.245");source.write_text(unchanged,encoding="utf-8");make(new,unchanged)
             with self.assertRaises(ValueError):validate_chapter_recovery_candidate(old,new,"3.0.245",source)
+    def test_ascent_inventory_and_exact_resource_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); old=root/"old.zip"; new=root/"new.zip"; index=root/"index.html"
+            html="const CHAPTERS={\n a:{name:'A'},b:{name:'B'}\n};"
+            index.write_text(html,encoding="utf-8")
+            for n in BRAND: (root/n).write_bytes(n.encode())
+            artwork={f"sky/chapter_scene_packs/{p}/{s}.jpg":b"\xff\xd8art\xff\xd9" for p in ("a","b") for s in (*PHASES,"preview")}
+            baseline={"index.html":b"old", **{f"assets/{n}":b"old" for n in BRAND}, **artwork, "other.js":b"unchanged"}
+            approved={**baseline,"index.html":index.read_bytes(),**{f"assets/{n}":(root/n).read_bytes() for n in BRAND}}
+            def write(path,members):
+                with zipfile.ZipFile(path,"w") as z:
+                    for name,data in members.items(): z.writestr(name,data)
+            write(old,baseline);write(new,approved)
+            self.assertEqual(validate_candidate(old,new,index,root),(2,14))
+            night="sky/chapter_scene_packs/a/night.jpg"
+            for changed in ({night:b"bad"}, {"other.js":b"changed"}, {"index.html":b"wrong"}, {"assets/"+BRAND[0]:b"wrong"}, {"OTHER.JS":b"duplicate"}):
+                write(new,{**approved,**changed})
+                with self.assertRaises(ValueError): validate_candidate(old,new,index,root)
+            for key in (night,"sky/chapter_scene_packs/b/preview.jpg"):
+                write(new,{k:v for k,v in approved.items() if k!=key})
+                with zipfile.ZipFile(new) as z:
+                    with self.assertRaises(ValueError): chapter_inventory(z,html)
+            write(new,{**approved,night:b"bad"})
+            with zipfile.ZipFile(new) as z:
+                with self.assertRaises(ValueError): chapter_inventory(z,html)
     def test_android_version_remains_published(self):
         self.assertIn('versionName = "0.2.24"',read("android/app/build.gradle.kts"))
         self.assertIn("versionCode = 26",read("android/app/build.gradle.kts"))

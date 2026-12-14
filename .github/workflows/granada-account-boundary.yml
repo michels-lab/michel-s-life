@@ -72,7 +72,12 @@ jobs:
       - name: Install Chromium for real persistent-storage crash and restart QA
         run: |
           npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
+          probe='const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.setContent("<title>probe</title>"); if(await p.title()!=="probe") throw Error("Chromium render failed");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)})'
+          if ! node -e "$probe"; then
+            npx playwright install-deps chromium
+            node -e "$probe"
+          fi
       - name: Run actual Chromium page-kill, account switching and forged-journal matrix
         env:
           MLV_ACCOUNT_BOUNDARY_BROWSER_URL: http://127.0.0.1:4188/

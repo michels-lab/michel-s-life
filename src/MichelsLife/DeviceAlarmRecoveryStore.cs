@@ -20,13 +20,41 @@ internal sealed class DeviceAlarmRecoveryStore
         VerifiedBackupFile.RejectRedirect(path);
         return path;
     }
-    internal bool Exists(bool previous=false)=>File.Exists(PathFor(previous?"previous.json":"latest.json"));
-    internal bool ReviewPending=>File.Exists(PathFor("review.pending"));
+    private static IReadOnlyList<string> GenerationNames(string folder,bool archive=false)
+    {
+        if(!VerifiedBackupFile.PresentDirectory(folder))return Array.Empty<string>();
+        var names=new HashSet<string>(StringComparer.Ordinal);
+        foreach(string name in archive?new[]{"latest.json","previous.json","before-merge.json"}:new[]{"latest.json","previous.json"})
+            if(VerifiedBackupFile.PresentFile(Path.Combine(folder,name)))names.Add(name);
+        try
+        {
+            foreach(string path in Directory.EnumerateFileSystemEntries(folder,".mlv-*.part"))
+            {
+                string name=Path.GetFileName(path);
+                if(VerifiedBackupFile.IsStageName(name)&&VerifiedBackupFile.PresentFile(path))names.Add(name);
+            }
+        }
+        catch(DirectoryNotFoundException){}
+        return names.OrderBy(x=>x,StringComparer.Ordinal).ToArray();
+    }
+    private static async Task VerifyRevisionAsync(string folder,IReadOnlyDictionary<string,string> expected,bool archive=false,string? ownStage=null)
+    {
+        string? ignored=ownStage is null?null:Path.GetFileName(ownStage);
+        var names=GenerationNames(folder,archive).Where(n=>n!=ignored).ToHashSet(StringComparer.Ordinal);
+        if(!names.SetEquals(expected.Keys))throw new IOException("Alarm generation inventory changed");
+        foreach(var pair in expected)
+        {
+            string digest=Convert.ToHexString(await VerifiedBackupFile.DigestFileAsync(Path.Combine(folder,pair.Key))).ToLowerInvariant();
+            if(digest!=pair.Value)throw new IOException("Alarm generation bytes changed");
+        }
+    }
+    internal bool Exists(bool previous=false)=>VerifiedBackupFile.PresentFile(PathFor(previous?"previous.json":"latest.json"));
+    internal bool ReviewPending=>VerifiedBackupFile.PresentFile(PathFor("review.pending"));
     private void Hold()
     {
         Directory.CreateDirectory(_root);
         string marker=PathFor("review.pending");
-        if(File.Exists(marker))return;
+        if(VerifiedBackupFile.PresentFile(marker))return;
         using var file=new FileStream(marker,FileMode.CreateNew,FileAccess.Write,FileShare.None);
         file.Flush(true);
     }
@@ -81,7 +109,7 @@ internal sealed class DeviceAlarmRecoveryStore
     }
     private static async Task<string> ReadPacked(string path)
     {
-        if(!File.Exists(path))throw new InvalidDataException("Alarm recovery unavailable");
+        if(!VerifiedBackupFile.PresentFile(path))throw new InvalidDataException("Alarm recovery unavailable");
         return await VerifiedBackupFile.ReadBoundedTextAsync(path,Limit*8);
     }
     internal async Task<string> ReadAsync(bool previous=false)=>Unpack(await ReadPacked(PathFor(previous?"previous.json":"latest.json")));
@@ -206,7 +234,9 @@ internal sealed class DeviceAlarmRecoveryStore
     }
     internal async Task CaptureAsync(string? raw,bool missingAtBoot)
     {
-        bool active=Exists()||Exists(true),staged=VerifiedBackupFile.StageNames(_root).Any();
+        var inventory=GenerationNames(_root);
+        bool active=inventory.Contains("latest.json")||inventory.Contains("previous.json"),
+            staged=inventory.Any(VerifiedBackupFile.IsStageName);
         bool archiveOnly=!active&&!staged&&HasArchiveEvidence();
         bool existing=active||staged||archiveOnly;
         // Never bootstrap a fresh schedule over an archived-only history,
@@ -217,20 +247,22 @@ internal sealed class DeviceAlarmRecoveryStore
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root)){Hold();return;}
         Validate(raw);
         if(!existing&&raw=="[]")return;
-        string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null;
+        string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null,previousDigest=null;
         try
         {
-            if(File.Exists(previous))
+            if(VerifiedBackupFile.PresentFile(previous))
             {
-                string survivor=Unpack(await ReadPacked(previous));
-                if(!File.Exists(latest)&&survivor!=raw){Hold();return;}
+                string previousPacked=await ReadPacked(previous);
+                string survivor=Unpack(previousPacked);
+                previousDigest=VerifiedBackupFile.ContentDigest(previousPacked);
+                if(!VerifiedBackupFile.PresentFile(latest)&&survivor!=raw){Hold();return;}
             }
-            if(File.Exists(latest))
+            if(VerifiedBackupFile.PresentFile(latest))
             {
                 old=await ReadPacked(latest);
                 if(Unpack(old)==raw)
                 {
-                    if(!File.Exists(previous))
+                    if(!VerifiedBackupFile.PresentFile(previous))
                     {
                         await VerifiedBackupFile.WriteAsync(previous,old,overwrite:false,retainVerifiedStageOnFailure:true);
                         if(await ReadAsync(true)!=raw)throw new IOException("Seeded alarm copy readback failed");
@@ -241,12 +273,16 @@ internal sealed class DeviceAlarmRecoveryStore
         }
         catch(Exception ex) when(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {Hold();throw;}
-        if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,Pack(raw),old);
+        if(old is not null)
+        {
+            try{await VerifiedBackupFile.RotateAsync(latest,previous,Pack(raw),old,previousDigest);}
+            catch(Exception ex) when(ex is IOException or InvalidDataException){Hold();throw;}
+        }
         else
         {
             string packed=Pack(raw);
             await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false,retainVerifiedStageOnFailure:true);
-            if(!File.Exists(previous))
+            if(!VerifiedBackupFile.PresentFile(previous))
             {
                 await VerifiedBackupFile.WriteAsync(previous,packed,overwrite:false,retainVerifiedStageOnFailure:true);
                 if(await ReadAsync(true)!=raw)throw new IOException("Initial alarm copy readback failed");
@@ -262,11 +298,12 @@ internal sealed class DeviceAlarmRecoveryStore
         string archive=PathFor("preserved-"+suffix);
         string dir=PathFor(".preserving-"+suffix);
         Directory.CreateDirectory(dir);
-        await VerifiedBackupFile.WriteAsync(Path.Combine(dir,"before-merge.json"),Pack(current),overwrite:false);
-        foreach(string name in new[]{"latest.json","previous.json"}.Concat(VerifiedBackupFile.StageNames(_root)))
+        string before=Pack(current);
+        await VerifiedBackupFile.WriteAsync(Path.Combine(dir,"before-merge.json"),before,overwrite:false);
+        var original=new Dictionary<string,string>(StringComparer.Ordinal);
+        foreach(string name in GenerationNames(_root))
         {
             string source=PathFor(name);
-            if(!File.Exists(source))continue;
             string destination=Path.Combine(dir,name);
             DateTime originalSaved=File.GetLastWriteTimeUtc(source);
             await using var input=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read);
@@ -276,7 +313,12 @@ internal sealed class DeviceAlarmRecoveryStore
             byte[] actual;await using(var output=File.OpenRead(destination))actual=await SHA256.HashDataAsync(output);
             if(!CryptographicOperations.FixedTimeEquals(expected,actual))throw new IOException("Alarm archive verification failed");
             File.SetLastWriteTimeUtc(destination,originalSaved);
+            original.Add(name,Convert.ToHexString(expected).ToLowerInvariant());
         }
+        await VerifyRevisionAsync(_root,original);
+        var staged=new Dictionary<string,string>(original,StringComparer.Ordinal)
+            {["before-merge.json"]=VerifiedBackupFile.ContentDigest(before)};
+        await VerifyRevisionAsync(dir,staged,archive:true);
         // Publish only complete, verified archives. An interrupted staging
         // directory is retained but cannot be selected as a completed backup.
         Directory.Move(dir,archive);
@@ -354,48 +396,73 @@ internal sealed class DeviceAlarmRecoveryStore
     // Bind activation to the actual complete archive for this operation.
     // A review marker alone, an unrelated old archive or a copied filename
     // must never authorize replacing active generations.
-    internal async Task VerifyMergeArchiveAsync(string archive,string current)
+    // Native-only receipt of the exact archive verified before the WebView
+    // applies the approved disabled-alarm union. Do not reconstruct consent
+    // from a new matching disk state after that asynchronous browser call.
+    internal sealed record MergeRevision(string Archive,string CurrentSha256,
+        IReadOnlyDictionary<string,string> Original,IReadOnlyDictionary<string,string> Archived);
+    private async Task<MergeRevision> ReadMergeRevisionAsync(string archive,string current)
     {
         string id=Path.GetFileName(Path.GetFullPath(archive));
         if(!Regex.IsMatch(id,@"\Apreserved-[0-9]{14}-[a-f0-9]{32}\z")||
            !string.Equals(Path.GetFullPath(archive),PathFor(id),StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Alarm merge archive identity");
-        if(Unpack(await ReadPacked(CopyPath(id,"before-merge.json")))!=current)
-            throw new InvalidDataException("Alarm pre-merge archive revision changed");
-        async Task<byte[]> Digest(string path)
-        {
-            VerifiedBackupFile.RejectRedirect(path);
-            await using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read);
-            return await SHA256.HashDataAsync(stream);
-        }
-        foreach(string name in new[]{"latest.json","previous.json"}.Concat(VerifiedBackupFile.StageNames(_root)))
-        {
-            string source=PathFor(name),copy=CopyPath(id,name);
-            if(File.Exists(source)!=File.Exists(copy))throw new IOException("Alarm archive inventory changed");
-            if(!File.Exists(source))continue;
-            byte[] a=await Digest(source),b=await Digest(copy);
-            if(!CryptographicOperations.FixedTimeEquals(a,b))throw new IOException("Alarm archive bytes changed");
-        }
+        string before=await ReadPacked(CopyPath(id,"before-merge.json"));
+        if(Unpack(before)!=current)throw new InvalidDataException("Alarm pre-merge archive revision changed");
+        var original=new Dictionary<string,string>(StringComparer.Ordinal);
+        foreach(string name in GenerationNames(archive,archive:true).Where(n=>n!="before-merge.json"))
+            original.Add(name,Convert.ToHexString(await VerifiedBackupFile.DigestFileAsync(CopyPath(id,name))).ToLowerInvariant());
+        var archived=new Dictionary<string,string>(original,StringComparer.Ordinal)
+            {["before-merge.json"]=VerifiedBackupFile.ContentDigest(before)};
+        await VerifyRevisionAsync(_root,original);
+        await VerifyRevisionAsync(archive,archived,archive:true);
+        return new(Path.GetFullPath(archive),VerifiedBackupFile.ContentDigest(current),
+            new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(original),
+            new System.Collections.ObjectModel.ReadOnlyDictionary<string,string>(archived));
     }
-    internal async Task CompleteMergeAsync(string current,string selected,string merged,string archive,Func<Task<bool>>? stillConfirmed=null)
+    internal Task<MergeRevision> VerifyMergeArchiveAsync(string archive,string current)
+        =>ReadMergeRevisionAsync(archive,current);
+    internal async Task CompleteMergeAsync(string current,string selected,string merged,string archive,Func<Task<bool>>? stillConfirmed=null,MergeRevision? reviewed=null)
     {
         ValidateMerge(current,selected,merged);
         if(!ReviewPending)throw new InvalidOperationException("Alarm review not active");
-        await VerifyMergeArchiveAsync(archive,current);
+        var revision=reviewed??await ReadMergeRevisionAsync(archive,current);
+        if(!string.Equals(Path.GetFullPath(archive),revision.Archive,StringComparison.OrdinalIgnoreCase)||
+           !string.Equals(Path.GetDirectoryName(revision.Archive),Path.GetFullPath(_root),StringComparison.OrdinalIgnoreCase)||
+           revision.CurrentSha256!=VerifiedBackupFile.ContentDigest(current))
+            throw new InvalidDataException("Alarm merge receipt identity changed");
+        var expected=revision.Original.ToDictionary(pair=>pair.Key,pair=>pair.Value,StringComparer.Ordinal);
         async Task RequireConfirmation()
         {
             if(!ReviewPending||(stillConfirmed is not null&&!await stillConfirmed()))
                 throw new InvalidOperationException("Alarm merge confirmation changed");
         }
+        // A verified archive is not a blanket authorization to overwrite
+        // bytes that arrived after the review. Fence both writes and final
+        // review release against exact active/staged/archive inventories.
+        async Task VerifyDiskRevisionAsync(string? ownStage)
+        {
+            if(!ReviewPending)throw new IOException("Alarm review changed during activation");
+            await VerifyRevisionAsync(_root,expected,ownStage:ownStage);
+            await VerifyRevisionAsync(revision.Archive,revision.Archived,archive:true);
+        }
+        await VerifyDiskRevisionAsync(null);
+        string previous=Pack(selected),latest=Pack(merged);
         await RequireConfirmation();
-        await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),Pack(selected),retainVerifiedStageOnFailure:true);
+        await VerifiedBackupFile.WriteAsync(PathFor("previous.json"),previous,overwrite:expected.ContainsKey("previous.json"),
+            retainVerifiedStageOnFailure:true,beforePublish:stage=>VerifyDiskRevisionAsync(stage));
+        expected["previous.json"]=VerifiedBackupFile.ContentDigest(previous);
         await RequireConfirmation();
-        await VerifiedBackupFile.WriteAsync(PathFor("latest.json"),Pack(merged),retainVerifiedStageOnFailure:true);
+        await VerifiedBackupFile.WriteAsync(PathFor("latest.json"),latest,overwrite:expected.ContainsKey("latest.json"),
+            retainVerifiedStageOnFailure:true,beforePublish:stage=>VerifyDiskRevisionAsync(stage));
+        expected["latest.json"]=VerifiedBackupFile.ContentDigest(latest);
         if(await ReadAsync()!=merged||await ReadAsync(true)!=selected)throw new IOException("Alarm merge verification failed");
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root))
             throw new IOException("A new interrupted alarm write requires review.");
-        // Do not release review if the page navigated or changed during disk IO.
+        // Do not release review if the page, active bytes or archive changed
+        // during disk IO. Original copies remain independently recoverable.
         await RequireConfirmation();
+        await VerifyDiskRevisionAsync(null);
         File.Delete(PathFor("review.pending"));
     }
 }

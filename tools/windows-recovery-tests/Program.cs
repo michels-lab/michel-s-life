@@ -11,6 +11,43 @@ string Snapshot(int xp,string journal="fixture")
      localStorage=new Dictionary<string,string>{{"vida_rpg_personal_progress_v2",JsonSerializer.Serialize(board)},{"michelsLife.journal.v30184",journal}}});
 }
 try{
+ // Write-side inventory must not confuse a directory, redirected or
+ // otherwise invalid canonical generation with genuinely missing history.
+ {
+  var strictBoard=new WindowsRecoveryStore(Path.Combine(root,"strict-board-inventory"));
+  const string strictOwner="88888888-8888-8888-8888-888888888888";
+  Check(await strictBoard.SaveAsync(strictOwner,Snapshot(1)),"strict board fixture seeded");
+  string strictFolder=strictBoard.Folder(strictOwner),strictLatest=Path.Combine(strictFolder,"latest.checkpoint"),
+         strictPrevious=Path.Combine(strictFolder,"previous.checkpoint");
+  string strictLatestBytes=File.ReadAllText(strictLatest);
+  File.Delete(strictPrevious);Directory.CreateDirectory(strictPrevious);
+  string strictSentinel=Path.Combine(strictPrevious,"keep.txt");File.WriteAllText(strictSentinel,"KEEP");
+  await Reject(async()=>{_=await strictBoard.SaveAsync(strictOwner,Snapshot(2));},"invalid previous directory cannot authorize board rotation");
+  Check(File.ReadAllText(strictLatest)==strictLatestBytes&&File.ReadAllText(strictSentinel)=="KEEP"&&strictBoard.ReviewPending(strictOwner),"invalid board previous and verified latest preserved in review");
+ }
+ {
+  var archiveEvidenceStore=new WindowsRecoveryStore(Path.Combine(root,"strict-board-archive-only"));
+  const string archiveEvidenceOwner="99999999-9999-9999-9999-999999999999";
+  string archiveEvidenceFolder=archiveEvidenceStore.Folder(archiveEvidenceOwner);Directory.CreateDirectory(archiveEvidenceFolder);
+  string malformedEvidence=Path.Combine(archiveEvidenceFolder,"preserved-20261213000000-"+Guid.NewGuid().ToString("N"));
+  File.WriteAllText(malformedEvidence,"malformed archive evidence");
+  Check(!await archiveEvidenceStore.SaveAsync(archiveEvidenceOwner,Snapshot(2))&&archiveEvidenceStore.ReviewPending(archiveEvidenceOwner),"malformed archive-only board history requires review");
+  Check(File.ReadAllText(malformedEvidence)=="malformed archive evidence"&&!archiveEvidenceStore.Exists(archiveEvidenceOwner),"malformed archive bytes retained without fabricating a new board");
+ }
+ {
+  var stageDirectoryStore=new WindowsRecoveryStore(Path.Combine(root,"strict-stage-entry"));
+  const string stageDirectoryOwner="77777777-7777-7777-7777-777777777777";
+  Check(await stageDirectoryStore.SaveAsync(stageDirectoryOwner,Snapshot(1)),"strict stage fixture seeded");
+  string stageDirectoryFolder=stageDirectoryStore.Folder(stageDirectoryOwner),stageDirectoryLatest=Path.Combine(stageDirectoryFolder,"latest.checkpoint");
+  string stageDirectoryOld=File.ReadAllText(stageDirectoryLatest);
+  string invalidStageDirectory=Path.Combine(stageDirectoryFolder,".mlv-rotate-"+Guid.NewGuid().ToString("N")+".part");
+  Directory.CreateDirectory(invalidStageDirectory);string stageDirectorySentinel=Path.Combine(invalidStageDirectory,"keep.txt");
+  File.WriteAllText(stageDirectorySentinel,"KEEP");
+  await Reject(async()=>{_=await stageDirectoryStore.SaveAsync(stageDirectoryOwner,Snapshot(2));},"directory stage cannot be skipped during board rotation");
+  Check(File.ReadAllText(stageDirectoryLatest)==stageDirectoryOld&&File.ReadAllText(stageDirectorySentinel)=="KEEP","invalid interrupted stage and current board preserved");
+  var isolatedStage=await stageDirectoryStore.InspectCopiesAsync(stageDirectoryOwner);
+  Check(isolatedStage.Unavailable==1&&isolatedStage.Copies.Count==2,"read-only board picker still isolates invalid stage entry");
+ }
  // Same-length corruption and missing script are accepted by the old
  // marker/count heuristic. Verify exact bytes and preserve old generations.
  {
@@ -181,18 +218,41 @@ try{
  // Failed staging or stale expected current must not rotate either generation.
  string rotateLatest=Path.Combine(store.Folder(a),"latest.checkpoint"),rotatePrevious=Path.Combine(store.Folder(a),"previous.checkpoint");
  string beforeLatest=File.ReadAllText(rotateLatest),beforePrevious=File.ReadAllText(rotatePrevious);
- await Reject(()=>VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,"{broken",beforeLatest),"malformed staged replacement rejected before rotation");
- try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious);throw new Exception("stale expected current accepted");}
+ await Reject(()=>VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,"{broken",beforeLatest,VerifiedBackupFile.ContentDigest(beforePrevious)),"malformed staged replacement rejected before rotation");
+ try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious,VerifiedBackupFile.ContentDigest(beforePrevious));throw new Exception("stale expected current accepted");}
  catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"stale current cannot rotate either generation");}
  string retainedStale=Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Single();
  Check(File.ReadAllText(retainedStale)==beforeLatest,"stale replace retains exact verified staged bytes");
  Check(await VerifiedBackupFile.HasUnreviewedStagesAsync(store.Folder(a)),"failed verified stage detected for review");
  File.Delete(retainedStale); // dispose this isolated fixture before later archive assertions
+ // A competing previous generation can be overwritten by File.Replace even
+ // if latest never changes. Exercise all three inventory transitions on disk.
+ string priorRaceFolder=Path.Combine(root,"automatic-previous-revision-race");
+ Directory.CreateDirectory(priorRaceFolder);
+ string raceLatest=Path.Combine(priorRaceFolder,"latest.checkpoint"),racePrevious=Path.Combine(priorRaceFolder,"previous.checkpoint");
+ string competingPrevious=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(77));
+ string raceNext=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(78));
+ foreach(string mode in new[]{"changed","appeared","disappeared"})
+ {
+  File.WriteAllText(raceLatest,beforeLatest);
+  string? expectedPrior=mode=="appeared"?null:VerifiedBackupFile.ContentDigest(beforePrevious);
+  if(mode=="disappeared")File.Delete(racePrevious);else File.WriteAllText(racePrevious,competingPrevious);
+  try{await VerifiedBackupFile.RotateAsync(raceLatest,racePrevious,raceNext,beforeLatest,expectedPrior);throw new Exception("previous revision race accepted: "+mode);}
+  catch(IOException)
+  {
+   Check(File.ReadAllText(raceLatest)==beforeLatest,"previous revision race leaves latest intact: "+mode);
+   Check(mode=="disappeared"?!File.Exists(racePrevious):File.ReadAllText(racePrevious)==competingPrevious,
+      "previous revision race leaves competing evidence intact: "+mode);
+  }
+  string retainedRace=Directory.EnumerateFiles(priorRaceFolder,".mlv-rotate-*.part").Single();
+  Check(File.ReadAllText(retainedRace)==raceNext,"previous revision refusal retains staged bytes: "+mode);
+  File.Delete(retainedRace);
+ }
  if(OperatingSystem.IsWindows())
  {
   using(var locked=new FileStream(rotateLatest,FileMode.Open,FileAccess.Read,FileShare.Read))
   {
-   try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),beforeLatest);throw new Exception("locked active generation replaced");}
+   try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),beforeLatest,VerifiedBackupFile.ContentDigest(beforePrevious));throw new Exception("locked active generation replaced");}
    catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"Windows sharing denial preserves both verified generations");}
   }
   string retainedLocked=Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Single();
@@ -782,6 +842,74 @@ try{
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(before,Alarm("unexpected",false)))),"merge cannot introduce unrelated alarm");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,validMerge.Replace("09:00","10:00"))),"merge cannot change schedule");
  await Reject(()=>Task.Run(()=>DeviceAlarmRecoveryStore.ValidateMerge(before,selectedAlarm,Union(Alarm("new",false),before))),"merge cannot reorder existing alarm");
+ // Exact disk revision fence: old implementation checked the archive only
+ // before calling the confirmation callback. Actual external bytes written
+ // by that callback could then be overwritten or review released.
+ foreach(string mutation in new[]{"before-first","between-writes","before-release","archive-change","new-stage"})
+ {
+  string fenceRoot=Path.Combine(root,"alarm-disk-fence-"+mutation);
+  var fenceStore=new DeviceAlarmRecoveryStore(fenceRoot);
+  await fenceStore.CaptureAsync(Alarm("original"),false);
+  string fenceArchive=await fenceStore.PreserveAsync("[]");
+  string fenceLatest=Path.Combine(fenceRoot,"latest.json"),fencePrevious=Path.Combine(fenceRoot,"previous.json");
+  string originalFenceBytes=File.ReadAllText(fenceLatest),unexpectedBytes=DeviceAlarmRecoveryStore.Pack(Alarm("external"));
+  string extraStage=Path.Combine(fenceRoot,".mlv-backup-"+Guid.NewGuid().ToString("N")+".part");
+  int fenceCalls=0;
+  Task<bool> MutateDisk()
+  {
+   ++fenceCalls;
+   if(mutation=="before-first"&&fenceCalls==1)File.WriteAllText(fencePrevious,unexpectedBytes);
+   if(mutation=="between-writes"&&fenceCalls==2)File.WriteAllText(fenceLatest,unexpectedBytes);
+   if(mutation=="before-release"&&fenceCalls==3)File.WriteAllText(fenceLatest,unexpectedBytes);
+   if(mutation=="archive-change"&&fenceCalls==1)File.WriteAllText(Path.Combine(fenceArchive,"before-merge.json"),DeviceAlarmRecoveryStore.Pack(Alarm("external")));
+   if(mutation=="new-stage"&&fenceCalls==1)File.WriteAllText(extraStage,unexpectedBytes);
+   return Task.FromResult(true);
+  }
+  try{
+   await fenceStore.CompleteMergeAsync("[]",Alarm("recovered"),Alarm("recovered",false),fenceArchive,MutateDisk);
+   throw new Exception("Stale alarm disk revision accepted: "+mutation);
+  }catch(IOException){
+   Check(fenceStore.ReviewPending,"alarm revision "+mutation+" keeps explicit review");
+   Check(File.ReadAllText(Path.Combine(fenceArchive,"latest.json"))==originalFenceBytes,"alarm revision "+mutation+" retains original archive");
+   if(mutation=="before-first")Check(File.ReadAllText(fencePrevious)==unexpectedBytes&&File.ReadAllText(fenceLatest)==originalFenceBytes,"external previous survives first write refusal");
+   if(mutation is "between-writes" or "before-release")Check(File.ReadAllText(fenceLatest)==unexpectedBytes,"external latest survives stale activation");
+   if(mutation=="archive-change")Check(File.ReadAllText(fenceLatest)==originalFenceBytes&&File.ReadAllText(fencePrevious)==originalFenceBytes,"changed pre-merge archive prevents active writes");
+   if(mutation=="new-stage")Check(File.ReadAllText(extraStage)==unexpectedBytes&&File.ReadAllText(fenceLatest)==originalFenceBytes,"new interrupted stage cannot be ignored");
+  }
+ }
+ // A directory with a canonical filename is not a missing generation;
+ // automatic capture and explicit archive creation must both fail closed.
+ {
+  string malformedAlarmRoot=Path.Combine(root,"alarm-directory-generation");
+  var malformedAlarmStore=new DeviceAlarmRecoveryStore(malformedAlarmRoot);
+  await malformedAlarmStore.CaptureAsync(Alarm("old"),false);
+  string malformedLatest=Path.Combine(malformedAlarmRoot,"latest.json");
+  File.Delete(malformedLatest);Directory.CreateDirectory(malformedLatest);
+  string keep=Path.Combine(malformedLatest,"keep.txt");File.WriteAllText(keep,"KEEP");
+  string malformedPrevious=File.ReadAllText(Path.Combine(malformedAlarmRoot,"previous.json"));
+  await Reject(()=>malformedAlarmStore.CaptureAsync(Alarm("new"),false),"directory generation cannot authorize new alarm history");
+  await Reject(()=>malformedAlarmStore.PreserveAsync("[]"),"directory generation cannot be omitted from alarm archive");
+  Check(File.ReadAllText(keep)=="KEEP"&&File.ReadAllText(Path.Combine(malformedAlarmRoot,"previous.json"))==malformedPrevious&&malformedAlarmStore.ReviewPending,"malformed entry and prior schedule preserved");
+ }
+ // Bind the original pre-WebView review, not a new disk baseline that
+ // happens to match a concurrently altered archive and active generation.
+ {
+  string receiptRoot=Path.Combine(root,"alarm-original-review-receipt");
+  var receiptStore=new DeviceAlarmRecoveryStore(receiptRoot);
+  await receiptStore.CaptureAsync(Alarm("old"),false);
+  string receiptArchive=await receiptStore.PreserveAsync("[]");
+  var originalReceipt=await receiptStore.VerifyMergeArchiveAsync(receiptArchive,"[]");
+  string newDisk=DeviceAlarmRecoveryStore.Pack(Alarm("external"));
+  string receiptLatest=Path.Combine(receiptRoot,"latest.json"),receiptArchivedLatest=Path.Combine(receiptArchive,"latest.json");
+  File.WriteAllText(receiptLatest,newDisk);File.WriteAllText(receiptArchivedLatest,newDisk);
+  try{
+   await receiptStore.CompleteMergeAsync("[]",Alarm("recovered"),Alarm("recovered",false),receiptArchive,()=>Task.FromResult(true),originalReceipt);
+   throw new Exception("Matching changed disk and archive replaced original consent");
+  }catch(IOException){
+   Check(receiptStore.ReviewPending&&File.ReadAllText(receiptLatest)==newDisk&&File.ReadAllText(receiptArchivedLatest)==newDisk,"pre-WebView alarm receipt rejects jointly changed archive and active bytes");
+   Check(await receiptStore.ReadAsync(true)==Alarm("old"),"original reviewed neighbor survives changed archive");
+  }
+ }
  // A hold alone cannot authorize replacing active generations.
   string wrongAlarmArchive=await alarmRestart.PreserveAsync(Alarm("unrelated"));
   await Reject(()=>alarmRestart.CompleteMergeAsync("[]",Alarm("two"),Alarm("two",false),wrongAlarmArchive),"unrelated archive cannot authorize alarm activation");

@@ -685,7 +685,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             if(await ReadAlarmMergePlanAsync(selected,epoch)!=plan)return false;
             string archive=await _alarms.PreserveAsync(current);
-            await _alarms.VerifyMergeArchiveAsync(archive,current);
+            var reviewedArchive=await _alarms.VerifyMergeArchiveAsync(archive,current);
             if(_disposed||_navigationId.HasValue||epoch!=_documentEpoch||!Local())return false;
             string result=await _web.CoreWebView2.ExecuteScriptAsync("window.MichelsLifeAlarms.mergeWindowsRecovery("+selected+","+JsonSerializer.Serialize(current)+","+JsonSerializer.Serialize(planned)+")");
             using var merged=JsonDocument.Parse(result);
@@ -707,7 +707,7 @@ internal sealed class NativeDurableCheckpoint : IDisposable
                 return true;
             }
             if(!await StillConfirmed())return false;
-            await _alarms.CompleteMergeAsync(current,selected,snapshot,archive,StillConfirmed);
+            await _alarms.CompleteMergeAsync(current,selected,snapshot,archive,StillConfirmed,reviewedArchive);
             _alarmBootChecked=true;_alarmWarningCode=null;
             return true;
         }

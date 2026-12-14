@@ -89,7 +89,12 @@ jobs:
       - name: Install Chromium
         run: |
           npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
+          probe='const {chromium}=require("playwright"); (async()=>{const b=await chromium.launch({headless:true}); try {const p=await b.newPage(); await p.setContent("<title>probe</title>"); if(await p.title()!=="probe") throw Error("Chromium render failed");} finally {await b.close();}})().catch(e=>{console.error(e);process.exit(1)})'
+          if ! node -e "$probe"; then
+            npx playwright install-deps chromium
+            node -e "$probe"
+          fi
       - name: Start synthetic Android browser fixture
         run: |
           python -m http.server 4174 --directory artifacts/granada-data-health-android \

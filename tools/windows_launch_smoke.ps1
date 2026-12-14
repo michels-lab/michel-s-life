@@ -90,7 +90,7 @@ try {
         $at=$frameClock.ElapsedMilliseconds
         $sample=[MlvStartupFrameSampler]::Sample($process.Id)
         if($null -ne $sample){
-            $frames.Add([pscustomobject]@{ms=$at;kind=$sample.Kind;valid=$sample.Valid;distinct=$sample.Distinct})
+            $frames.Add([pscustomobject]@{ms=$at;kind=$sample.Kind;valid=$sample.Valid;distinct=$sample.Distinct;cover_active=$sample.CoverActive})
         }
     }
     $windowDeadline = (Get-Date).AddSeconds($WindowTimeoutSeconds)
