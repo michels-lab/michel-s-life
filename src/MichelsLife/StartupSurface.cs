@@ -192,8 +192,9 @@ internal sealed class StartupSurface
                     (desktop||visible(onboarding)));
                 })()
                 """).WaitAsync(TimeSpan.FromSeconds(5));
-            if (result == "true" && await HasComposedWebFrameAsync(core))
+            if (result == "true")
             {
+                if(!await HasComposedWebFrameAsync(core)){await Task.Delay(80);continue;}
                 _compositorFrameVerified=true;
                 // Give the already-ready WebView a UI turn before removing
                 // the opaque native surface. No artificial minimum splash time.

@@ -35,7 +35,7 @@ def chapter_inventory(z, index):
             raise ValueError("Invalid/truncated Chapter JPEG: " + name)
     return len(packs), len(required)
 
-def validate_candidate(baseline, candidate, index, branding):
+def validate_candidate(baseline, candidate, index, branding, repair_art=False):
     source = Path(index).read_bytes()
     allowed = {"index.html": source}
     allowed.update({f"assets/{name}": (Path(branding)/name).read_bytes() for name in BRAND})
@@ -43,6 +43,12 @@ def validate_candidate(baseline, candidate, index, branding):
         left, right = inventory(old), inventory(new)
         if left != right:
             raise ValueError(f"Asset inventory changed: removed={sorted(left-right)}, added={sorted(right-left)}")
+        if repair_art:
+            from repair_chapter_night_assets import plan
+            repaired, rows = plan(old)
+            if len(repaired) != 12 or len(rows) != 12:
+                raise ValueError("Expected exactly twelve documented damaged assets in pinned 3.0.245 baseline")
+            allowed.update(repaired)
         if not set(allowed).issubset(right):
             raise ValueError("Missing canonical brand or index")
         for name in sorted(right):
@@ -55,6 +61,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     for name in ("baseline", "candidate", "index", "branding"):
         p.add_argument("--"+name, required=True)
+    p.add_argument('--repair-art',action='store_true')
     args = p.parse_args()
-    packs, assets = validate_candidate(args.baseline,args.candidate,args.index,args.branding)
+    packs, assets = validate_candidate(args.baseline,args.candidate,args.index,args.branding,args.repair_art)
     print(f"Verified {packs} Chapter packs, {assets} original artwork files, canonical brand and unchanged remaining resources.")
