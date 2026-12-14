@@ -227,6 +227,7 @@ try{
  // stage. A decoded but black JPEG or generic preview is not a pass.
  const catalog=await page.evaluate(()=>({packs:Object.keys(window.VisualSystemV30189.CHAPTERS),phases:[...window.ChapterScenesV30170.TIMES]}));
  assert(catalog.packs.length>0&&catalog.phases.length===6,'Chapter catalog/phase inventory incomplete');
+ const brokenChapterArt=[];
  for(const pack of catalog.packs){
    await page.evaluate(pack=>{if(!window.VisualSystemV30189.setChapter(pack))throw Error('Pack selection failed');},pack);
    for(const phase of catalog.phases){
@@ -244,10 +245,11 @@ try{
        for(let i=0;i<d.length;i+=4){const l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];min=Math.min(min,l);max=Math.max(max,l)}
        return {width:a.naturalWidth,height:a.naturalHeight,range:max-min,max};
      });
-     assert(image.width>=64&&image.height>=36&&image.max>18&&image.range>8,'Blank/damaged chapter '+pack+'/'+phase+': '+JSON.stringify(image));
+     if(!(image.width>=64&&image.height>=36&&image.max>18&&image.range>8)) brokenChapterArt.push({pack,phase,...image});
    }
  }
- console.log('CHAPTER_ALL_PHASES '+JSON.stringify(catalog));
+ console.log('CHAPTER_ALL_PHASES '+JSON.stringify({...catalog,broken:brokenChapterArt}));
+ assert(!brokenChapterArt.length,'Blank/damaged Chapter assets: '+JSON.stringify(brokenChapterArt));
  await page.evaluate(({pack,phase})=>{
    state.settings.manualStage=phase;applyStage();
    window.VisualSystemV30189.setChapter(pack);
