@@ -1203,6 +1203,61 @@ try{
  Check(File.ReadAllBytes(repairActive).SequenceEqual(File.ReadAllBytes(repairPrevious))&&
        Directory.EnumerateFiles(languageRepairRoot,"language.corrupt-*.json").Any(p=>File.ReadAllBytes(p).SequenceEqual(malformed)),
        "explicit malformed active repair reestablishes both verified generations");
+ // Interrupted language evidence must not be confused with first use.
+ // Use real files in a separate synthetic directory; explicit selection
+ // can reestablish the active choice without removing any interrupted bytes.
+ foreach(string history in new[]{"stage","repair-stage","archive","directory"})
+ {
+  string interruptedRoot=Path.Combine(root,"language-interrupted-"+history);
+  Directory.CreateDirectory(interruptedRoot);
+  var interruptedLanguage=new DeviceLanguagePreferenceStore(interruptedRoot);
+  string opaque=Guid.NewGuid().ToString("N");
+  string name=history switch {
+   "stage"=>".mlv-backup-"+opaque+".part",
+   "repair-stage"=>".language-repair-"+opaque+".part",
+   "archive"=>"language.corrupt-previous-"+opaque+".json",
+   _=>".mlv-rotate-"+opaque+".part"};
+  string evidence=Path.Combine(interruptedRoot,name);
+  if(history=="directory")Directory.CreateDirectory(evidence);else File.WriteAllBytes(evidence,priorActive);
+  Check(await interruptedLanguage.ObserveInstallerAsync("en") is null,"interrupted history never guesses active language: "+history);
+  await Reject(()=>interruptedLanguage.SaveAsync("en","en",true),"passive legacy migration rejects interrupted history: "+history);
+  Check(!File.Exists(Path.Combine(interruptedRoot,"language.json")),"passive legacy cannot establish active language: "+history);
+  if(history!="directory")
+  {
+   Check(await interruptedLanguage.SaveAsync("en","es",false)==new DeviceLanguagePreferenceStore.Preference("en","es"),
+      "explicit language choice can resume after interrupted history: "+history);
+   Check(File.ReadAllBytes(evidence).SequenceEqual(priorActive),"explicit choice preserves exact interrupted evidence: "+history);
+  }
+  else Check(Directory.Exists(evidence),"malformed stage directory preserved");
+ }
+ // The originally observed malformed bytes are the only repair authority.
+ string languageRaceRoot=Path.Combine(root,"language-repair-revision-race");
+ var languageRace=new DeviceLanguagePreferenceStore(languageRaceRoot);
+ await languageRace.SaveAsync("en","en",false);
+ string languageRaceActive=Path.Combine(languageRaceRoot,"language.json"),languageRacePrevious=Path.Combine(languageRaceRoot,"language.previous.json");
+ byte[] raceGood=File.ReadAllBytes(languageRaceActive),racePreviousBytes=File.ReadAllBytes(languageRacePrevious);
+ try
+ {
+  await languageRace.RepairExplicitAsync(new DeviceLanguagePreferenceStore.Preference("en","es"),malformed);
+  throw new Exception("stale malformed observation authorized repair");
+ }
+ catch(IOException)
+ {
+  Check(File.ReadAllBytes(languageRaceActive).SequenceEqual(raceGood)&&File.ReadAllBytes(languageRacePrevious).SequenceEqual(racePreviousBytes),
+    "stale malformed observation cannot replace current language or prior");
+  Check(Directory.EnumerateFiles(languageRaceRoot,".language-repair-*.part").Count()==1,
+    "failed explicit repair retains staged choice");
+ }
+ await Reject(()=>languageRace.RepairExplicitAsync(new DeviceLanguagePreferenceStore.Preference("en","es"),raceGood),
+   "valid observed bytes cannot authorize malformed repair");
+ // Legacy UTF-8 BOM is accepted on read; the shared rotation must compare
+ // the raw original bytes and preserve them exactly as previous.
+ byte[] bomLanguage=new byte[]{0xef,0xbb,0xbf}.Concat(raceGood).ToArray();
+ File.WriteAllBytes(languageRaceActive,bomLanguage);
+ Check(languageRace.Read()==new DeviceLanguagePreferenceStore.Preference("en","en"),"legacy BOM language read");
+ Check(await languageRace.SaveAsync("en","es",false)==new DeviceLanguagePreferenceStore.Preference("en","es"),
+    "legacy BOM language rotates using exact raw digest");
+ Check(File.ReadAllBytes(languageRacePrevious).SequenceEqual(bomLanguage),"legacy BOM original bytes preserved");
  // Alias points at a distinct directory, not at an ancestor of itself.
  string aliasTarget=Path.GetDirectoryName(audioRoot)!;
  string externalAlias=Path.Combine(Path.GetTempPath(),"mlv-recovery-alias-"+Guid.NewGuid().ToString("N"));

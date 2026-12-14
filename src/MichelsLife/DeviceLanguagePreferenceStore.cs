@@ -59,6 +59,28 @@ internal sealed class DeviceLanguagePreferenceStore
         byte[]? bytes=ReadBounded(PathFor("language.json"),1024);
         return bytes is null?null:Parse(bytes);
     }
+    // A missing active file is not a first run if any independent language
+    // generation, interrupted write or archived corruption remains. Never
+    // let passive browser migration establish a new lineage over it.
+    private bool HasRecoveryEvidence()
+    {
+        if(!VerifiedBackupFile.PresentDirectory(_root))return false;
+        bool found=false;
+        foreach(string path in Directory.EnumerateFileSystemEntries(_root))
+        {
+            string name=Path.GetFileName(path);
+            if(name=="language.previous.json"||VerifiedBackupFile.IsStageName(name)||
+                System.Text.RegularExpressions.Regex.IsMatch(name,
+                    @"\A(?:\.language-repair-[a-f0-9]{32}\.part|language\.corrupt-(?:previous-)?[a-f0-9]{32}\.json)\z"))
+            {
+                // Malformed or redirected canonical evidence fails closed.
+                if(VerifiedBackupFile.PresentFile(path))found=true;
+            }
+        }
+        return found;
+    }
+    private static string RawDigest(byte[] bytes)=>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
     // Preserve malformed previous bytes before normal rotation can replace
     // them. The archive is create-only, flushed and checked byte-for-byte.
     // An oversized or inaccessible survivor blocks rotation, never deletion.
@@ -66,7 +88,7 @@ internal sealed class DeviceLanguagePreferenceStore
     {
         byte[]? bytes=ReadBounded(previous,64*1024);
         if(bytes is null)return null;
-        string digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant();
+        string digest=RawDigest(bytes);
         try{_=Parse(bytes);return digest;}
         catch(Exception ex) when(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException){}
         string archive=PathFor("language.corrupt-previous-"+Guid.NewGuid().ToString("N")+".json");
@@ -79,7 +101,7 @@ internal sealed class DeviceLanguagePreferenceStore
             throw new IOException("Previous language evidence changed before rotation");
         return digest;
     }
-    private async Task<Preference> WriteAsync(Preference next,Preference? prior)
+    private async Task<Preference> WriteAsync(Preference next,Preference? prior,byte[]? observed)
     {
         string raw=Pack(next);
         if(next==prior)
@@ -91,11 +113,12 @@ internal sealed class DeviceLanguagePreferenceStore
         {
             string active=PathFor("language.json"),previous=PathFor("language.previous.json");
             byte[] oldBytes=ReadBounded(active,1024)??throw new IOException("Device language disappeared before rotation");
-            if(Parse(oldBytes)!=prior)throw new IOException("Device language changed before rotation");
+            if(observed is null||!oldBytes.AsSpan().SequenceEqual(observed)||Parse(oldBytes)!=prior)
+                throw new IOException("Device language changed before rotation");
             string? previousDigest=await PreserveMalformedPreviousAsync(previous);
-            await VerifiedBackupFile.RotateAsync(active,previous,raw,Decode(oldBytes),previousDigest);
+            await VerifiedBackupFile.RotateAsync(active,previous,raw,Decode(oldBytes),previousDigest,RawDigest(oldBytes));
         }
-        else await VerifiedBackupFile.WriteAsync(PathFor("language.json"),raw,overwrite:false);
+        else await VerifiedBackupFile.WriteAsync(PathFor("language.json"),raw,overwrite:false,retainVerifiedStageOnFailure:true);
         if(Read()!=next)throw new IOException("Device language readback failed");
         await SeedPreviousAsync(next);
         return next;
@@ -112,7 +135,13 @@ internal sealed class DeviceLanguagePreferenceStore
         byte[] bytes=ReadBounded(active,1024)??throw new IOException("Device language disappeared before seed");
         if(Parse(bytes)!=expected)throw new IOException("Device language changed before seed");
         string raw=Decode(bytes);
-        await VerifiedBackupFile.WriteAsync(previous,raw,overwrite:false);
+        await VerifiedBackupFile.WriteAsync(previous,raw,overwrite:false,retainVerifiedStageOnFailure:true,
+            beforePublish: _=>{
+                byte[]? current=ReadBounded(active,1024);
+                if(current is null||!bytes.AsSpan().SequenceEqual(current))
+                    throw new IOException("Device language changed before redundancy publication");
+                return Task.CompletedTask;
+            });
         byte[]? verified=ReadBounded(previous,1024);
         if(verified is null||Parse(verified)!=expected||Decode(verified)!=raw)
             throw new IOException("Device language previous readback failed");
@@ -128,22 +157,32 @@ internal sealed class DeviceLanguagePreferenceStore
     internal async Task<Preference?> ObserveInstallerAsync(string installBase)
     {
         if(!Valid(installBase))throw new InvalidDataException("Invalid installer language");
-        var prior=Read();
+        byte[]? observed=ReadBounded(PathFor("language.json"),1024);
+        var prior=observed is null?null:Parse(observed);
         if(prior is null||prior.InstallBase==installBase)return prior;
         // New installer choice supersedes an override made against another
         // base. Do not resurrect the old override if the base changes back.
-        return await WriteAsync(new Preference(installBase,null),prior);
+        return await WriteAsync(new Preference(installBase,null),prior,observed);
     }
-    private async Task<Preference> RepairExplicitAsync(Preference next)
+    internal async Task<Preference> RepairExplicitAsync(Preference next,byte[] before)
     {
+        // Bind repair to the bytes that actually failed parsing. A later
+        // valid file must not become an implicit new repair target.
         string active=PathFor("language.json");
-        byte[] before=ReadBounded(active,64*1024)??throw new InvalidDataException("Language preference repair unavailable");
+        if(before.Length>64*1024)throw new InvalidDataException("Language preference repair size limit");
+        bool malformed=false;
+        try{_=Parse(before);}
+        catch(Exception ex) when(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException){malformed=true;}
+        if(!malformed)throw new InvalidDataException("Language preference repair requires malformed evidence");
         string archive=PathFor("language.corrupt-"+Guid.NewGuid().ToString("N")+".json");
         string stage=PathFor(".language-repair-"+Guid.NewGuid().ToString("N")+".part");
-        await VerifiedBackupFile.WriteAsync(stage,Pack(next),overwrite:false);
+        string candidate=Pack(next);
+        await VerifiedBackupFile.WriteAsync(stage,candidate,overwrite:false,retainVerifiedStageOnFailure:true);
         byte[]? current=ReadBounded(active,64*1024);
         if(current is null||!before.AsSpan().SequenceEqual(current))
             throw new IOException("Language preference changed before repair");
+        if(RawDigest(ReadBounded(stage,1024)??throw new IOException("Language repair stage disappeared"))!=VerifiedBackupFile.ContentDigest(candidate))
+            throw new IOException("Language repair stage changed before publication");
         VerifiedBackupFile.RejectRedirect(stage);
         VerifiedBackupFile.RejectRedirect(active);
         VerifiedBackupFile.RejectRedirect(archive);
@@ -159,18 +198,19 @@ internal sealed class DeviceLanguagePreferenceStore
     internal async Task<Preference> SaveAsync(string installBase,string choice,bool legacy)
     {
         if(!Valid(installBase)||!Valid(choice))throw new InvalidDataException("Invalid language choice");
+        byte[]? observed=ReadBounded(PathFor("language.json"),64*1024);
         Preference? prior;
-        try{prior=Read();}
+        try{prior=observed is null?null:Parse(observed);}
         catch(Exception ex) when(!legacy&&(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException))
         {
-            // Only an explicit new choice may repair malformed active state.
+            // Only an explicit new choice may repair these malformed bytes.
             // Never guess from an older installer epoch or discard its bytes.
-            return await RepairExplicitAsync(new Preference(installBase,choice));
+            return await RepairExplicitAsync(new Preference(installBase,choice),observed!);
         }
         if(prior is not null&&prior.InstallBase!=installBase)throw new InvalidDataException("Installer language changed");
         if(legacy&&prior?.Choice is not null)return prior;
-        if(legacy&&prior is null&&File.Exists(PathFor("language.previous.json")))
-            throw new InvalidDataException("Missing active language; explicit choice required");
-        return await WriteAsync(new Preference(installBase,choice),prior);
+        if(legacy&&prior is null&&HasRecoveryEvidence())
+            throw new InvalidDataException("Missing active language with recovery evidence; explicit choice required");
+        return await WriteAsync(new Preference(installBase,choice),prior,observed);
     }
 }
