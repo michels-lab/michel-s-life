@@ -38,6 +38,20 @@ class StartupTests(unittest.TestCase):
         runtime=read("src/MichelsLife/RuntimeBundleIntegrity.cs")
         self.assertIn("CryptographicOperations.FixedTimeEquals",runtime)
         self.assertLess(runtime.index("if(!Matches(staging,members))"),runtime.index("Directory.Move(staging,final)"))
+    def test_first_presentation_and_compositor_are_independent_gates(self):
+        source=self.surface
+        constructor=source[source.index("internal StartupSurface("):source.index("internal Task<bool> Ready")]
+        self.assertLess(constructor.index("_form.Opacity=0"),constructor.index("form.Controls.Add(_cover)"))
+        begin=source[source.index("internal void Begin()"):source.index("internal async Task NavigateAndRevealAsync")]
+        for first,second in (("_cover.Update()","if(!_brandPainted)"),("if(!_brandPainted)","_form.Opacity=1"),("_form.Opacity=1","DwmFlush()")):
+            self.assertLess(begin.index(first),begin.index(second))
+        reveal=source[source.index("internal async Task NavigateAndRevealAsync"):source.index("private static async Task<bool> HasComposedWebFrameAsync")]
+        self.assertLess(reveal.index("await HasComposedWebFrameAsync(core)"),reveal.index("RemoveCover()"))
+        self.assertIn("CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png",source)
+        self.assertIn("for(int i=0;i<2;i++)",source)
+        self.assertIn("distinct.Count>=6",source)
+        self.assertIn("white<cols*rows*.95&&black<cols*rows*.95",source)
+        self.assertIn("compositorFrameVerified = _compositorFrameVerified",source)
     def test_partial_legacy_dashboard_cannot_release_cover(self):
         for marker in ("!visible(legacy)","visible(focus)","visible(chapter)","window.MichelsLifeFocusImmersive","document.readyState==='complete'"):
             self.assertIn(marker,self.surface)

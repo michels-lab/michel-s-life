@@ -33,6 +33,7 @@ public static class MlvStartupFrameSampler
         public string Kind {get;set;}
         public int Valid {get;set;}
         public int Distinct {get;set;}
+        public bool CoverActive {get;set;}
     }
     public static Frame Sample(int pid)
     {
@@ -85,8 +86,9 @@ public static class MlvStartupFrameSampler
                 colors.Add((r>>4)<<8|(g>>4)<<4|(b>>4));
             }
             if(valid<cols*rows*0.75)return null;
-            string kind=white>=valid*0.95?"white":black>=valid*0.95?"black":GetProp(chosen,"MichelsLife.StartupCover.v1")!=IntPtr.Zero?"cover":colors.Count>=6?"content":"cover";
-            return new Frame{Kind=kind,Valid=valid,Distinct=colors.Count};
+            bool coverActive=GetProp(chosen,"MichelsLife.StartupCover.v1")!=IntPtr.Zero;
+            string kind=white>=valid*0.95?"white":black>=valid*0.95?"black":coverActive?"cover":colors.Count>=6?"content":"cover";
+            return new Frame{Kind=kind,Valid=valid,Distinct=colors.Count,CoverActive=coverActive};
         }
         finally{
             if(memory!=IntPtr.Zero&&old!=IntPtr.Zero&&old!=new IntPtr(-1))SelectObject(memory,old);

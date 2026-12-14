@@ -47,6 +47,9 @@ internal sealed class StartupSurface
             g.FillPath(halo,shape);
         }
     }
+    [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+    private static extern int DwmFlush();
+    private bool _compositorFrameVerified;
     private readonly Form _form;
     private readonly WebView2 _web;
     private readonly Panel _cover;
@@ -71,6 +74,10 @@ internal sealed class StartupSurface
     {
         _form = form;
         _web = web;
+        // The first native HWND must not expose its default white backing
+        // surface before the branded child has completed its first paint.
+        // Restore normal opacity before creating the WebView2 controller.
+        _form.Opacity=0;
         InstallLanguage=WindowsInstallerLanguage.Current;
         using(var stream=typeof(StartupSurface).Assembly.GetManifestResourceStream("MichelsLife.StartupLab.png")
             ?? throw new InvalidOperationException("Official studio mark missing"))
@@ -119,9 +126,9 @@ internal sealed class StartupSurface
     }
 
     internal Task<bool> Ready => _ready.Task;
-    internal bool Passed => _painted && _brandPainted && _frontmost && _matched && _released && _cover.IsDisposed;
+    internal bool Passed => _painted && _brandPainted && _frontmost && _matched && _compositorFrameVerified && _released && _cover.IsDisposed;
     internal object Evidence => new { coverPainted = _painted, coverFrontmostBeforeNavigation = _frontmost,
-        defaultBackgroundMatched = _matched, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, startupBrandDpi = _brandDpi, startupCompactBrandDpi = NativeVisualProbe.StartupCompactDpi, installLanguage=InstallLanguage, developerCredit=DeveloperCredit, elapsedMs = _elapsed };
+        defaultBackgroundMatched = _matched, compositorFrameVerified = _compositorFrameVerified, releasedAfterReady = _released, coverDisposed = _cover.IsDisposed, officialBrandPainted = _brandPainted, startupBrandDpi = _brandDpi, startupCompactBrandDpi = NativeVisualProbe.StartupCompactDpi, installLanguage=InstallLanguage, developerCredit=DeveloperCredit, elapsedMs = _elapsed };
 
     internal void Begin()
     {
@@ -129,7 +136,11 @@ internal sealed class StartupSurface
         if(!SetProp(_form.Handle,CoverProperty,(IntPtr)1))throw new InvalidOperationException("Cannot identify native startup cover");
         _cover.BringToFront();
         _cover.Invalidate();
-        _cover.Update(); // Paint the branded surface before async initialization/extraction.
+        _cover.Update(); // Paint while the top-level window is still transparent.
+        if(!_brandPainted)throw new InvalidOperationException("Native startup cover did not paint before first presentation");
+        _form.Opacity=1;
+        _cover.Update();
+        DwmFlush(); // Present the already-painted native cover before controller creation.
         if(NativeVisualProbe.Active && _brandPainted)NativeVisualProbe.CaptureStartupCover(_cover);
     }
 
@@ -181,12 +192,14 @@ internal sealed class StartupSurface
                     (desktop||visible(onboarding)));
                 })()
                 """).WaitAsync(TimeSpan.FromSeconds(5));
-            if (result == "true")
+            if (result == "true" && await HasComposedWebFrameAsync(core))
             {
+                _compositorFrameVerified=true;
                 // Give the already-ready WebView a UI turn before removing
                 // the opaque native surface. No artificial minimum splash time.
                 await Task.Yield();
                 await core.CallDevToolsProtocolMethodAsync("Network.setCacheDisabled","{\"cacheDisabled\":false}");
+                DwmFlush();
                 _released = true;
                 RemoveCover();
                 _ready.TrySetResult(true);
@@ -195,6 +208,42 @@ internal sealed class StartupSurface
             await Task.Delay(80);
         }
         throw new TimeoutException("Michel's Life startup interface did not become ready");
+    }
+
+    // DOM readiness alone does not establish compositor readiness. Capture
+    // two consecutive real controller frames while the native cover still
+    // owns the visible window; reject uniform white/black or blank frames.
+    private static async Task<bool> HasComposedWebFrameAsync(CoreWebView2 core)
+    {
+        for(int i=0;i<2;i++)
+        {
+            using var stream=new MemoryStream();
+            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream)
+                .WaitAsync(TimeSpan.FromSeconds(5));
+            stream.Position=0;
+            using var image=new Bitmap(stream);
+            if(!IsComposedFrame(image))return false;
+            DwmFlush();
+            if(i==0)await Task.Delay(50);
+        }
+        return true;
+    }
+
+    internal static bool IsComposedFrame(Bitmap image)
+    {
+        if(image.Width<20||image.Height<20)return false;
+        int white=0,black=0;
+        var distinct=new HashSet<int>();
+        const int cols=12,rows=8;
+        for(int y=0;y<rows;y++)for(int x=0;x<cols;x++)
+        {
+            var px=image.GetPixel((int)(image.Width*(.08+.84*(x+.5)/cols)),
+                (int)(image.Height*(.08+.84*(y+.5)/rows)));
+            if(px.R>=245&&px.G>=245&&px.B>=245)white++;
+            if(px.R<=8&&px.G<=8&&px.B<=8)black++;
+            distinct.Add((px.R>>4)<<8|(px.G>>4)<<4|(px.B>>4));
+        }
+        return white<cols*rows*.95&&black<cols*rows*.95&&distinct.Count>=6;
     }
 
     private void RemoveCover()
@@ -216,6 +265,7 @@ internal sealed class StartupSurface
         // Keep an explicit native error dialog, not the broken legacy HTML as
         // an apparently usable dashboard. A relaunch revalidates the runtime.
         _web.Visible=false;
+        _form.Opacity=1;
         RemoveCover();
         _ready.TrySetResult(false);
     }
