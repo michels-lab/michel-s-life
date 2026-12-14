@@ -1,0 +1,28 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.246",
+  "source_base_sha": "5e3438c6ddbb8725cf455886793d6645abbc574e",
+  "source_merge_sha": "24069bea0667277c1ad5d816ab8076a2e821b7c2",
+  "integrated_pr": 294,
+  "validated_pr_sha": "2a1a85f360dbfb75515255485fc74ea3f9c32ec3",
+  "validated_pr_run": 49338727468,
+  "validated_pr_workflows": {
+    "passed": 23,
+    "total": 23
+  },
+  "validated_installed_jobs": {
+    "passed": 4,
+    "total": 4
+  },
+  "validated_visual_artifact": 16784276420,
+  "validated_upgrade_artifact": 16784820883,
+  "validated_binary_artifact": 16784541220,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned after exact main and independent artifact verification",
+  "native_visual": true,
+  "require_installed_upgrade": true,
+  "reason": "Combined #293/#294 all applicable exact PR gates passed; historical original search exhausted, same-world repair, owner visual review post-publication."
+}
