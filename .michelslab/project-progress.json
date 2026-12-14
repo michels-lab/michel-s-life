@@ -149,7 +149,7 @@
     "independent_sha": "beeb15ce2322d4c1e63fe2f009896cabcc5f267b",
     "independent_source_run": 49353886502,
     "independent_browser_run": 49353886287,
-    "independent_status": "exact CI pending",
+    "independent_status": "source and compatibility checks green; desktop browser in_progress; exact installed candidate pending",
     "previous_failed_run": 49352757042
   },
   "note": "53% (8/15) unchanged; verified public 245, physical acceptance pending.",
@@ -345,7 +345,7 @@
   "active_candidate": {
     "pr": 295,
     "head": "beeb15ce2322d4c1e63fe2f009896cabcc5f267b",
-    "status": "independent_language_recovery_exact_ci_pending",
+    "status": "source_green_desktop_browser_pending",
     "new_release_published": false,
     "owner_acceptance": false
   },
@@ -7558,8 +7558,10 @@
     "master_sync": "MASTER_SYNC_BLOCKED: local GitHub DNS unavailable; connected API exposes no workflow dispatch for canonical progress receipt."
   },
   "master_sync": {
-    "status": "MASTER_SYNC_BLOCKED",
-    "reason": "canonical current-base master receipt reconciliation after publication pending",
+    "status": "verified",
+    "master_pr": 282,
+    "master_merge_sha": "df2433bb04d3827a109298f0a0d73740c7e57c5c",
+    "master_validation_run": 49354755050,
     "source_sha": "daff13dc6d5cbe6ad0d1e7e8311b4bf56812cf95",
     "latest_public_release": "v3.0.246",
     "app_progress": 53
