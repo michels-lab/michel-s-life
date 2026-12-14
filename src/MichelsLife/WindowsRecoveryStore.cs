@@ -714,13 +714,15 @@ internal sealed class WindowsRecoveryStore
         if(Encoding.UTF8.GetByteCount(packed)>MaxBytes*4)throw new InvalidDataException("Recovery envelope size limit");
         string latest=GenerationPath(owner,false),previous=GenerationPath(owner,true);
         // A damaged sole survivor must remain untouched for explicit recovery.
-        string? old=null;
+        string? old=null,previousDigest=null;
         try
         {
             if(VerifiedBackupFile.PresentFile(previous))
             {
                 if(new FileInfo(previous).Length>MaxBytes*4)throw new InvalidDataException("Previous recovery copy too large; retained");
-                string survivor=Unpack(scope,await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4));
+                string previousPacked=await VerifiedBackupFile.ReadBoundedTextAsync(previous,MaxBytes*4);
+                string survivor=Unpack(scope,previousPacked);
+                previousDigest=VerifiedBackupFile.ContentDigest(previousPacked);
                 // A missing latest cannot authorize a divergent board that
                 // would rotate away the sole old copy on its next save.
                 if(!VerifiedBackupFile.PresentFile(latest)&&survivor!=json){RequireReview(owner);return false;}
@@ -746,7 +748,11 @@ internal sealed class WindowsRecoveryStore
             RequireReview(owner);
             throw;
         }
-        if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,packed,old);
+        if(old is not null)
+        {
+            try{await VerifiedBackupFile.RotateAsync(latest,previous,packed,old,previousDigest);}
+            catch(Exception ex) when(ex is IOException or InvalidDataException){RequireReview(owner);throw;}
+        }
         else
         {
             await VerifiedBackupFile.WriteAsync(latest,packed,overwrite:false,retainVerifiedStageOnFailure:true);

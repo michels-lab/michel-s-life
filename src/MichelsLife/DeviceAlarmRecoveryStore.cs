@@ -247,12 +247,14 @@ internal sealed class DeviceAlarmRecoveryStore
         if(await VerifiedBackupFile.HasUnreviewedStagesAsync(_root)){Hold();return;}
         Validate(raw);
         if(!existing&&raw=="[]")return;
-        string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null;
+        string latest=PathFor("latest.json"),previous=PathFor("previous.json");string? old=null,previousDigest=null;
         try
         {
             if(VerifiedBackupFile.PresentFile(previous))
             {
-                string survivor=Unpack(await ReadPacked(previous));
+                string previousPacked=await ReadPacked(previous);
+                string survivor=Unpack(previousPacked);
+                previousDigest=VerifiedBackupFile.ContentDigest(previousPacked);
                 if(!VerifiedBackupFile.PresentFile(latest)&&survivor!=raw){Hold();return;}
             }
             if(VerifiedBackupFile.PresentFile(latest))
@@ -271,7 +273,11 @@ internal sealed class DeviceAlarmRecoveryStore
         }
         catch(Exception ex) when(ex is InvalidDataException or JsonException or InvalidOperationException or KeyNotFoundException or FormatException)
         {Hold();throw;}
-        if(old is not null)await VerifiedBackupFile.RotateAsync(latest,previous,Pack(raw),old);
+        if(old is not null)
+        {
+            try{await VerifiedBackupFile.RotateAsync(latest,previous,Pack(raw),old,previousDigest);}
+            catch(Exception ex) when(ex is IOException or InvalidDataException){Hold();throw;}
+        }
         else
         {
             string packed=Pack(raw);

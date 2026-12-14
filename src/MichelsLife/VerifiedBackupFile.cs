@@ -95,7 +95,7 @@ internal static class VerifiedBackupFile
         await WriteAsync(staged,json,overwrite:false,retainVerifiedStageOnFailure:true);
         return staged;
     }
-    internal static async Task RotateAsync(string destination,string previous,string json,string expectedCurrent)
+    internal static async Task RotateAsync(string destination,string previous,string json,string expectedCurrent,string? expectedPreviousDigest)
     {
         Validate(json);Validate(expectedCurrent);
         string path=Path.GetFullPath(destination),prior=Path.GetFullPath(previous);
@@ -113,6 +113,17 @@ internal static class VerifiedBackupFile
         RejectRedirect(path);RejectRedirect(prior);
         if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(path),expected))
             throw new IOException("Recovery changed before rotation.");
+        // File.Replace also overwrites the backup destination. The caller's
+        // reviewed previous generation (including its absence) is a second
+        // precondition, not a disposable slot. Never adopt a newly arrived
+        // generation as the baseline while staging this rotation.
+        bool previousPresent=PresentFile(prior);
+        if(previousPresent!=(expectedPreviousDigest is not null))
+            throw new IOException("Previous recovery generation inventory changed before rotation.");
+        if(previousPresent&&Convert.ToHexString(await DigestFileAsync(prior)).ToLowerInvariant()!=expectedPreviousDigest)
+            throw new IOException("Previous recovery generation changed before rotation.");
+        if(!CryptographicOperations.FixedTimeEquals(await DigestFileAsync(staged),next))
+            throw new IOException("Recovery rotation stage changed before publication.");
         // Success consumes the stage. Failure does not authorize its deletion.
         RejectRedirect(staged);
         RejectRedirect(path);
