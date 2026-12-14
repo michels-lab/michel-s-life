@@ -32,7 +32,7 @@ class SettingsBundleTests(unittest.TestCase):
         shutil.copytree(FRONTEND / "assets/audio/classical", source / "assets/audio/classical")
         markup = (
             '<!doctype html><html><head><meta charset="UTF-8" /></head>'
-            '<body><h1>Michel Life</h1>'
+            '<body><h1>Michel Life</h1><script>const CHAPTERS={\n fixture:{name:\'Fixture\'}\n};</script>'
             + (LOADER if include_loader else "")
             + '</body></html>'
         )
@@ -42,7 +42,9 @@ class SettingsBundleTests(unittest.TestCase):
         with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as z:
             z.writestr("index.html", "<html>stale preview, old release</html>")
             z.writestr("settings-color-floating-preview.js", "old dead script")
-            for n in range(204):
+            for phase in ('dawn','morning','noon','afternoon','night','late','preview'):
+                z.writestr(f'sky/chapter_scene_packs/fixture/{phase}.jpg', b'\xff\xd8\xff\xd9')
+            for n in range(197):
                 z.writestr("assets/sky%03d.jpg" % n, b"\xff\xd8\xff\xd9")
         return bundle, index
 
