@@ -24,14 +24,30 @@ internal static class VerifiedBackupFile
     // fixed, opaque filename is never a live generation. Readers may offer
     // it only after revalidating the product envelope and digest.
     internal static bool IsStageName(string name)=>System.Text.RegularExpressions.Regex.IsMatch(name,@"\A\.mlv-(?:rotate|backup)-[a-f0-9]{32}\.part\z");
+    // Write-side inventory: only not-found errors mean absence. File.Exists
+    // and Directory.Exists can return false on denied or malformed entries.
+    // Read-only pickers still isolate invalid individual copies separately.
+    internal static bool PresentFile(string path)=>PresentEntry(path,directory:false);
+    internal static bool PresentDirectory(string path)=>PresentEntry(path,directory:true);
+    private static bool PresentEntry(string path,bool directory)
+    {
+        RejectRedirect(path);
+        try
+        {
+            if(File.GetAttributes(path).HasFlag(FileAttributes.Directory)!=directory)
+                throw new InvalidDataException("Recovery entry has unexpected type");
+            return true;
+        }
+        catch(FileNotFoundException){return false;}
+        catch(DirectoryNotFoundException){return false;}
+    }
     internal static IEnumerable<string> StageNames(string folder)
     {
-        RejectRedirect(folder);
-        if(!Directory.Exists(folder))yield break;
-        foreach(string path in Directory.EnumerateFiles(folder,".mlv-*.part"))
+        if(!PresentDirectory(folder))yield break;
+        foreach(string path in Directory.EnumerateFileSystemEntries(folder,".mlv-*.part"))
         {
             string name=Path.GetFileName(path);
-            if(IsStageName(name)&&!File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))yield return name;
+            if(IsStageName(name)&&PresentFile(path))yield return name;
         }
     }
     // A stage is unresolved until its exact bytes are in an explicitly
@@ -53,7 +69,7 @@ internal static class VerifiedBackupFile
             foreach(string archive in archives)
             {
                 string copy=Path.Combine(archive,name);
-                if(!File.Exists(copy)||File.GetAttributes(copy).HasFlag(FileAttributes.ReparsePoint)||new FileInfo(copy).Length!=length)continue;
+                if(!PresentFile(copy)||new FileInfo(copy).Length!=length)continue;
                 digest??=await DigestFileAsync(stage);
                 // Materialize both digests before converting to spans; .NET 8
                 // cannot carry the first ReadOnlySpan across an await.
