@@ -208,7 +208,10 @@ internal sealed class DeviceLanguagePreferenceStore
             return await RepairExplicitAsync(new Preference(installBase,choice),observed!);
         }
         if(prior is not null&&prior.InstallBase!=installBase)throw new InvalidDataException("Installer language changed");
-        if(legacy&&prior?.Choice is not null)return prior;
+        // A null choice in an existing native record is an authoritative
+        // installer reset, not permission to import an older browser choice.
+        // Legacy migration is admissible only before the first native record.
+        if(legacy&&prior is not null)return prior;
         if(legacy&&prior is null&&HasRecoveryEvidence())
             throw new InvalidDataException("Missing active language with recovery evidence; explicit choice required");
         return await WriteAsync(new Preference(installBase,choice),prior,observed);

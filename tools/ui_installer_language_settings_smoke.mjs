@@ -111,7 +111,43 @@ try{
   ok(s.language==='es'&&s.htmlLang==='es',
     'Explicit Spanish Settings preference did not survive reload: '+JSON.stringify(s));
 
-  console.log('OK: installer Spanish overrides stale storage and Settings selector persists both languages');
+  // Reproduce a browser storage write failure without deleting any profile
+  // state or mocking the actual Settings click. The native dispatch is
+  // observed here; actual C# persistence is separately exercised by native QA.
+  await openGeneralSettings();
+  await page.evaluate(()=>{
+    const original=Storage.prototype.setItem;
+    window.__mlvLanguageWrites=[];
+    window.__MLVDeviceLanguageChanged=(choice,base)=>{window.__mlvLanguageWrites.push({choice,base});return true;};
+    Storage.prototype.setItem=function(key,value){
+      if(key==='michelsLife.language.v1'||key==='michelsLife.language.userOverrideBase.v1')
+        throw new DOMException('Synthetic language storage quota','QuotaExceededError');
+      return original.call(this,key,value);
+    };
+    window.__mlvRestoreStorageWrite=()=>{Storage.prototype.setItem=original;};
+  });
+  try{
+    await chooseLanguage('en');
+    await page.waitForFunction(()=>window.MichelsLifeI18n.language==='en');
+    s=await state();
+    ok(s.htmlLang==='en'&&s.resolved==='en'&&s.stored==='es',
+      'failed browser write reverted current explicit language: '+JSON.stringify(s));
+    const writes=await page.evaluate(()=>window.__mlvLanguageWrites);
+    ok(writes.some(x=>x.choice==='en'&&x.base==='es'),'native preference dispatch suppressed by browser write failure');
+    await page.evaluate(()=>window.MichelsLifeI18n.applyInstalledLanguage('es'));
+    s=await state();
+    ok(s.language==='en'&&s.resolved==='en','same installer base discarded current explicit choice');
+    // The user can retry the exact same choice once browser storage returns.
+  }finally{await page.evaluate(()=>window.__mlvRestoreStorageWrite());}
+  await chooseLanguage('en');
+  await page.waitForFunction(()=>localStorage.getItem('michelsLife.language.v1')==='en');
+  s=await state();
+  ok(s.language==='en'&&s.overrideBase==='es','same-choice retry did not persist browser preference');
+  await page.evaluate(()=>window.MichelsLifeI18n.applyInstalledLanguage('en'));
+  await page.evaluate(()=>window.MichelsLifeI18n.applyInstalledLanguage('es'));
+  s=await state();
+  ok(s.language==='es'&&s.resolved==='es','installer round trip resurrected a stale session override');
+  console.log('OK: installer language, native dispatch despite browser quota, explicit retry and installer epoch fence');
 } finally {
   await browser.close();
 }

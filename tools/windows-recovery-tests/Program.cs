@@ -1160,6 +1160,16 @@ try{
  Check(await preference.SaveAsync("en","en",false)==new DeviceLanguagePreferenceStore.Preference("en","en"),"explicit language change supersedes earlier choice");
  Check(await preference.ObserveInstallerAsync("es")==new DeviceLanguagePreferenceStore.Preference("es",null),"new installer language invalidates old override");
  Check(await preference.ObserveInstallerAsync("en")==new DeviceLanguagePreferenceStore.Preference("en",null),"returning installer base does not resurrect stale preference");
+ byte[] resetEpochBytes=File.ReadAllBytes(initialLanguage);
+ byte[] resetEpochPrevious=File.ReadAllBytes(initialLanguagePrevious);
+ Check(await preference.SaveAsync("en","es",true)==new DeviceLanguagePreferenceStore.Preference("en",null),
+       "late passive browser migration cannot resurrect invalidated installer override");
+ Check(File.ReadAllBytes(initialLanguage).SequenceEqual(resetEpochBytes)&&File.ReadAllBytes(initialLanguagePrevious).SequenceEqual(resetEpochPrevious),
+       "passive migration leaves installer reset and previous exact bytes unchanged");
+ Check(await preference.SaveAsync("en","es",false)==new DeviceLanguagePreferenceStore.Preference("en","es"),
+       "explicit choice after installer reset remains allowed");
+ await preference.ObserveInstallerAsync("es");
+ await preference.ObserveInstallerAsync("en");
  await Reject(()=>preference.SaveAsync("es","en",false),"stale installer base cannot save preference");
  await Reject(()=>preference.SaveAsync("en","fr",false),"invalid preference value rejected");
  string preferencePath=Path.Combine(languageRoot,"language.json");
