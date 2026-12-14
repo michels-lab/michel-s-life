@@ -223,18 +223,31 @@ try{
      h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible';
  },null,{timeout:25000});
  await heroLocator.screenshot({path:'artifacts/ui-smoke/chapter-night-recovered.png'});
- // Check that all saved packs select their own original night scene, not
- // just the Celestial Citadel fixture used by the six-phase pixel gate.
- const packs=await page.evaluate(()=>Object.keys(window.VisualSystemV30189.CHAPTERS));
- for(const pack of packs){
+ // Exercise the original packaged art of every catalog entry and every
+ // stage. A decoded but black JPEG or generic preview is not a pass.
+ const catalog=await page.evaluate(()=>({packs:Object.keys(window.VisualSystemV30189.CHAPTERS),phases:[...window.ChapterScenesV30170.TIMES]}));
+ assert(catalog.packs.length>0&&catalog.phases.length===6,'Chapter catalog/phase inventory incomplete');
+ for(const pack of catalog.packs){
    await page.evaluate(pack=>{if(!window.VisualSystemV30189.setChapter(pack))throw Error('Pack selection failed');},pack);
-   await page.waitForFunction(pack=>{
-     const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt');
-     return a?.complete&&a.naturalWidth>0&&a.currentSrc===a.dataset.mlv189Scene&&
-       new URL(a.currentSrc).pathname.endsWith('/sky/chapter_scene_packs/'+pack+'/night.jpg')&&
-       h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible';
-   },pack,{timeout:25000});
+   for(const phase of catalog.phases){
+     await page.evaluate(phase=>{state.settings.manualStage=phase;applyStage();window.VisualSystemV30189.applyChapter(true);},phase);
+     await page.waitForFunction(({pack,phase})=>{
+       const h=document.querySelector('#v176StatusPanel>.v30165-rpg-chapter-hero'),a=h?.querySelector('#mlv184ChapterArt');
+       return a?.complete&&a.naturalWidth>0&&a.currentSrc===a.dataset.mlv189Scene&&
+         new URL(a.currentSrc).pathname.endsWith('/sky/chapter_scene_packs/'+pack+'/'+phase+'.jpg')&&
+         h.dataset.mlv189Art==='loaded'&&getComputedStyle(a).visibility==='visible';
+     },{pack,phase},{timeout:25000});
+     const image=await page.evaluate(()=>{
+       const a=document.getElementById('mlv184ChapterArt'),c=document.createElement('canvas');c.width=64;c.height=36;
+       const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(a,0,0,64,36);
+       const d=ctx.getImageData(0,0,64,36).data;let min=255,max=0;
+       for(let i=0;i<d.length;i+=4){const l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];min=Math.min(min,l);max=Math.max(max,l)}
+       return {width:a.naturalWidth,height:a.naturalHeight,range:max-min,max};
+     });
+     assert(image.width>=64&&image.height>=36&&image.max>18&&image.range>8,'Blank/damaged chapter '+pack+'/'+phase+': '+JSON.stringify(image));
+   }
  }
+ console.log('CHAPTER_ALL_PHASES '+JSON.stringify(catalog));
  await page.evaluate(({pack,phase})=>{
    state.settings.manualStage=phase;applyStage();
    window.VisualSystemV30189.setChapter(pack);

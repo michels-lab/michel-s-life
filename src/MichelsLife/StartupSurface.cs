@@ -14,6 +14,39 @@ internal sealed class StartupSurface
     private static extern bool SetProp(IntPtr h,string name,IntPtr value);
     [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern IntPtr RemoveProp(IntPtr h,string name);
+    // Native, DPI-independent illumination, painted before either logo and
+    // before WebView2 can show a frame. No downloaded asset or startup delay.
+    private sealed class AmbientStartupPanel : Panel
+    {
+        public AmbientStartupPanel()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        }
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var rect=ClientRectangle;
+            if(rect.Width<=0||rect.Height<=0)return;
+            using var gradient=new System.Drawing.Drawing2D.LinearGradientBrush(rect,
+                Color.FromArgb(15,7,36),Color.FromArgb(5,8,22),90f);
+            e.Graphics.FillRectangle(gradient,rect);
+            PaintHalo(e.Graphics,new RectangleF(-rect.Width*.15f,-rect.Height*.32f,
+                rect.Width*1.3f,rect.Height*1.25f),Color.FromArgb(104,78,38,127));
+            PaintHalo(e.Graphics,new RectangleF(rect.Width*.20f,rect.Height*.18f,
+                rect.Width*.60f,rect.Height*.76f),Color.FromArgb(54,100,65,130));
+        }
+        private static void PaintHalo(Graphics g,RectangleF bounds,Color center)
+        {
+            using var shape=new System.Drawing.Drawing2D.GraphicsPath();
+            shape.AddEllipse(bounds);
+            using var halo=new System.Drawing.Drawing2D.PathGradientBrush(shape)
+            {
+                CenterColor=center,
+                SurroundColors=new[]{Color.FromArgb(0,center.R,center.G,center.B)}
+            };
+            g.FillPath(halo,shape);
+        }
+    }
     private readonly Form _form;
     private readonly WebView2 _web;
     private readonly Panel _cover;
@@ -50,7 +83,7 @@ internal sealed class StartupSurface
             if(decoded.Width<1024||decoded.Width!=decoded.Height)throw new InvalidOperationException("Startup product mark must be square and at least 1024 pixels.");
             _productMark=new Bitmap(decoded);
         }
-        _cover = new Panel { Dock = DockStyle.Fill, BackColor = form.BackColor, TabStop = false, Name = "MlvStartupCover" };
+        _cover = new AmbientStartupPanel { Dock = DockStyle.Fill, BackColor = form.BackColor, TabStop = false, Name = "MlvStartupCover" };
         _cover.Paint += (_, e) =>
         {
             _painted = true;

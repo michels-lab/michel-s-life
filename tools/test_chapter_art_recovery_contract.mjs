@@ -36,3 +36,11 @@ test('focus/alarms own real window click, not early pointerdown that hides its b
  assert.doesNotMatch(focus,/window\.addEventListener\?\.\('pointerdown',dispatchFocusInput,true\)/);
  assert.doesNotMatch(alarms,/window\.addEventListener\?\.\('pointerdown',captureAlarmLauncher,true\)/);
 });
+
+test('chapter catalog belongs to the canonical Settings shell and mounts synchronously',()=>{
+ assert.match(html,/function mountChapterSettings\(chap\)/);
+ assert.match(html,/data-mlv184-chapter-card="1" data-mlv183-chapter-card="1" data-v30171-owner="chapters"/);
+ const build=html.slice(html.indexOf('function buildSettings(){'),html.indexOf('function currentSetting(){'));
+ assert.match(build,/mountChapterSettings\?\.\(root\.querySelector/);
+ assert.ok(build.indexOf('mountChapterSettings')<build.indexOf('paintSetting(currentSetting()'));
+});
