@@ -218,18 +218,41 @@ try{
  // Failed staging or stale expected current must not rotate either generation.
  string rotateLatest=Path.Combine(store.Folder(a),"latest.checkpoint"),rotatePrevious=Path.Combine(store.Folder(a),"previous.checkpoint");
  string beforeLatest=File.ReadAllText(rotateLatest),beforePrevious=File.ReadAllText(rotatePrevious);
- await Reject(()=>VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,"{broken",beforeLatest),"malformed staged replacement rejected before rotation");
- try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious);throw new Exception("stale expected current accepted");}
+ await Reject(()=>VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,"{broken",beforeLatest,VerifiedBackupFile.ContentDigest(beforePrevious)),"malformed staged replacement rejected before rotation");
+ try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,beforeLatest,beforePrevious,VerifiedBackupFile.ContentDigest(beforePrevious));throw new Exception("stale expected current accepted");}
  catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"stale current cannot rotate either generation");}
  string retainedStale=Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Single();
  Check(File.ReadAllText(retainedStale)==beforeLatest,"stale replace retains exact verified staged bytes");
  Check(await VerifiedBackupFile.HasUnreviewedStagesAsync(store.Folder(a)),"failed verified stage detected for review");
  File.Delete(retainedStale); // dispose this isolated fixture before later archive assertions
+ // A competing previous generation can be overwritten by File.Replace even
+ // if latest never changes. Exercise all three inventory transitions on disk.
+ string priorRaceFolder=Path.Combine(root,"automatic-previous-revision-race");
+ Directory.CreateDirectory(priorRaceFolder);
+ string raceLatest=Path.Combine(priorRaceFolder,"latest.checkpoint"),racePrevious=Path.Combine(priorRaceFolder,"previous.checkpoint");
+ string competingPrevious=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(77));
+ string raceNext=WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(78));
+ foreach(string mode in new[]{"changed","appeared","disappeared"})
+ {
+  File.WriteAllText(raceLatest,beforeLatest);
+  string? expectedPrior=mode=="appeared"?null:VerifiedBackupFile.ContentDigest(beforePrevious);
+  if(mode=="disappeared")File.Delete(racePrevious);else File.WriteAllText(racePrevious,competingPrevious);
+  try{await VerifiedBackupFile.RotateAsync(raceLatest,racePrevious,raceNext,beforeLatest,expectedPrior);throw new Exception("previous revision race accepted: "+mode);}
+  catch(IOException)
+  {
+   Check(File.ReadAllText(raceLatest)==beforeLatest,"previous revision race leaves latest intact: "+mode);
+   Check(mode=="disappeared"?!File.Exists(racePrevious):File.ReadAllText(racePrevious)==competingPrevious,
+      "previous revision race leaves competing evidence intact: "+mode);
+  }
+  string retainedRace=Directory.EnumerateFiles(priorRaceFolder,".mlv-rotate-*.part").Single();
+  Check(File.ReadAllText(retainedRace)==raceNext,"previous revision refusal retains staged bytes: "+mode);
+  File.Delete(retainedRace);
+ }
  if(OperatingSystem.IsWindows())
  {
   using(var locked=new FileStream(rotateLatest,FileMode.Open,FileAccess.Read,FileShare.Read))
   {
-   try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),beforeLatest);throw new Exception("locked active generation replaced");}
+   try{await VerifiedBackupFile.RotateAsync(rotateLatest,rotatePrevious,WindowsRecoveryStore.Pack(WindowsRecoveryStore.Scope(a),Snapshot(3)),beforeLatest,VerifiedBackupFile.ContentDigest(beforePrevious));throw new Exception("locked active generation replaced");}
    catch(IOException){Check(File.ReadAllText(rotateLatest)==beforeLatest&&File.ReadAllText(rotatePrevious)==beforePrevious,"Windows sharing denial preserves both verified generations");}
   }
   string retainedLocked=Directory.EnumerateFiles(store.Folder(a),".mlv-rotate-*").Single();

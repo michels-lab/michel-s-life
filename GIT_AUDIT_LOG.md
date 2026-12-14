@@ -1,3 +1,7 @@
+## 2026-12-14 — Root fix: automatic rotation binds both generations
+
+The shared File.Replace rotation checked only latest, although it also replaces previous. A concurrently changed, newly arrived or removed previous generation could be lost. Pass the exact previously validated digest (or verified absence) from board, alarm and language stores, including raw malformed language evidence archived before rotation. Shared rotation rejects changed previous inventory/bytes and staged bytes before replacement; board/alarm retain review on refusal. Added actual filesystem negatives for changed/appeared/disappeared previous with intact latest and retained stage. Does not claim atomic protection from arbitrary external races after the final fence. Fresh CI required; no release.
+
 ## 2026-12-14 — Independent P0 alarm recovery convergence
 
 Reconciled #293 with current main after verifying all six non-log implementation/test blobs are unchanged in main and identical to combined #294. Prior exact #293 source/native run 49082589868 and combined #294 run 49328080024 passed; new reconciliation requires fresh CI. Separate P0 source integration from the Chapter artwork approval condition; no release, no data mutation, Android unchanged.
