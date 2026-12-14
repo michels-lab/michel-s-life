@@ -17,7 +17,7 @@ from download_latest_michels_life_bundle import download
 REPO = "michels-lab/michel-s-life-releases"
 BASE = f"https://github.com/{REPO}/releases/download/"
 TAG = r"v\d+\.\d+\.\d+(?:-android-v\d+\.\d+\.\d+)?"
-BRAND = ("michel_duarte_avatar.jpg", "michels_life_logo.webp", "michels_life_app_icon.svg",
+BRAND = ("michel_duarte_avatar.jpg", "michels_life_app_icon.svg",
          "michels_life_mark.svg", "michels_life_lockup.svg", "michels_lab_mark.png", "michels_lab_lockup.png")
 MODULES = ("index.html", "i18n.js", "focus-immersive.js", "personal-alarms.js",
            "motivation-immersive.js", "settings-color-floating-preview.js")

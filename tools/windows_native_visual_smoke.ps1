@@ -81,7 +81,7 @@ try {
     $report.interruption=[ordered]@{pid=$p.Id;forced_termination=$true;exit_code=$p.ExitCode;stage_verified_before_stop=$true}
     @{pid=$p.Id;forced_termination=$true} | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $probe 'interruption-proof.json') -Encoding utf8
     $startup=$result.startup_metrics
-    if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
+    if($null -eq $startup -or $startup.coverPainted -ne $true -or $startup.coverFrontmostBeforeNavigation -ne $true -or $startup.defaultBackgroundMatched -ne $true -or $startup.compositorFrameVerified -ne $true -or $startup.releasedAfterReady -ne $true -or $startup.coverDisposed -ne $true -or $startup.elapsedMs -le 0){throw 'Native startup surface evidence missing or failed.'}
     if($startup.installLanguage -cne 'en' -or $startup.developerCredit -cne 'Developed by'){throw 'English installer did not determine native startup credit.'}
     $checks=@($result.checks)
     if($checks -notcontains 'native-language-navigation-palette-stable'){throw 'Native language/navigation palette temporal evidence missing.'}
@@ -270,7 +270,7 @@ try {
     $spanish=Get-Content -LiteralPath (Join-Path $spanishProbe 'startup-only-result.json') -Raw | ConvertFrom-Json
     $sm=$spanish.startup_metrics
     if($p.ExitCode -ne 0 -or $spanish.status -cne 'PASS' -or $spanish.pid -ne $p.Id -or $spanish.pid -eq $firstPid -or $spanish.pid -eq $report.recovery_restart.second_pid -or
-       $sm.installLanguage -cne 'es' -or $sm.developerCredit -cne 'Desarrollado por' -or $sm.coverPainted -ne $true -or $sm.coverFrontmostBeforeNavigation -ne $true -or $sm.defaultBackgroundMatched -ne $true -or $sm.releasedAfterReady -ne $true -or $sm.coverDisposed -ne $true -or $sm.officialBrandPainted -ne $true -or $sm.elapsedMs -le 0){
+       $sm.installLanguage -cne 'es' -or $sm.developerCredit -cne 'Desarrollado por' -or $sm.coverPainted -ne $true -or $sm.coverFrontmostBeforeNavigation -ne $true -or $sm.defaultBackgroundMatched -ne $true -or $sm.compositorFrameVerified -ne $true -or $sm.releasedAfterReady -ne $true -or $sm.coverDisposed -ne $true -or $sm.officialBrandPainted -ne $true -or $sm.elapsedMs -le 0){
         throw ('Spanish native startup failed: '+$spanish.error)
     }
     $spanishRecords=@()

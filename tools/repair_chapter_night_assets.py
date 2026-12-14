@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import io
 import json
+import re
 import tempfile
 import zipfile
 from pathlib import Path
@@ -93,7 +94,46 @@ def plan(z):
                          "before":before,"after":after})
     return changes,rows
 
-def repair(bundle,receipt):
+def catalog_paths(index):
+    match=re.findall(r"const CHAPTERS\s*=\s*\{(.*?)\n\};",index,re.S)
+    if len(match)!=1:
+        raise ValueError("Expected one canonical Chapter catalogue")
+    packs=re.findall(r"\b([a-z][a-z0-9_]*)\s*:\s*\{name:",match[0])
+    if not packs or len(packs)!=len(set(packs)):
+        raise ValueError("Invalid Chapter catalogue")
+    return [f"{ROOT}/{world}/{phase}.jpg" for world in packs for phase in
+            ("dawn","morning","noon","afternoon","night","late","preview")]
+
+def verify_catalog(z,index):
+    from verify_refined_ascent_bundle import chapter_inventory
+    chapter_inventory(z,index)
+    result={}
+    for name in catalog_paths(index):
+        data=z.read(name);stat=metrics(data)
+        if not healthy(stat):
+            raise ValueError("Chapter artwork remains nearly black or damaged: "+name)
+        result[name]={**stat,"sha256":sha(data)}
+    return result
+
+def review_sheet(bundle,output):
+    from PIL import Image,ImageDraw
+    output=Path(output);output.parent.mkdir(parents=True,exist_ok=True)
+    tile_w,tile_h=384,216
+    canvas=Image.new("RGB",(3*tile_w,6*(tile_h+36)+40),(11,15,27))
+    draw=ImageDraw.Draw(canvas)
+    draw.text((12,12),"Same-world source / regenerated night / regenerated late",fill=(236,239,246))
+    with zipfile.ZipFile(bundle) as z:
+        for i,world in enumerate(WORLDS):
+            for j,phase in enumerate(("afternoon","night","late")):
+                name=f"{ROOT}/{world}/{phase}.jpg"
+                with Image.open(io.BytesIO(z.read(name))) as im:
+                    thumb=im.convert("RGB");thumb.thumbnail((tile_w,tile_h),Image.Resampling.LANCZOS)
+                    x=j*tile_w;y=40+i*(tile_h+36)
+                    canvas.paste(thumb,(x+(tile_w-thumb.width)//2,y))
+                    draw.text((x+8,y+tile_h+6),f"{world} / {phase}",fill=(236,239,246))
+    canvas.save(output,format="PNG")
+
+def repair(bundle,receipt,index=None,contact_sheet=None):
     bundle=Path(bundle);receipt=Path(receipt)
     temp=None
     try:
@@ -110,10 +150,16 @@ def repair(bundle,receipt):
             with zipfile.ZipFile(temp) as z:
                 if z.testzip() is not None or plan(z)[0]:
                     raise ValueError("Repaired archive failed readback")
+                if index is not None: verify_catalog(z,index)
             temp.replace(bundle)
+        catalogue={}
+        if index is not None:
+            with zipfile.ZipFile(bundle) as z: catalogue=verify_catalog(z,index)
+        if contact_sheet is not None: review_sheet(bundle,contact_sheet)
         receipt.parent.mkdir(parents=True,exist_ok=True)
         receipt.write_text(json.dumps({"method":METHOD,"regenerated":rows,
-            "count":len(rows),"historical_originals_recovered":False},indent=2)+"\n",encoding="utf-8")
+            "count":len(rows),"historical_originals_recovered":False,
+            "catalogue_validated":len(catalogue),"catalogue":catalogue},indent=2)+"\n",encoding="utf-8")
         print(f"Chapter source art: {len(rows)} regenerated variants; original archive history unchanged.")
     finally:
         if temp is not None and temp.exists(): temp.unlink()
@@ -122,5 +168,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--bundle",required=True)
     p.add_argument("--receipt",required=True)
+    p.add_argument("--index",required=True)
+    p.add_argument("--contact-sheet")
     a=p.parse_args()
-    repair(a.bundle,a.receipt)
+    repair(a.bundle,a.receipt,Path(a.index).read_text(encoding="utf-8"),a.contact_sheet)

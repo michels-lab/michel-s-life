@@ -228,6 +228,9 @@ try{
  const catalog=await page.evaluate(()=>({packs:Object.keys(window.VisualSystemV30189.CHAPTERS),phases:[...window.ChapterScenesV30170.TIMES]}));
  assert(catalog.packs.length>0&&catalog.phases.length===6,'Chapter catalog/phase inventory incomplete');
  const brokenChapterArt=[];
+ const repairedPacks=new Set(['mesoamerican_empire','brutalist_megastructures','celestial_citadel','frostveil_bastion','sunken_sanctuary','verdant_monoliths']);
+ const repairedDir='artifacts/ui-smoke/chapter-phases/reconstructed';
+ await mkdir(repairedDir,{recursive:true});
  for(const pack of catalog.packs){
    await page.evaluate(pack=>{if(!window.VisualSystemV30189.setChapter(pack))throw Error('Pack selection failed');},pack);
    for(const phase of catalog.phases){
@@ -246,6 +249,9 @@ try{
        return {width:a.naturalWidth,height:a.naturalHeight,range:max-min,max};
      });
      if(!(image.width>=64&&image.height>=36&&image.max>18&&image.range>8)) brokenChapterArt.push({pack,phase,...image});
+     if(repairedPacks.has(pack)&&['night','late'].includes(phase)){
+       await heroLocator.screenshot({path:repairedDir+'/'+pack+'-'+phase+'.png'});
+     }
    }
  }
  console.log('CHAPTER_ALL_PHASES '+JSON.stringify({...catalog,broken:brokenChapterArt}));

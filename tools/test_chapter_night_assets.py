@@ -1,7 +1,7 @@
 import io,json,tempfile,unittest,zipfile
 from pathlib import Path
 from PIL import Image
-from repair_chapter_night_assets import WORLDS, PHASES, ROOT, grade, metrics, plan, repair, healthy
+from repair_chapter_night_assets import WORLDS, PHASES, ROOT, grade, metrics, plan, repair, healthy, verify_catalog
 
 def jpeg(dark=False):
     im=Image.new("RGB",(320,180))
@@ -39,6 +39,18 @@ class NightArt(unittest.TestCase):
             path=Path(td)/"app.zip";self.fixture(path,True);prior=path.read_bytes()
             with self.assertRaises(ValueError):repair(path,Path(td)/"receipt.json")
             self.assertEqual(path.read_bytes(),prior)
+    def test_complete_catalogue_rejects_unrelated_dark_asset(self):
+        with tempfile.TemporaryDirectory() as td:
+            path=Path(td)/"app.zip";receipt=Path(td)/"receipt.json"
+            index="const CHAPTERS={\n"+",\n".join(w+":{name:'fixture'}" for w in WORLDS)+"\n};"
+            with zipfile.ZipFile(path,"w") as z:
+                for world in WORLDS:
+                    for phase in ("dawn","morning","noon","afternoon","night","late","preview"):
+                        dark=phase in PHASES or (world==WORLDS[0] and phase=="dawn")
+                        z.writestr(f"{ROOT}/{world}/{phase}.jpg",jpeg(dark))
+            before=path.read_bytes()
+            with self.assertRaisesRegex(ValueError,"remains nearly black"):repair(path,receipt,index)
+            self.assertEqual(path.read_bytes(),before)
     def test_distinct_night_grades_preserve_dimensions_and_detail(self):
         donor=jpeg()
         a,b=grade(donor,"night"),grade(donor,"late")

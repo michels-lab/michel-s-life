@@ -55,7 +55,11 @@ def validate_candidate(baseline, candidate, index, branding, repair_art=False):
             want = allowed[name] if name in allowed else old.read(name)
             if new.read(name) != want:
                 raise ValueError("Unexpected packaged resource bytes: " + name)
-        return chapter_inventory(new, source.decode("utf-8"))
+        count = chapter_inventory(new, source.decode("utf-8"))
+        if repair_art:
+            from repair_chapter_night_assets import verify_catalog
+            verify_catalog(new,source.decode("utf-8"))
+        return count
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()

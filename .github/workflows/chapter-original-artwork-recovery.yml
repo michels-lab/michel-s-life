@@ -1,4 +1,4 @@
-name: Chapter original artwork forensic recovery
+name: Chapter historical diagnosis and regenerated-art acceptance
 
 on:
   pull_request:
@@ -6,6 +6,9 @@ on:
     types: [opened, synchronize, reopened]
     paths:
       - 'tools/audit_chapter_originals.py'
+      - 'tools/repair_chapter_night_assets.py'
+      - 'tools/test_chapter_night_assets.py'
+      - 'tools/verify_refined_ascent_bundle.py'
       - '.github/workflows/chapter-original-artwork-recovery.yml'
   workflow_dispatch:
 
@@ -23,9 +26,46 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install Pillow==12.0.0
+      - run: python -m pip install Pillow==11.3.0
       - name: Audit official original archive and verified historical donors
-        run: python tools/audit_chapter_originals.py --index src/MichelsLife/frontend/index.html --output artifacts/chapter-originals
+        run: |
+          set +e
+          python tools/audit_chapter_originals.py --index src/MichelsLife/frontend/index.html --output artifacts/chapter-originals
+          rc=$?
+          set -e
+          # An unresolved historical baseline is an expected diagnosis, never
+          # evidence that the candidate passed. Accept only this exact known set.
+          test "$rc" -eq 2
+          python - <<'PY'
+          import sys,json
+          from pathlib import Path
+          sys.path.insert(0,"tools")
+          from repair_chapter_night_assets import WORLDS,PHASES,ROOT
+          report=json.loads(Path("artifacts/chapter-originals/chapter-artwork-audit.json").read_text())
+          expected={f"{ROOT}/{w}/{p}.jpg" for w in WORLDS for p in PHASES}
+          assert set(report["unresolved"])==expected and not report["recovered"], "Historical result changed; review real donors"
+          PY
+      - name: Generate actual repaired archive and validate all catalogue files
+        run: |
+          python tools/test_chapter_night_assets.py
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,"tools")
+          from audit_chapter_originals import ARCHIVES,fetch
+          target=Path("artifacts/repair-input.zip")
+          fetch(*ARCHIVES[0],target)
+          PY
+          python tools/repair_chapter_night_assets.py --bundle artifacts/repair-input.zip --index src/MichelsLife/frontend/index.html --receipt artifacts/chapter-originals/chapter-night-art-receipt.json --contact-sheet artifacts/chapter-originals/chapter-night-contact-sheet.png
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path("artifacts/chapter-originals/chapter-night-art-receipt.json").read_text())
+          assert report["count"]==12 and report["catalogue_validated"]==77,report
+          print("PASS: 12 real repaired variants, 77 decoded healthy files")
+          for row in report["regenerated"]:
+              print(row["path"],row["before"]["max"],"->",row["after"]["max"],row["new_sha256"])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:

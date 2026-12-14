@@ -266,9 +266,11 @@ jobs:
         if: ${{ steps.ver.outputs.version == '3.0.246' }}
         shell: pwsh
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           python -m pip install Pillow==11.3.0
           python tools/test_chapter_night_assets.py
-          python tools/repair_chapter_night_assets.py --bundle src/MichelsLife/AppBundle.zip --receipt artifacts/chapter-night-art-receipt.json
+          python tools/repair_chapter_night_assets.py --bundle src/MichelsLife/AppBundle.zip --receipt artifacts/chapter-night-art-receipt.json --index src/MichelsLife/frontend/index.html --contact-sheet artifacts/chapter-night-contact-sheet.png
           python tools/verify_refined_ascent_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'ascent-245-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --index src/MichelsLife/frontend/index.html --branding branding --repair-art
           if($LASTEXITCODE -ne 0){throw 'Chapter inventory or approved resource preservation failed.'}
 
@@ -487,6 +489,7 @@ jobs:
             artifacts/MichelsLife-Installed-launch.txt
             artifacts/windows-source-sha.txt
             artifacts/chapter-night-art-receipt.json
+            artifacts/chapter-night-contact-sheet.png
             artifacts/AppBundle.zip
             artifacts/michels_life_icon.ico
 

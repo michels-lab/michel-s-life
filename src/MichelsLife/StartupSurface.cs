@@ -219,11 +219,16 @@ internal sealed class StartupSurface
         for(int i=0;i<2;i++)
         {
             using var stream=new MemoryStream();
-            await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream)
-                .WaitAsync(TimeSpan.FromSeconds(5));
-            stream.Position=0;
-            using var image=new Bitmap(stream);
-            if(!IsComposedFrame(image))return false;
+            try
+            {
+                await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,stream)
+                    .WaitAsync(TimeSpan.FromSeconds(5));
+                stream.Position=0;
+                using var image=new Bitmap(stream);
+                if(!IsComposedFrame(image))return false;
+            }
+            catch(System.Runtime.InteropServices.COMException){return false;}
+            catch(ArgumentException){return false;}
             DwmFlush();
             if(i==0)await Task.Delay(50);
         }

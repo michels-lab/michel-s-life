@@ -14,6 +14,12 @@ public static class MlvStartupFrameSampler
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool GetLayeredWindowAttributes(IntPtr h,out uint key,out byte alpha,out uint flags);
+    private static bool FullyTransparent(IntPtr h)
+    {
+        uint key,flags;byte alpha;
+        return GetLayeredWindowAttributes(h,out key,out alpha,out flags)&&(flags&2)!=0&&alpha==0;
+    }
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] private static extern IntPtr GetProp(IntPtr h,string name);
     [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr h,out Rect r);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr h,ref Point p);
@@ -43,7 +49,7 @@ public static class MlvStartupFrameSampler
             uint owner;
             GetWindowThreadProcessId(h,out owner);
             Rect r;
-            if(owner!=(uint)pid||!IsWindowVisible(h)||IsIconic(h)||!GetClientRect(h,out r)||
+            if(owner!=(uint)pid||!IsWindowVisible(h)||IsIconic(h)||FullyTransparent(h)||!GetClientRect(h,out r)||
                r.Right-r.Left<300||r.Bottom-r.Top<200)return true;
             chosen=h;bounds=r;return false;
         },IntPtr.Zero);

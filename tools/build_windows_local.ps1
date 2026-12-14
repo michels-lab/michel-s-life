@@ -311,10 +311,9 @@ try {
         Invoke-Native $Python @("tools/replace_bundle_index.py", "--bundle", $bundle, "--index", "src/MichelsLife/frontend/index.html")
         Invoke-Native $Python @("-m", "pip", "install", "Pillow==11.3.0")
         Invoke-Native $Python @("tools/test_chapter_night_assets.py")
-        Invoke-Native $Python @("tools/repair_chapter_night_assets.py", "--bundle", $bundle, "--receipt", "artifacts/chapter-night-art-receipt.json")
+        Invoke-Native $Python @("tools/repair_chapter_night_assets.py", "--bundle", $bundle, "--receipt", "artifacts/chapter-night-art-receipt.json", "--index", "src/MichelsLife/frontend/index.html", "--contact-sheet", "artifacts/chapter-night-contact-sheet.png")
         Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "src/MichelsLife/frontend/i18n.js", "--arcname", "i18n.js")
         Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "branding/michel_duarte_avatar.jpg", "--arcname", "assets/michel_duarte_avatar.jpg")
-        Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "branding/michels_life_logo.webp", "--arcname", "assets/michels_life_logo.webp")
         foreach ($name in @("michels_life_app_icon.svg", "michels_life_mark.svg", "michels_life_lockup.svg", "michels_lab_mark.png", "michels_lab_lockup.png")) {
             Invoke-Native $Python @("tools/inject_bundle_asset.py", "--bundle", $bundle, "--source", "branding/$name", "--arcname", "assets/$name")
         }
