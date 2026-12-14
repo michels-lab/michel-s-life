@@ -1,6 +1,7 @@
 import re,unittest,subprocess,tempfile,sys,json,zipfile
 from verify_startup_only_bundle import validate_focus_repair, validate_alarm_repair, validate_native_only, validate_chapter_recovery_candidate
 from pathlib import Path
+from verify_refined_ascent_bundle import chapter_inventory, validate_candidate, BRAND, PHASES
 ROOT=Path(__file__).resolve().parents[1]
 def read(p):return (ROOT/p).read_text(encoding="utf-8")
 VERSION="3.0.246"
@@ -167,6 +168,31 @@ class WindowsVersion(unittest.TestCase):
             with self.assertRaises(ValueError):validate_chapter_recovery_candidate(old,new,"3.0.245",source)
             unchanged=old_index.replace("3.0.244","3.0.245");source.write_text(unchanged,encoding="utf-8");make(new,unchanged)
             with self.assertRaises(ValueError):validate_chapter_recovery_candidate(old,new,"3.0.245",source)
+    def test_ascent_inventory_and_exact_resource_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp); old=root/"old.zip"; new=root/"new.zip"; index=root/"index.html"
+            html="const CHAPTERS={\n a:{name:'A'},b:{name:'B'}\n};"
+            index.write_text(html,encoding="utf-8")
+            for n in BRAND: (root/n).write_bytes(n.encode())
+            artwork={f"sky/chapter_scene_packs/{p}/{s}.jpg":b"\xff\xd8art\xff\xd9" for p in ("a","b") for s in (*PHASES,"preview")}
+            baseline={"index.html":b"old", **{f"assets/{n}":b"old" for n in BRAND}, **artwork, "other.js":b"unchanged"}
+            approved={**baseline,"index.html":index.read_bytes(),**{f"assets/{n}":(root/n).read_bytes() for n in BRAND}}
+            def write(path,members):
+                with zipfile.ZipFile(path,"w") as z:
+                    for name,data in members.items(): z.writestr(name,data)
+            write(old,baseline);write(new,approved)
+            self.assertEqual(validate_candidate(old,new,index,root),(2,14))
+            night="sky/chapter_scene_packs/a/night.jpg"
+            for changed in ({night:b"bad"}, {"other.js":b"changed"}, {"index.html":b"wrong"}, {"assets/"+BRAND[0]:b"wrong"}, {"OTHER.JS":b"duplicate"}):
+                write(new,{**approved,**changed})
+                with self.assertRaises(ValueError): validate_candidate(old,new,index,root)
+            for key in (night,"sky/chapter_scene_packs/b/preview.jpg"):
+                write(new,{k:v for k,v in approved.items() if k!=key})
+                with zipfile.ZipFile(new) as z:
+                    with self.assertRaises(ValueError): chapter_inventory(z,html)
+            write(new,{**approved,night:b"bad"})
+            with zipfile.ZipFile(new) as z:
+                with self.assertRaises(ValueError): chapter_inventory(z,html)
     def test_android_version_remains_published(self):
         self.assertIn('versionName = "0.2.24"',read("android/app/build.gradle.kts"))
         self.assertIn("versionCode = 26",read("android/app/build.gradle.kts"))

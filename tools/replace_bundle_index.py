@@ -12,6 +12,7 @@ import json
 import tempfile
 import zipfile
 from pathlib import Path
+from verify_refined_ascent_bundle import chapter_inventory
 
 DROP = {
     "index.html.pre_v164_themes_cleanup",
@@ -85,6 +86,9 @@ def main() -> None:
                     or names.count("settings-color-floating-preview.js") != 1
                     or jpg < 204 or check.testzip() is not None):
                 raise SystemExit(f"rebuilt AppBundle invalid: index={'index.html' in names}, jpg={jpg}")
+
+            packs, artwork = chapter_inventory(check, index.read_text(encoding='utf-8'))
+            print(f'Chapter inventory: {packs} packs / {artwork} original files')
 
         temp.replace(bundle)
     finally:
