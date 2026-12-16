@@ -68,6 +68,9 @@ def validate_focus_repair(baseline,candidate,version,focus_source):
 def validate_alarm_repair(baseline,candidate,version,alarm_source):
     validate_exact_module_repair(baseline,candidate,version,alarm_source,"3.0.242","3.0.243","personal-alarms.js")
 
+def validate_language_repair(baseline,candidate,version,language_source):
+    validate_exact_module_repair(baseline,candidate,version,language_source,"3.0.246","3.0.247","i18n.js")
+
 def validate_native_only(baseline,candidate,version):
     """The native-only candidate must preserve every frontend byte except version metadata."""
     previous={"3.0.244":"3.0.243","3.0.245":"3.0.244"}.get(version)
@@ -135,11 +138,13 @@ if __name__=="__main__":
     modes.add_argument("--chapter-fix",action="store_true")
     modes.add_argument("--focus-source")
     modes.add_argument("--alarm-source")
+    modes.add_argument("--language-source")
     modes.add_argument("--native-only",action="store_true")
     modes.add_argument("--chapter-recovery-source")
     a=p.parse_args()
     if a.chapter_recovery_source:validate_chapter_recovery_candidate(a.baseline,a.candidate,a.version,a.chapter_recovery_source)
     elif a.focus_source:validate_focus_repair(a.baseline,a.candidate,a.version,a.focus_source)
     elif a.alarm_source:validate_alarm_repair(a.baseline,a.candidate,a.version,a.alarm_source)
+    elif a.language_source:validate_language_repair(a.baseline,a.candidate,a.version,a.language_source)
     elif a.native_only:validate_native_only(a.baseline,a.candidate,a.version)
     else:validate(a.baseline,a.candidate,a.version,a.chapter_fix)

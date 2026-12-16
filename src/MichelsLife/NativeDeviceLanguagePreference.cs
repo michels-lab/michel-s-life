@@ -22,12 +22,17 @@ internal sealed class NativeDeviceLanguagePreference:IDisposable
         if(!DeviceLanguagePreferenceStore.Valid(installBase))return;
         var bridge=new NativeDeviceLanguagePreference(web.CoreWebView2,installBase,root);
         string? choice=null;
-        try{choice=(await bridge._store.ObserveInstallerAsync(installBase))?.Choice;}catch{}
+        bool allowLegacy=false;
+        try
+        {
+            var observed=await bridge._store.ObserveInstallerAsync(installBase);
+            choice=observed?.Choice;allowLegacy=observed is null;
+        }catch{/* An unreadable native record is not permission to migrate. */}
         // Heal missing redundancy independently: failure to write the
         // secondary file must not discard an already verified live choice.
         try{await bridge._store.EnsureCurrentRedundancyAsync(installBase);}catch{}
         // Storage failure must not prevent ordinary browser startup.
-        try{await bridge.InstallScriptAsync(choice);}catch{}
+        try{await bridge.InstallScriptAsync(choice,allowLegacy);}catch{}
         bridge._core.WebMessageReceived+=bridge.OnMessage;
         owner.FormClosed+=(_,_)=>bridge.Dispose();
     }
@@ -42,13 +47,14 @@ internal sealed class NativeDeviceLanguagePreference:IDisposable
             return doc.RootElement.ValueKind==JsonValueKind.Object&&doc.RootElement.TryGetProperty("channel",out var c)&&c.ValueKind==JsonValueKind.String&&c.GetString()==Channel;
         }catch{return false;}
     }
-    private async Task InstallScriptAsync(string? choice)
+    private async Task InstallScriptAsync(string? choice,bool allowLegacy=false)
     {
         if(_scriptId is not null){_core.RemoveScriptToExecuteOnDocumentCreated(_scriptId);_scriptId=null;}
         if(_disposed)return;
         _scriptId=await _core.AddScriptToExecuteOnDocumentCreatedAsync(BootScript
             .Replace("__BASE_JSON__",JsonSerializer.Serialize(_installBase),StringComparison.Ordinal)
-            .Replace("__CHOICE_JSON__",JsonSerializer.Serialize(choice),StringComparison.Ordinal));
+            .Replace("__CHOICE_JSON__",JsonSerializer.Serialize(choice),StringComparison.Ordinal)
+            .Replace("__ALLOW_LEGACY_JSON__",JsonSerializer.Serialize(allowLegacy),StringComparison.Ordinal));
     }
     private async void OnMessage(object? sender,CoreWebView2WebMessageReceivedEventArgs e)
     {
@@ -75,7 +81,7 @@ internal sealed class NativeDeviceLanguagePreference:IDisposable
     }
     internal const string BootScript="""
         (()=>{if(window.top!==window||location.origin!=='https://michelslife.local'||location.pathname!=='/index.html'||!window.chrome?.webview)return;
-        const installBase=__BASE_JSON__,choice=__CHOICE_JSON__;
+        const installBase=__BASE_JSON__,choice=__CHOICE_JSON__,allowLegacy=__ALLOW_LEGACY_JSON__;
         const key='michelsLife.language.v1',override='michelsLife.language.userOverrideBase.v1',defaultKey='michelsLife.language.installDefault.v1';
         const valid=x=>x==='en'||x==='es';
         try{
@@ -92,7 +98,7 @@ internal sealed class NativeDeviceLanguagePreference:IDisposable
           }catch(_){return false;}
         };
         Object.defineProperty(window,'__MLVDeviceLanguageChanged',{value:(value,base)=>post('explicit',value,base),configurable:false,writable:false});
-        if(!valid(choice))document.addEventListener('DOMContentLoaded',()=>{
+        if(allowLegacy&&!valid(choice))document.addEventListener('DOMContentLoaded',()=>{
           try{const stored=localStorage.getItem(key),base=localStorage.getItem(override);
             if(valid(stored)&&base===installBase)post('legacy',stored,base);
           }catch(_){}

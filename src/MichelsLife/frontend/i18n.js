@@ -2368,8 +2368,18 @@ function installedDefault(){
   try{localStorage.setItem(INSTALL_DEFAULT_KEY,fallback)}catch(_){}
   return fallback;
 }
+// Explicit choices remain authoritative for this document even when one
+// of the browser preference writes fails (quota/cleaner/storage policy).
+// The installer base still fences choices from an older installation.
+let sessionLanguageChoice=null;
+function currentSessionLanguage(installed){
+  if(sessionLanguageChoice?.base!==installed)sessionLanguageChoice=null;
+  return sessionLanguageChoice?.choice||null;
+}
 function getLanguage(){
   const installed=installedDefault();
+  const sessionChoice=currentSessionLanguage(installed);
+  if(sessionChoice)return sessionChoice;
   try{
     const stored=localStorage.getItem(KEY);
     const overrideBase=localStorage.getItem(USER_OVERRIDE_BASE_KEY);
@@ -2907,12 +2917,16 @@ function applyInstalledLanguage(next){
   const installed=normalized==='es'||normalized.startsWith('spanish')?'es':'en';
   window.__MICHELSLIFE_INSTALL_LANGUAGE__=installed;
 
-  let chosen=installed;
+  const sessionChoice=currentSessionLanguage(installed);
+  let chosen=sessionChoice||installed;
   try{
     localStorage.setItem(INSTALL_DEFAULT_KEY,installed);
     const stored=localStorage.getItem(KEY);
     const overrideBase=localStorage.getItem(USER_OVERRIDE_BASE_KEY);
-    if((stored==='en'||stored==='es')&&overrideBase===installed){
+    if(sessionChoice){
+      localStorage.setItem(KEY,sessionChoice);
+      localStorage.setItem(USER_OVERRIDE_BASE_KEY,installed);
+    }else if((stored==='en'||stored==='es')&&overrideBase===installed){
       chosen=stored;
     }else{
       localStorage.setItem(KEY,installed);
@@ -2926,14 +2940,16 @@ function setLanguage(next,{userInitiated=false}={}){
   if(next!=='en'&&next!=='es')return;
   const changed=language!==next;
   language=next;
-  try{
-    localStorage.setItem(KEY,next);
-    if(userInitiated){
-      const base=installedDefault();
-      localStorage.setItem(USER_OVERRIDE_BASE_KEY,base);
-      window.__MLVDeviceLanguageChanged?.(next,base);
-    }
-  }catch(_){}
+  if(userInitiated){
+    const base=installedDefault();
+    sessionLanguageChoice={base,choice:next};
+    // Native persistence must not depend on LocalStorage availability.
+    // An explicit same-language click also retries both storage routes.
+    try{window.__MLVDeviceLanguageChanged?.(next,base);}catch(_){}
+    try{localStorage.setItem(KEY,next);localStorage.setItem(USER_OVERRIDE_BASE_KEY,base);}catch(_){}
+  }else{
+    try{localStorage.setItem(KEY,next);}catch(_){}
+  }
 
   if(!changed){updateLanguageControls();return;} // repeated choice is not a full render
   // Flush the editor's own dated draft before source-language renderers replace DOM.

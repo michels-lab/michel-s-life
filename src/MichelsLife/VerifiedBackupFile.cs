@@ -95,7 +95,7 @@ internal static class VerifiedBackupFile
         await WriteAsync(staged,json,overwrite:false,retainVerifiedStageOnFailure:true);
         return staged;
     }
-    internal static async Task RotateAsync(string destination,string previous,string json,string expectedCurrent,string? expectedPreviousDigest)
+    internal static async Task RotateAsync(string destination,string previous,string json,string expectedCurrent,string? expectedPreviousDigest,string? expectedCurrentDigest=null)
     {
         Validate(json);Validate(expectedCurrent);
         string path=Path.GetFullPath(destination),prior=Path.GetFullPath(previous);
@@ -104,7 +104,12 @@ internal static class VerifiedBackupFile
            string.Equals(path,prior,StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Recovery rotation requires distinct files in one directory.");
         RejectRedirect(path);RejectRedirect(prior);
-        byte[] expected=SHA256.HashData(new UTF8Encoding(false,true).GetBytes(expectedCurrent));
+        // Some legacy device records contain a valid UTF-8 BOM. Their parsed
+        // JSON is normalized but the rotation must bind the original bytes.
+        byte[] expected=expectedCurrentDigest is null
+            ?SHA256.HashData(new UTF8Encoding(false,true).GetBytes(expectedCurrent))
+            :Convert.FromHexString(expectedCurrentDigest);
+        if(expected.Length!=32)throw new InvalidDataException("Invalid current recovery digest");
         byte[] next=SHA256.HashData(new UTF8Encoding(false,true).GetBytes(json));
         // WriteAsync flushes and verifies staging before touching either active
         // generation. If the replace fails, retain the independently recoverable
