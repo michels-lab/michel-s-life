@@ -1,6 +1,7 @@
 package com.michelslab.michelslife
 
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -52,9 +53,44 @@ internal object CalendarSyncRules {
         if (matching.isEmpty()) return Operation.CREATE to eventId(mission)
         val single = matching.single()
         require(owned(single.properties, mission)) { "Refusing to modify a foreign Calendar event." }
-        require(single.id.isNotBlank()) { "Calendar returned a managed event without an identifier." }
-        return Operation.UPDATE to single.id
+        return Operation.UPDATE to providerEventId(single.id)
     }
+
+    fun verifyResponseId(expected: String, actual: String): String {
+        require(providerEventId(expected) == providerEventId(actual)) {
+            "Google Calendar returned an unexpected event identifier."
+        }
+        return actual
+    }
+
+    // An HTTP 200 error-shaped or truncated object is not an empty Calendar.
+    // Google's events.list kind is present without a fields projection.
+    // The empty items collection may legitimately be omitted.
+    fun pageToken(kind: Any?, hasItems: Boolean, itemsArray: Boolean,
+                  hasNext: Boolean, next: Any?): String {
+        require(kind == "calendar#events") { "Unexpected Calendar list response." }
+        require(!hasItems || itemsArray) { "Invalid Calendar items collection." }
+        if (!hasNext) return ""
+        require(next is String && next.isNotBlank() && next.length <= 4096 &&
+            next.none { it.isISOControl() }) { "Invalid Calendar page token." }
+        return next
+    }
+
+    fun providerEventId(value: Any?): String {
+        require(value is String && value.isNotBlank() && value.length <= 1024 &&
+            value == value.trim() && value.none { it.isISOControl() }) {
+            "Calendar event has an invalid identifier."
+        }
+        return value
+    }
+
+    fun admitEvent(value: Any?, seen: MutableSet<String>): String {
+        val id = providerEventId(value)
+        require(seen.add(id)) { "Calendar returned a duplicate event identifier." }
+        return id
+    }
+
+    private val maxTimedDuration = Duration.ofDays(366)
 
     fun validateTiming(start: String, end: String, allDay: Boolean) {
         if (allDay) {
@@ -67,7 +103,7 @@ internal object CalendarSyncRules {
             val first = OffsetDateTime.parse(start).toInstant()
             val last = OffsetDateTime.parse(end).toInstant()
             require(last.isAfter(first)) { "Calendar event end must follow start." }
-            require(ChronoUnit.DAYS.between(first, last) <= 366) { "Calendar duration is too long." }
+            require(Duration.between(first, last) <= maxTimedDuration) { "Calendar duration is too long." }
         }
     }
 
@@ -75,6 +111,6 @@ internal object CalendarSyncRules {
         val first = Instant.parse(start)
         val last = Instant.parse(end)
         require(last.isAfter(first)) { "Invalid Calendar read window." }
-        require(ChronoUnit.DAYS.between(first, last) <= 366) { "Calendar read window is too long." }
+        require(Duration.between(first, last) <= maxTimedDuration) { "Calendar read window is too long." }
     }
 }

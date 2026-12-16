@@ -23,13 +23,15 @@ internal class AndroidCalendarGateway(
     private val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .callTimeout(45, TimeUnit.SECONDS)
+        .followRedirects(false).followSslRedirects(false)
         .build()
 ) {
     private val base = "https://www.googleapis.com/calendar/v3".toHttpUrl()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val maxPages = 20
     private val maxEvents = 3000
-    private val maxResponseChars = 2_000_000
+    private val maxResponseBytes = 2_000_000L
 
     private class HttpFailure(val status: Int) :
         IOException("Google Calendar request failed (HTTP " + status + ").")
@@ -66,12 +68,15 @@ internal class AndroidCalendarGateway(
             else -> throw IllegalArgumentException("Unsupported Calendar operation.")
         }.build()
         http.newCall(req).execute().use { response ->
-            val content = response.body?.string().orEmpty()
             if (!response.isSuccessful) throw HttpFailure(response.code)
-            if (content.length > maxResponseChars)
+            // Bound bytes before allocating the response string, including
+            // chunked/transparent-gzip responses with unknown content length.
+            val source = response.body?.source()
+            if (source?.request(maxResponseBytes + 1L) == true)
                 throw IOException("Google Calendar response exceeded the safe size limit.")
+            val content = source?.readUtf8().orEmpty()
             if (content.isBlank()) {
-                if (response.code == 204) return JSONObject()
+                if (method == "DELETE" && response.code == 204) return JSONObject()
                 throw IOException("Google Calendar returned an empty response.")
             }
             return try { JSONObject(content) }
@@ -83,21 +88,26 @@ internal class AndroidCalendarGateway(
         val collected = ArrayList<JSONObject>()
         var pageToken = ""
         val visited = HashSet<String>()
+        val eventIds = HashSet<String>()
         var pages = 0
         do {
             if (++pages > maxPages) throw IOException("Google Calendar pagination exceeded its safe limit.")
             val pageUrl = if (pageToken.isEmpty()) url
                 else url.newBuilder().addQueryParameter("pageToken", pageToken).build()
             val payload = request(accessToken, "GET", pageUrl)
-            val batch = payload.optJSONArray("items") ?: JSONArray()
-            for (i in 0 until batch.length()) {
-                val event = batch.optJSONObject(i) ?: continue
+            val batch = payload.optJSONArray("items")
+            pageToken = CalendarSyncRules.pageToken(payload.opt("kind"),
+                payload.has("items"), batch != null,
+                payload.has("nextPageToken"), payload.opt("nextPageToken"))
+            if (batch != null) for (i in 0 until batch.length()) {
+                val event = batch.optJSONObject(i)
+                    ?: throw IOException("Google Calendar returned an invalid event record.")
                 if (event.optString("status") == "cancelled") continue
+                CalendarSyncRules.admitEvent(event.opt("id"), eventIds)
                 if (collected.size == maxEvents)
                     throw IOException("Google Calendar event count exceeded its safe limit.")
                 collected.add(event)
             }
-            pageToken = payload.optString("nextPageToken")
             if (pageToken.isNotBlank() && !visited.add(pageToken))
                 throw IOException("Google Calendar returned a repeated page token.")
         } while (pageToken.isNotBlank())
@@ -121,7 +131,8 @@ internal class AndroidCalendarGateway(
             val allDay = event.optJSONObject("start")?.has("date") == true
             val start = event.optJSONObject("start")?.optString(if (allDay) "date" else "dateTime").orEmpty()
             val end = event.optJSONObject("end")?.optString(if (allDay) "date" else "dateTime").orEmpty()
-            if (start.isBlank() || end.isBlank()) continue
+            if (start.isBlank() || end.isBlank())
+                throw IOException("Google Calendar returned an event without timing.")
             val managed = privateTags?.optString(CalendarSyncRules.OWNER_KEY) ==
                 CalendarSyncRules.OWNER_VALUE
             if (managed) managedCount++
@@ -133,7 +144,7 @@ internal class AndroidCalendarGateway(
                 link.startsWith("https://www.google.com/calendar/")) link
                 else "https://calendar.google.com/"
             events.put(JSONObject()
-                .put("id", event.optString("id").take(180))
+                .put("id", CalendarSyncRules.providerEventId(event.opt("id")))
                 .put("title", event.optString("summary").take(500))
                 .put("start", start)
                 .put("end", end)
@@ -168,7 +179,9 @@ internal class AndroidCalendarGateway(
 
     private fun detail(accessToken: String, eventId: String): JSONObject? =
         try {
-            request(accessToken, "GET", endpoint("calendars", "primary", "events", eventId))
+            request(accessToken, "GET", endpoint("calendars", "primary", "events", eventId)).also {
+                CalendarSyncRules.verifyResponseId(eventId, it.optString("id"))
+            }
         } catch (e: HttpFailure) {
             if (e.status == 404) null else throw e
         }
@@ -219,7 +232,9 @@ internal class AndroidCalendarGateway(
             try {
                 val created = request(accessToken, "POST",
                     endpoint("calendars", "primary", "events"), body)
-                return JSONObject().put("action", "created").put("eventId", created.optString("id"))
+                requireOwned(created, mission)
+                return JSONObject().put("action", "created")
+                    .put("eventId", CalendarSyncRules.verifyResponseId(rule.second, created.optString("id")))
             } catch (e: HttpFailure) {
                 if (e.status != 409) throw e
                 existing = detail(accessToken, rule.second)
@@ -235,9 +250,14 @@ internal class AndroidCalendarGateway(
         // omission of an ETag must fail closed instead of overwriting concurrent edits.
         val etag = managedEvent.optString("etag")
         if (etag.isBlank()) throw IOException("Calendar event has no ETag; refresh before editing.")
+        // The POST-only deterministic identifier must not leak into a PATCH
+        // when a concurrent create returned HTTP 409.
+        body.remove("id")
         val updated = request(accessToken, "PATCH",
             endpoint("calendars", "primary", "events", id), body, etag)
-        return JSONObject().put("action", "updated").put("eventId", updated.optString("id"))
+        requireOwned(updated, mission)
+        return JSONObject().put("action", "updated")
+            .put("eventId", CalendarSyncRules.verifyResponseId(id, updated.optString("id")))
     }
 
     /**
@@ -249,8 +269,8 @@ internal class AndroidCalendarGateway(
         val plan = CalendarSyncRules.plan(mission, matches.map {
             CalendarSyncRules.ManagedRemote(it.optString("id"), properties(it))
         })
-        if (plan.first == CalendarSyncRules.Operation.CREATE)
-            return JSONObject().put("action", "already-absent").put("removed", false)
+        // A filtered list can lag a concurrent deterministic create. Verify
+        // the canonical ID directly, even when the list returned no matches.
         val remote = detail(accessToken, plan.second)
             ?: return JSONObject().put("action", "already-absent").put("removed", false)
         requireOwned(remote, mission)
