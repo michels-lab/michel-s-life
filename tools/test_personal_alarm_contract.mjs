@@ -655,3 +655,19 @@ test('a label or sound edit retains the pending occurrence and refreshes its nat
  h.setRecords([{...row,label:'Updated',sound:'soft',enabled:false}]);assert.equal(h.store(),true);
  assert.equal(h.pending().length,0);assert.equal(h.notifications().length,0);
 });
+
+test('Android saves every supported alarm sound using the native playback catalogue',()=>{
+  const ids=[...alarms.match(/const SOUNDS=\[([\s\S]*?)\];/)[1].matchAll(/'([^']+)'/g)].map(m=>m[1]);
+  const recorded=native.match(/private fun recordedResource\(selected: String\): Int = when \(selected\) \{([\s\S]*?)\n    \}/);
+  const presets=native.match(/private val generatedSounds = setOf\(([\s\S]*?)\)/);
+  assert.ok(recorded&&presets,'native save must use the playback catalogue');
+  const recordings=[...recorded[1].matchAll(/"([^"]+)"\s*->\s*R\.raw\.mlv_focus_([a-z0-9_]+)/g)].map(m=>{assert.equal(m[1],m[2]);return m[1];});
+  const generated=[...presets[1].matchAll(/"([^"]+)"/g)].map(m=>m[1]);
+  assert.deepEqual([...new Set(['system','custom',...recordings,...generated])].sort(),[...ids].sort());
+  const clean=native.slice(native.indexOf('private fun clean('),native.indexOf('private fun deliveryIntent('));
+  assert.match(clean,/val sound = normalizeSound\(input\.optString\("sound", "system"\)\)/);
+  assert.match(native,/selected in generatedSounds \|\| recordedResource\(selected\) != 0\) selected else "system"/);
+  assert.match(native,/val recorded = recordedResource\(selected\)/);
+  const snooze=native.slice(native.indexOf('fun snooze(context:'),native.indexOf('private fun notificationAllowed'));
+  assert.match(snooze,/\.put\("sound", selected\.optString\("sound", "system"\)\)/);
+});

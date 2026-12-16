@@ -15,9 +15,13 @@ on:
         type: boolean
         required: false
         default: false
-  # Owner 2026-12-08: Android native packaging is suspended. Preserve the
-  # manual/reusable workflow for explicit future resumption. Windows-only
-  # source/intent changes must never launch a new Android APK package.
+  # Owner 2026-12-16: resume mobile work during desktop validation.
+  # Scope automatic native debug QA to same-repo Android changes only.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-build.yml'
 
 permissions:
   contents: read
@@ -25,18 +29,19 @@ permissions:
 env:
   RELEASES_REPO: michels-lab/michel-s-life-releases
   ANDROID_VERSION: 0.2.24
-  ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-  ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
-  ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
-  ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-  ANDROID_DIRECT_KEYSTORE_BASE64: ${{ secrets.ANDROID_DIRECT_KEYSTORE_BASE64 }}
-  ANDROID_DIRECT_STORE_PASSWORD: ${{ secrets.ANDROID_DIRECT_STORE_PASSWORD }}
-  ANDROID_DIRECT_KEY_ALIAS: ${{ secrets.ANDROID_DIRECT_KEY_ALIAS }}
-  ANDROID_DIRECT_KEY_PASSWORD: ${{ secrets.ANDROID_DIRECT_KEY_PASSWORD }}
+  ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 || '' }}
+  ANDROID_UPLOAD_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_UPLOAD_STORE_PASSWORD || '' }}
+  ANDROID_UPLOAD_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_UPLOAD_KEY_ALIAS || '' }}
+  ANDROID_UPLOAD_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_UPLOAD_KEY_PASSWORD || '' }}
+  ANDROID_DIRECT_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_DIRECT_KEYSTORE_BASE64 || '' }}
+  ANDROID_DIRECT_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_DIRECT_STORE_PASSWORD || '' }}
+  ANDROID_DIRECT_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_DIRECT_KEY_ALIAS || '' }}
+  ANDROID_DIRECT_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_DIRECT_KEY_PASSWORD || '' }}
   ANDROID_DIRECT_CERT_SHA256: ${{ vars.ANDROID_DIRECT_CERT_SHA256 }}
 
 jobs:
   android:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +76,14 @@ jobs:
             tools/FocusDeliveryPolicyTest.java
           java -cp /tmp/mlv-focus-delivery-contract FocusDeliveryPolicyTest
           node tools/test_android_focus_notification_ui.mjs
+
+      - name: Verify native Calendar, alarm sound and Direct discovery contracts
+        run: |
+          python tools/test_android_calendar_mission_write_contract.py
+          node --test tools/test_personal_alarm_contract.mjs
+          node tools/test_android_direct_update_bridge.mjs
+          kotlinc android/app/src/main/java/com/michelslab/michelslife/CalendarSyncRules.kt tools/kotlin/CalendarSyncRulesSpec.kt -include-runtime -d /tmp/mlv-calendar-rules.jar
+          java -jar /tmp/mlv-calendar-rules.jar
 
       - name: Validate Android mobile UX layer
         run: |
@@ -132,6 +145,7 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Prepare optional Play upload keystore
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         run: |
           if [[ -n "${ANDROID_UPLOAD_KEYSTORE_BASE64:-}" ]]; then
@@ -151,6 +165,7 @@ jobs:
           fi
 
       - name: Build Play Store app bundle
+        if: ${{ github.event_name != 'pull_request' }}
         working-directory: android
         run: gradle --no-daemon :app:bundleRelease
 
@@ -158,7 +173,7 @@ jobs:
         run: python android/tools/verify_direct_apk.py --self-test
 
       - name: Prepare persistent direct distribution signing key
-        if: ${{ inputs.build_direct == true }}
+        if: ${{ github.event_name != 'pull_request' && inputs.build_direct == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -175,12 +190,12 @@ jobs:
           echo "ANDROID_DIRECT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Build permanently signed Android Direct APK
-        if: ${{ inputs.build_direct == true }}
+        if: ${{ github.event_name != 'pull_request' && inputs.build_direct == true }}
         working-directory: android
         run: gradle --no-daemon :app:assembleDirectRelease
 
       - name: Verify pinned direct certificate, APK package, version and digest
-        if: ${{ inputs.build_direct == true }}
+        if: ${{ github.event_name != 'pull_request' && inputs.build_direct == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -199,7 +214,7 @@ jobs:
           echo "PASS: direct build signed with permanent pinned key, not Android Debug"
 
       - name: Upload VERIFIED production-signed Android Direct APK
-        if: ${{ inputs.build_direct == true }}
+        if: ${{ github.event_name != 'pull_request' && inputs.build_direct == true }}
         uses: actions/upload-artifact@v4
         with:
           name: MichelsLife-Android-Direct-v${{ env.ANDROID_VERSION }}
@@ -213,6 +228,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk             artifacts/android/MichelsLife-Android-TEST-v${ANDROID_VERSION}.apk
 
       - name: Name Play Store app bundle
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         run: |
           AAB="artifacts/android/MichelsLife-Android-Play-${PLAY_BUNDLE_SIGNING}-v${ANDROID_VERSION}.aab"
@@ -221,6 +237,7 @@ jobs:
           echo "PLAY_AAB=$AAB" >> "$GITHUB_ENV"
 
       - name: Validate Play Store app bundle
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         run: |
           unzip -t "$PLAY_AAB" >/dev/null
