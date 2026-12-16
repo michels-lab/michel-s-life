@@ -1,3 +1,7 @@
+## 2026-12-16 — Windows 3.0.247 exact installer admission
+
+Versioned the isolated #295 language repair for Windows 3.0.247; exact prior 3.0.246 public Setup/sidecar and AppBundle hashes pinned. Installer workflow admits this existing PR only. Strict module comparison permits only canonical i18n.js and version-only index transition; all repaired Chapter and other resources must be identical, with negative fixtures for changes and case collisions. No change to current Windows or Android public release. Fresh exact installed and source QA required; independent successor distribution evidence remains required.
+
 ## 2026-12-16 — GRANADA: Windows #295 convergence and Android resumption
 
 Owner explicitly directs Android development during desktop QA, superseding the 2026-12-08 suspension only for this product. Windows remains priority and separate stable gates. Exact #295 beeb15ce2322d4c1e63fe2f009896cabcc5f267b passed 6 applicable workflows; installer skipped. Reconciled eight exact implementation/test blobs onto live main c6e828eee55a2c23f15104b6a2f1d7fda7776673; preserved current released 3.0.246 history. Fresh exact CI/installer required, no publication yet. Android work continues separately from existing #244/#166 without overwriting current desktop layout or personal data.

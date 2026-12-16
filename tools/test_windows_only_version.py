@@ -1,5 +1,5 @@
 import re,unittest,subprocess,tempfile,sys,json,zipfile
-from verify_startup_only_bundle import validate_focus_repair, validate_alarm_repair, validate_native_only, validate_chapter_recovery_candidate
+from verify_startup_only_bundle import validate_focus_repair, validate_alarm_repair, validate_native_only, validate_chapter_recovery_candidate, validate_language_repair
 from pathlib import Path
 from verify_refined_ascent_bundle import chapter_inventory, validate_candidate, BRAND, PHASES
 ROOT=Path(__file__).resolve().parents[1]
@@ -119,6 +119,27 @@ class WindowsVersion(unittest.TestCase):
             with self.assertRaises(ValueError):validate_alarm_repair(old,new,"3.0.243",source)
             make(new,"3.0.244",source.read_bytes())
             with self.assertRaises(ValueError):validate_alarm_repair(old,new,"3.0.243",source)
+    def test_247_language_only_preserves_exact_246_artwork_and_modules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);old=root/"old.zip";new=root/"new.zip";source=root/"i18n.js"
+            source.write_bytes(b"new language authority")
+            def make(path,version,language,art=b"repaired original scene",focus=b"approved focus",duplicate=False):
+                with zipfile.ZipFile(path,"w") as z:
+                    z.writestr("index.html","build "+version)
+                    z.writestr("i18n.js",language)
+                    z.writestr("sky/chapter_scene_packs/example/night.jpg",art)
+                    z.writestr("focus-immersive.js",focus)
+                    if duplicate:z.writestr("I18N.JS",b"duplicate")
+            make(old,"3.0.246",b"old language")
+            make(new,"3.0.247",source.read_bytes())
+            validate_language_repair(old,new,"3.0.247",source)
+            for kwargs in ({"art":b"changed"},{"focus":b"changed"},{"duplicate":True}):
+                make(new,"3.0.247",source.read_bytes(),**kwargs)
+                with self.assertRaises(ValueError):validate_language_repair(old,new,"3.0.247",source)
+            make(new,"3.0.247",b"wrong module")
+            with self.assertRaises(ValueError):validate_language_repair(old,new,"3.0.247",source)
+            make(new,"3.0.246",source.read_bytes())
+            with self.assertRaises(ValueError):validate_language_repair(old,new,"3.0.247",source)
     def test_243_requires_cooperative_running_predecessor(self):
         upgrade=read("tools/windows_upgrade_smoke.ps1")
         self.assertIn("running-predecessor-verified-checkpoint-close",upgrade)

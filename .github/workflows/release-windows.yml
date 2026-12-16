@@ -134,7 +134,18 @@ jobs:
             if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.245/AppBundle.zip') { throw 'Windows 3.0.246 must use the published 3.0.245 baseline.' }
             $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.245/AppBundle.zip'
           }
+          if ('${{ steps.ver.outputs.version }}' -eq '3.0.247') {
+            if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.246/AppBundle.zip') { throw 'Windows 3.0.247 must use the published 3.0.246 baseline.' }
+            $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.246/AppBundle.zip'
+          }
           python tools/download_latest_michels_life_bundle.py --repo "$env:RELEASES_REPO" --output src/MichelsLife/AppBundle.zip --url "$env:INPUT_BUNDLE_URL"
+      - name: Pin exact published 3.0.246 artwork baseline
+        if: ${{ steps.ver.outputs.version == '3.0.247' }}
+        shell: pwsh
+        run: |
+          $baseline='src/MichelsLife/AppBundle.zip'
+          if((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -cne '78a817b4281211766a00382023e87becb350882d43873b43f1219503840a346c'){throw 'Published 3.0.246 bundle SHA-256 mismatch.'}
+          Copy-Item $baseline (Join-Path $env:RUNNER_TEMP 'language-246-AppBundle.zip')
       - name: Pin exact published 3.0.245 artwork baseline
         if: ${{ steps.ver.outputs.version == '3.0.246' }}
         shell: pwsh
@@ -273,6 +284,15 @@ jobs:
           python tools/repair_chapter_night_assets.py --bundle src/MichelsLife/AppBundle.zip --receipt artifacts/chapter-night-art-receipt.json --index src/MichelsLife/frontend/index.html --contact-sheet artifacts/chapter-night-contact-sheet.png
           python tools/verify_refined_ascent_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'ascent-245-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --index src/MichelsLife/frontend/index.html --branding branding --repair-art
           if($LASTEXITCODE -ne 0){throw 'Chapter inventory or approved resource preservation failed.'}
+
+      - name: Verify language repair preserves all other packaged resources
+        if: ${{ steps.ver.outputs.version == '3.0.247' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'language-246-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.247' --language-source src/MichelsLife/frontend/i18n.js
+          if($LASTEXITCODE -ne 0){throw 'Language candidate changed unrelated approved interior.'}
 
       - name: Inject Google OAuth build credential
         shell: pwsh
