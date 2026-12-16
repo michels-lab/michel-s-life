@@ -15,9 +15,13 @@ on:
         type: boolean
         required: false
         default: false
-  # Owner 2026-12-08: Android native packaging is suspended. Preserve the
-  # manual/reusable workflow for explicit future resumption. Windows-only
-  # source/intent changes must never launch a new Android APK package.
+  # Owner 2026-12-16: resume mobile work during desktop validation.
+  # Scope automatic native debug QA to same-repo Android changes only.
+  pull_request:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-build.yml'
 
 permissions:
   contents: read
@@ -37,6 +41,7 @@ env:
 
 jobs:
   android:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -71,6 +76,14 @@ jobs:
             tools/FocusDeliveryPolicyTest.java
           java -cp /tmp/mlv-focus-delivery-contract FocusDeliveryPolicyTest
           node tools/test_android_focus_notification_ui.mjs
+
+      - name: Verify native Calendar, alarm sound and Direct discovery contracts
+        run: |
+          python tools/test_android_calendar_mission_write_contract.py
+          node --test tools/test_personal_alarm_contract.mjs
+          node tools/test_android_direct_update_bridge.mjs
+          kotlinc android/app/src/main/java/com/michelslab/michelslife/CalendarSyncRules.kt tools/kotlin/CalendarSyncRulesSpec.kt -include-runtime -d /tmp/mlv-calendar-rules.jar
+          java -jar /tmp/mlv-calendar-rules.jar
 
       - name: Validate Android mobile UX layer
         run: |
