@@ -26,12 +26,12 @@
     "workflow": 73
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "194d3209bb968bdaffec2f57097fef873bcf04a9adffc3666f62da5631907e41",
-  "evidence_fingerprint": "7c375256af4104b435513c40958dc73e63a3fa18b09f9ec4d30c767052d12d97",
+  "finding_total": 8,
+  "inventory_fingerprint": "de63d780128f4ff5c8d3af9ef3987b83c14fc29a3f0540ac303be211747e9fca",
+  "evidence_fingerprint": "76ae4f3929c0bb48e924b44c236a328c6b9733678663c79fbe602255f596c4a5",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -647,7 +647,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "84473f65de76b64205216d6a509057cd48800c5d"
+      "blob": "97b9ca17b13a2e976afa86718da5633767063c67"
     },
     {
       "path": ".michelslab/project.yml",
@@ -948,7 +948,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "23899db05ac025738709ea9841d7f2d5a697293c"
+      "blob": "80327a37c3616476abce31c1dc1d8c67cc20a40f"
     },
     {
       "path": "LICENSE.txt",
@@ -969,7 +969,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "07b5eb73399dcdd7b2f8dcad5121d673595e4efe"
+      "blob": "eca356e9d127cb67ce29190c3f890bc0a2223777"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1921,7 +1921,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "d58be01205f10d4afde0a5a49ed79d45f746d8cb"
+      "blob": "2dbd11b77ded8199b23b0fc5194a12af26c2746c"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1963,7 +1963,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4877d05957b5cb6fb70efa3bbd02afe53fed915c"
+      "blob": "df6a65be51c0a06151a0eab4da1f4d97e37f2031"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -4564,6 +4564,15 @@
     }
   ],
   "findings": [
+    {
+      "id": "41633b621b15e956",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "1 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
     {
       "id": "32e238ca6ed7c97d",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
