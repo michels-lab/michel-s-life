@@ -29,14 +29,14 @@ permissions:
 env:
   RELEASES_REPO: michels-lab/michel-s-life-releases
   ANDROID_VERSION: 0.2.24
-  ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
-  ANDROID_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
-  ANDROID_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
-  ANDROID_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-  ANDROID_DIRECT_KEYSTORE_BASE64: ${{ secrets.ANDROID_DIRECT_KEYSTORE_BASE64 }}
-  ANDROID_DIRECT_STORE_PASSWORD: ${{ secrets.ANDROID_DIRECT_STORE_PASSWORD }}
-  ANDROID_DIRECT_KEY_ALIAS: ${{ secrets.ANDROID_DIRECT_KEY_ALIAS }}
-  ANDROID_DIRECT_KEY_PASSWORD: ${{ secrets.ANDROID_DIRECT_KEY_PASSWORD }}
+  ANDROID_UPLOAD_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 || '' }}
+  ANDROID_UPLOAD_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_UPLOAD_STORE_PASSWORD || '' }}
+  ANDROID_UPLOAD_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_UPLOAD_KEY_ALIAS || '' }}
+  ANDROID_UPLOAD_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_UPLOAD_KEY_PASSWORD || '' }}
+  ANDROID_DIRECT_KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_DIRECT_KEYSTORE_BASE64 || '' }}
+  ANDROID_DIRECT_STORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_DIRECT_STORE_PASSWORD || '' }}
+  ANDROID_DIRECT_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_DIRECT_KEY_ALIAS || '' }}
+  ANDROID_DIRECT_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_DIRECT_KEY_PASSWORD || '' }}
   ANDROID_DIRECT_CERT_SHA256: ${{ vars.ANDROID_DIRECT_CERT_SHA256 }}
 
 jobs:
@@ -145,6 +145,7 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Prepare optional Play upload keystore
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         run: |
           if [[ -n "${ANDROID_UPLOAD_KEYSTORE_BASE64:-}" ]]; then
@@ -164,6 +165,7 @@ jobs:
           fi
 
       - name: Build Play Store app bundle
+        if: ${{ github.event_name != 'pull_request' }}
         working-directory: android
         run: gradle --no-daemon :app:bundleRelease
 
@@ -171,7 +173,7 @@ jobs:
         run: python android/tools/verify_direct_apk.py --self-test
 
       - name: Prepare persistent direct distribution signing key
-        if: ${{ inputs.build_direct == true }}
+        if: ${{ github.event_name != 'pull_request' && inputs.build_direct == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -188,12 +190,12 @@ jobs:
           echo "ANDROID_DIRECT_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
 
       - name: Build permanently signed Android Direct APK
-        if: ${{ inputs.build_direct == true }}
+        if: ${{ github.event_name != 'pull_request' && inputs.build_direct == true }}
         working-directory: android
         run: gradle --no-daemon :app:assembleDirectRelease
 
       - name: Verify pinned direct certificate, APK package, version and digest
-        if: ${{ inputs.build_direct == true }}
+        if: ${{ github.event_name != 'pull_request' && inputs.build_direct == true }}
         shell: bash
         run: |
           set -euo pipefail
@@ -212,7 +214,7 @@ jobs:
           echo "PASS: direct build signed with permanent pinned key, not Android Debug"
 
       - name: Upload VERIFIED production-signed Android Direct APK
-        if: ${{ inputs.build_direct == true }}
+        if: ${{ github.event_name != 'pull_request' && inputs.build_direct == true }}
         uses: actions/upload-artifact@v4
         with:
           name: MichelsLife-Android-Direct-v${{ env.ANDROID_VERSION }}
@@ -226,6 +228,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk             artifacts/android/MichelsLife-Android-TEST-v${ANDROID_VERSION}.apk
 
       - name: Name Play Store app bundle
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         run: |
           AAB="artifacts/android/MichelsLife-Android-Play-${PLAY_BUNDLE_SIGNING}-v${ANDROID_VERSION}.aab"
@@ -234,6 +237,7 @@ jobs:
           echo "PLAY_AAB=$AAB" >> "$GITHUB_ENV"
 
       - name: Validate Play Store app bundle
+        if: ${{ github.event_name != 'pull_request' }}
         shell: bash
         run: |
           unzip -t "$PLAY_AAB" >/dev/null

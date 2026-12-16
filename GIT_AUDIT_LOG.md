@@ -1,3 +1,7 @@
+## 2026-12-16 — Android QA admission corrected for explicit resumption
+
+Source run 49860532665 failed at obsolete Dec-08 suspension validator, not at native Calendar/alarms/Direct logic. Replaced only Android admission guard with exact native-path/same-repo debug PR scope and six negative fixtures; Windows/shared triggers unchanged. PRs cannot receive Play/Direct signing secrets or build Play AAB/production Direct. Manual/reusable production paths unchanged. Re-run exact CI; no public APK.
+
 ## 2026-12-16 — Android functional convergence: Calendar, alarms, Direct discovery
 
 Owner explicitly resumed mobile development during desktop QA. Narrow convergence slice from #244 onto live Windows 3.0.246 main; old full branch remains for its unported transactions/UX. Calendar native gateway and pure rules now reject wrong provider IDs, precise >366-day durations, unsafe conflict PATCH/DELETE, malformed HTTP-success list envelopes, non-array items, invalid tokens, duplicate/missing event IDs and missing timing instead of reporting empty success. No live OAuth/provider call. Alarm persistence uses actual native playback catalogue, preserving 34 selector IDs including 26 previously downgraded to system; snooze keeps selected ID. Direct discovery uses actual APK signer, installed package version, bounded calls and official HTTPS redirects; no installer handoff changes. Native source and shared regression suites required; no APK published. Exact old #244 full branch remains unchanged; no UI redesign or owner data touched.
