@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 651,
-  "classified_files_total": 647,
-  "docs_content_inspected": 147,
+  "tracked_files_total": 652,
+  "classified_files_total": 648,
+  "docs_content_inspected": 148,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -13,7 +13,7 @@
     "build_script": 10,
     "config": 32,
     "database_migration": 3,
-    "document": 140,
+    "document": 141,
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "de63d780128f4ff5c8d3af9ef3987b83c14fc29a3f0540ac303be211747e9fca",
-  "evidence_fingerprint": "76ae4f3929c0bb48e924b44c236a328c6b9733678663c79fbe602255f596c4a5",
+  "inventory_fingerprint": "e01b1b31e77b2595a7605821a15be0ecdfa2f9b55581464f1290387f3b57355c",
+  "evidence_fingerprint": "c8e6e51bdda3eadcbb6411f12799375c7b2ce6e3826930e6e21d07004e117df3",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -339,7 +339,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "e37148a065699cb1b8a05dcbfc82dcc2d1614f04"
+      "blob": "366abd89f3f9352c27a0c873b4683469d4ecc2e1"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -528,7 +528,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "44aafb33ae87842a3ea0e9f7c6cb6a18c24df288"
+      "blob": "d73268b19732101ed4e1fa76102a4274999e0854"
     },
     {
       "path": ".github/workflows/stage-life-android-direct-v023.yml",
@@ -647,7 +647,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "97b9ca17b13a2e976afa86718da5633767063c67"
+      "blob": "3984c99f3349dccf2dbe80965778316dbf9e4580"
     },
     {
       "path": ".michelslab/project.yml",
@@ -927,7 +927,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "cf11a9989e93799e279e04557f618a5ccc37486b"
+      "blob": "ad2f46336da7c4e2f210babfe70213f016a496c6"
     },
     {
       "path": "BUILD_MICHELS_LIFE_WINDOWS.bat",
@@ -948,7 +948,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "80327a37c3616476abce31c1dc1d8c67cc20a40f"
+      "blob": "a291404242a13da426ea75ed386ebb87be80c24a"
     },
     {
       "path": "LICENSE.txt",
@@ -969,7 +969,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "eca356e9d127cb67ce29190c3f890bc0a2223777"
+      "blob": "f4a3c3285e90a107c12674d058dc8ddbf7206973"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1921,7 +1921,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "2dbd11b77ded8199b23b0fc5194a12af26c2746c"
+      "blob": "bc0143bd29fd8f5616a23b4558c81be7c9ba0fcc"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1963,7 +1963,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "df6a65be51c0a06151a0eab4da1f4d97e37f2031"
+      "blob": "5f147e86c38f6f843959df286908f75e5736c6fd"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -2313,7 +2313,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "e487df0505398efcf2b2f18c4f72cb08f2c5628e"
+      "blob": "89a5dc51b65331beee7590eda7eaf801f26d7f33"
     },
     {
       "path": "docs/chatgpt-sources/v2.0/01_ARCHITECTURE.md",
@@ -2327,14 +2327,14 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "c0ef2c256ee6c652c4c629a8216638232ce96651"
+      "blob": "7b5a4e90a5e546c06737d9961fe856c5cc1bea55"
     },
     {
       "path": "docs/chatgpt-sources/v2.0/03_GRANADA_PROTOCOL.md",
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "eada6de19d9ce87b55418f6e9574c5171ecbcbda"
+      "blob": "588593587795dc6a7b644300ee484a29f3d1cd6d"
     },
     {
       "path": "docs/chatgpt-sources/v2.0/04_AGENT_COORDINATION.md",
@@ -2624,6 +2624,13 @@
       "blob": "5e5aa1a6d4ed438cb3309a8520b2d3b8d009c17d"
     },
     {
+      "path": "docs/releases/v3.0.247.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "3b05891973179dcda4b90c0d739f52b946c33564"
+    },
+    {
       "path": "installer/MichelsLife.iss",
       "role": "build_script",
       "purpose": "platform build/project/installer script",
@@ -2684,7 +2691,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "8b843e518df376a3e65281d3ca7d7c14ef4bb034"
+      "blob": "59a4df33da8f37a4897c177be730ea30dac68c0a"
     },
     {
       "path": "src/MichelsLife/GoogleCalendarService.cs.gz.b64",
@@ -2705,7 +2712,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "8ad66ea4b49452a4145513d8483681390ded2af5"
+      "blob": "640093d6089b6496d87e49bf30ecdc369f9e133c"
     },
     {
       "path": "src/MichelsLife/NativeAboutEvidence.cs",
@@ -2726,7 +2733,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "abae75c3f4407bc52f5d10a3fb7b333bc81f4063"
+      "blob": "b2bb21bba9c13afa7dc46a40bbe391045fb41518"
     },
     {
       "path": "src/MichelsLife/NativeDurableCheckpoint.cs",
@@ -2796,7 +2803,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "32a00188285af74cbe22e653c8f358f42a01e5a2"
+      "blob": "20d4ab69679d328ad6e18a1d98e1c8e64ae3588a"
     },
     {
       "path": "src/MichelsLife/WindowIconBootstrap.cs",
@@ -3006,7 +3013,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "554d8df64bf8c14c10cfe3fbb56d22e6ea9a9b0b"
+      "blob": "7a531b20763b95a5bff61eb5893a92389f5e844b"
     },
     {
       "path": "src/MichelsLife/frontend/index.html",
@@ -3202,7 +3209,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9561205217cbd6857b332b14cca7bb0e07efcf00"
+      "blob": "ff0416f2fe93723a464f92712ee83b9e09db4d65"
     },
     {
       "path": "tools/ci_publish_file_steward.py",
@@ -3356,7 +3363,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "e137d1122cf4986bdffe9e5641d275c7625bf6ff"
+      "blob": "208acab01274ba70baee095eb360a5fc3970a0f9"
     },
     {
       "path": "tools/prepare_windows_upgrade_input.py",
@@ -3370,7 +3377,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6813519af1d8b5d387cdd54db7e65cde309f7aea"
+      "blob": "d2e920e584d67c5d85d2b8a6e4714419552515b0"
     },
     {
       "path": "tools/render_store_manifest.py",
@@ -3993,7 +4000,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "be1dc1426e824bfb19612ede7cdd50326c10045f"
+      "blob": "d8a84c91d156a63b6611ca5c04e429c074c9074c"
     },
     {
       "path": "tools/test_windows_portable_backup_entry.mjs",
@@ -4014,14 +4021,14 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "cb2324a636473ccdfb0f8611068bbe3a4158e971"
+      "blob": "7e3f7447cd9c67665ba72070a35f5f0cefd2227f"
     },
     {
       "path": "tools/test_windows_recovery_contract.py",
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "2ed6635b706df51e2942bc0efab84e7fe3a7cad2"
+      "blob": "9d96a5dfe1936117e81085d8a69ea9fb45db2f88"
     },
     {
       "path": "tools/test_windows_runtime_repair_receipt.ps1",
@@ -4280,7 +4287,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "23434dbe7f433376343a990a161cffef91939a45"
+      "blob": "15fdaae3bd436e134612e6a88e351b13cbe1fc12"
     },
     {
       "path": "tools/ui_language_roundtrip_smoke.mjs",
@@ -4399,7 +4406,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "3b11c4ca0209039a3488e541ef417a9da1e36512"
+      "blob": "df58c798fccce0558fb2b01ff890894511465a45"
     },
     {
       "path": "tools/validate_external_ui_design.py",
@@ -4413,7 +4420,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "fd534fbc7e8f304a6f0e2192f04c04621df6d135"
+      "blob": "d5a712808aac2d89919a044a1122c381c0472af9"
     },
     {
       "path": "tools/validate_granada_inline_scripts.mjs",
@@ -4441,7 +4448,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "579714a92db0aa5d8b97bddbf5acaef08b287bb8"
+      "blob": "a6d72374a3d4bae562a3647dde4c5f5de131b3f9"
     },
     {
       "path": "tools/visual_release_gate.py",
@@ -4469,7 +4476,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "179965fa0a6bb33ca8da2ad760f602485b1fbf1f"
+      "blob": "6f07338d9cfba0d2898dcdddee0f5fbf270b477f"
     },
     {
       "path": "tools/windows-recovery-tests/WindowsRecovery.Tests.csproj",
@@ -4553,7 +4560,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "77e2663b9d3529e5e5a97cbea9bbfb9abb503491"
+      "blob": "fc92a9f50a9002669bdc9775037c999b57d6eaae"
     },
     {
       "path": "tools/windows_upgrade_smoke.ps1",
@@ -4574,11 +4581,11 @@
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "32e238ca6ed7c97d",
+      "id": "6f64ee572d08f811",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "221 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/chapter-original-artwork-recovery.yml",
+      "observation": "222 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/chapter-original-artwork-recovery.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
