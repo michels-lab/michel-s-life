@@ -37,7 +37,7 @@ Cierre de chat: paquetes funcionales, pruebas y SHAs, integración, publicación
 3. Construcción reproducible y distribución: validar pipeline local y CI, fuente materializada, AppBundle y versión, Setup/Portable, feed separado y destino. Converger PR existentes antes de nuevos frentes; publicación protegida solo si los gates Windows vigentes pasan, conservar Android firmado y feed intactos.
 4. Funcionalidad diaria: completar un flujo de Focus/Alarmas/Misiones/Música y sus regresiones de estado/idioma. No rediseñar dashboard ni cambiar temas aprobados como efecto lateral.
 
-Los PR #248 (Windows), #249 (build local) y destino #25 eran frentes observados; revalidar antes de escribir. No reactivar #244 Android ni #166 por costumbre durante pausa. La coexistencia de documentos viejos Android-first exige leer README y órdenes actuales. No considerar que compilación Android verde desbloquea Windows. Una Granada Windows puede incluir tests de fuente compartida pero no nuevos desarrollos o empaquetados Android. El indicador 8/15 observado es ruta integral histórica; si el dueño cambia alcance, explicar y acordar denominador, no reducirlo para inflar porcentaje. Registrar release Windows independiente y aceptación física separadamente.
+Orden posterior del 16-dic: durante QA de Windows, avanzar en Android mediante convergencia #244/#166 y bloques de implementación acotados sobre la base vigente; no paralizar Windows por gates Android propios. Evitar duplicación de ramas, verificar source/instalación y publicación por plataforma. El indicador 8/15 observado es ruta integral histórica; no reducir denominador para inflar porcentaje. Registrar aceptación física separada de publicación.
 
 ## Referencias de verificación — repo dueño
 
