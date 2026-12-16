@@ -24,7 +24,7 @@
     "verified",
     "pending"
   ],
-  "current_phase": "Desarrollo paralelo autorizado el 16-dic: Windows 3.0.247 candidato #295, código y compilación PASS, instalación limpia/actualización pendientes; Android #296, Calendar, alarmas y Direct corregidos, código PASS, APK y ejecución nativa pendientes; distribución #66 integrada. Windows 3.0.246 y Android Direct 0.2.24 siguen publicados.",
+  "current_phase": "Windows 3.0.247 #295 integrated after 9/9 exact workflows and 4/4 installed jobs; exact main/distribution validation pending. Android #296 source/components and APK build PASS, native Android 14/15/16 pending. Windows 246 and Android Direct 0.2.24 public unchanged.",
   "source_prs": [
     "https://github.com/michels-lab/michel-s-life/pull/225",
     "https://github.com/michels-lab/michel-s-life/pull/226",
@@ -75,8 +75,7 @@
     "https://github.com/michels-lab/michel-s-life/pull/293",
     "https://github.com/michels-lab/michel-s-life/pull/294",
     "https://github.com/michels-lab/michel-s-life/pull/295",
-    295,
-    296
+    "https://github.com/michels-lab/michel-s-life/pull/296"
   ],
   "latest_public_release": "v3.0.246",
   "latest_public_release_url": "https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.246",
@@ -95,10 +94,10 @@
     "owner_policy_sha": "8710cb8a21a3828cda5100d63d084b38373bb431",
     "windows_pr": 295,
     "windows_sha": "2a850b5c91641a51b511140d595ef1d11af2a76e",
-    "windows_workflows_passed": 8,
+    "windows_workflows_passed": 9,
     "windows_workflows_total": 9,
     "windows_installer_run": 49859589965,
-    "windows_installer_jobs_passed": 2,
+    "windows_installer_jobs_passed": 4,
     "windows_installer_jobs_total": 4,
     "android_pr": 296,
     "android_sha": "d863f1bfe4984bae1b16847347e8e5f601ee3162",
@@ -115,7 +114,12 @@
     "distribution_pr": 66,
     "distribution_merge_sha": "74088876275518ece336bb90a6622623b56d509d",
     "distribution_checks": "3/3 (preflight artifact still 246)",
-    "status": "parallel_candidate_qa_pending"
+    "status": "parallel_candidate_qa_pending",
+    "windows_merge_sha": "10cf05ee0af77ea7a676a187c2cb09822c70a071",
+    "windows_binary_artifact": 17029862966,
+    "windows_visual_artifact": 17029988149,
+    "windows_upgrade_artifact": 17030273057,
+    "android_apk_build": "success"
   },
   "note": "53% (8/15) unchanged; verified public 245, physical acceptance pending.",
   "latest_public_release_source_sha": "daff13dc6d5cbe6ad0d1e7e8311b4bf56812cf95",
@@ -127,7 +131,6 @@
     "status": "parallel_windows_android",
     "head": "2a850b5c91641a51b511140d595ef1d11af2a76e",
     "open_prs": [
-      295,
       296,
       244,
       166
@@ -192,14 +195,15 @@
       "pr": 295,
       "head": "2a850b5c91641a51b511140d595ef1d11af2a76e",
       "version": "3.0.247",
-      "status": "exact_source_and_build_pass_installed_pending",
+      "status": "merged_exact_main_release_gate_pending",
       "new_release_published": false,
-      "owner_acceptance": false
+      "owner_acceptance": false,
+      "merge_sha": "10cf05ee0af77ea7a676a187c2cb09822c70a071"
     },
     "android_candidate": {
       "pr": 296,
       "head": "d863f1bfe4984bae1b16847347e8e5f601ee3162",
-      "status": "source_and_component_checks_pass_apk_native_pending"
+      "status": "apk_build_pass_native_install_pending"
     }
   },
   "active_release_staging": {
@@ -318,9 +322,10 @@
     "pr": 295,
     "head": "2a850b5c91641a51b511140d595ef1d11af2a76e",
     "version": "3.0.247",
-    "status": "exact_source_and_build_pass_installed_pending",
+    "status": "merged_exact_main_release_gate_pending",
     "new_release_published": false,
-    "owner_acceptance": false
+    "owner_acceptance": false,
+    "merge_sha": "10cf05ee0af77ea7a676a187c2cb09822c70a071"
   },
   "owner_feedback_4b": {
     "release": "v3.0.234-android-v0.2.23",
