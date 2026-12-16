@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "audit_kind": "deterministic_full_tracked_tree",
-  "tracked_files_total": 652,
-  "classified_files_total": 648,
+  "tracked_files_total": 653,
+  "classified_files_total": 649,
   "docs_content_inspected": 148,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
@@ -17,7 +17,7 @@
     "encoded_source": 2,
     "index": 5,
     "installer_metadata": 1,
-    "release_intent": 36,
+    "release_intent": 37,
     "source": 180,
     "test": 91,
     "text_metadata": 1,
@@ -30,8 +30,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "e01b1b31e77b2595a7605821a15be0ecdfa2f9b55581464f1290387f3b57355c",
-  "evidence_fingerprint": "c8e6e51bdda3eadcbb6411f12799375c7b2ce6e3826930e6e21d07004e117df3",
+  "inventory_fingerprint": "447f38bac237d23026c7f75c6030a64d1fc5b750c028d12e68fbdbc104194123",
+  "evidence_fingerprint": "dc41cec9448e3022175b64162acd2b3bd04fc16344dfe9c7d16e93d77dec6e46",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -647,7 +647,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "3984c99f3349dccf2dbe80965778316dbf9e4580"
+      "blob": "3c3ad701954fe8a5da2b13f235ae94e7dcd33c22"
     },
     {
       "path": ".michelslab/project.yml",
@@ -893,6 +893,13 @@
       "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
       "certainty": "rule",
       "blob": "70fbbe1aac942a1ab69c8d7e8740839b9c587e50"
+    },
+    {
+      "path": ".michelslab/release-intents/windows-only-v3.0.247.txt",
+      "role": "release_intent",
+      "purpose": "historical source-controlled release/candidate intent (preserve for traceability)",
+      "certainty": "rule",
+      "blob": "0207cc9decc4e93db805f2c57c45148ee3f20f27"
     },
     {
       "path": ".michelslab/release-intents/windows-v3222-a0211.txt",
@@ -1921,7 +1928,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "bc0143bd29fd8f5616a23b4558c81be7c9ba0fcc"
+      "blob": "e2c67ae90cfdbb69ef307fd108704cc1ca5498fc"
     },
     {
       "path": "docs/DEVELOPER_BRANDING.md",
@@ -1963,7 +1970,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "5f147e86c38f6f843959df286908f75e5736c6fd"
+      "blob": "d0623653882e1be5ddda4c4ed9f316bb4d3c70eb"
     },
     {
       "path": "docs/RECOVERY_LOSS_TRIAGE.md",
@@ -4572,20 +4579,20 @@
   ],
   "findings": [
     {
-      "id": "41633b621b15e956",
+      "id": "592cc7298fe01a08",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "1 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json",
+      "observation": "2 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json, .michelslab/release-intents/windows-only-v3.0.247.txt",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
     {
-      "id": "6f64ee572d08f811",
+      "id": "4b5b21f67c609c32",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "android/ANDROID_AUDIT_LOG.md",
-      "observation": "222 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/chapter-original-artwork-recovery.yml",
+      "observation": "223 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/chapter-original-artwork-recovery.yml",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },
