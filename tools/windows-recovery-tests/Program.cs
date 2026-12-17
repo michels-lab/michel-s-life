@@ -1139,7 +1139,7 @@ try{
  Directory.CreateDirectory(pointer);string pointerSentinel=Path.Combine(pointer,"keep.txt");File.WriteAllText(pointerSentinel,"KEEP");
  await Reject(()=>audio.OpenAsync("selected"),"directory at alarm pointer is not missing");
  await Reject(()=>PutAudio("selected","Wrong path.wav",sound,true),"wrong type pointer blocks import before generation publication");
- Check(File.ReadAllText(pointerSentinel)=="KEEP"&&Directory.EnumerateDirectories(audioRoot,"alarm-*").Count()==3&&audio.ListAlarmCopies().Count==3,"wrong type pointer remains intact while archive list stays accessible");
+ Check(File.ReadAllText(pointerSentinel)=="KEEP"&&Directory.EnumerateDirectories(audioRoot,"alarm-*").Count(d=>Path.GetFileName(d)!="alarm-current.txt")==3&&audio.ListAlarmCopies().Count==3&&audio.ListAlarmCopies().All(x=>!x.Selected),"wrong type pointer remains intact while archive list stays accessible");
  Directory.Delete(pointer,true); // isolated synthetic wrong-type pointer only
  await audio.RecoverAlarmCopyAsync(replacementCopy.Generation,replacementCopy.Meta.Sha256);
  Check((await GetAudio(new DeviceAudioRecoveryStore(audioRoot),"selected")).SequenceEqual(second)&&Directory.EnumerateFiles(audioRoot,".previous-alarm-pointer-*").Count()==2,"missing pointer recreated only through explicit verified recovery");
