@@ -39,6 +39,13 @@ class Contract(unittest.TestCase):
     def setUp(self):
         self.wf=(ROOT/".github/workflows/release-windows.yml").read_text()
         self.ps=(ROOT/"tools/windows_native_display_prepare.ps1").read_text()
+    def test_no_installer_taskbar_help(self):
+        installer=ROOT/"installer/MichelsLife.iss"
+        source=installer.read_text(encoding="utf-8")
+        self.assertNotRegex(source, r"(?i)TaskbarPinning[.]txt|(?:Pin)?TaskbarHelp|notepad[.]exe|Show how to pin|Ver cómo anclar|RequestPinCurrentAppAsync|taskbarpin|User Pinned")
+        self.assertFalse((installer.parent/"TaskbarPinning.txt").exists())
+        self.assertIn("Tasks: desktopicon",source)
+        self.assertRegex(source,r'Name: "desktopicon".*Flags: unchecked')
     def test_actual_contract(self):validate(self.wf,self.ps)
     def test_reject_previous_null_string_path(self):
         with self.assertRaises(AssertionError):validate(self.wf,self.ps.replace("IntPtr.Zero,index","device,index"))
