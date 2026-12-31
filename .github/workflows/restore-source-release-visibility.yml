@@ -1,0 +1,63 @@
+name: Restore verified source release visibility
+on:
+  push:
+    branches: [owner/restore-release-visibility-20261230]
+    paths: [.github/workflows/restore-source-release-visibility.yml]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: restore-life-source-release-v3-0-247
+  cancel-in-progress: false
+jobs:
+  restore:
+    if: github.repository == 'michels-lab/michel-s-life' && github.ref == 'refs/heads/owner/restore-release-visibility-20261230'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SOURCE: michels-lab/michel-s-life
+      DISTRIBUTION: michels-lab/michel-s-life-releases
+      TAG: v3.0.247
+      SHA: 7bb9611c39abbd6125c93ade8335d6f78ad3e62c
+      SETUP_DIGEST: sha256:a73178229587fa07358d88251e9e1822871db2c552663a353c2500e94b886636
+      PORTABLE_DIGEST: sha256:2b1a9efc2422e762971f51d40623342610fa9b2520e0b281ebd34db3acc023d1
+    steps:
+      - name: Validate official release and exact source, then restore metadata only
+        shell: bash
+        run: |
+          set -euo pipefail
+          official="$(gh api "repos/$DISTRIBUTION/releases/tags/$TAG")"
+          jq -e --arg t "$TAG" --arg s "$SETUP_DIGEST" --arg p "$PORTABLE_DIGEST" '
+            .tag_name == $t and .draft == false and .prerelease == false and
+            any(.assets[]; .name == "MichelsLife-Setup-v3.0.247.exe" and .state == "uploaded" and .digest == $s) and
+            any(.assets[]; .name == "MichelsLife-Portable-v3.0.247.exe" and .state == "uploaded" and .digest == $p)
+          ' <<< "$official" >/dev/null
+          gh api "repos/$SOURCE/actions/runs/49862872976" | jq -e --arg sha "$SHA" '.head_sha == $sha and .conclusion == "success"' >/dev/null
+          gh api "repos/$DISTRIBUTION/actions/runs/50093124943" | jq -e '.conclusion == "success"' >/dev/null
+          gh api "repos/$SOURCE/commits/$SHA" | jq -e --arg sha "$SHA" '.sha == $sha' >/dev/null
+          gh api "repos/$SOURCE/compare/$SHA...main" | jq -e '.status == "ahead" or .status == "identical"' >/dev/null
+          # Do not overwrite an existing tag, metadata, binaries, or any public distribution object.
+          existing_tags="$(gh api "repos/$SOURCE/git/matching-refs/tags/$TAG")"
+          jq -e --arg r "refs/tags/$TAG" --arg sha "$SHA" '[.[] | select(.ref == $r)] | all(.object.type == "commit" and .object.sha == $sha)' <<< "$existing_tags" >/dev/null
+          if gh release view "$TAG" --repo "$SOURCE" --json tagName,isDraft,isPrerelease >/dev/null 2>&1; then
+            echo "Source release already exists; refusing to overwrite."
+          else
+            notes="$(jq -r '.body | split("<!-- michelslife-windows-transaction:")[0]' <<< "$official")"
+            {
+              printf '%s\n\n' "$notes"
+              printf '## Descargas oficiales / Official downloads\n\n'
+              printf 'Esta ficha registra la versión estable ya publicada; no es una recompilación ni un nuevo instalador.\n\n'
+              printf -- '- [Windows Setup](https://github.com/%s/releases/download/%s/MichelsLife-Setup-v3.0.247.exe)\n' "$DISTRIBUTION" "$TAG"
+              printf -- '- [Windows Portable](https://github.com/%s/releases/download/%s/MichelsLife-Portable-v3.0.247.exe)\n' "$DISTRIBUTION" "$TAG"
+              printf -- '- [Release oficial y checksums](https://github.com/%s/releases/tag/%s)\n' "$DISTRIBUTION" "$TAG"
+              printf -- '- [Android Direct 0.2.24 (sin cambios)](https://github.com/%s/releases/tag/v3.0.235-android-v0.2.24)\n\n' "$DISTRIBUTION"
+              printf 'Fuente exacta: `%s`. Publicación original: 2026-12-17.\n' "$SHA"
+              printf 'Validación: [instalación nativa](https://github.com/%s/actions/runs/49862872976) y [distribución](https://github.com/%s/actions/runs/50093124943).\n' "$SOURCE" "$DISTRIBUTION"
+            } > release-notes.md
+            jq -n --arg tag "$TAG" --arg sha "$SHA" --rawfile body release-notes.md '{tag_name:$tag,target_commitish:$sha,name:"Michel’s Life — Windows v3.0.247",body:$body,draft:false,prerelease:false,make_latest:"true"}' > release.json
+            gh api --method POST "repos/$SOURCE/releases" --input release.json | jq -e --arg t "$TAG" '.tag_name == $t and .draft == false and .prerelease == false' >/dev/null
+          fi
+          gh api "repos/$SOURCE/git/ref/tags/$TAG" | jq -e --arg sha "$SHA" '.object.sha == $sha and .object.type == "commit"' >/dev/null
+          gh api "repos/$SOURCE/releases/latest" | jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .prerelease == false' >/dev/null
+          echo "Verified source release and Latest pointer: $TAG."
