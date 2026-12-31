@@ -1,6 +1,6 @@
 # Repository presentation — 2026-12-30
 
-Status: proposed, documentation-only; no product release or change to approved application UI. Source inspected: `5dd4f2bfcd3e383a8a15d8db4f78124819e3625d`; previous README blob `27a699d33ad8d8acb19959f06d5dca192777b2b0` (36,255 bytes). Master premium proposal: [GitHub Repository Presentation Standard](https://github.com/michels-lab/Michel-Software-Standards/blob/main/standards/GITHUB_REPOSITORY_PRESENTATION_STANDARD.md). FoamLens pilot remains under review, so this is an isolated proposal, not a merged rollout.
+Status: integrated, documentation-only; no product release or change to approved application UI. Source inspected: `5dd4f2bfcd3e383a8a15d8db4f78124819e3625d`; previous README blob `27a699d33ad8d8acb19959f06d5dca192777b2b0` (36,255 bytes). Master premium proposal: [GitHub Repository Presentation Standard](https://github.com/michels-lab/Michel-Software-Standards/blob/main/standards/GITHUB_REPOSITORY_PRESENTATION_STANDARD.md). FoamLens pilot remains under review, so this is an isolated proposal, not a merged rollout.
 
 ## Findings and decisions
 
@@ -20,3 +20,9 @@ Status: proposed, documentation-only; no product release or change to approved a
 ## Scope and handoff
 
 README, historical copy, media and this audit only. No product code, builds, data, assets of installed app, app theme, release feeds, Git settings, existing PRs or project progress changed. Validate exact candidate static paths and hosted checks; rendering on GitHub and approval/merge pending. Master adoption status remains pending review; update only after reviewed integration. No product publication or owner acceptance claimed.
+
+## 2026-12-30 — Public download discovery correction
+
+Owner reported that a friend visiting the source repository in guest mode saw only Tags instead of customer releases. Reproduced in a signed-out GitHub browser: the source repo showed 4 tags and the README led with historical decisions. The source and public binary repositories remain separate by design. The destination Windows-only publisher explicitly checks and preserves Android's `releases/latest` tag; changing that pointer would violate existing updater/publication contracts.
+
+Integrated [PR #299](https://github.com/michels-lab/michel-s-life/pull/299) at `36d1860b5fe4a406d903e91982ee1c0c77b71253` after exact candidate source validation, UI smoke, and Android UI smoke passed; the exact installer workflow was skipped because this is documentation-only. Independently checked the rendered GitHub branch and merged public main while signed out, including both actual download targets. Follow-up `49ac0b8059c1a3e5e6af2b5fcefcd0c651589b3e` adds an explicit bilingual all-releases link above the fold and clarifies source Tags versus official Windows/Android downloads. A focused negative fixture (previous README without the explicit listing link) failed and the updated README passed. Requeried the official Windows 3.0.247 release (final, installer digest unchanged) and Android 0.2.24 tag/digest (latest pointer unchanged). No binary, app code, feed, settings or new release modified. The physical installation on the friend's PC is not verified. Source About/homepage settings were not changed; the source sidebar is still GitHub's own Tags/release section.
