@@ -30,7 +30,7 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 7,
-  "inventory_fingerprint": "29b8c71e4384d540182c8fd63bfb753b62294a393402896dd325e03ec9d067d4",
+  "inventory_fingerprint": "6cd53d3da4973dd75e6a51d084a3b27f9d94c142452d24d36e6f4354cf82cb37",
   "evidence_fingerprint": "9dc636eac0ef1b8b43eaec1938675f9a1b77b88fa18ebd175485da495a07306d",
   "files": [
     {
@@ -2334,7 +2334,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "4b89961d38217eea387cd19d40d6b3e464af4227"
+      "blob": "e9110dce7dd3d86d10530081fc92f4d65220f41d"
     },
     {
       "path": "docs/audit/HANDOFF_LEGACY_2026-10-05.md",
