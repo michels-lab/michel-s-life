@@ -11,7 +11,7 @@ An RPG-inspired personal progress system by [Michel Duarte / Michel's Lab](https
 [![Android Direct 0.2.24](https://img.shields.io/badge/Android%20Direct-0.2.24-4f8065)](https://github.com/michels-lab/michel-s-life-releases/releases/tag/v3.0.235-android-v0.2.24)
 [![License: Personal use](https://img.shields.io/badge/License-Personal%20use-725881)](LICENSE.txt)
 
-**[Download for Windows](https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.247/MichelsLife-Setup-v3.0.247.exe)** · **[Download for Android](https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.235-android-v0.2.24/MichelsLife-Android-Direct-v0.2.24.apk)** · [Documentation](#documentation--support)
+**[Download for Windows](https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.247/MichelsLife-Setup-v3.0.247.exe)** · **[Download for Android](https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.235-android-v0.2.24/MichelsLife-Android-Direct-v0.2.24.apk)** · **[All official releases / Todas las releases](https://github.com/michels-lab/michel-s-life-releases/releases)** · [Documentation](#documentation--support)
 
 </div>
 
@@ -37,7 +37,9 @@ Michel's Life combines everyday planning, RPG-style progression and reflection i
 
 ## Download & installation
 
-Official distribution is maintained in [Michel's Life Releases](https://github.com/michels-lab/michel-s-life-releases).
+Official installers are published in [Michel's Life Releases](https://github.com/michels-lab/michel-s-life-releases/releases). This is the development repository; its Tags and internal transfer pre-releases are not the public download channel. No GitHub account is needed to download the official installers. Choose the Windows or Android download above: GitHub's single `Latest` pointer currently preserves the Android update channel and is not the latest Windows version.
+
+**Descargas oficiales:** puedes instalar Michel's Life sin iniciar sesión. Usa el instalador de Windows o el APK de Android indicados arriba; las etiquetas (Tags) de este repositorio corresponden al desarrollo.
 
 | Platform | Published stable | Official downloads |
 | --- | --- | --- |
