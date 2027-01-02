@@ -236,6 +236,17 @@ try{
     const category=details.locator('[data-v216-contract-cat]:not([data-v216-contract-cat="all"])').first();
     assert(await category.count()===1,'Premium filter has no populated categories at '+width);
     const key=await category.getAttribute('data-v216-contract-cat');
+    // Negative regression: the actual scroll container must reserve the
+    // measured fixed chrome. Do not use forced clicks or dispatchEvent.
+    await page.waitForFunction(()=>{
+      const root=document.documentElement;
+      const nav=document.getElementById('mlv-android-bottom-nav');
+      const top=document.getElementById('mlv-android-topbar');
+      const style=getComputedStyle(root);
+      return !!nav&&!!top&&
+        parseFloat(style.scrollPaddingTop)>=top.getBoundingClientRect().bottom&&
+        parseFloat(style.scrollPaddingBottom)>=innerHeight-nav.getBoundingClientRect().top;
+    },null,{timeout:5000});
     await category.click();
     await page.waitForFunction(key=>{
       const selected=document.querySelector(

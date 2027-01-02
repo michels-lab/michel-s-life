@@ -250,6 +250,14 @@
     /* On a phone the board is the product, not eleven permanently expanded
        filter chips. Put progress first and categories in a real, accessible
        expandable control. Existing canonical chip handlers remain in place. */
+    /* Contract chips must scroll into the actual unobscured viewport,
+       not merely the layout viewport underneath fixed Android chrome. */
+    html[data-mlv-platform="android"]:has(#tab-contracts.active),
+    html[data-mlv-platform="android"] #main:has(#tab-contracts.active){
+      scroll-padding-top:var(--mlv-contract-safe-top,80px)!important;
+      scroll-padding-bottom:var(--mlv-contract-safe-bottom,96px)!important;
+      scroll-behavior:auto!important
+    }
     html[data-mlv-platform="android"] #tab-contracts .mlv-android-contract-filter-details{
       display:block!important;margin:10px 0 2px!important;
       padding:0!important;border:0!important;background:transparent!important
@@ -1295,7 +1303,7 @@
    style.textContent=[
     'html[data-mlv-platform="android"] body.mlv-story-focus-clearance #tab-story.active {padding-bottom:var(--mlv-story-focus-clearance,210px)!important}',
     'html[data-mlv-platform="android"] body.mlv-story-focus-clearance #main {scroll-padding-bottom:var(--mlv-story-focus-clearance,210px)!important}',
-    'html[data-mlv-platform="android"] body.mlv-story-focus-clearance #tab-story.active .v30162-story-form button[type="submit"] {scroll-margin-bottom:var(--mlv-story-focus-clearance,210px)!important;bottom:var(--mlv-story-focus-clearance,210px)!important}'
+    'html[data-mlv-platform="android"] body.mlv-story-focus-clearance #tab-story.active .v30162-story-form :is(button[type="submit"],button:not([type])) {scroll-margin-bottom:var(--mlv-story-focus-clearance,210px)!important;bottom:var(--mlv-story-focus-clearance,210px)!important}'
    ].join('\n');doc.head.append(style);
    let scheduled=false,disposed=false;
    // Track overlay arrival separately from field blur. Mobile keyboard
@@ -1322,6 +1330,18 @@
     const active=!!doc.querySelector('#tab-story.active .v30162-story-form');
     const mini=bounds('mlv-android-mini-focus'),nav=bounds('mlv-android-bottom-nav');
     const viewport=visibleViewportBounds(win);
+    if(doc.querySelector('#tab-contracts.active')){
+      const header=bounds('mlv-android-topbar');
+      const top=Math.ceil(Math.max(0,header.visible?header.rect.bottom:viewport.top)+12);
+      const bottom=Math.ceil(Math.max(0,win.innerHeight-Math.min(viewport.bottom,
+        mini.visible?mini.rect.top:viewport.bottom,
+        nav.visible?nav.rect.top:viewport.bottom))+12);
+      for(const [key,value] of [['--mlv-contract-safe-top',top+'px'],
+        ['--mlv-contract-safe-bottom',bottom+'px']]){
+        if(doc.documentElement.style.getPropertyValue(key)!==value)
+          doc.documentElement.style.setProperty(key,value);
+      }
+    }
     const clearance=calculateStoryClearance({viewportHeight:viewport.bottom,miniTop:mini.rect?.top,
       miniVisible:mini.visible,navTop:nav.rect?.top,navVisible:nav.visible});
     // The permanent Android bottom nav can cover Story's chapter submit
@@ -1362,7 +1382,7 @@
    function ensureSaveVisible(){
     const state=refresh();
     if(!state?.active||!(state.mini.visible||state.nav.visible))return false;
-    const btn=doc.querySelector('#tab-story.active .v30162-story-form button[type="submit"]');
+    const btn=doc.querySelector('#tab-story.active .v30162-story-form :is(button[type="submit"],button:not([type]))');
     if(!btn)return false;
     const topbar=bounds('mlv-android-topbar'),rect=btn.getBoundingClientRect();
     const viewport=visibleViewportBounds(win);

@@ -176,6 +176,19 @@ class MainActivity : Activity() {
         webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_BOUND, true)
         setContentView(webView)
 
+        // Debug-only native layout evidence. No JS bridge, user data or input
+        // injection. The QA client still has to perform actual ADB touches.
+        if ((applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            webView.viewTreeObserver.addOnGlobalLayoutListener {
+                if (webView.isShown && webView.width > 0 && webView.height > 0) {
+                    val xy = IntArray(2)
+                    webView.getLocationOnScreen(xy)
+                    android.util.Log.i("MLNativeGeometry",
+                        "webview_bounds=${xy[0]},${xy[1]},${xy[0] + webView.width},${xy[1] + webView.height}")
+                }
+            }
+        }
+
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true

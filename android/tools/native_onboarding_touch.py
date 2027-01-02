@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from native_webview_state_probe import read_webview
 
@@ -58,10 +59,61 @@ def attach(port):
 
 def screen_size():
     raw=adb("shell","wm","size")
-    m=re.search(r"Physical size:\s*([0-9]+)x([0-9]+)",raw)
+    m=(re.search(r"Override size:\s*([0-9]+)x([0-9]+)",raw)
+       or re.search(r"Physical size:\s*([0-9]+)x([0-9]+)",raw))
     if not m:
         raise RuntimeError("Cannot resolve actual native device geometry")
     return int(m.group(1)),int(m.group(2))
+
+
+def parse_webview_bounds(xml, size):
+    """Use the installed app's unique native WebView rectangle, not screen edges."""
+    root = ET.fromstring(xml)
+    candidates = set()
+    for node in root.iter("node"):
+        if node.get("package") != PKG or node.get("class") != "android.webkit.WebView":
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if match:
+            left, top, right, bottom = map(int, match.groups())
+            if 0 <= left < right <= size[0] and 0 <= top < bottom <= size[1]:
+                candidates.add((left, top, right, bottom))
+    if len(candidates) != 1:
+        raise RuntimeError("Cannot verify a unique actual native WebView rectangle")
+    return candidates.pop()
+
+
+def parse_native_layout_log(raw, size):
+    # Only accept the exact native geometry marker emitted by the installed
+    # debuggable app. Never accept unrelated accessibility nodes or guess offsets.
+    matches = re.findall(r"webview_bounds=(-?\d+),(-?\d+),(-?\d+),(-?\d+)", raw)
+    if not matches:
+        raise RuntimeError("Missing native WebView layout evidence")
+    left, top, right, bottom = map(int, matches[-1])
+    if not (0 <= left < right <= size[0] and 0 <= top < bottom <= size[1]):
+        raise RuntimeError("Invalid native WebView layout evidence")
+    return left, top, right, bottom
+
+
+def native_webview_bounds(size):
+    pid = adb("shell", "pidof", PKG)
+    if not re.fullmatch(r"[0-9]+", pid):
+        raise RuntimeError("Cannot identify installed app for native layout evidence")
+    raw = adb("logcat", "-d", "--pid="+pid, "-s", "MLNativeGeometry:I", "*:S")
+    return parse_native_layout_log(raw, size)
+
+
+def native_touch_point(point, viewport, bounds):
+    left, top, right, bottom = bounds
+    vw, vh = viewport
+    sx, sy = (right-left)/vw, (bottom-top)/vh
+    if abs(sx-sy)/max(sx,sy) > 0.05:
+        raise RuntimeError("Native WebView and CSS viewport geometry disagree")
+    px, py = float(point["x"]), float(point["y"])
+    if not (0 < px < vw and 0 < py < vh):
+        return None
+    x, y = round(left + px*sx), round(top + py*sy)
+    return (x, y) if left < x < right and top < y < bottom else None
 
 
 def safe_stage(port):
@@ -72,6 +124,34 @@ def safe_stage(port):
     if step not in (1,2,3,"done","missing"):
         raise RuntimeError("Native WebView returned an invalid onboarding step")
     return result
+
+
+# This listener runs only in the isolated debug CI WebView. It observes
+# genuine browser input, does not inject touches or read any private state.
+TRACE_JS = r"""(() => {
+  if (!window.__mlNativeTouchTrace) {
+    const counts = {pointerdown:0,pointerup:0,touchstart:0,touchend:0,click:0,buttonClick:0};
+    Object.defineProperty(window,'__mlNativeTouchTrace',{value:counts});
+    for (const type of ['pointerdown','pointerup','touchstart','touchend','click']) {
+      window.addEventListener(type,e=>{
+        if (!e.isTrusted) return;
+        counts[type]++;
+        if(type==='click'&&e.target?.closest?.('#mlv200Onboarding [data-mlv200-onboard]'))
+          counts.buttonClick++;
+      },{capture:true,passive:true});
+    }
+  }
+  const v=window.visualViewport;
+  return {counts:{...window.__mlNativeTouchTrace},
+          viewport:{width:v?.width||innerWidth,height:v?.height||innerHeight,
+            offsetLeft:v?.offsetLeft||0,offsetTop:v?.offsetTop||0,scale:v?.scale||1},
+          editing:document.activeElement?.id==='mlv200Name'};
+})()"""
+
+
+def trace_delta(before, after):
+    keys = ("pointerdown","pointerup","touchstart","touchend","click","buttonClick")
+    return {k: max(0, int(after["counts"][k])-int(before["counts"][k])) for k in keys}
 
 
 def touch_stage(port, expected, output):
@@ -86,15 +166,17 @@ def touch_stage(port, expected, output):
     vw,vh=viewport.get("width"),viewport.get("height")
     if not all(isinstance(x,(int,float)) and 200<=x<=2600 for x in (vw,vh)):
         raise RuntimeError("Invalid real WebView viewport; cannot derive native tap coordinates")
+    bounds=native_webview_bounds(size)
     goal=expected+1 if expected<3 else "done"
     attempts=[]
     for point in actual.get("points",[]):
         if not point.get("topmost"):
             continue
-        x=round(float(point["x"])*size[0]/vw)
-        y=round(float(point["y"])*size[1]/vh)
-        if not (0<x<size[0] and 0<y<size[1]):
+        xy=native_touch_point(point,(vw,vh),bounds)
+        if xy is None:
             continue
+        x,y=xy
+        before=read_webview(port,TRACE_JS)
         adb("shell","input","tap",x,y)
         time.sleep(0.7)
         current=None
@@ -105,27 +187,55 @@ def touch_stage(port, expected, output):
                     "native":True,"completed":True,"before":expected,
                     "after":goal,"action":actual["action"],
                     "devicePixels":{"width":size[0],"height":size[1]},
-                    "touch":{"x":x,"y":y},"attempts":attempts+[{"x":x,"y":y,"after":goal}]
+                    "webViewBounds":list(bounds),"cssViewport":[vw,vh],
+                    "touch":{"x":x,"y":y},"attempts":attempts+[{"x":x,"y":y,"after":goal,"events":trace_delta(before,read_webview(port,TRACE_JS))}]
                 },indent=2)+"\n",encoding="utf-8")
                 print(f"PASS: actual ADB touch moved installed WebView {expected} -> {goal} at {x},{y}")
                 return
             if current["step"]!=expected:
                 raise RuntimeError(f"Native onboarding changed unexpectedly to {current['step']}")
             time.sleep(0.55)
-        attempts.append({"x":x,"y":y,"after":current["step"] if current else "unavailable"})
+        after=read_webview(port,TRACE_JS)
+        attempts.append({"x":x,"y":y,"after":current["step"] if current else "unavailable",
+                         "events":trace_delta(before,after),"visualViewport":after["viewport"],"editing":after["editing"]})
     Path(output).write_text(json.dumps({
         "native":True,"completed":False,"before":expected,
-        "after":actual["step"],"attempts":attempts
+        "after":actual["step"],"attempts":attempts,
+        "webViewBounds":list(bounds),"cssViewport":[vw,vh]
     },indent=2)+"\n",encoding="utf-8")
     raise RuntimeError(f"Native onboarding step {expected} did not advance after {len(attempts)} verified real taps")
 
 
 def self_test():
-    # Conversion is proportional to the REAL WebView viewport, never a
-    # fixed Pixel6 screenshot percentage; no external emulator is needed here.
-    for css_w,css_h,device_w,device_h in ((360,800,1080,2400),(393,873,1179,2619)):
-        x,y=round(300*device_w/css_w),round(670*device_h/css_h)
-        assert 0<x<device_w and 0<y<device_h
+    # Regression: the real WebView can be inset by system bars. The old
+    # full-screen transform taps below the intended button on this fixture.
+    xml = f'<hierarchy><node package="{PKG}" class="android.webkit.WebView" bounds="[0,90][1080,2250]"/></hierarchy>'
+    bounds = parse_webview_bounds(xml, (1080,2400))
+    assert bounds == (0,90,1080,2250)
+    assert parse_native_layout_log("I MLNativeGeometry: webview_bounds=0,90,1080,2250", (1080,2400)) == bounds
+    for invalid in ("unrelated log", "webview_bounds=0,0,1080,2500"):
+        try:
+            parse_native_layout_log(invalid, (1080,2400))
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("invalid native layout evidence accepted")
+    assert native_touch_point({"x":300,"y":670},(360,720),bounds) == (900,2100)
+    assert round(670*2400/720) != 2100
+    assert native_touch_point({"x":-1,"y":670},(360,720),bounds) is None
+    for invalid in ("<hierarchy/>", xml.replace("</hierarchy>", f'<node package="{PKG}" class="android.webkit.WebView" bounds="[0,0][1080,2400]"/></hierarchy>')):
+        try:
+            parse_webview_bounds(invalid, (1080,2400))
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("unverified native WebView rectangle accepted")
+    try:
+        native_touch_point({"x":300,"y":670},(360,800),bounds)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("inconsistent CSS/native scales accepted")
     assert "data-mlv200-onboard" in STEP_JS
     assert "elementFromPoint" in STEP_JS
     assert "michelsLife.onboarding.v30200" in STEP_JS

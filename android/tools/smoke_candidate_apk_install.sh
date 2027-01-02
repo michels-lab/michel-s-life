@@ -8,6 +8,15 @@ APK="${APK:-artifacts/candidate/MichelsLife-Android-TEST-v${ANDROID_VERSION}.apk
 OUT="artifacts/candidate-install"
 mkdir -p "$OUT"
 test -s "$APK"
+# Monitor the host only during the actual native smoke. Preserve its final
+# report on both PASS and FAIL without changing the native exit status.
+python3 android/tools/granada_emulator_host_watch.py --out "$OUT/host" --interval 2 --samples 240 &
+GRANADA_WATCH_PID=$!
+cleanup_granada_host_watch(){
+  kill -TERM "$GRANADA_WATCH_PID" 2>/dev/null || true
+  wait "$GRANADA_WATCH_PID" || true
+}
+trap cleanup_granada_host_watch EXIT
 # Native WebView captures can fail with "error: closed" during adb transport
 # reconnects on hosted Android 16 emulators. Retry the exact native screenshot
 # command and validate the PNG; never replace missing pixels with browser mocks.

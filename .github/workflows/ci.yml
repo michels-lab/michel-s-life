@@ -100,6 +100,11 @@ jobs:
       - name: Validate Android Supabase sync contract
         run: python android/tools/validate_sync_contract.py
 
+      - name: Test native Drive account generation and recovery receipts
+        run: |
+          python tools/test_granada_android_drive_boundary.py
+          python tools/test_cloud_meta_store_behavior.py
+
       - name: Reject ephemeral Android debug signing as stable direct distribution
         run: python android/tools/verify_direct_apk.py --self-test
 
