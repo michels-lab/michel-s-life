@@ -26,12 +26,12 @@
     "workflow": 73
   },
   "finding_counts": {
-    "POTENTIAL_UNLOGGED_CHANGES": 1,
+    "POTENTIAL_UNLOGGED_CHANGES": 2,
     "UNKNOWN_PURPOSE": 6
   },
-  "finding_total": 7,
-  "inventory_fingerprint": "4df217c4a1e98e5c5fce5d2e8e01264fd10bfe213d407a2d2fad94fd99b9e929",
-  "evidence_fingerprint": "9dc636eac0ef1b8b43eaec1938675f9a1b77b88fa18ebd175485da495a07306d",
+  "finding_total": 8,
+  "inventory_fingerprint": "7ddbcd34548bf44b0f1bd3aa56128280dff54e1482128446f573b4520397efe8",
+  "evidence_fingerprint": "0de0a0d1afc748a1f31ff3faf2a8eac661bfcd326b9157033051b8bc80705adb",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -339,7 +339,7 @@
       "role": "workflow",
       "purpose": "GitHub Actions automation",
       "certainty": "rule",
-      "blob": "366abd89f3f9352c27a0c873b4683469d4ecc2e1"
+      "blob": "493bac39c709f9c359d5716009b5916cc04bc612"
     },
     {
       "path": ".github/workflows/import-cinematic-audio.yml",
@@ -2726,7 +2726,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f5813874f0f692bb8e6aeb887030ad28f5c91dae"
+      "blob": "abac0ccbef077476713aa1d3dacdda5950f3e586"
     },
     {
       "path": "src/MichelsLife/DeviceLanguagePreferenceStore.cs",
@@ -4070,7 +4070,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "9d96a5dfe1936117e81085d8a69ea9fb45db2f88"
+      "blob": "ef46fad665dbcf22135d00deaf8488c5648ee785"
     },
     {
       "path": "tools/test_windows_runtime_repair_receipt.ps1",
@@ -4518,7 +4518,7 @@
       "role": "source",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "6f07338d9cfba0d2898dcdddee0f5fbf270b477f"
+      "blob": "c8a22cb32935a47f57cbd7e3ca5fa748032991d2"
     },
     {
       "path": "tools/windows-recovery-tests/WindowsRecovery.Tests.csproj",
@@ -4613,6 +4613,15 @@
     }
   ],
   "findings": [
+    {
+      "id": "b5b14b016fb67269",
+      "code": "POTENTIAL_UNLOGGED_CHANGES",
+      "severity": "review",
+      "path": "GIT_AUDIT_LOG.md",
+      "observation": "4 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, src/MichelsLife/DeviceAudioRecoveryStore.cs, tools/test_windows_recovery_contract.py, tools/windows-recovery-tests/Program.cs",
+      "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
+      "state": "REVIEW_REQUIRED"
+    },
     {
       "id": "4b5b21f67c609c32",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
