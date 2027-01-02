@@ -138,7 +138,18 @@ jobs:
             if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.246/AppBundle.zip') { throw 'Windows 3.0.247 must use the published 3.0.246 baseline.' }
             $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.246/AppBundle.zip'
           }
+          if ('${{ steps.ver.outputs.version }}' -eq '3.0.248') {
+            if ($env:INPUT_BUNDLE_URL -and $env:INPUT_BUNDLE_URL -cne 'https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.247/AppBundle.zip') { throw 'Windows 3.0.248 must use the published 3.0.247 baseline.' }
+            $env:INPUT_BUNDLE_URL='https://github.com/michels-lab/michel-s-life-releases/releases/download/v3.0.247/AppBundle.zip'
+          }
           python tools/download_latest_michels_life_bundle.py --repo "$env:RELEASES_REPO" --output src/MichelsLife/AppBundle.zip --url "$env:INPUT_BUNDLE_URL"
+      - name: Pin exact published 3.0.247 artwork baseline
+        if: ${{ steps.ver.outputs.version == '3.0.248' }}
+        shell: pwsh
+        run: |
+          $baseline='src/MichelsLife/AppBundle.zip'
+          if((Get-FileHash $baseline -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'b0d5dd4e5a04b63888d4e9d5f893e4d75a817878a7752e69cc8a34ee0ecf86c0'){throw 'Published 3.0.247 bundle SHA-256 mismatch.'}
+          Copy-Item $baseline (Join-Path $env:RUNNER_TEMP 'native-247-AppBundle.zip')
       - name: Pin exact published 3.0.246 artwork baseline
         if: ${{ steps.ver.outputs.version == '3.0.247' }}
         shell: pwsh
@@ -284,6 +295,15 @@ jobs:
           python tools/repair_chapter_night_assets.py --bundle src/MichelsLife/AppBundle.zip --receipt artifacts/chapter-night-art-receipt.json --index src/MichelsLife/frontend/index.html --contact-sheet artifacts/chapter-night-contact-sheet.png
           python tools/verify_refined_ascent_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'ascent-245-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --index src/MichelsLife/frontend/index.html --branding branding --repair-art
           if($LASTEXITCODE -ne 0){throw 'Chapter inventory or approved resource preservation failed.'}
+
+      - name: Verify Windows 3.0.248 preserves every approved frontend resource
+        if: ${{ steps.ver.outputs.version == '3.0.248' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python tools/verify_startup_only_bundle.py --baseline (Join-Path $env:RUNNER_TEMP 'native-247-AppBundle.zip') --candidate src/MichelsLife/AppBundle.zip --version '3.0.248' --native-only
+          if($LASTEXITCODE -ne 0){throw 'Native-only candidate changed approved interior.'}
 
       - name: Verify language repair preserves all other packaged resources
         if: ${{ steps.ver.outputs.version == '3.0.247' }}
