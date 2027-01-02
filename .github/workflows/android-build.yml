@@ -330,12 +330,7 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu swiftshader -feature -Vulkan
           disable-animations: true
           emulator-boot-timeout: 600
-          script: |
-            mkdir -p artifacts/candidate-install/host
-            python3 android/tools/granada_emulator_host_watch.py --out artifacts/candidate-install/host --interval 2 --samples 240 &
-            watcher=$!
-            trap 'kill -TERM "$watcher" 2>/dev/null || true; wait "$watcher" || true' EXIT
-            bash android/tools/smoke_candidate_apk_install.sh
+          script: bash android/tools/smoke_candidate_apk_install.sh
 
       - name: Retain exact installed APK evidence and Android screenshots
         if: always()
@@ -389,12 +384,7 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu software -feature -Vulkan
           disable-animations: true
           emulator-boot-timeout: 600
-          script: |
-            mkdir -p artifacts/candidate-install/host
-            python3 android/tools/granada_emulator_host_watch.py --out artifacts/candidate-install/host --interval 2 --samples 240 &
-            watcher=$!
-            trap 'kill -TERM "$watcher" 2>/dev/null || true; wait "$watcher" || true' EXIT
-            bash android/tools/smoke_candidate_apk_install.sh
+          script: bash android/tools/smoke_candidate_apk_install.sh
 
       - name: Retain native evidence (never substitute mock browser pixels)
         if: always()
@@ -444,12 +434,7 @@ jobs:
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -camera-back none -gpu swiftshader_indirect -feature -Vulkan
           disable-animations: true
           emulator-boot-timeout: 600
-          script: |
-            mkdir -p artifacts/candidate-install/host
-            python3 android/tools/granada_emulator_host_watch.py --out artifacts/candidate-install/host --interval 2 --samples 240 &
-            watcher=$!
-            trap 'kill -TERM "$watcher" 2>/dev/null || true; wait "$watcher" || true' EXIT
-            bash android/tools/smoke_candidate_apk_install.sh
+          script: bash android/tools/smoke_candidate_apk_install.sh
       - name: Preserve unmodified native screenshots, state and ADB failure evidence
         if: always()
         uses: actions/upload-artifact@v4
