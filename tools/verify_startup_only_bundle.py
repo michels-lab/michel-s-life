@@ -73,7 +73,7 @@ def validate_language_repair(baseline,candidate,version,language_source):
 
 def validate_native_only(baseline,candidate,version):
     """The native-only candidate must preserve every frontend byte except version metadata."""
-    previous={"3.0.244":"3.0.243","3.0.245":"3.0.244"}.get(version)
+    previous={"3.0.244":"3.0.243","3.0.245":"3.0.244","3.0.248":"3.0.247"}.get(version)
     if previous is None:
         raise ValueError("Native-only comparison is version-specific")
     with zipfile.ZipFile(baseline) as old, zipfile.ZipFile(candidate) as new:
