@@ -24,5 +24,5 @@
   "publication": "none in source; destination-owned after exact main and independent artifact verification",
   "native_visual": true,
   "require_installed_upgrade": true,
-  "reason": "Owner Granada; 6/6 exact PR workflows and 4/4 installed jobs pass, pinned 247 predecessor and native-only resource verification; Android independent work not a Windows gate."
+  "reason": "Owner Granada; 6/6 exact PR workflows and 4/4 installed jobs pass, pinned 247 predecessor and native-only resource verification; Android independent work not a Windows gate. Exact-main validation-only request; no publication authority in source and no new Android artifact. PR artifact digests retained in run 53296785240; require independent destination byte verification after main-native gates."
 }
