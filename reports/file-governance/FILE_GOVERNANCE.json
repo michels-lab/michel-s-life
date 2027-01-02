@@ -3,7 +3,7 @@
   "audit_kind": "deterministic_full_tracked_tree",
   "tracked_files_total": 658,
   "classified_files_total": 654,
-  "docs_content_inspected": 150,
+  "docs_content_inspected": 151,
   "large_docs_skipped": 2,
   "excluded_reports": 4,
   "roles": {
@@ -13,10 +13,9 @@
     "build_script": 10,
     "config": 32,
     "database_migration": 3,
-    "document": 142,
+    "document": 143,
     "encoded_source": 2,
     "index": 6,
-    "installer_metadata": 1,
     "release_intent": 37,
     "source": 180,
     "test": 91,
@@ -30,8 +29,8 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "7ddbcd34548bf44b0f1bd3aa56128280dff54e1482128446f573b4520397efe8",
-  "evidence_fingerprint": "0de0a0d1afc748a1f31ff3faf2a8eac661bfcd326b9157033051b8bc80705adb",
+  "inventory_fingerprint": "d8e7eb22c62b756db7bcead891ebfd2588d751231f2155444a309e28e9e273e7",
+  "evidence_fingerprint": "c0b15885547c733a2a2b2ee21e06e8eb1724159656d85b644c66ec756effb460",
   "files": [
     {
       "path": ".github/ISSUE_TEMPLATE/chatgpt-task.yml",
@@ -66,7 +65,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "bcdd29d87af4ae8f2c46849033fb125c550a9776"
+      "blob": "7f3dc8be0177a3930abb8c46f6e658929887c3cb"
     },
     {
       "path": ".github/workflows/android-build.yml",
@@ -647,7 +646,7 @@
       "role": "config",
       "purpose": "machine-readable configuration",
       "certainty": "rule",
-      "blob": "d71a8880339a75e1cc61d9bdc271345145ce54b7"
+      "blob": "3cec6f201f0e76959ef8cc9e99bb885115bf9eef"
     },
     {
       "path": ".michelslab/project.yml",
@@ -934,7 +933,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "4328db0629b37ad91c18d3eca7daa6ece920b9fe"
+      "blob": "ce7708165630654a8a5b9f4f96044e664f10c4d1"
     },
     {
       "path": "BUILD_MICHELS_LIFE_WINDOWS.bat",
@@ -955,7 +954,7 @@
       "role": "bitacora",
       "purpose": "technical/audit change history",
       "certainty": "rule",
-      "blob": "3a80ca3f861d406a24b5dda52ce9050f23ac157d"
+      "blob": "2cd20b165ccc7ca9db837288a7351f474597c717"
     },
     {
       "path": "LICENSE.txt",
@@ -1970,7 +1969,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "f6827c234c49ca75f0f53588f9ed87563019c0b0"
+      "blob": "3e78db5137dba7bc402132d31095d41a960e4e0d"
     },
     {
       "path": "docs/README_HISTORY_2026-12-30.md",
@@ -2344,6 +2343,13 @@
       "blob": "21258e36270afe682767c66d4053682ef87bc3f8"
     },
     {
+      "path": "docs/audits/2026-12-18-installer-taskbar-owner-decision.md",
+      "role": "document",
+      "purpose": "manual/decision/report/historical note",
+      "certainty": "inferred",
+      "blob": "6f20bba62a5b30306a1a02b6cc1ddfb3a09e468b"
+    },
+    {
       "path": "docs/chatgpt-sources/README.md",
       "role": "index",
       "purpose": "navigation/onboarding",
@@ -2677,14 +2683,7 @@
       "role": "build_script",
       "purpose": "platform build/project/installer script",
       "certainty": "inferred",
-      "blob": "7439c6c83f714b38154ffb3e1884cd76eb164f4f"
-    },
-    {
-      "path": "installer/TaskbarPinning.txt",
-      "role": "installer_metadata",
-      "purpose": "Windows taskbar installer configuration",
-      "certainty": "inferred",
-      "blob": "d05986ef8b76b6d554385fe901ecbfaed94403e6"
+      "blob": "3c69a5abb51857228472ff1b1a4f621871fa1f50"
     },
     {
       "path": "src/MichelsLife/AppPatches/store-msix.html",
@@ -4035,7 +4034,7 @@
       "role": "test",
       "purpose": "code/test implementation",
       "certainty": "rule",
-      "blob": "f6b22a285a543e86e04f3cc605320d8556c6969f"
+      "blob": "ff6decd6a18e8267ff75d6c1570a97e8cd98a38b"
     },
     {
       "path": "tools/test_windows_only_version.py",
@@ -4614,11 +4613,11 @@
   ],
   "findings": [
     {
-      "id": "b5b14b016fb67269",
+      "id": "e2402ed48620042d",
       "code": "POTENTIAL_UNLOGGED_CHANGES",
       "severity": "review",
       "path": "GIT_AUDIT_LOG.md",
-      "observation": "4 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, src/MichelsLife/DeviceAudioRecoveryStore.cs, tools/test_windows_recovery_contract.py, tools/windows-recovery-tests/Program.cs",
+      "observation": "2 implementation/config paths changed since this log's last commit; examples: installer/MichelsLife.iss, tools/test_windows_native_job_contract.py",
       "recommendation": "Inspect diffs and reconcile only meaningful decisions/results in the canonical log",
       "state": "REVIEW_REQUIRED"
     },

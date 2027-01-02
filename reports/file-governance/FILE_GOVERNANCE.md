@@ -5,7 +5,7 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 658; classified: 654; readable documents: 150; above read cap: 2; findings: 8.
+Tracked: 658; classified: 654; readable documents: 151; above read cap: 2; findings: 8.
 
 ## File roles
 
@@ -17,10 +17,9 @@ Tracked: 658; classified: 654; readable documents: 150; above read cap: 2; findi
 | build_script | 10 |
 | config | 32 |
 | database_migration | 3 |
-| document | 142 |
+| document | 143 |
 | encoded_source | 2 |
 | index | 6 |
-| installer_metadata | 1 |
 | release_intent | 37 |
 | source | 180 |
 | test | 91 |
@@ -31,7 +30,7 @@ Tracked: 658; classified: 654; readable documents: 150; above read cap: 2; findi
 
 ## Findings (human review required)
 
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** GIT_AUDIT_LOG.md: 4 implementation/config paths changed since this log's last commit; examples: .github/workflows/granada-windows-first-installer.yml, src/MichelsLife/DeviceAudioRecoveryStore.cs, tools/test_windows_recovery_contract.py, tools/windows-recovery-tests/Program.cs. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID b5b14b016fb67269)
+- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** GIT_AUDIT_LOG.md: 2 implementation/config paths changed since this log's last commit; examples: installer/MichelsLife.iss, tools/test_windows_native_job_contract.py. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID e2402ed48620042d)
 - **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 223 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/chapter-original-artwork-recovery.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 4b5b21f67c609c32)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_aurora.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID 5f24662c6e85f329)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_glass.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID a3f98f17133ad740)

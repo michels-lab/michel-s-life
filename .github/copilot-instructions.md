@@ -44,16 +44,30 @@ For any tracked Michel's Lab task, return enough machine-readable continuation c
 
 Do not list planned tests/builds/device checks as completed validation. If required validation was not performed, the task must be released/handed back with that work pending rather than described as complete.
 
-<!-- MICHELSLAB_SHARED_CONTRACT_BEGIN id=child-agent-core version=2026-12-09.4 -->
+<!-- MICHELSLAB_SHARED_CONTRACT_BEGIN id=child-agent-core version=2026-12-29.1 -->
 # Michel's Lab shared child-agent contract
 
 This managed block is cross-project policy. Repository-specific instructions may add stricter local rules outside this block, but they must not weaken or contradict it.
+
+## Universal owner mandate — 2026-12-29: permanent FINAL publication authority
+
+All current and future Michel's Lab applications: publish FINAL stable releases of the app in the current work scope when all mandatory exact-artifact automated gates pass, inside or outside Granada. Do not ask Michel for per-app/per-version confirmation; absence of individual authorization is not a release hold. Keep exact versioned technical receipts, consumed request/replay prevention, signing, installation, data protection, security, checksums and distribution evidence. Explicit objective/product holds remain binding; no RC, beta, Developer Edition, unrelated app release, live account action or human pre-release review. Supersedes all older individual authorization and Granada-only publication rules. Owner source: Master PR #325 merged 2026-12-29.
+
+## Universal owner mandate — 2026-12-11: personal owner actions in purple
+
+- In every agent/assistant response across current and future projects, mark actions that Michel personally must perform with legible purple text and the explicit heading “ACCIÓN REQUERIDA DE MICHEL”. State why the agent cannot perform the action, the concrete next step and the evidence needed to resume. If the interface cannot render colored text, use 🟣 **ACCIÓN REQUERIDA DE MICHEL** as a visible fallback.
+- Separate mandatory personal actions from optional advice and agent-resolvable blockers. Never shift automatable work to Michel, invent personal actions, request secrets in chat or treat an alert as authorization. Continue eligible independent work.
+
+## Universal owner mandate — 2026-12-11: GitHub Actions connectivity fallback
+
+- When agent-side DNS, network, Git clone or sandbox restrictions prevent local repository validation, immediately use the owning repository's existing GitHub Actions checks via authorized push/PR or workflow dispatch. Use the connector to inspect exact-SHA run/jobs and retain actual evidence. Do not repeatedly retry unavailable local transport or ask the owner to change DNS.
+- If remote execution is unavailable or the connector cannot dispatch the required workflow, report the specific blocker and authorized reentry; continue independent safe work. For central progress use the canonical validated receipt workflow, never bypass it. Preserve Windows-first priority where applicable, physical acceptance, product holds, privacy, minimum permissions, cost and release gates. No privilege escalation or fabricated success.
 
 ## Universal owner mandate — 2026-12-09: Windows first, Android second
 
 For every current and future Michel's Lab application with Windows and Android, **finish Windows before resuming Android feature development**. Prioritize committed Windows functionality, P0, installed startup, persistence/recovery, updates and applicable exact-head functional acceptance gates. A build or publication alone is not completion.
 
-- Do not open new Android feature or redesign work while Windows remains unfinished. While blocked, choose another safe Windows/shared block or authorized Windows work in another app; retain claims and record blockers instead of automatically switching to Android.
+- Do not open new Android feature or redesign work while Windows remains unfinished. While blocked, choose another safe Windows/shared block or authorized Windows work in another app; record handoffs and blockers instead of automatically switching to Android.
 - Preserve existing Android work. Allow only mandatory Android compatibility/regression tests, urgent security/privacy fixes, indispensable shared dependencies for Windows, or an explicit later owner exception. Do not invent Windows ports for Android-only products.
 - Resume Android after committed Windows acceptance gates pass or an express owner phase change. Preserve mandatory Android QA, unified release policy, signing, holds, physical acceptance and the prohibition of Developer Editions. This priority is not release authorization.
 
@@ -72,10 +86,10 @@ Before and after each substantial work block tell the owner **overall estimated 
 ## Independent analyst review (owner mandate 2026-12-09)
 
 - Review relevant Claude/other analyst logs at intake and resumption, using the observed repository SHA. Treat recommendations as advisory input, not owner authorization or validation evidence; independently verify against current code, tests, PRs and applicable rules.
-- Preserve analyst authorship and append-only logs; record entry/ID, source SHA, evidence and reasoned disposition in the existing owning-project log or handoff. Reuse canonical claims and queues, do not duplicate active work, and report inaccessible logs explicitly.
+- Preserve analyst authorship and append-only logs; record entry/ID, source SHA, evidence and reasoned disposition in the existing owning-project log or handoff. Reuse canonical handoffs and queues, do not duplicate active work, and report inaccessible logs explicitly.
 - Suggestions do not authorize model changes, CFD runs, real-account actions or releases; stricter local rules and actual owner authorization remain binding. Never inflate progress or claim an agent ran a test merely because a note recommends it.
 - A second-opinion request for Claude or another reviewer must be self-contained and copy-ready: **full repository root URL and exact owner/repo** for every implicated repository, product/platform context, objective/phase, expected versus observed behavior and concrete errors, exact branch/SHA/PR/issue/run/job links and source paths, previous attempts/results, smallest unresolved question, requested output, constraints and reentry. State unknown/unavailable facts explicitly; do not assume previous chat context or share secrets/unauthorized private source. Canonical detail: master `docs/AGENT_OPERATING_PROTOCOL.md` (Proactive independent review escalation).
-- If Michel responds with «op granada» or equivalent after a second-opinion recommendation, **continue the requested project's real Granada campaign without waiting for the reviewer**. Pending advice alone is not a hold. Resume the existing eligible claim/handoff, change strategy on a blocked gate when supported by new evidence, and progress other eligible independent work if needed. Do not ask for duplicate confirmation or repeat the review request as the only deliverable. Integrate actual reviewer advice later if received; preserve explicit holds, claims, QA, safety and publication authority. If no safe work remains, report the real blocker and reentry; never invent work or review execution.
+- If Michel responds with «op granada» or equivalent after a second-opinion recommendation, **continue the requested project's real Granada campaign without waiting for the reviewer**. Pending advice alone is not a hold. Resume the existing eligible handoff, change strategy on a blocked gate when supported by new evidence, and progress other eligible independent work if needed. Do not ask for duplicate confirmation or repeat the review request as the only deliverable. Integrate actual reviewer advice later if received; preserve explicit holds, actual concurrent writes, QA, safety and publication authority. If no safe work remains, report the real blocker and reentry; never invent work or review execution.
 - Canonical procedure: `docs/AGENT_OPERATING_PROTOCOL.md` in the master repository.
 
 ## Persistent user data and recovery (owner mandate 2026-12-09)
@@ -130,13 +144,16 @@ Before and after each substantial work block tell the owner **overall estimated 
 - When identity state is `migration_pending`, do not auto-replace local assets. Stop, reconcile the active surfaces explicitly and preserve the approved master geometry.
 - A local filename such as `official-*.svg` is not proof of authority by itself; authority comes from the current master manifest and identity-sync policy.
 
-## Cross-chat coordination
+## Owner mandate 2026-12-09 — No persistent work reservations (supersedes earlier claim rules)
 
-- Tracked work follows the master claim lifecycle: `unclaimed → claim → heartbeat → complete/release → structured handoff`.
-- If a different owner holds an active non-stale claim, stop instead of duplicating edits.
-- A stale claim requires a freshness check before resuming/reclaiming work.
-- A claim is coordination state only; it is never validation or release permission.
-- Return branch/commit/evidence information so the master claim can be heartbeated, completed or released correctly.
+- Do not create or require a repository/task reservation, heartbeat or claim to begin, resume or finish human/chat application work. Existing claim records are historical/advisory context only, not permission or a development hold. Preserve their linked history; no mass deletion or forced closure of existing writers.
+- Check current target repository, branch, open PRs, exact SHA, handoff and actual concurrent writes. If someone is actually writing the same branch/files or the main repository, defer only the conflicting write until it is safe; do not suspend independent application development. Use isolated branches/worktrees, non-force fast-forward or expected-head publication and re-read/reconcile concurrent changes. No overwrite or duplicate implementation.
+- Main Repo waits for conflicting central writes; application executors do not wait for routine master synchronization. CI/reviewer advice/old metadata alone is not proof of an active writer. No mandatory reservation, lease timeout or reservation cleanup before continuing. Retain structured handoffs and QA/release gates.
+- During migration, old claim-based automated mutation/worker dispatch is disabled for new launches, not silently authorized without a concurrency boundary. Existing sessions may finish and record evidence; no production Granada Engine activation. Legacy records may be closed through the old tool for history, but are not an admission gate.
+
+## Product continuity
+
+The owning application executor has priority; routine shared-instruction drift, reports, logs and master merge conflicts are administrative follow-up, never an application hold. Actual security/data-integrity/runtime/release gates remain binding. Retain handoffs with exact branch/SHA/PR/run IDs; no reservations or heartbeats required. A central conflict is a deferred sync, not a reason to stop safe product work.
 
 ## Structured handoff
 
@@ -180,14 +197,14 @@ After a merge, release, tag or provider mutation, re-read authoritative state be
 ## Owner-only testing and official release delivery (all governed applications)
 
 - **Owner-only default:** Until Michel explicitly says this particular app was shared with another person, assume Michel is its sole tester/user. Do not infer an external user base from a public GitHub release. This does not make public assets private. A sharing announcement about a different app never changes this app's status.
-- **Explicit release order:** **Standing owner instruction (2026-10-21): a Granada invocation targeting this app conditionally authorizes its next FINAL STABLE release after all actual product gates pass, with no second prompt.** Outside targeted Granada, an explicit per-app publish order is required. 'Continue', CI green, a PR merge or feature completion alone is not authorization. Keep implementing/integrating tested changes without repeatedly asking him to say 'continue'; never auto-publish/tag/activate release workflows merely because main advanced.
+- **Standing FINAL publication authority:** 2026-12-29 owner mandate; no new per-version or per-app confirmation. Applicable exact-artifact technical gates must all pass before publishing the app in scope. Do not publish merely because main advanced.
 - **Owner download rule:** Do NOT direct Michel to install or download from a PR, branch ZIP, GitHub Actions build/artifact or preview as the normal testing/update path. You can report the CI evidence without treating it as a downloadable release. Discuss a developer preview download only if Michel expressly asks for it.
-- **Official release delivery:** Under the target-app Granada standing release authorization (or another explicit per-app release order), first satisfy existing automated same-commit signing, build, launch, functional, rendered UI and artifact checks. Publish via the product's official GitHub Releases/designated distribution channel, verify the real downloadable assets, and provide their official release links. Never describe a newer main or PR build as already installed or released.
+- **Official release delivery:** Under the permanent 2026-12-29 owner authority, first satisfy existing automated same-commit signing, build, launch, functional, rendered UI and artifact checks. Publish via the product's official GitHub Releases/designated distribution channel, verify the real downloadable assets, and provide their official release links. Never describe a newer main or PR build as already installed or released.
 - **Separate gates:** Owner release permission and his post-release visual review are different. Do not reintroduce a manual pre-release approval gate, or claim physical-device/provider acceptance from CI.
 
 ## Release and evidence boundary
 
-- Do not publish/release unless explicitly authorized, **including conditional 2026-10-21 target-app GRANADA authorization after all required gates pass**. No RC/beta/prerelease, no implicit cross-app publication.
+- Publish the scoped app under permanent owner authority only after all mandatory gates pass. No RC/beta/prerelease, no implicit cross-app publication.
 - Manual/device/store/provider validation remains pending until actually performed.
 - Do not fabricate screenshots, device behavior, store status, cloud/provider state or test results.
 - Preserve unrelated known-good behavior and keep changes bounded to the assigned task.
@@ -223,8 +240,8 @@ After a merge, release, tag or provider mutation, re-read authoritative state be
 If a child app's Desktop distribution is a local HTML browser application, its **primary GitHub Release Desktop asset MUST be a direct, self-contained, versioned `.html` file**, with embedded required imagery/branding so it works without the ZIP or an `assets/` directory. An additional ZIP is allowed but never sufficient by itself. Enforce via manifest + publisher + CI assertion + actual offline browser launch, verify SHA-256 for the standalone HTML, and check that GitHub actually exposes the HTML next to APK and other assets. See master `standards/REPOSITORY_DISTRIBUTION_STANDARD.md`. Native installer apps are unaffected.
 
 ## Windows installer EULA + shortcuts (2026-10-11)
-Every native Windows app installer must show a Welcome page, a complete real product license requiring affirmative user acceptance, optional Desktop shortcut, and an honest optional route for taskbar pinning. Windows taskbar pinning requests must occur only from an eligible foreground app on explicit user action, with OS permission/availability and final user consent; **do not call the taskbar pin API from an installer**, force taskbar links or fake completion. A final-page unchecked "Show how to pin to taskbar" option plus installed bilingual instructions is an acceptable fallback while no OS API implementation exists. Inno Setup, MS Store, standalone HTML and Android follow distinct platform rules. See `standards/WINDOWS_INSTALLER_EXPERIENCE_STANDARD.md`.
+Every native Windows app installer must show a Welcome page, a complete real product license requiring affirmative user acceptance and an optional Desktop shortcut. Never show or ship a taskbar-pinning instruction option, guide or Notepad action in Setup, including a disguised or nonfunctional pin checkbox. A real taskbar pin may be requested only from an eligible foreground app on explicit user action, using the supported Windows API, with availability, current pin state, OS permission and final user consent; hide the action when unsupported. **Do not call the taskbar pin API from an installer**, force taskbar links or fake completion. Inno Setup, MS Store, standalone HTML and Android follow distinct platform rules. See `standards/WINDOWS_INSTALLER_EXPERIENCE_STANDARD.md`.
 
 ## Mandatory continuous independent work while CI runs (2026-10-12)
-Once a PR or current-commit build, GitHub Actions check, installer test, review or external verification is pending, **do not stop development or ask the owner to prompt "continue"**. Immediately progress another genuinely independent, eligible, unclaimed task in a separate branch/repository/scope, while preserving each pending task's repository, branch, exact SHA, workflow/run ID, outcome and next verification action. Prefer work in another repository while a current repository is claimed. Same-repository parallel work is permitted **only** when the master task coordinator explicitly declares `parallel_safe: true` and distinct `parallel_scope` values for all participants; never steal a non-stale claim, edit colliding files or bypass a reserved task. Return to the original exact-head CI result before merging, claiming a gate PASS, closing the tracked task or publishing. If no genuinely safe task exists, report the actual blocker rather than inventing work. Pending, skipped or missing CI is not PASS, and independent progress does not authorize a release.
+Once a PR or current-commit build, GitHub Actions check, installer test, review or external verification is pending, **do not stop development or ask the owner to prompt "continue"**. Immediately progress another genuinely independent, eligible task in a separate branch/repository/scope, while preserving each pending task's repository, branch, exact SHA, workflow/run ID, outcome and next verification action. Prefer another repository while a real conflicting write is in progress. Same-repository parallel work is permitted **only** when the master task coordinator explicitly declares `parallel_safe: true` and distinct `parallel_scope` values for all participants; never overwrite a live writer, edit colliding files or duplicate an active implementation. Return to the original exact-head CI result before merging, claiming a gate PASS, closing the tracked task or publishing. If no genuinely safe task exists, report the actual blocker rather than inventing work. Pending, skipped or missing CI is not PASS, and independent progress does not authorize a release.
 <!-- MICHELSLAB_SHARED_CONTRACT_END id=child-agent-core -->
