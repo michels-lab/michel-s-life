@@ -250,6 +250,14 @@
     /* On a phone the board is the product, not eleven permanently expanded
        filter chips. Put progress first and categories in a real, accessible
        expandable control. Existing canonical chip handlers remain in place. */
+    /* Contract chips must scroll into the actual unobscured viewport,
+       not merely the layout viewport underneath fixed Android chrome. */
+    html[data-mlv-platform="android"]:has(#tab-contracts.active),
+    html[data-mlv-platform="android"] #main:has(#tab-contracts.active){
+      scroll-padding-top:var(--mlv-contract-safe-top,80px)!important;
+      scroll-padding-bottom:var(--mlv-contract-safe-bottom,96px)!important;
+      scroll-behavior:auto!important
+    }
     html[data-mlv-platform="android"] #tab-contracts .mlv-android-contract-filter-details{
       display:block!important;margin:10px 0 2px!important;
       padding:0!important;border:0!important;background:transparent!important
@@ -1322,6 +1330,18 @@
     const active=!!doc.querySelector('#tab-story.active .v30162-story-form');
     const mini=bounds('mlv-android-mini-focus'),nav=bounds('mlv-android-bottom-nav');
     const viewport=visibleViewportBounds(win);
+    if(doc.querySelector('#tab-contracts.active')){
+      const header=bounds('mlv-android-topbar');
+      const top=Math.ceil(Math.max(0,header.visible?header.rect.bottom:viewport.top)+12);
+      const bottom=Math.ceil(Math.max(0,win.innerHeight-Math.min(viewport.bottom,
+        mini.visible?mini.rect.top:viewport.bottom,
+        nav.visible?nav.rect.top:viewport.bottom))+12);
+      for(const [key,value] of [['--mlv-contract-safe-top',top+'px'],
+        ['--mlv-contract-safe-bottom',bottom+'px']]){
+        if(doc.documentElement.style.getPropertyValue(key)!==value)
+          doc.documentElement.style.setProperty(key,value);
+      }
+    }
     const clearance=calculateStoryClearance({viewportHeight:viewport.bottom,miniTop:mini.rect?.top,
       miniVisible:mini.visible,navTop:nav.rect?.top,navVisible:nav.visible});
     // The permanent Android bottom nav can cover Story's chapter submit
