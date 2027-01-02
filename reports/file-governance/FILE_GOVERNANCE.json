@@ -29,7 +29,7 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 8,
-  "inventory_fingerprint": "d8e7eb22c62b756db7bcead891ebfd2588d751231f2155444a309e28e9e273e7",
+  "inventory_fingerprint": "e4cf5a1d7ec27b9d2b0e681f5facffa308cf6d1c7d9a8f4fa7a8137ca16d413f",
   "evidence_fingerprint": "c0b15885547c733a2a2b2ee21e06e8eb1724159656d85b644c66ec756effb460",
   "files": [
     {
@@ -65,7 +65,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "7f3dc8be0177a3930abb8c46f6e658929887c3cb"
+      "blob": "e158e8b1617f17d3ff1d7be245d239f575e9498b"
     },
     {
       "path": ".github/workflows/android-build.yml",
@@ -933,7 +933,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "ce7708165630654a8a5b9f4f96044e664f10c4d1"
+      "blob": "6efa79c6f854691ab192b653a8e89dd193a9bdec"
     },
     {
       "path": "BUILD_MICHELS_LIFE_WINDOWS.bat",
