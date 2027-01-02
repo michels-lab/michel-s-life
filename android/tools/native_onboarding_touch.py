@@ -126,6 +126,34 @@ def safe_stage(port):
     return result
 
 
+# This listener runs only in the isolated debug CI WebView. It observes
+# genuine browser input, does not inject touches or read any private state.
+TRACE_JS = r"""(() => {
+  if (!window.__mlNativeTouchTrace) {
+    const counts = {pointerdown:0,pointerup:0,touchstart:0,touchend:0,click:0,buttonClick:0};
+    Object.defineProperty(window,'__mlNativeTouchTrace',{value:counts});
+    for (const type of ['pointerdown','pointerup','touchstart','touchend','click']) {
+      window.addEventListener(type,e=>{
+        if (!e.isTrusted) return;
+        counts[type]++;
+        if(type==='click'&&e.target?.closest?.('#mlv200Onboarding [data-mlv200-onboard]'))
+          counts.buttonClick++;
+      },{capture:true,passive:true});
+    }
+  }
+  const v=window.visualViewport;
+  return {counts:{...window.__mlNativeTouchTrace},
+          viewport:{width:v?.width||innerWidth,height:v?.height||innerHeight,
+            offsetLeft:v?.offsetLeft||0,offsetTop:v?.offsetTop||0,scale:v?.scale||1},
+          editing:document.activeElement?.id==='mlv200Name'};
+})()"""
+
+
+def trace_delta(before, after):
+    keys = ("pointerdown","pointerup","touchstart","touchend","click","buttonClick")
+    return {k: max(0, int(after["counts"][k])-int(before["counts"][k])) for k in keys}
+
+
 def touch_stage(port, expected, output):
     attach(port)
     size=screen_size()
@@ -148,6 +176,7 @@ def touch_stage(port, expected, output):
         if xy is None:
             continue
         x,y=xy
+        before=read_webview(port,TRACE_JS)
         adb("shell","input","tap",x,y)
         time.sleep(0.7)
         current=None
@@ -159,14 +188,16 @@ def touch_stage(port, expected, output):
                     "after":goal,"action":actual["action"],
                     "devicePixels":{"width":size[0],"height":size[1]},
                     "webViewBounds":list(bounds),"cssViewport":[vw,vh],
-                    "touch":{"x":x,"y":y},"attempts":attempts+[{"x":x,"y":y,"after":goal}]
+                    "touch":{"x":x,"y":y},"attempts":attempts+[{"x":x,"y":y,"after":goal,"events":trace_delta(before,read_webview(port,TRACE_JS))}]
                 },indent=2)+"\n",encoding="utf-8")
                 print(f"PASS: actual ADB touch moved installed WebView {expected} -> {goal} at {x},{y}")
                 return
             if current["step"]!=expected:
                 raise RuntimeError(f"Native onboarding changed unexpectedly to {current['step']}")
             time.sleep(0.55)
-        attempts.append({"x":x,"y":y,"after":current["step"] if current else "unavailable"})
+        after=read_webview(port,TRACE_JS)
+        attempts.append({"x":x,"y":y,"after":current["step"] if current else "unavailable",
+                         "events":trace_delta(before,after),"visualViewport":after["viewport"],"editing":after["editing"]})
     Path(output).write_text(json.dumps({
         "native":True,"completed":False,"before":expected,
         "after":actual["step"],"attempts":attempts,
