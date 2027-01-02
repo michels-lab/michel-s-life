@@ -1,5 +1,10 @@
 # Copilot instructions — Michel's Life
 
+## Owner decision — 2027-01-02: Michel's Life Windows and Android in parallel
+
+Michel explicitly resumes full Android development alongside Windows, not only during desktop QA. This product-specific phase change supersedes older Windows-first/Android-suspended and desktop-paused instructions for Michel's Life only; other apps retain their applicable mandates. Both platforms are first-class, with one domain/state model and platform-appropriate UX, separate native acceptance, independent version numbers and the existing official distribution channels. Preserve approved UI, assets, personal data, account isolation, and current signed APK/update feed. Work on independent scopes, check live Git and reconcile existing PRs before writing; no persistent reservations. Prioritize P0 data integrity and native QA on both platforms; shared changes require both applicable automated gates. Follow the master 2026-12-29 standing FINAL release authorization and 2026-12-12 post-release owner review policy; no gate bypass, RC/Developer Edition, new paid service, or real private-data mutation. A platform-specific failure does not block an unrelated eligible platform release. This decision does not certify any candidate, provider, or device.
+
+
 
 ## Desktop About placement (mandatory)
 
