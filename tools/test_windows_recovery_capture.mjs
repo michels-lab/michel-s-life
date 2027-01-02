@@ -115,13 +115,13 @@ test('parseable corrupt alarm schedules are flagged before a normalizer drops en
 
 const langSource=fs.readFileSync('src/MichelsLife/NativeDeviceLanguagePreference.cs','utf8');
 const langBoot=langSource.split('BootScript="""')[1].split('"""')[0];
-function langFixture({base='en',choice='es',origin='https://michelslife.local',existing={}}={}){
+function langFixture({base='en',choice='es',allowLegacy=choice===null,origin='https://michelslife.local',existing={}}={}){
  const key='michelsLife.language.v1',override='michelsLife.language.userOverrideBase.v1';
  const data=new Map(Object.entries(existing)),events=[],hints=[];
  const ctx={location:{origin,pathname:'/index.html'},chrome:{webview:{postMessage:x=>hints.push(x)}},document:{addEventListener:(kind,fn)=>events.push(fn)},
   localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)}};
  ctx.window=ctx;ctx.top=ctx;vm.createContext(ctx);
- vm.runInContext(langBoot.replace('__BASE_JSON__',JSON.stringify(base)).replace('__CHOICE_JSON__',JSON.stringify(choice)),ctx);
+ vm.runInContext(langBoot.replace('__BASE_JSON__',JSON.stringify(base)).replace('__CHOICE_JSON__',JSON.stringify(choice)).replace('__ALLOW_LEGACY_JSON__',JSON.stringify(allowLegacy)),ctx);
  return {ctx,data,key,override,hints,boot:()=>events.forEach(fn=>fn())};
 }
 test('missing device language restored without replacing existing preference, auth or unrelated storage',()=>{
@@ -144,6 +144,16 @@ test('device language hints allow only explicit valid choice against installer b
  assert.deepEqual(Object.keys(f.hints[1]).sort(),['channel','choice','installBase','kind']);
  const baseline=langFixture({choice:null});baseline.boot();assert.equal(baseline.hints.length,0);
  const mismatched=langFixture({existing:{'michelsLife.language.installDefault.v1':'es'}});assert.equal(mismatched.data.has(mismatched.key),false);
+});
+
+test('native reset tombstone denies passive browser import but permits explicit user selection',()=>{
+ const f=langFixture({choice:null,allowLegacy:false,existing:{'michelsLife.language.v1':'es','michelsLife.language.userOverrideBase.v1':'en'}});
+ f.boot();assert.equal(f.hints.length,0,'existing native reset must not send stale legacy hint');
+ assert.equal(f.data.get(f.key),'es','bootstrap must not silently rewrite conflicting browser bytes');
+ assert.equal(f.ctx.__MLVDeviceLanguageChanged('es','en'),true);
+ assert.equal(f.hints.length,1);assert.equal(f.hints[0].kind,'explicit');
+ const fresh=langFixture({choice:null,allowLegacy:true,existing:{[f.key]:'es',[f.override]:'en'}});
+ fresh.boot();assert.equal(fresh.hints.length,1);assert.equal(fresh.hints[0].kind,'legacy');
 });
 
 test('completed empty board can request preference-only capture without falsely claiming progress',()=>{

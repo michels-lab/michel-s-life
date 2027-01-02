@@ -30,7 +30,7 @@ for p in (PROGRAM,GOOGLE,SECRETS,DESKTOP_SHELL,FRONTEND,APP_ICON,MARK,LOCKUP,LAB
     assert p.exists(),f'missing {p}'
 
 program=read(PROGRAM)
-assert 'CurrentAppVersion = new("3.0.246")' in program
+assert 'CurrentAppVersion = new("3.0.247")' in program
 installed_route=program[program.index("if(installed)\n            {"):program.index("var plan=await WindowsUpdateTransaction.PreparePortableAsync")]
 assert "BeginInvoke(new Action(async()=>" in installed_route
 assert "exit:true,authorizeExit:async()=>" in installed_route
@@ -86,7 +86,7 @@ subprocess.run([sys.executable,str(ROOT/'tools/bump_frontend_version.py'),'--ind
 subprocess.run([sys.executable,str(ROOT/'tools/enable_i18n.py'),'--index',str(FRONTEND)],check=True)
 frontend=read(FRONTEND)
 for marker in (
-    "const VERSION='3.0.246'",
+    "const VERSION='3.0.247'",
     "assets/michels_life_mark.svg",
     "assets/michels_life_lockup.svg",
     "assets/michels_lab_lockup.png",
@@ -165,4 +165,4 @@ for forbidden in ('GOCSPX-','github_pat_','ghp_','client_secret_794181','sb_secr
 
 subprocess.run([sys.executable,str(ROOT/'tools/validate_brand_identity.py')],check=True)
 
-print('OK: v3.0.246 host + desktop shell + Quick Capture + automatic updates + bilingual canonical frontend + canonical identity + clean build pipeline')
+print('OK: v3.0.247 host + desktop shell + Quick Capture + automatic updates + bilingual canonical frontend + canonical identity + clean build pipeline')

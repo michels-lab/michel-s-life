@@ -6,8 +6,8 @@
 **Autoridad transversal:** [michels-lab/Michel-Software-Standards](https://github.com/michels-lab/Michel-Software-Standards), corte `fc878b91a817058e842e0eaf40a1530835730237`.  
 **Uso:** contexto durable de ChatGPT/Work; consultar siempre main y HEAD efectivo, decisiones y evidencia viva. Los enlaces fijados permiten revisar el corte; no certifican estado actual.
 
-## Prioridad actual: Windows funcional antes que Android
-Decisión del 8-dic en README: completar una versión Windows estable, sin más desarrollo Android ni Developer Edition. Conservar estado existente, no deshacer código ni releases Android; suspender nuevos frentes móviles hasta nueva orden. Esta decisión prima sobre documentos históricos de paridad obligatoria inmediata. Las siguientes preferencias se registran como objetivos del propietario, no afirmaciones de que ya existen.
+## Prioridad actual: Windows primero y Android durante QA de escritorio
+Orden del 16-dic: Windows conserva prioridad; mientras su validación está en marcha, avanzar en Android. Preservar código, datos, firma y release existente; no Developer Edition. La publicación móvil requiere sus propios gates, sin bloquear Windows. Las siguientes preferencias se registran como objetivos del propietario, no afirmaciones de que ya existen.
 
 | Superficie | Requisito / criterio de aceptación |
 |---|---|
@@ -20,7 +20,7 @@ Decisión del 8-dic en README: completar una versión Windows estable, sin más 
 | Configuración | Selector de color con preview vivo/flotante, colores de texto/días, temas y tipografía existentes; español completo incluido onboarding, errores y dinámicos. |
 | Windows | Arranque opcional con Windows, minimizar no cerrar, relanzar misma instancia, icono correcto, notificaciones, restauración y actualizador seguro. |
 | Diario/Calendar/Story | Navegación y persistencia de entradas, capítulos/proyectos y fechas; no perder historia al cambiar tema o cuenta. |
-| Android (futuro) | Focus accesible, UI móvil nativa, alertas de pantalla bloqueada/otras apps y sonido/vibración con permisos; conservar firma, datos y Direct. Suspendido, no es gate Android adicional para próxima estable Windows. |
+| Android (durante QA Windows) | Focus accesible, UI móvil nativa, alertas de pantalla bloqueada/otras apps y sonido/vibración con permisos; conservar firma, datos y Direct. Reanudado durante validación Windows; no es gate Android adicional para próxima estable Windows. |
 
 ## Diseño aprobado y no regresión
 `docs/BASELINE_3.0.207.md` documenta baseline de tipografía, About, Themes/backgrounds/Current Chapter y autorización Google; no implica que toda versión posterior deba volver a ese código. Históricamente el dueño pidió recuperar el aspecto general 3.0.230 conservando mejoras Focus. Comparar el baseline exacto pertinente con el actual, mismo viewport, estado, tema y datos sintéticos. Mantener logo montaña/camino/estrella, atmósfera, tarjetas, colores y densidad aprobados. Lovable UI Lab fue rechazado (22-oct); no reutilizar demo ni justificar rediseño por herramienta. Toda propuesta externa necesita aprobación expresa de diseño, comparativa y paridad; no gastar créditos ni subir datos sin permiso. Esto no impone revisión previa de cada release normal.

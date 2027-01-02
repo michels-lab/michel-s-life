@@ -9,8 +9,8 @@
 ## Misión
 Michel’s Life es la aplicación personal de organización y progreso gamificado de Michel: misiones, objetivos, proyectos, capítulos, diario, calendario, Focus/Pomodoro, alarmas, motivación, música, personalización y progreso. No es un dashboard genérico ni una demo. Su identidad, datos personales, historia y reglas de dominio son parte de la aplicación. Windows y Android comparten modelo y frontend donde corresponde, no se debe duplicar la semántica de estado por plataforma.
 
-## Decisión vigente de referencia (8-dic-2026)
-El README del repo dueño establece explícitamente **Windows primero, Android suspendido, no Developer Edition**. Esta excepción específica reemplaza el mandato histórico Android-first/pausa Windows y publicación simultánea. Preservar Android, APK firmado, feed, historial, código y PR #244; no iniciar nuevo trabajo Android ni exigir aceptación Android específica para la próxima release solo Windows. Verificar checks compartidos de fuente/datos y no romper Android existente. No reinterpretar el estándar genérico del twin para implementarlo contra esta instrucción. Consultar decisiones actuales antes de cambiar de prioridad; si no hay nueva orden, la referencia es Windows estable.
+## Decisión vigente de referencia (16-dic-2026; actualiza 8-dic)
+Windows primero. Orden explícita de Michel del 16-dic: mientras se valida la app de escritorio en una Granada, avanzar también en Android. Se levanta la suspensión anterior en esos intervalos, conservando APK firmado, feed, historial y datos. Converger #244/#166 por bloques seguros y validar Android nativo sin hacer de sus gates un requisito adicional para publicar Windows. Sin Developer Edition ni APK público sin todos sus propios gates. La prioridad y los límites de privacidad se mantienen.
 
 ## Jerarquía
 1. Orden explícita vigente de Michel y alcance autorizado.

@@ -1,0 +1,28 @@
+{
+  "schema": "michelslab.windows-only-source-validation-intent.v1",
+  "request": "operacion-granada-stable-release",
+  "product": "Michel's Life",
+  "windows_version": "3.0.247",
+  "source_base_sha": "66c3d312d0fe91a873f58c13b29c845bb4131876",
+  "source_merge_sha": "10cf05ee0af77ea7a676a187c2cb09822c70a071",
+  "integrated_pr": 295,
+  "validated_pr_sha": "2a850b5c91641a51b511140d595ef1d11af2a76e",
+  "validated_pr_run": 49859589965,
+  "validated_pr_workflows": {
+    "passed": 9,
+    "total": 9
+  },
+  "validated_installed_jobs": {
+    "passed": 4,
+    "total": 4
+  },
+  "validated_visual_artifact": 17029988149,
+  "validated_upgrade_artifact": 17030273057,
+  "validated_binary_artifact": 17029862966,
+  "preserve_android_latest": "v3.0.235-android-v0.2.24",
+  "stable_only": true,
+  "publication": "none in source; destination-owned after exact main and independent artifact verification",
+  "native_visual": true,
+  "require_installed_upgrade": true,
+  "reason": "Owner Granada; 9/9 exact PR workflows and 4/4 installed jobs pass, pinned 246 predecessor and inherited resource verification; Android independent work not a Windows gate."
+}
