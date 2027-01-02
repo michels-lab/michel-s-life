@@ -1295,7 +1295,7 @@
    style.textContent=[
     'html[data-mlv-platform="android"] body.mlv-story-focus-clearance #tab-story.active {padding-bottom:var(--mlv-story-focus-clearance,210px)!important}',
     'html[data-mlv-platform="android"] body.mlv-story-focus-clearance #main {scroll-padding-bottom:var(--mlv-story-focus-clearance,210px)!important}',
-    'html[data-mlv-platform="android"] body.mlv-story-focus-clearance #tab-story.active .v30162-story-form button[type="submit"] {scroll-margin-bottom:var(--mlv-story-focus-clearance,210px)!important;bottom:var(--mlv-story-focus-clearance,210px)!important}'
+    'html[data-mlv-platform="android"] body.mlv-story-focus-clearance #tab-story.active .v30162-story-form :is(button[type="submit"],button:not([type])) {scroll-margin-bottom:var(--mlv-story-focus-clearance,210px)!important;bottom:var(--mlv-story-focus-clearance,210px)!important}'
    ].join('\n');doc.head.append(style);
    let scheduled=false,disposed=false;
    // Track overlay arrival separately from field blur. Mobile keyboard
@@ -1362,7 +1362,7 @@
    function ensureSaveVisible(){
     const state=refresh();
     if(!state?.active||!(state.mini.visible||state.nav.visible))return false;
-    const btn=doc.querySelector('#tab-story.active .v30162-story-form button[type="submit"]');
+    const btn=doc.querySelector('#tab-story.active .v30162-story-form :is(button[type="submit"],button:not([type]))');
     if(!btn)return false;
     const topbar=bounds('mlv-android-topbar'),rect=btn.getBoundingClientRect();
     const viewport=visibleViewportBounds(win);
