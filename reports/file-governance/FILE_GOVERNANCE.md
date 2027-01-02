@@ -5,21 +5,21 @@ No file is auto-deleted or declared unused.
 
 ## Coverage
 
-Tracked: 653; classified: 649; readable documents: 148; above read cap: 2; findings: 8.
+Tracked: 658; classified: 654; readable documents: 150; above read cap: 2; findings: 7.
 
 ## File roles
 
 | Role | Count |
 |---|---:|
 | agent | 9 |
-| asset | 51 |
+| asset | 54 |
 | bitacora | 4 |
 | build_script | 10 |
 | config | 32 |
 | database_migration | 3 |
-| document | 141 |
+| document | 142 |
 | encoded_source | 2 |
-| index | 5 |
+| index | 6 |
 | installer_metadata | 1 |
 | release_intent | 37 |
 | source | 180 |
@@ -31,7 +31,6 @@ Tracked: 653; classified: 649; readable documents: 148; above read cap: 2; findi
 
 ## Findings (human review required)
 
-- **REVIEW / POTENTIAL_UNLOGGED_CHANGES** GIT_AUDIT_LOG.md: 2 implementation/config paths changed since this log's last commit; examples: .michelslab/project-progress.json, .michelslab/release-intents/windows-only-v3.0.247.txt. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 592cc7298fe01a08)
 - **REVIEW / POTENTIAL_UNLOGGED_CHANGES** android/ANDROID_AUDIT_LOG.md: 223 implementation/config paths changed since this log's last commit; examples: .github/workflows/android-build.yml, .github/workflows/android-public-install-smoke.yml, .github/workflows/android-ui-smoke.yml, .github/workflows/build-store-msix.yml, .github/workflows/build-test-windows.yml, .github/workflows/chapter-original-artwork-recovery.yml. Next: Inspect diffs and reconcile only meaningful decisions/results in the canonical log (ID 4b5b21f67c609c32)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_aurora.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID 5f24662c6e85f329)
 - **REVIEW / UNKNOWN_PURPOSE** android/app/src/main/res/raw/mlv_focus_glass.wav: No reliable purpose category from path. Next: Declare role after reviewing usage (ID a3f98f17133ad740)
