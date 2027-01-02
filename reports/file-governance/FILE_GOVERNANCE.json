@@ -30,7 +30,7 @@
     "UNKNOWN_PURPOSE": 6
   },
   "finding_total": 7,
-  "inventory_fingerprint": "6cd53d3da4973dd75e6a51d084a3b27f9d94c142452d24d36e6f4354cf82cb37",
+  "inventory_fingerprint": "4df217c4a1e98e5c5fce5d2e8e01264fd10bfe213d407a2d2fad94fd99b9e929",
   "evidence_fingerprint": "9dc636eac0ef1b8b43eaec1938675f9a1b77b88fa18ebd175485da495a07306d",
   "files": [
     {
@@ -66,7 +66,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "997a767d6cf21a1d0f677e2cf667c999c4163164"
+      "blob": "bcdd29d87af4ae8f2c46849033fb125c550a9776"
     },
     {
       "path": ".github/workflows/android-build.yml",
@@ -934,7 +934,7 @@
       "role": "agent",
       "purpose": "assistant role/instructions",
       "certainty": "rule",
-      "blob": "ad2f46336da7c4e2f210babfe70213f016a496c6"
+      "blob": "4328db0629b37ad91c18d3eca7daa6ece920b9fe"
     },
     {
       "path": "BUILD_MICHELS_LIFE_WINDOWS.bat",
@@ -976,7 +976,7 @@
       "role": "index",
       "purpose": "navigation/onboarding",
       "certainty": "rule",
-      "blob": "f89d56c4e2ac1a228c0f2dae5d06f7541964edbb"
+      "blob": "508f3b745653498916c39c3cc6a6c29565526567"
     },
     {
       "path": "android/ANDROID_AUDIT_LOG.md",
@@ -1900,7 +1900,7 @@
       "role": "document",
       "purpose": "manual/decision/report/historical note",
       "certainty": "inferred",
-      "blob": "6c506221ea0b08d2bf267b11b726af3f22107e05"
+      "blob": "906543dee13ff71f67a72b9853af01fd9ea34ce1"
     },
     {
       "path": "docs/ANDROID_SIGNING_OPERATOR.md",
