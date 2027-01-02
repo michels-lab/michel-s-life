@@ -83,16 +83,24 @@ def parse_webview_bounds(xml, size):
     return candidates.pop()
 
 
+def parse_native_layout_log(raw, size):
+    # Only accept the exact native geometry marker emitted by the installed
+    # debuggable app. Never accept unrelated accessibility nodes or guess offsets.
+    matches = re.findall(r"webview_bounds=(-?\d+),(-?\d+),(-?\d+),(-?\d+)", raw)
+    if not matches:
+        raise RuntimeError("Missing native WebView layout evidence")
+    left, top, right, bottom = map(int, matches[-1])
+    if not (0 <= left < right <= size[0] and 0 <= top < bottom <= size[1]):
+        raise RuntimeError("Invalid native WebView layout evidence")
+    return left, top, right, bottom
+
+
 def native_webview_bounds(size):
-    # The hierarchy may contain text. Parse only geometry in memory; never
-    # persist or print the XML. Delete any stale dump before the request.
-    remote = "/data/local/tmp/mlv-onboarding-geometry.xml"
-    adb("shell", "rm", "-f", remote)
-    try:
-        adb("shell", "uiautomator", "dump", remote, timeout=35)
-        return parse_webview_bounds(adb("shell", "cat", remote), size)
-    finally:
-        adb("shell", "rm", "-f", remote)
+    pid = adb("shell", "pidof", PKG)
+    if not re.fullmatch(r"[0-9]+", pid):
+        raise RuntimeError("Cannot identify installed app for native layout evidence")
+    raw = adb("logcat", "-d", "--pid="+pid, "-s", "MLNativeGeometry:I", "*:S")
+    return parse_native_layout_log(raw, size)
 
 
 def native_touch_point(point, viewport, bounds):
@@ -173,6 +181,14 @@ def self_test():
     xml = f'<hierarchy><node package="{PKG}" class="android.webkit.WebView" bounds="[0,90][1080,2250]"/></hierarchy>'
     bounds = parse_webview_bounds(xml, (1080,2400))
     assert bounds == (0,90,1080,2250)
+    assert parse_native_layout_log("I MLNativeGeometry: webview_bounds=0,90,1080,2250", (1080,2400)) == bounds
+    for invalid in ("unrelated log", "webview_bounds=0,0,1080,2500"):
+        try:
+            parse_native_layout_log(invalid, (1080,2400))
+        except RuntimeError:
+            pass
+        else:
+            raise AssertionError("invalid native layout evidence accepted")
     assert native_touch_point({"x":300,"y":670},(360,720),bounds) == (900,2100)
     assert round(670*2400/720) != 2100
     assert native_touch_point({"x":-1,"y":670},(360,720),bounds) is None
