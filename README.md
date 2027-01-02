@@ -70,7 +70,7 @@ Windows Authenticode signing was not configured for 3.0.247; do not disable syst
 
 ## Project status
 
-The documented acceptance route remains **8/15 milestones (53%)**. Windows is the priority; Android development may continue during desktop QA under the owner's December 16 decision. The published Windows 3.0.247 installer passed [exact-source native installation and update QA](https://github.com/michels-lab/michel-s-life/actions/runs/49862872976) and [independent public release verification](https://github.com/michels-lab/michel-s-life-releases/actions/runs/50093124943). Physical owner review, live-account sync/recovery and device acceptance remain separate and pending. Open development PRs are not released features.
+The documented acceptance route remains **8/15 milestones (53%)**. Windows and Android are active in parallel under the owner's January 2, 2027 decision; each has independent native QA and shared-state changes require both applicable gates. The published Windows 3.0.247 installer passed [exact-source native installation and update QA](https://github.com/michels-lab/michel-s-life/actions/runs/49862872976) and [independent public release verification](https://github.com/michels-lab/michel-s-life-releases/actions/runs/50093124943). Physical owner review, live-account sync/recovery and device acceptance remain separate and pending. Open development PRs are not released features.
 
 ## Privacy & license
 
